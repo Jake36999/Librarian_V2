@@ -7,7 +7,7 @@ from resource_librarian.registry import REGISTRY, Context
 from resource_librarian.vault import Vault
 
 from conftest import add_source
-from test_sessions import OSQUERY_LINE
+from test_sessions import OSQUERY_LINE, enable_oracle
 
 
 def library(root):
@@ -17,7 +17,15 @@ def library(root):
     add_source(root, "duckdb", "An in-process analytical SQL database for a laptop.",
                "Analytical queries over local files.")
     add_source(root, "painter", "Draws pictures of cats.", "Illustration.")
-    return Vault(root)
+    vault = Vault(root)
+    enable_oracle(vault)
+    return vault
+
+
+def passing_oracle():
+    from resource_librarian import clerk
+    return clerk.Scripted(lambda payload: {"verdict": "holds", "counter_quote": "", "reason": "checked"}
+                          if payload["task"] == "review" else {})
 
 
 def add_project_walk(vault, call):

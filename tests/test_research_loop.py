@@ -95,7 +95,9 @@ def test_a_session_cannot_close_claiming_no_gaps_over_a_gap(library):
     m.ok("record_assumptions", assumptions=[])
     m.ok("advance")                                                  # synthesise
     m.ok("record_synthesis", outcome="nothing", together="osquery covers host inventory",
-         unknowns="kernel events", reason="no guide was asked for")
+         unknowns="kernel events", reason="no guide was asked for", brief="B1")
+    m.ok("record_synthesis", outcome="nothing", together="no kernel-event tool was found",
+         unknowns="nothing further", reason="no guide was asked for", brief="B2")
     assert m.ok("advance")["moved"] == "check_out"
     refused = m("close_session", summary="found osquery", gaps="none")
     assert refused["error"] == "invalid_arguments" and "kernel events (gap)" in refused["detail"]

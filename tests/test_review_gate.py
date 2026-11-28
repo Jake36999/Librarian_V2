@@ -7,7 +7,7 @@ import pytest
 from resource_librarian import clerk, notes
 from resource_librarian.vault import render_config
 
-from test_sessions import OSQUERY_LINE, Model, library  # noqa: F401  (fixture)
+from test_sessions import OSQUERY_LINE, Model, enable_oracle, library  # noqa: F401  (fixture)
 
 CLAIM = {"text": "osquery lets you query the operating system with SQL", "source": "osquery",
          "quote": OSQUERY_LINE}
@@ -19,6 +19,11 @@ def reviewing(vault, mode="agent"):
     config.setdefault("clerk", {})["review_offerings"] = True
     config["promotion"]["mode"] = mode
     vault.config_path.write_text(render_config(config))
+
+
+def with_oracle(m, endpoint):
+    m.ctx.extras["oracle"] = enable_oracle(m.ctx.vault, endpoint)
+    return endpoint
 
 
 def to_synthesise(m):
@@ -55,8 +60,7 @@ def reviewer(verdict, counter=""):
 def test_a_claim_the_passage_supports_is_staged_with_the_review_recorded(library):
     reviewing(library)
     m = Model(library)
-    endpoint = reviewer("holds")
-    m.ctx.extras["clerk"] = endpoint
+    endpoint = with_oracle(m, reviewer("holds"))
     to_synthesise(m)
     out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     note = notes.load(library.root / out["staged"])
@@ -72,7 +76,7 @@ def test_a_claim_the_passage_supports_is_staged_with_the_review_recorded(library
 def test_a_challenge_goes_back_to_the_lead_model_with_the_passages_words(library):
     reviewing(library)
     m = Model(library)
-    m.ctx.extras["clerk"] = reviewer("fails", counter=OSQUERY_LINE[:40])
+    with_oracle(m, reviewer("fails", counter=OSQUERY_LINE[:40]))
     to_synthesise(m)
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     assert out["refused"] == "REVIEW_CHALLENGED"
@@ -82,7 +86,7 @@ def test_a_challenge_goes_back_to_the_lead_model_with_the_passages_words(library
 def test_a_kept_challenge_is_shown_and_only_a_person_promotes_it(library):
     reviewing(library, mode="agent")                     # even where agents may promote
     m = Model(library)
-    m.ctx.extras["clerk"] = reviewer("fails", counter=OSQUERY_LINE[:40])
+    with_oracle(m, reviewer("fails", counter=OSQUERY_LINE[:40]))
     to_synthesise(m)
     kept = {**CLAIM, "rebuttal": "the claim restates the passage in other words"}
     out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[kept])
@@ -96,8 +100,7 @@ def test_an_unreadable_claim_is_sent_back_even_with_a_rebuttal(library):
     """2026-11-20: an insight report was staged with a word-salad claim over a verbatim quote."""
     reviewing(library)
     m = Model(library)
-    endpoint = reviewer("unreadable")
-    m.ctx.extras["clerk"] = endpoint
+    endpoint = with_oracle(m, reviewer("unreadable"))
     to_synthesise(m)
     garbled = {**CLAIM, "text": "framing two-step say plus merge across as can score before",
                "rebuttal": "it is fine"}
@@ -109,13 +112,15 @@ def test_an_unreadable_claim_is_sent_back_even_with_a_rebuttal(library):
 
 
 def test_a_review_that_did_not_complete_says_why(library):
-    """2026-11-20: five reviews came back 'unchecked' with an empty reason."""
+    """D6: an incomplete Oracle review says why and holds the offering unstaged."""
     reviewing(library)
     m = Model(library)
-    m.ctx.extras["clerk"] = clerk.Scripted(lambda payload: {"verdict": "maybe"}
-                                           if payload["task"] == "review" else {})
+    with_oracle(m, clerk.Scripted(lambda payload: {"verdict": "maybe"}
+                                  if payload["task"] == "review" else {}))
     to_synthesise(m)
-    m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "CLAIM_REVIEW_HELD"
+    assert not list((library.librarian / "staging" / "offerings").glob("*.md"))
     status = m.ok("session_status")
     events = [e for e in SessionStoreEvents(library, m.ctx.session) if e.get("type") == "review"]
     verdict = events[-1]["verdicts"][0]
@@ -132,18 +137,19 @@ def SessionStoreEvents(vault, session):
 def test_a_fails_without_a_counter_quote_from_the_passage_is_not_counted(library):
     reviewing(library)
     m = Model(library)
-    m.ctx.extras["clerk"] = reviewer("fails", counter="words that are nowhere in the passage")
+    with_oracle(m, reviewer("fails", counter="words that are nowhere in the passage"))
     to_synthesise(m)
-    out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
-    review = notes.load(library.root / out["staged"]).frontmatter["review"]
-    assert review["unchecked"] == 1 and review["challenged_kept"] == 0
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "CLAIM_REVIEW_HELD"
+    events = [e for e in SessionStoreEvents(library, m.ctx.session) if e.get("type") == "review"]
+    assert events[-1]["verdicts"][0]["verdict"] == "unchecked"
 
 
-def test_without_review_turned_on_nothing_is_asked(library):
+def test_claim_review_stays_always_on_even_when_config_opt_in_is_off(library):
+    """D6: claim review on offerings is always on, regardless of [clerk] review_offerings."""
     m = Model(library)
-    endpoint = reviewer("fails", counter=OSQUERY_LINE[:40])
-    m.ctx.extras["clerk"] = endpoint
+    endpoint = with_oracle(m, reviewer("fails", counter=OSQUERY_LINE[:40]))
     to_synthesise(m)
-    out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
-    assert "review" not in notes.load(library.root / out["staged"]).frontmatter
-    assert not [p for p in endpoint.payloads if p["task"] == "review"]
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "REVIEW_CHALLENGED"
+    assert [p for p in endpoint.payloads if p["task"] == "review"]

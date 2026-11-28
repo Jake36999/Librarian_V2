@@ -410,6 +410,73 @@ class Candidate:
     disposition: str = "undecided"   # undecided | keep | context | reject | defer
     reason: str = ""
     role: str = ""
+    acceptance_state: str = ""
+    classification: dict[str, Any] = field(default_factory=dict)
+    source_locator: str = ""
+    staged_id: str = ""
+
+
+def normalize_corpus(raw: Any) -> dict[str, Any]:
+    """Normalise a brief's corpus scope into {sources, folders, graphs, include_unaccepted}."""
+    if raw is None:
+        return {}
+    sources: list[str] = []
+    folders: list[str] = []
+    graphs: list[str] = []
+    include_unaccepted = True
+
+    def add_token(token: Any) -> None:
+        val = str(token or "").strip()
+        if not val:
+            return
+        low = val.casefold()
+        if low.startswith(("folder:", "path:")):
+            folders.append(val.split(":", 1)[1].strip().replace("\\", "/").strip("/"))
+        elif low.startswith("graph:"):
+            graphs.append(val.split(":", 1)[1].strip())
+        elif "/" in val and not re.search(r"/doc:\d+$", val):
+            folders.append(val.replace("\\", "/").strip("/"))
+        else:
+            sources.append(val)
+
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not stripped:
+            return {}
+        add_token(stripped)
+    elif isinstance(raw, (list, tuple, set)):
+        for item in raw:
+            add_token(item)
+    elif isinstance(raw, Mapping):
+        if "include_unaccepted" in raw:
+            include_unaccepted = bool(raw.get("include_unaccepted"))
+        for key in ("sources", "notes", "staged", "items"):
+            vals = raw.get(key)
+            if isinstance(vals, str):
+                sources.append(vals.strip())
+            elif isinstance(vals, (list, tuple, set)):
+                sources.extend(str(v).strip() for v in vals if str(v or "").strip())
+        for key in ("folders", "paths"):
+            vals = raw.get(key)
+            if isinstance(vals, str):
+                folders.append(vals.strip().replace("\\", "/").strip("/"))
+            elif isinstance(vals, (list, tuple, set)):
+                folders.extend(str(v).strip().replace("\\", "/").strip("/")
+                               for v in vals if str(v or "").strip())
+        vals = raw.get("graphs")
+        if isinstance(vals, str):
+            graphs.append(vals.strip())
+        elif isinstance(vals, (list, tuple, set)):
+            graphs.extend(str(v).strip() for v in vals if str(v or "").strip())
+    else:
+        return {}
+    sources = list(dict.fromkeys(s for s in sources if s))
+    folders = list(dict.fromkeys(f for f in folders if f))
+    graphs = list(dict.fromkeys(g for g in graphs if g))
+    if not (sources or folders or graphs):
+        return {}
+    return {"sources": sources, "folders": folders, "graphs": graphs,
+            "include_unaccepted": include_unaccepted}
 
 
 @dataclass
@@ -424,6 +491,50 @@ class Brief:
     topic: str = ""                 # the asked topic it answers (R13: one brief per topic)
     coverage: str = ""              # at close: covered | partial | gap
     held: list[str] = field(default_factory=list)   # what the brief's own search already holds
+    corpus: dict[str, Any] = field(default_factory=dict)
+    compare_projects: bool = False
+
+
+def compile_research_manifest(vault: Vault, session: "Session") -> dict[str, Any]:
+    """Compile a single manifest-driven budget envelope for a research session (W-RES-02)."""
+    cfg_session = (vault.config().get("session") or {}) if vault is not None else {}
+    enforce = str(cfg_session.get("research_budget_enforce") or "report").strip().lower()
+    if enforce not in ("report", "refuse"):
+        enforce = "report"
+    n_briefs = max(1, len(session.briefs), len(session.topics()))
+    base = {**DEFAULT_BUDGETS, **session.budgets}
+    phase_budgets: dict[str, int] = {}
+    scaled = {
+        "need": 14 + 4 * n_briefs,
+        "search": base.get("search", 40) + min(SEARCH_EXTRA_MAX, SEARCH_PER_BRIEF * max(0, n_briefs - 1)),
+        "judge": 28 + 12 * n_briefs,
+        "synthesise": 12 + 8 * n_briefs,
+        "check_out": 10 + 4 * n_briefs,
+    }
+    for p in session.phases:
+        configured = cfg_session.get(p)
+        default_val = base.get(p, 20)
+        if configured is not None:
+            try:
+                phase_budgets[p] = max(1, int(configured))
+                continue
+            except (TypeError, ValueError):
+                pass
+        phase_budgets[p] = max(default_val, scaled.get(p, default_val))
+    total_envelope = sum(phase_budgets.values())
+    material = json.dumps({"purpose": session.purpose, "briefs": sorted(session.briefs),
+                           "phase_budgets": phase_budgets, "enforce": enforce},
+                          sort_keys=True, ensure_ascii=False)
+    return {
+        "manifest": 1,
+        "purpose": session.purpose,
+        "briefs": sorted(session.briefs),
+        "brief_count": n_briefs,
+        "phase_budgets": phase_budgets,
+        "total_envelope": total_envelope,
+        "enforce": enforce,
+        "digest": hashlib.sha256(material.encode("utf-8")).hexdigest()[:16],
+    }
 
 
 @dataclass
@@ -447,6 +558,9 @@ class Session:
     writes: list[dict[str, Any]] = field(default_factory=list)
     offerings: list[dict[str, Any]] = field(default_factory=list)
     synthesis: dict[str, Any] | None = None
+    syntheses: dict[str, dict[str, Any]] = field(default_factory=dict)
+    claim_redrafts: dict[str, int] = field(default_factory=dict)
+    research_gaps: list[dict[str, Any]] = field(default_factory=list)
     summary: str = ""
     gaps: str = ""
     history: list[str] = field(default_factory=list)
@@ -477,6 +591,11 @@ class Session:
     # REMED-06: the Lead's questions (answered or not) and refused calls since
     # the last audit progress, folded from the log.
     stall: dict[str, int] = field(default_factory=lambda: {"questions": 0, "refusals": 0})
+    # W-RES-02: manifest-sized research budget state (populated on open_brief).
+    research_manifest: dict[str, Any] | None = None
+    phase_total_calls: dict[str, int] = field(default_factory=dict)
+    research_calls: int = 0
+    budget_reports: list[dict[str, Any]] = field(default_factory=list)
 
     # -- identity -------------------------------------------------------------
     @property
@@ -487,10 +606,37 @@ class Session:
     def phases(self) -> tuple[str, ...]:
         return PURPOSES[self.purpose]
 
+    def research_envelope_status(self) -> dict[str, Any] | None:
+        """Return manifest-sized envelope status when a research manifest is active."""
+        if not self.research_manifest:
+            return None
+        phase_budgets = self.research_manifest.get("phase_budgets") or {}
+        phase_cap = int(phase_budgets.get(self.phase, self.budgets.get(self.phase, 20)))
+        full_phase = int(round(phase_cap * self.budget_scale))
+        phase_left = max(0, full_phase + self.extended.get(self.phase, 0)
+                         - self.phase_total_calls.get(self.phase, 0))
+        total_cap = int(round(int(self.research_manifest.get("total_envelope", 0)) * self.budget_scale))
+        envelope_left = max(0, total_cap + sum(self.extended.values()) - self.research_calls)
+        return {
+            "digest": self.research_manifest.get("digest", ""),
+            "enforce": self.research_manifest.get("enforce", "report"),
+            "brief_count": self.research_manifest.get("brief_count", len(self.briefs)),
+            "total_envelope": total_cap + sum(self.extended.values()),
+            "used": self.research_calls,
+            "envelope_left": envelope_left,
+            "phase_left": phase_left,
+            "envelope_exceeded": envelope_left == 0,
+        }
+
     def budget_left(self) -> int:
-        """Each visit to a phase halves what it gets: going back to redo a
-        phase is allowed, but it can never be used to reset a spent budget
-        indefinitely (20, 10, 5, 2, 1, then nothing)."""
+        """When a research brief manifest is active (W-RES-02), budget is sized once
+        from the manifest without halving on return visits. Otherwise, each visit to
+        a phase halves what it gets (20, 10, 5, 2, 1, then nothing)."""
+        env = self.research_envelope_status()
+        if env is not None:
+            if env["enforce"] == "refuse":
+                return min(env["phase_left"], env["envelope_left"])
+            return env["phase_left"]
         budget = self.budgets.get(self.phase, 20)
         if self.phase == "search":
             budget += min(SEARCH_EXTRA_MAX, SEARCH_PER_BRIEF * max(0, len(self.briefs) - 1))
@@ -583,6 +729,9 @@ class Session:
                     self.stall["questions"] += 1
             if event.get("charged"):
                 self.phase_calls += 1
+                self.phase_total_calls[self.phase] = self.phase_total_calls.get(self.phase, 0) + 1
+                if self.research_manifest is not None:
+                    self.research_calls += 1
             if event.get("ok", True):
                 self.called[event["tool"]] = self.called.get(event["tool"], 0) + 1
                 # Not `rewind_session`/`branch_session` themselves: discarding
@@ -635,7 +784,13 @@ class Session:
                                              event.get("constraints") or {},
                                              event.get("verdict", ""),
                                              topic=event.get("topic", ""),
-                                             held=list(event.get("held") or []))
+                                             held=list(event.get("held") or []),
+                                             corpus=dict(event.get("corpus") or {}),
+                                             compare_projects=bool(event.get("compare_projects")))
+        elif kind == "research_manifest":
+            self.research_manifest = dict(event.get("manifest") or {})
+        elif kind == "budget_report":
+            self.budget_reports.append({k: v for k, v in event.items() if k != "type"})
         elif kind == "brief_closed":
             brief = self.briefs[event["id"]]
             brief.status, brief.closing_note = "closed", event.get("note", "")
@@ -646,10 +801,18 @@ class Session:
                                 if k in event})
             for c in event.get("new", []):
                 self.candidates.setdefault(c["source"], Candidate(
-                    c["source"], c.get("brief", ""), event["n"], c.get("query", "")))
+                    c["source"], c.get("brief", ""), event["n"], c.get("query", ""),
+                    acceptance_state=str(c.get("acceptance_state") or ""),
+                    classification=dict(c.get("classification") or {}),
+                    source_locator=str(c.get("source_locator") or ""),
+                    staged_id=str(c.get("staged_id") or "")))
         elif kind == "candidate":
             self.candidates.setdefault(event["source"], Candidate(
-                event["source"], event.get("brief", ""), 0, ""))
+                event["source"], event.get("brief", ""), 0, "",
+                acceptance_state=str(event.get("acceptance_state") or ""),
+                classification=dict(event.get("classification") or {}),
+                source_locator=str(event.get("source_locator") or ""),
+                staged_id=str(event.get("staged_id") or "")))
         elif kind == "library_item":
             self.library_items[event["id"]] = {
                 k: event[k] for k in ("id", "source", "status", "path", "brief") if k in event
@@ -664,6 +827,17 @@ class Session:
             self.uses.append({k: v for k, v in event.items() if k != "type"})
         elif kind == "synthesis":
             self.synthesis = {k: v for k, v in event.items() if k != "type"}
+            brief_id = str(event.get("brief") or "")
+            if brief_id:
+                self.syntheses[brief_id] = self.synthesis
+        elif kind == "claim_redraft":
+            key = str(event.get("key") or "")
+            if key:
+                self.claim_redrafts[key] = int(event.get("count") or 0)
+        elif kind == "research_gap":
+            gap = {k: v for k, v in event.items() if k != "type"}
+            self.research_gaps.append(gap)
+            self.gaps = (self.gaps + "\n" if self.gaps else "") + str(gap.get("text") or "")
         elif kind == "offering":
             existing = next((o for o in self.offerings if o["id"] == event["id"]), None)
             if existing:
@@ -933,6 +1107,7 @@ class Session:
         for item in library_items:
             status = str(item.get("status", "unknown"))
             library_item_counts[status] = library_item_counts.get(status, 0) + 1
+        env_budget = self.research_envelope_status()
         return {"session": self.id, "purpose": self.purpose, "project": self.project,
                 'taint_sources': list(self.taint_sources),
                 "mode": self.mode, "status": self.status, "phase": self.phase,
@@ -941,6 +1116,10 @@ class Session:
                 "budget_left": self.budget_left(), "next": self.next_step(vault),
                 # R11: spent with the phase unfinished - the person may extend it
                 **({"budget_spent": True} if self.budget_left() == 0 and self.missing(vault)
+                   else {}),
+                **({"research_budget": env_budget} if env_budget is not None else {}),
+                **({"budget_report": self.budget_reports[-1]}
+                   if env_budget is not None and env_budget["envelope_exceeded"] and self.budget_reports
                    else {}),
                 **({"coverage": [{k: r[k] for k in ("topic", "brief", "verdict")}
                                  for r in self.coverage()]} if self.coverage() else {}),
@@ -957,6 +1136,8 @@ class Session:
                 "rounds": self.rounds, "checkpoints": self.checkpoints,
                 "questions": self.questions, "uses": self.uses, "writes": self.writes,
                 "offerings": self.offerings, "synthesis": self.synthesis,
+                "syntheses": self.syntheses, "claim_redrafts": self.claim_redrafts,
+                "research_gaps": self.research_gaps,
                 "summary": self.summary, "gaps": self.gaps, "history": self.history,
                 "model_events": self.model_events,
                 "lenses": self.lenses, "capabilities": list(self.capabilities.values()),
@@ -1082,19 +1263,29 @@ def _gate_judge(s: Session, vault: Vault) -> list[str]:
 @_gate('synthesise')
 def _gate_synthesise(s: Session, vault: Vault) -> list[str]:
     out: list[str] = []
-    if s.synthesis is None:
-        out.append("record the cross-source synthesis: record_synthesis")
-    elif s.synthesis.get("outcome") == "offering" and not any(
-            o.get("status") in ("staged", "promoted") for o in s.offerings):
-        out.append("draft the offering: draft_offering")
-    else:
-        # Staged is not delivered (M0 pass 2: a guide was drafted, then left in
-        # staging): promote it - the person is asked under promotion.mode "person" -
-        # or the person declines it.
-        staged = [o["id"] for o in s.offerings if o.get("status") == "staged"]
-        if staged and not any(o.get("status") == "promoted" for o in s.offerings):
-            out.append(f"promote the staged offering: promote_offering(offering="
-                       f"'{staged[-1]}') - it is not in the vault until promoted")
+    briefs = [b for b in s.briefs.values() if b.status == "open"]
+    if not briefs:
+        briefs = [None]
+    for brief in briefs:
+        bid = brief.id if brief else ""
+        synthesis = s.syntheses.get(bid) if bid else s.synthesis
+        # Preserve old single-brief event logs, while requiring distinct
+        # synthesis records once a session has more than one active brief.
+        if synthesis is None and len(s.briefs) == 1 and s.synthesis:
+            synthesis = s.synthesis
+        label = f" for {bid}" if bid else ""
+        if synthesis is None:
+            out.append(f"record the synthesis{label}: record_synthesis(brief='{bid}')")
+            continue
+        if synthesis.get("outcome") == "offering" and not any(
+                o.get("brief") == bid and o.get("status") in ("staged", "promoted")
+                for o in s.offerings):
+            out.append(f"draft the offering{label}: draft_offering(brief='{bid}')")
+            continue
+        staged = [o["id"] for o in s.offerings if o.get("brief") == bid and
+                  o.get("status") == "staged"]
+        if staged:
+            out.append(f"promote the staged offering: promote_offering(offering='{staged[-1]}')")
     return out
 
 
@@ -1844,6 +2035,20 @@ def after_call(tool_name: str, arguments: dict[str, Any], result: dict[str, Any]
         event["items"] = [_trace_item(i) for i in result.get("results", [])[:20]
                           if isinstance(i, dict)]
     store.append(ctx.session, event)
+    after_session = store.load(ctx.session)
+    env_budget = after_session.research_envelope_status()
+    if (charged and env_budget is not None and env_budget["enforce"] == "report"
+            and env_budget["envelope_exceeded"]):
+        store.append(ctx.session, {
+            "type": "budget_report",
+            "mode": "report",
+            "tool": tool_name,
+            "phase": after_session.phase,
+            "used": env_budget["used"],
+            "total_envelope": env_budget["total_envelope"],
+            "detail": (f"research manifest envelope reached ({env_budget['used']}/"
+                       f"{env_budget['total_envelope']}); allowed in report mode"),
+        })
     parked = park_stalled(ctx.vault, ctx.session) if not _is_person(ctx) else None
     return {**result, **({"stalled": parked} if parked else {}),
             "session": store.load(ctx.session).envelope(ctx.vault)}

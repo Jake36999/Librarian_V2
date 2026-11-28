@@ -59,6 +59,7 @@ from resource_librarian.loop import Loop  # noqa: E402
 from resource_librarian.registry import REGISTRY, Context  # noqa: E402
 from resource_librarian.session import PURPOSES, Session, SessionStore  # noqa: E402
 from resource_librarian.vault import Vault  # noqa: E402
+from test_sessions import enable_oracle  # noqa: E402
 
 TEXT_PURPOSES_FOR_WALK = ("explore", "add_project", "suggest")
 # Which tools each phase's gate tells a model to use, and where a tool is only one of two ways
@@ -98,12 +99,13 @@ class Walker:
 
     def __init__(self, vault: Vault, tier: str = "contribute"):
         self.vault = vault
+        oracle = enable_oracle(vault)
         from resource_librarian.agent_runtime import ProfileStore
         # The Core always supplies a profile store; without one the registry fails closed to
         # `consult`, which would make every write look tier-refused.
         self.loop = Loop(vault, _NoModel(), tier=tier, scribe=None, extras={
             "use_tool_bundles": True, "agent_profile": "lead", "caller": "phase_walk",
-            "profile_store": ProfileStore(vault)})
+            "profile_store": ProfileStore(vault), "oracle": oracle})
         self.ctx = self.loop.ctx
         self.store = SessionStore(vault)
 
@@ -407,7 +409,7 @@ def walk_text_purpose(purpose: str, tier: str, *, vault: Vault | None = None,
             elif phase == "synthesise":
                 _step(report, w, phase, "synthesis", "record_synthesis", outcome="offering",
                       together="osquery alone covers the need", unknowns="fleet scale",
-                      open_first="osquery")
+                      open_first="osquery", brief="B1")
                 staged = _step(report, w, phase, "draft offering", "draft_offering",
                                title="Host Watch Starter", summary="Start with osquery.",
                                claims=[{"text": "osquery turns host state into SQL tables",

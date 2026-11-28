@@ -340,12 +340,14 @@ def _without_messages(text: str) -> str:
 
 def test_the_same_session_through_the_loop_and_the_registry_leaves_the_same_artefacts(
         tmp_path):
+    from walks import passing_oracle
     direct = library(tmp_path / "direct")
-    ctx = Context(tier="contribute", vault=direct)
+    ctx = Context(tier="contribute", vault=direct, extras={"oracle": passing_oracle()})
     direct_session = add_project_walk(direct, lambda _tool, **a: REGISTRY.call(_tool, a, ctx))
 
     looped = library(tmp_path / "looped")
-    model, loop = run_loop(looped, add_project_walk, scribe=None)
+    model, loop = run_loop(looped, add_project_walk, scribe=None,
+                           extras={"oracle": passing_oracle()})
     left, right = artefacts(direct, direct_session), artefacts(looped, model.value)
     assert sorted(left) == sorted(right)
     for rel in left:
@@ -570,8 +572,10 @@ def test_the_scribe_writes_the_prose_and_never_sees_the_working_context(tmp_path
                             "invent a quantum telemetry accelerator.",
                 "open_first": "Open osquery first.",
                 "claims": ["osquery turns host state into SQL tables."]}
+    from walks import passing_oracle
     model, loop = run_loop(vault, add_project_walk, working_context="PERSONA-MARKER thesis",
-                           reply_length="short", scribe_answer=compose)
+                           reply_length="short", scribe_answer=compose,
+                           extras={"oracle": passing_oracle()})
     assert len(model.scribe_calls) == 1
     call = model.scribe_calls[0]
     seen = call["system"] + json.dumps(call["messages"])

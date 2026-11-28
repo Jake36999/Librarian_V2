@@ -158,12 +158,20 @@ def test_moves_and_promotions_declare_their_targets(core, vault):
 
 
 def test_a_promotion_declares_where_it_writes(tmp_path):
-    from walks import add_project_walk, library
+    from walks import add_project_walk, library, passing_oracle
     lib = library(tmp_path / "lib")
     app = App(lib, coordinate=True)
     app.broker.set_mode("auto")
     try:
         extras = {k: v for k, v in app._extras().items() if k != "waiters"}
+        extras["oracle"] = passing_oracle()
+        from resource_librarian.oracle import independence
+        assert independence(lib, "lead", "oracle")["status"] == "independent"
+        extras.pop("oracle_unavailable", None)
+        factory = extras.get("background_profile_endpoint")
+        if callable(factory):
+            extras["background_profile_endpoint"] = lambda role, endpoint, tier: (
+                endpoint if role == "oracle" else factory(role, endpoint, tier))
         ctx = Context(tier="contribute", vault=lib, extras=extras)
         add_project_walk(lib, lambda _tool, **a: REGISTRY.call(_tool, a, ctx))
     finally:

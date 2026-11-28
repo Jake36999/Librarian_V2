@@ -190,9 +190,14 @@ class ToolSpec:
 
 def _json_type(hint: Any) -> dict[str, Any]:
     origin = typing.get_origin(hint)
-    args = [a for a in typing.get_args(hint) if a is not type(None)]
-    if origin in (typing.Union, types.UnionType) and len(args) == 1:
-        return _json_type(args[0])
+    union_args = list(typing.get_args(hint))
+    args = [a for a in union_args if a is not type(None)]
+    if origin in (typing.Union, types.UnionType):
+        if len(args) == 1:
+            return _json_type(args[0])
+        return {"anyOf": [_json_type(a) for a in union_args]}
+    if hint is type(None):
+        return {"type": "null"}
     if origin is typing.Literal:
         return {"type": "string", "enum": list(typing.get_args(hint))}
     if origin in (list, tuple) or hint in (list, tuple):
@@ -673,8 +678,18 @@ def coerce(spec: ToolSpec, arguments: dict[str, Any]) -> tuple[dict[str, Any], l
     changed: list[str] = []
     for key, value in arguments.items():
         schema = _argument_schema(properties[key], schema_obj)
+        if isinstance(schema.get("anyOf"), list):
+            choices = schema["anyOf"]
+            actual = ("null" if value is None else "object" if isinstance(value, dict) else
+                      "array" if isinstance(value, (list, tuple)) else
+                      "boolean" if isinstance(value, bool) else
+                      "integer" if isinstance(value, int) else
+                      "number" if isinstance(value, float) else "string")
+            schema = next((choice for choice in choices if choice.get("type") == actual), choices[0])
         kind = schema.get("type")
-        if kind == "boolean":
+        if kind == "null":
+            out[key] = None
+        elif kind == "boolean":
             if isinstance(value, str):
                 out[key] = value.strip().lower() in ("true", "yes", "1", "on")
                 changed.append(f"{key} was text, read as a flag")

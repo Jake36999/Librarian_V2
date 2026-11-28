@@ -9,7 +9,7 @@ from resource_librarian.graph_evidence import GET_DOCUMENT
 from resource_librarian.registry import REGISTRY, Card, ToolSpec
 
 from test_research_loop import to_judge
-from test_sessions import OSQUERY_LINE, Model, library  # noqa: F401  (fixture)
+from test_sessions import OSQUERY_LINE, Model, enable_oracle, library  # noqa: F401  (fixture)
 
 GRAPH = "Lib-third-party-papers"
 TITLES = {"doc:7": "osquery", "doc:8": "Unread Paper"}
@@ -36,6 +36,7 @@ def geo():
 
 def test_a_graph_citation_is_kept_and_its_quote_checked_against_the_papers_note(library, geo):
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     to_judge(m)
     added = m.ok("add_candidate", source=f"[[{GRAPH}/doc:7]]".strip("[]"), brief="B1")
     assert added["candidate"] == f"{GRAPH}/doc:7" and added["note"] == "osquery"
@@ -52,19 +53,21 @@ def test_a_graph_citation_is_kept_and_its_quote_checked_against_the_papers_note(
     m.ok("record_assumptions", assumptions=[])
     m.ok("advance", target="synthesise", reason="judged")
     m.ok("record_synthesis", outcome="offering", together="the paper covers B1",
-         unknowns="scale", open_first="osquery")
+         unknowns="scale", open_first="osquery", brief="B1")
 
     wrong = m("draft_offering", title="Host Tables", summary="s", kind="insight_report",
+              brief="B1",
               claims=[{"text": "it runs on GPUs", "source": f"{GRAPH}/doc:7",
                        "quote": "osquery is accelerated by CUDA kernels on the GPU"}])
     assert wrong["refused"] == "EVIDENCE_QUOTE_VERIFIED"
     no_note = m("draft_offering", title="Host Tables", summary="s", kind="insight_report",
+                brief="B1",
                 claims=[{"text": "x", "source": f"{GRAPH}/doc:8",
                          "quote": "a passage of five words or more"}])
     assert no_note["refused"] == "EVIDENCE_QUOTE_VERIFIED" and "no Source note" in no_note["detail"]
 
     staged = m.ok("draft_offering", title="Host Tables", summary="Start with osquery.",
-                  kind="insight_report",
+                  kind="insight_report", brief="B1",
                   claims=[{"text": "osquery turns host state into SQL tables",
                            "source": f"{GRAPH}/doc:7", "quote": OSQUERY_LINE.lower()}])
     text = next((library.librarian / "staging" / "offerings").glob(

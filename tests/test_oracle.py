@@ -36,15 +36,20 @@ def test_independence_compares_the_resolved_model_not_the_route(library):
     assert independence(library, "lead", "oracle")["status"] == "independent"
 
 
-def test_without_an_oracle_the_clerk_reviews_as_before(library):
-    reviewing(library)
+def test_without_an_oracle_fails_closed_with_no_clerk_fallback(library):
+    """D6: without an assigned Oracle, claim review fails closed and never falls back to Clerk."""
     m = Model(library)
-    m.ctx.extras["clerk"] = reviewer("holds")
+    worker_clerk = reviewer("holds")
+    m.ctx.extras["clerk"] = worker_clerk
     to_synthesise(m)
-    out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
-    review = notes.load(library.root / out["staged"]).frontmatter["review"]
-    assert review["holds"] == 1 and review["reviewer"] == "clerk"
-    assert review["independence"] == "no oracle assigned"
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "ORACLE_UNAVAILABLE"
+    assert not [p for p in worker_clerk.payloads if p["task"] == "review"]
+    assert not list((library.librarian / "staging" / "offerings").glob("*.md"))
+    assert (library.root / out["held_path"]).is_file()
+    classes = {t["class"]: t for t in TicketStore(library).all(open_only=True)}
+    assert "oracle_unavailable" in classes and classes["oracle_unavailable"]["owner"] == "owner"
+    assert "held_claim" in classes and classes["held_claim"]["scope"].endswith("/claim:1")
 
 
 def test_an_independent_oracle_reviews_the_claims_instead_of_the_clerk(library):
@@ -61,29 +66,36 @@ def test_an_independent_oracle_reviews_the_claims_instead_of_the_clerk(library):
     assert not [p for p in worker_clerk.payloads if p["task"] == "review"]
 
 
-def test_an_oracle_on_the_leads_own_model_is_not_used_and_a_ticket_says_so(library):
+def test_an_oracle_on_the_leads_own_model_fails_closed_with_no_clerk_fallback(library):
+    """D6: an Oracle on the Lead's model is rejected and never falls back to Clerk."""
     reviewing(library)
     assign(library, lead="zai-org/GLM-5.3", oracle="zai-org/GLM-5.3")
     m = Model(library)
     worker_clerk, oracle = reviewer("holds"), reviewer("holds")
     m.ctx.extras["clerk"], m.ctx.extras["oracle"] = worker_clerk, oracle
     to_synthesise(m)
-    out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
-    review = notes.load(library.root / out["staged"]).frontmatter["review"]
-    assert review["reviewer"] == "clerk" and review["independence"] == "same_model"
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "ORACLE_UNAVAILABLE"
     assert not [p for p in oracle.payloads if p["task"] == "review"]
-    [ticket] = TicketStore(library).all(open_only=True)
-    assert ticket["class"] == "oracle_unavailable" and ticket["owner"] == "owner"
+    assert not [p for p in worker_clerk.payloads if p["task"] == "review"]
+    assert not list((library.librarian / "staging" / "offerings").glob("*.md"))
+    classes = {t["class"]: t for t in TicketStore(library).all(open_only=True)}
+    assert classes["oracle_unavailable"]["owner"] == "owner"
+    assert classes["held_claim"]["owner"] == "lead"
 
 
-def test_a_claim_no_review_completed_is_staged_and_held_as_a_ticket(library):
+def test_a_claim_no_review_completed_is_held_not_staged(library):
+    """D6: an incomplete review holds the claim/offering unstaged and opens a held_claim ticket."""
     reviewing(library)
+    assign(library, lead="zai-org/GLM-5.3", oracle="google/gemma-4-26B-A4B-it")
     m = Model(library)
-    m.ctx.extras["clerk"] = clerk.Scripted(lambda payload: {"verdict": "maybe"}
-                                           if payload["task"] == "review" else {})
+    m.ctx.extras["oracle"] = clerk.Scripted(lambda payload: {"verdict": "maybe"}
+                                            if payload["task"] == "review" else {})
     to_synthesise(m)
-    out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
-    assert out["staged"]                                     # still staged, as before
+    out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
+    assert out["refused"] == "CLAIM_REVIEW_HELD"
+    assert not list((library.librarian / "staging" / "offerings").glob("*.md"))
+    assert (library.root / out["held_path"]).is_file()
     [ticket] = TicketStore(library).all(open_only=True)
     assert ticket["class"] == "held_claim" and ticket["owner"] == "lead"
     assert ticket["scope"].endswith("/claim:1")

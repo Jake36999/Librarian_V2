@@ -13,16 +13,31 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from .. import agenda as _agenda, clerk, notes, registry, scribe
+from .. import agenda as _agenda, clerk, graph_evidence, notes, registry, scribe
 from .. import intake as _intake
 from ..coordination import atomic_write_text, on_writer_thread
 from ..evidence import EvidenceStore
-from ..graph_evidence import is_handle, note_for
+from ..graph_evidence import (
+    find_read_staged,
+    is_handle,
+    is_read_unaccepted,
+    note_for,
+    resolve as resolve_graph_handle,
+    staged_classification,
+)
 from ..registry import PERSON_WAIT, REGISTRY, Card, Context, tool
 from ..revisions import WriteIntent
 from ..rules import Refusal
 from ..search import Constraints, search, terms_from
-from ..session import PURPOSES, SessionStore, after_call, authorize_call, before_call
+from ..session import (
+    PURPOSES,
+    SessionStore,
+    after_call,
+    authorize_call,
+    before_call,
+    compile_research_manifest,
+    normalize_corpus,
+)
 from ..vault import jsonl_lines, now_iso
 from .library import DUE_DATE, IndexGateway, with_index
 from .staging import clerk_endpoint, scribe_endpoint
@@ -999,14 +1014,155 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
 
 # -------------------------------------------------------------------- needs
 
+def _note_classification(ctx: Context, row: Any, fm: dict[str, Any]) -> dict[str, str]:
+    from ..access import PURPOSE_AUTHORSHIP, _native_authorship
+    from ..folder_review import decision_for
+    purpose = str(fm.get("purpose") or "")
+    stratum = str(fm.get("stratum") or "")
+    authorship = str(fm.get("authorship") or "")
+    rel_file = str(fm.get("file") or (row["path"] if row is not None else ""))
+    if ctx is not None and getattr(ctx, "vault", None) is not None and rel_file:
+        p = Path(rel_file)
+        path = p if p.is_absolute() else ctx.vault.root / p
+        decision = decision_for(ctx.vault, path)
+        if decision:
+            purpose = purpose or str(decision.get("purpose") or "")
+            authorship = authorship or str(decision.get("authorship") or PURPOSE_AUTHORSHIP.get(purpose) or "")
+        if not authorship:
+            authorship = str(_native_authorship(ctx, rel_file) or "")
+    if not stratum and authorship:
+        stratum = authorship
+    out = {"source_kind": str(fm.get("kind") or "source")}
+    if purpose:
+        out["purpose"] = purpose
+    if stratum:
+        out["stratum"] = stratum
+    if authorship:
+        out["authorship"] = authorship
+    return out
+
+
+def _in_corpus(vault, engine, corpus: dict[str, Any], *, name: str = "", row: Any = None,
+               staged_item: dict[str, Any] | None = None, handle: str = "") -> bool:
+    """True when a candidate (accepted note, staged item, or graph handle) belongs to `corpus`."""
+    if not corpus:
+        return True
+    if staged_item is not None and not corpus.get("include_unaccepted", True):
+        return False
+    names: set[str] = set()
+    handles: set[str] = set()
+    paths: set[str] = set()
+    if name:
+        names.add(name.strip().casefold())
+    if handle:
+        handles.add(handle.strip().casefold())
+    if row is not None:
+        names.add(str(row["name"]).strip().casefold())
+        paths.add(str(row["path"]).replace("\\", "/").strip("/").casefold())
+        try:
+            fm = json.loads(row["frontmatter"] or "{}")
+        except ValueError:
+            fm = {}
+        for key in ("graph_paper",):
+            if fm.get(key):
+                handles.add(str(fm[key]).strip().casefold())
+        for key in ("file", "file_markdown", "folder"):
+            if fm.get(key):
+                paths.add(str(fm[key]).replace("\\", "/").strip("/").casefold())
+    if staged_item is not None:
+        for key in ("id", "name", "title"):
+            if staged_item.get(key):
+                names.add(str(staged_item[key]).strip().casefold())
+        pub = (staged_item.get("processing") or {}).get("publication") or {}
+        if pub.get("cite_as"):
+            handles.add(str(pub["cite_as"]).strip().casefold())
+        if staged_item.get("graph_paper"):
+            handles.add(str(staged_item["graph_paper"]).strip().casefold())
+        for key in ("file", "clean_file", "file_markdown", "folder"):
+            if staged_item.get(key):
+                paths.add(str(staged_item[key]).replace("\\", "/").strip("/").casefold())
+    wanted_sources = {s.casefold() for s in corpus.get("sources") or []}
+    if (names | handles) & wanted_sources:
+        return True
+    wanted_graphs = {g.casefold() for g in corpus.get("graphs") or []}
+    if wanted_graphs:
+        for h in handles:
+            if h.partition("/")[0] in wanted_graphs:
+                return True
+        if staged_item is not None:
+            gid = str(((staged_item.get("processing") or {}).get("publication") or {}).get("graph_id") or "")
+            if gid.casefold() in wanted_graphs:
+                return True
+    wanted_folders = [str(f).replace("\\", "/").strip("/").casefold()
+                      for f in corpus.get("folders") or [] if str(f).strip()]
+    for folder in wanted_folders:
+        for p in paths:
+            if p == folder or p.startswith(folder + "/") or f"/{folder}/" in f"/{p}/":
+                return True
+    return False
+
+
+def _staged_source_text(ctx: Context, item: dict[str, Any]) -> str:
+    """Source-passage text for a staged read-but-unaccepted paper (excludes summary cards)."""
+    from .. import deep_read
+    parts: list[str] = []
+    if ctx.vault is not None:
+        _, units = deep_read.source(ctx.vault, item)
+        parts.extend(u for _, u in units if u)
+        ids = {str(ref.get("id") or "") for ref in (item.get("evidence") or []) if isinstance(ref, dict)}
+        url = str(item.get("canonical_url") or "")
+        for record in EvidenceStore(ctx.vault).iter():
+            if record.id in ids or (url and record.source == url):
+                parts.extend(str(v) for v in record.payload.values() if isinstance(v, str))
+    return "\n".join(parts)
+
+
+def _staged_corpus_candidates(ctx: Context, corpus: dict[str, Any], queries: list[str],
+                              seen_sources: set[str]) -> list[dict[str, Any]]:
+    """Find eligible read-but-unaccepted staged papers matching corpus and query terms."""
+    from ..staging import StagingStore
+    if corpus and not corpus.get("include_unaccepted", True):
+        return []
+    out: list[dict[str, Any]] = []
+    q_terms = {t.lower() for q in queries for t in terms_from(q)}
+    for item in StagingStore(ctx.vault).items(kind="source"):
+        if not is_read_unaccepted(item):
+            continue
+        if corpus and not _in_corpus(ctx.vault, None, corpus, staged_item=item):
+            continue
+        name = str(item.get("name") or item["id"])
+        if name in seen_sources or any(o["source"] == name for o in out):
+            continue
+        haystack = " ".join([
+            name, str(item.get("title") or ""), str(item.get("topic") or ""),
+            _staged_source_text(ctx, item),
+        ]).lower()
+        if q_terms and not any(t in haystack for t in q_terms):
+            continue
+        pub = (item.get("processing") or {}).get("publication") or {}
+        out.append({
+            "source": name,
+            "staged_id": item["id"],
+            "acceptance_state": "unaccepted/read",
+            "classification": staged_classification(ctx, item),
+            "source_locator": str(item.get("clean_file") or item.get("file") or f"staged:{item['id']}"),
+            **({"cite_as": str(pub["cite_as"])} if pub.get("cite_as") else {}),
+            "why": f"read-but-unaccepted corpus paper ({item.get('status')})",
+        })
+    return out
+
+
 @tool("open_brief", tier="contribute", effect="write", phases=("need", "map"),
-      card=Card("State a need, what a candidate must not assume, and any fixed constraints",
+      card=Card("State one question, its constraints and corpus, and whether it needs a cross-project comparison",
                 "the Need phase", "A brief without a disqualifier becomes a question for "
                                   "the person, not a refusal"))
 def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
-               constraints: dict | None = None, topic: str = "") -> dict:
+               constraints: dict | None = None, topic: str = "",
+               corpus: list[str] | dict | str | None = None,
+               compare_projects: bool = False) -> dict:
     session = _session(ctx)
     topic = _brief_topic(session, topic)
+    corpus_spec = normalize_corpus(corpus)
     gateway = IndexGateway(ctx)
     project_fm: dict[str, Any] = {}
     if session.project:
@@ -1036,7 +1192,24 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
             return {**_ask(ctx, f"For the need {need!r}: what must a candidate not assume, "
                                 f"require or depend on? (BRIEF_REQUIRED)", "disqualifier"),
                     "brief_opened": False}
-    verdict = gateway.run(lambda engine: search(engine, need, "donor", merged, limit=5).to_dict())
+    search_limit = 25 if corpus_spec else 5
+    verdict = gateway.run(lambda engine: {
+        **search(engine, need, "donor", merged, limit=search_limit).to_dict(),
+        "corpus_rows": {},
+    })
+    results = verdict["results"]
+    if corpus_spec:
+        results = gateway.run(lambda engine: [
+            r for r in results
+            if _in_corpus(ctx.vault, engine, corpus_spec, name=r["name"],
+                          row=engine.index.note_row(r["name"]))
+        ])[:5]
+        held_names = [r["name"] for r in results]
+        for staged_hit in _staged_corpus_candidates(ctx, corpus_spec, [need], set(held_names)):
+            if staged_hit["source"] not in held_names and len(held_names) < 5:
+                held_names.append(staged_hit["source"])
+    else:
+        held_names = [r["name"] for r in results[:5]]
     # A person's own wording rarely matches the field's vocabulary; let the
     # clerk translate it once, up front, so the first research_round has
     # better queries to start from than the need's own phrasing (V1's
@@ -1051,10 +1224,18 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
                  "disqualifiers": stated + [d for d in standing if d not in stated],
                  "constraints": {a: list(v) for a, v in bounds.items()},
                  "verdict": verdict["verdict"], "suggested_queries": suggested,
-                 "held": [r["name"] for r in verdict["results"][:5]]})
+                 "held": held_names,
+                 "compare_projects": bool(compare_projects),
+                 **({"corpus": corpus_spec} if corpus_spec else {})})
+    manifest = compile_research_manifest(ctx.vault, _session(ctx))
+    _event(ctx, {"type": "research_manifest", "manifest": manifest})
     return {"brief": brief_id, "topic": topic, "verdict": verdict["verdict"],
             **({"disqualifiers_from": applied} if applied else {}),
-            "already_held": [r["name"] for r in verdict["results"][:5]],
+            **({"corpus": corpus_spec} if corpus_spec else {}),
+            "manifest_budget": manifest,
+            "already_held": held_names,
+            **({"comparison_gap": "G6 federated comparison is not available; comparison will be stated as a gap"}
+               if compare_projects else {}),
             "coverage": verdict["coverage"].get("sentence", ""),
             "suggested_queries": suggested}
 
@@ -1122,6 +1303,12 @@ def research_round(ctx: Context, queries: list[str], brief: str = "", limit: int
     if screen and not (outside and brief):
         raise TypeError("screening outside finds needs outside=true and the brief they are "
                         "screened against")
+    target_brief = (session.briefs[brief] if brief
+                    else (next(iter(session.briefs.values())) if len(session.briefs) == 1 else None))
+    corpus_spec = dict(target_brief.corpus) if target_brief is not None and target_brief.corpus else {}
+    if corpus_spec and outside:
+        raise TypeError(f"brief {target_brief.id} is scoped to a corpus; outside=True is "
+                        "not allowed for corpus-only research")
     gateway = IndexGateway(ctx)
     constraints = dict(session.briefs[brief].constraints) if brief else {}
     scope = " ".join([session.question, session.briefs[brief].need if brief else "",
@@ -1137,26 +1324,47 @@ def research_round(ctx: Context, queries: list[str], brief: str = "", limit: int
     seen_vocab |= {t.lower() for q in queries for t in terms_from(q)}
     for r in session.rounds:
         seen_vocab |= {t.lower() for q in r.get("queries", []) for t in terms_from(q)}
-    new, vocabulary, per_query = [], [], []
+    new, vocabulary, per_query, excluded_corpus = [], [], [], []
+    search_limit = max(limit * 5, 50) if corpus_spec else limit
     for query in queries[:6]:
-        response = gateway.run(lambda engine: search(engine, query, "donor", constraints, limit=limit).to_dict())
+        response = gateway.run(lambda engine: search(engine, query, "donor", constraints, limit=search_limit).to_dict())
         names = []
         for result in response["results"]:
             if skip_models and str(result["fields"].get("kind", "")) == "model":
                 continue
             if not response["matched"]:
                 break               # listed only for passing the constraints: not a find
+            if corpus_spec:
+                in_scope = gateway.run(lambda engine, n=result["name"]: _in_corpus(
+                    ctx.vault, engine, corpus_spec, name=n, row=engine.index.note_row(n)))
+                if not in_scope:
+                    if result["name"] not in excluded_corpus:
+                        excluded_corpus.append(result["name"])
+                    continue
+            if len(names) >= limit:
+                continue
             names.append({"name": result["name"], "why": result["why"]})
             if result["name"] not in session.candidates and \
                     result["name"] not in {c["source"] for c in new}:
-                new.append({"source": result["name"], "brief": brief, "query": query})
+                new.append({"source": result["name"], "brief": brief, "query": query,
+                            "acceptance_state": "accepted"})
             for word in terms_from(f"{result['fields'].get('title', '')} "
                                    f"{result['fields'].get('topic', '')}"):
                 low = word.lower()
                 if low not in seen_vocab and low not in vocabulary and not low.isdigit():
                     vocabulary.append(low)
+        if corpus_spec:
+            seen_names = set(session.candidates) | {c["source"] for c in new}
+            for staged_hit in _staged_corpus_candidates(ctx, corpus_spec, [query], seen_names):
+                if len(names) >= limit:
+                    break
+                names.append({"name": staged_hit["source"], "why": staged_hit["why"],
+                              "acceptance_state": staged_hit["acceptance_state"],
+                              "classification": staged_hit["classification"],
+                              "source_locator": staged_hit["source_locator"]})
+                new.append({**staged_hit, "brief": brief, "query": query})
         entry = {"query": query, "verdict": response["verdict"], "results": names}
-        if response["verdict"] in ("uncovered", "thin"):
+        if response["verdict"] in ("uncovered", "thin") and not corpus_spec:
             # The catalogue does not cover it: say what the library's own working documents hold,
             # as leads to read, not Sources to decide (2026-11-18: before promotion, rounds saw
             # only folder stubs while the documents themselves sat indexed and unsearched).
@@ -1179,6 +1387,7 @@ def research_round(ctx: Context, queries: list[str], brief: str = "", limit: int
                     if screened else {})})
     queued = [f for f in screened if f.get("queued")]
     return {"round": n, "new_candidates": [c["source"] for c in new if not c.get("outside")],
+            **({"excluded_out_of_corpus": excluded_corpus} if excluded_corpus else {}),
             "outside_found": [{k: c[k] for k in ("ref", "title", "description")}
                               for c in new if c.get("outside")],
             "new_vocabulary": vocabulary[:40], "queries": per_query,
@@ -1344,22 +1553,81 @@ def checkpoint(ctx: Context, learned: str, subthreads: list[str] | None = None,
                 "the graph"))
 def add_candidate(ctx: Context, source: str, brief: str = "") -> dict:
     from ..graph_evidence import is_handle, resolve
+    session = _session(ctx)
+    target_brief = (session.briefs.get(brief) if brief
+                    else (next(iter(session.briefs.values())) if len(session.briefs) == 1 else None))
+    corpus_spec = dict(target_brief.corpus) if target_brief is not None and target_brief.corpus else {}
+    gateway = IndexGateway(ctx)
     if is_handle(source):
         # owner, 2026-11-20: a paper read in the graph is evidence; its Source note (same
-        # name as the graph's title) is what a claim's quote is checked against.
+        # name as the graph's title) or eligible read-but-unaccepted staged paper (W-CIT-02)
+        # is what a claim's quote is checked against.
         found = resolve(ctx, source)
+        if corpus_spec:
+            staged_item = find_read_staged(ctx, found["handle"], title=found["title"]) if found.get("staged_id") else None
+            row = gateway.run(lambda engine: engine.index.note_row(found["note"])) if found["note"] else None
+            if not _in_corpus(ctx.vault, None, corpus_spec, name=found["note"] or found.get("staged_name", ""),
+                              row=row, staged_item=staged_item, handle=found["handle"]):
+                raise Refusal("CORPUS_SCOPE", f"{found['handle']} is outside brief {target_brief.id}'s corpus")
+        if found["note"]:
+            row = gateway.run(lambda engine: engine.index.note_row(found["note"]))
+            fm = json.loads(row["frontmatter"] or "{}") if row is not None else {}
+            cls = _note_classification(ctx, row, fm) if row is not None else {}
+            _event(ctx, {"type": "candidate", "source": found["handle"], "brief": brief,
+                         "graph": found["graph"], "title": found["title"], "note": found["note"],
+                         "provenance": found["provenance"], "acceptance_state": "accepted",
+                         "classification": cls})
+            return {"candidate": found["handle"], "title": found["title"],
+                    "provenance": found["provenance"], "note": found["note"],
+                    "acceptance_state": "accepted", "classification": cls}
+        if found.get("staged_id"):
+            _event(ctx, {"type": "candidate", "source": found["handle"], "brief": brief,
+                         "graph": found["graph"], "title": found["title"], "note": "",
+                         "staged_id": found["staged_id"],
+                         "provenance": found["provenance"],
+                         "acceptance_state": found["acceptance_state"],
+                         "classification": found["classification"],
+                         "source_locator": found["source_locator"]})
+            return {"candidate": found["handle"], "title": found["title"],
+                    "provenance": found["provenance"], "note": None,
+                    "staged_id": found["staged_id"],
+                    "acceptance_state": found["acceptance_state"],
+                    "classification": found["classification"],
+                    "source_locator": found["source_locator"]}
         _event(ctx, {"type": "candidate", "source": found["handle"], "brief": brief,
                      "graph": found["graph"], "title": found["title"], "note": found["note"],
                      "provenance": found["provenance"]})
         return {"candidate": found["handle"], "title": found["title"],
                 "provenance": found["provenance"],
-                "note": found["note"] or None,
-                **({} if found["note"] else {"warning": "no Source note of this paper in the "
-                    "library yet: it can be kept, but a claim cannot quote it"})}
-    if IndexGateway(ctx).run(lambda engine: engine.index.note_row(source)) is None:
-        raise TypeError(f"no note named {source!r}")
-    _event(ctx, {"type": "candidate", "source": source, "brief": brief})
-    return {"candidate": source}
+                "note": None,
+                "warning": "no Source note of this paper in the library yet: it can be kept, "
+                           "but a claim cannot quote it"}
+    row = gateway.run(lambda engine: engine.index.note_row(source))
+    if row is not None:
+        if corpus_spec and not _in_corpus(ctx.vault, None, corpus_spec, name=source, row=row):
+            raise Refusal("CORPUS_SCOPE", f"{source!r} is outside brief {target_brief.id}'s corpus")
+        fm = json.loads(row["frontmatter"] or "{}")
+        cls = _note_classification(ctx, row, fm)
+        _event(ctx, {"type": "candidate", "source": source, "brief": brief,
+                     "acceptance_state": "accepted", "classification": cls})
+        return {"candidate": source, "acceptance_state": "accepted", "classification": cls}
+    staged = find_read_staged(ctx, source)
+    if staged is not None:
+        if corpus_spec and not _in_corpus(ctx.vault, None, corpus_spec, staged_item=staged):
+            raise Refusal("CORPUS_SCOPE", f"{source!r} is outside brief {target_brief.id}'s corpus")
+        pub = (staged.get("processing") or {}).get("publication") or {}
+        cls = staged_classification(ctx, staged)
+        cand_name = str(staged.get("name") or staged["id"])
+        locator = str(staged.get("clean_file") or staged.get("file") or f"staged:{staged['id']}")
+        _event(ctx, {"type": "candidate", "source": cand_name, "brief": brief,
+                     "staged_id": staged["id"], "acceptance_state": "unaccepted/read",
+                     "classification": cls, "source_locator": locator,
+                     **({"cite_as": pub["cite_as"]} if pub.get("cite_as") else {})})
+        return {"candidate": cand_name, "staged_id": staged["id"],
+                "acceptance_state": "unaccepted/read", "classification": cls,
+                "source_locator": locator,
+                **({"cite_as": pub["cite_as"]} if pub.get("cite_as") else {})}
+    raise TypeError(f"no note named {source!r}")
 
 
 
@@ -1418,22 +1686,47 @@ def decide(ctx: Context, source: list[str],
 # --------------------------------------------------------------- synthesise
 
 @tool("record_synthesis", tier="contribute", effect="write", phases=("synthesise",),
-      card=Card("Record the cross-source synthesis over what survived Judge",
+      card=Card("Record the synthesis for one named brief over only what survived Judge for it",
                 "the Synthesise phase, before any offering",
                 "outcome 'nothing' with a reason is a complete answer"))
 def record_synthesis(ctx: Context, outcome: Literal["offering", "nothing"], together: str,
                      unknowns: str, open_first: str = "", cost: str = "",
-                     reason: str = "") -> dict:
+                     reason: str = "", brief: str = "") -> dict:
     session = _session(ctx)
-    kept = [c.source for c in session.candidates.values() if c.disposition == "keep"]
+    if not brief:
+        if len(session.briefs) == 1:
+            brief = next(iter(session.briefs))
+        elif len(session.briefs) > 1:
+            raise TypeError("name the brief; each question needs its own synthesis")
+    if brief and brief not in session.briefs:
+        raise TypeError(f"unknown brief {brief!r}")
+    kept = [c.source for c in session.candidates.values() if c.disposition == "keep"
+            and (not brief or c.brief == brief)]
     if outcome == "offering" and not kept:
         raise TypeError("nothing was kept; record outcome 'nothing' with the reason")
     if outcome == "nothing" and not reason.strip():
         raise TypeError("'nothing worth offering' needs its reason")
     _event(ctx, {"type": "synthesis", "outcome": outcome, "together": together,
                  "unknowns": unknowns, "open_first": open_first, "cost": cost,
-                 "reason": reason, "kept": kept})
-    return {"recorded": outcome, "kept": kept}
+                 "reason": reason, "kept": kept, "brief": brief})
+    gaps = []
+    if brief and session.briefs[brief].compare_projects:
+        text = ("Cross-project comparison requested but deferred until Geo-Grapher G6 "
+                "provides question-sized search over accepted bridges.")
+        _record_research_gap(ctx, brief, text, "federated_comparison")
+        gaps.append(text)
+    return {"recorded": outcome, "brief": brief, "kept": kept, **({"gaps": gaps} if gaps else {})}
+
+
+def _record_research_gap(ctx: Context, brief: str, text: str, category: str) -> dict:
+    from ..tickets import TicketStore
+    ticket = TicketStore(ctx.vault).ensure(
+        "partial_or_unmet", f"research:{_session(ctx).id}/{brief}/{category}",
+        summary=text, evidence={"brief": brief, "category": category, "gap": text},
+        opened_by="research")
+    _event(ctx, {"type": "research_gap", "brief": brief, "category": category,
+                 "text": text, "ticket": ticket.get("id", "")})
+    return ticket
 
 
 def _normal(text: str) -> str:
@@ -1447,6 +1740,84 @@ def _quote_found(ctx: Context, engine, source: str, quote: str) -> str:
     """Where the quote was found, or empty. Looks in the Source note, its
     evidence records, or (for `project:<path>`) the project's own file."""
     return _quote_source(ctx, engine, source, quote)[0]
+
+
+def _page_locator(base_locator: str, full_text: str, needle: str) -> str:
+    """Attach `#p.N` when `[page N]` markers identify which page contains `needle`."""
+    blocks = re.split(r"(?m)^\[page\s+(\d+)\]\s*$", full_text)
+    if len(blocks) >= 3:
+        for idx in range(1, len(blocks) - 1, 2):
+            page_no, body = blocks[idx], blocks[idx + 1]
+            if needle in _normal(body):
+                return f"{base_locator}#p.{page_no}"
+    return base_locator
+
+
+def _staged_source_units(ctx: Context, item: dict[str, Any]) -> list[tuple[str, str]]:
+    """Source-passage `(locator, text)` pairs for a staged read-but-unaccepted paper.
+    Reads `clean_file`, `file`, and `evidence` records only; never summary cards."""
+    from .. import deep_read
+    out: list[tuple[str, str]] = []
+    if ctx.vault is None:
+        return out
+    rep, units = deep_read.source(ctx.vault, item)
+    rel = str(item.get("clean_file") or item.get("file") or rep)
+    for page, unit_text in units:
+        if not unit_text.strip():
+            continue
+        loc = (f"staged:{item['id']}:{rel}#p.{page}" if page > 0
+               else f"staged:{item['id']}:{rel}")
+        out.append((loc, unit_text))
+    if len(units) > 1:
+        joined = "\n\n".join(u for _, u in units if u)
+        if joined.strip():
+            out.append((f"staged:{item['id']}:{rel}", joined))
+    ids = {str(ref.get("id") or "") for ref in (item.get("evidence") or [])
+           if isinstance(ref, dict)}
+    url = str(item.get("canonical_url") or "")
+    for record in EvidenceStore(ctx.vault).iter():
+        if record.id in ids or (url and record.source == url):
+            prose = "\n\n".join(str(v) for v in record.payload.values() if isinstance(v, str))
+            if prose.strip():
+                out.append((f"evidence:{record.id}", prose))
+    return out
+
+
+def _is_staged_card_only(item: dict[str, Any], quote: str) -> bool:
+    """True when `quote` appears only in a staged item's generated summary card."""
+    needle = _normal(quote)
+    if not needle:
+        return False
+    card_parts = [str(v) for v in (item.get("sections") or {}).values() if isinstance(v, str)]
+    draft = (item.get("review") or {}).get("draft") or {}
+    for key in ("bottom_line", "what_it_solves"):
+        if isinstance(draft.get(key), str):
+            card_parts.append(draft[key])
+    return needle in _normal("\n\n".join(card_parts))
+
+
+def _note_source_passages(ctx: Context, engine, row: Any, fm: dict[str, Any]) -> tuple[list[tuple[str, str]], bool]:
+    """Return `(passages, has_backing)` for an accepted note from its source layers."""
+    passages: list[tuple[str, str]] = []
+    ids = [str(i) for i in fm.get("evidence") or [] if i] if isinstance(
+        fm.get("evidence"), list) else []
+    store = EvidenceStore(ctx.vault)
+    url = str(fm.get("canonical_url") or "")
+    for record in store.iter():
+        if record.id in ids or (url and record.source == url):
+            prose = "\n\n".join(str(v) for v in record.payload.values() if isinstance(v, str))
+            if prose.strip():
+                passages.append((f"evidence:{record.id}", prose))
+    for doc in engine.conn.execute("SELECT text FROM chunk WHERE note = ? AND role = "
+                                   "'document'", (row["name"],)):
+        if doc["text"]:
+            passages.append((f"document:{row['name']}", doc["text"]))
+    rel, original = _original_text(ctx, fm)
+    if original:
+        passages.append((f"file:{rel}", original))
+    has_backing = bool(passages or fm.get("file") or fm.get("file_markdown")
+                       or fm.get("kind") == "paper")
+    return passages, has_backing
 
 
 def _quote_source(ctx: Context, engine, source: str, quote: str) -> tuple[str, str]:
@@ -1463,29 +1834,25 @@ def _quote_source(ctx: Context, engine, source: str, quote: str) -> tuple[str, s
         return "", ""
     row = engine.index.note_row(source)
     if row is None:
+        staged = find_read_staged(ctx, source)
+        if staged is None:
+            return "", ""
+        for locator, text in _staged_source_units(ctx, staged):
+            if needle in _normal(text):
+                return _page_locator(locator, text, needle) if "#" not in locator else locator, text
+        return "", ""
+    fm = json.loads(row["frontmatter"])
+    passages, has_backing = _note_source_passages(ctx, engine, row, fm)
+    for locator, text in passages:
+        if needle in _normal(text):
+            return (_page_locator(locator, text, needle) if locator.startswith("file:") else locator), text
+    # W-RES-06: when a note has source backing, reject card-only quotes rather than
+    # falling back to summary card sections on the note markdown.
+    if has_backing:
         return "", ""
     text = (ctx.vault.root / row["path"]).read_text(encoding="utf-8", errors="replace")
     if needle in _normal(text):
         return f"note:{row['name']}", text
-    fm = json.loads(row["frontmatter"])
-    ids = [str(i) for i in fm.get("evidence") or [] if i] if isinstance(
-        fm.get("evidence"), list) else []
-    store = EvidenceStore(ctx.vault)
-    url = str(fm.get("canonical_url") or "")
-    for record in store.iter():
-        if record.id in ids or (url and record.source == url):
-            if needle in _normal(json.dumps(record.payload, ensure_ascii=False)):
-                return f"evidence:{record.id}", "\n\n".join(
-                    str(v) for v in record.payload.values() if isinstance(v, str))
-    for doc in engine.conn.execute("SELECT text FROM chunk WHERE note = ? AND role = "
-                                   "'document'", (row["name"],)):
-        if needle in _normal(doc["text"]):
-            return f"document:{row['name']}", doc["text"]
-    # The whole original, past the card's 40 bullets: its conversion, or the attached file where
-    # it is (2026-11-18: a quote from a later page failed though the source held it).
-    rel, original = _original_text(ctx, fm)
-    if original and needle in _normal(original):
-        return f"file:{rel}", original
     return "", ""
 
 
@@ -1503,23 +1870,18 @@ NEAREST_FLOOR = 0.4         # share of the quote's words a passage must hold to 
 
 
 def _texts_of(ctx: Context, engine, source: str) -> list[str]:
-    """Every text a quote from `source` may be found in: the note, its evidence, its document."""
+    """Source passage texts for `source` (never summary-card-only text when backed)."""
     row = engine.index.note_row(source)
     if row is None:
-        return []
-    out = [(ctx.vault.root / row["path"]).read_text(encoding="utf-8", errors="replace")]
+        staged = find_read_staged(ctx, source)
+        if staged is None:
+            return []
+        return [text for _, text in _staged_source_units(ctx, staged)]
     fm = json.loads(row["frontmatter"])
-    ids = {str(i) for i in fm.get("evidence") or [] if i} if isinstance(
-        fm.get("evidence"), list) else set()
-    url = str(fm.get("canonical_url") or "")
-    for record in EvidenceStore(ctx.vault).iter():
-        if record.id in ids or (url and record.source == url):
-            out += [str(v) for v in record.payload.values() if isinstance(v, str)]
-    out += [doc["text"] for doc in engine.conn.execute(
-        "SELECT text FROM chunk WHERE note = ? AND role = 'document'", (row["name"],))]
-    original = _original_text(ctx, fm)[1]
-    if original:
-        out.append(original)
+    passages, has_backing = _note_source_passages(ctx, engine, row, fm)
+    out = [text for _, text in passages]
+    if not has_backing:
+        out.insert(0, (ctx.vault.root / row["path"]).read_text(encoding="utf-8", errors="replace"))
     return out
 
 
@@ -1530,7 +1892,9 @@ def _quote_miss(ctx: Context, engine, source: str, quote: str) -> str:
     import difflib
     if source.startswith("project:"):
         return f"the quote was not found in {source!r}"
-    if engine.index.note_row(source) is None:
+    row = engine.index.note_row(source)
+    staged_read = find_read_staged(ctx, source) if row is None else None
+    if row is None and staged_read is None:
         names = [r["name"] for r in engine.conn.execute(
             "SELECT name FROM note WHERE shape = 'source'")]
         close = difflib.get_close_matches(source, names, n=3, cutoff=0.6)
@@ -1554,6 +1918,17 @@ def _quote_miss(ctx: Context, engine, source: str, quote: str) -> str:
         return (f"no catalogued note is named {source!r}" +
                 (f"; the sources this session can cite are: "
                  f"{', '.join(repr(h) for h in held[:10])}" if held else " - names are exact"))
+    if staged_read is not None and _is_staged_card_only(staged_read, quote):
+        return (f"card-only quote rejected for {source!r}: the quote appears only on the "
+                f"summary card, not in its source passages")
+    if row is not None:
+        fm = json.loads(row["frontmatter"])
+        _, has_backing = _note_source_passages(ctx, engine, row, fm)
+        if has_backing:
+            note_text = (ctx.vault.root / row["path"]).read_text(encoding="utf-8", errors="replace")
+            if _normal(quote) in _normal(note_text):
+                return (f"card-only quote rejected for {source!r}: the quote appears only on the "
+                        f"note's summary card, not in its source passages")
     words = set(re.findall(r"\w+", quote.lower()))
     best, score = "", 0.0
     for text in _texts_of(ctx, engine, source):
@@ -1579,23 +1954,50 @@ def _quote_miss(ctx: Context, engine, source: str, quote: str) -> str:
             f"quote it word for word, or a part of it")
 
 
+def _format_classification(cls: dict[str, str]) -> str:
+    parts = [f"{k}={v}" for k, v in cls.items() if v]
+    return ", ".join(parts) if parts else "source_kind=paper"
+
+
+def _format_claim_source(c: dict[str, Any]) -> str:
+    if c.get("acceptance_state") == "verified_code_entity":
+        return f"`{c['source']}` [verified code entity; locator: {c['source_locator']}]"
+    if c.get("acceptance_state") == "unaccepted/read":
+        cls = _format_classification(c.get("classification") or {})
+        return f"`{c['source']}` [unaccepted/read; {cls}; locator: {c['source_locator']}]"
+    return f"{_cite(c['source'])} ({c['found_in']})"
+
+
 @tool("draft_offering", tier="contribute", effect="write", phases=("synthesise",),
       card=Card("Draft an offering with a summary and evidenced claims. Each claims item must "
                 "be {text, source, quote}; source is the exact catalogued note name, or a "
-                "paper graph's cite_as ('<graph-label>/doc:N'), and quote is verbatim from "
-                "that paper. Do not use evidence_quote.",
+                "paper graph's cite_as ('<graph-label>/doc:N'), or an exact code graph entity "
+                "handle ('<graph-label>/entity:<id>'), and quote is verified against its source. "
+                "In multi-brief sessions name brief= so the offering uses only that brief's synthesis. "
+                "Do not use evidence_quote.",
                 "the Synthesise phase, after record_synthesis",
                 "Every quote is verified before anything is written; the draft is staged, "
                 "not written into the vault"))
 def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
                    kind: Literal["branch_offering", "insight_report", "suggestion"] =
-                   "branch_offering") -> dict:
+                   "branch_offering", brief: str = "") -> dict:
     session = _session(ctx)
-    if session.synthesis is None:
+    if not brief:
+        if len(session.briefs) == 1:
+            brief = next(iter(session.briefs))
+        elif len(session.briefs) > 1:
+            raise TypeError("name the brief; each report must use its own synthesis")
+    synthesis = session.syntheses.get(brief) if brief else session.synthesis
+    if synthesis is None and len(session.briefs) == 1:
+        synthesis = session.synthesis
+    if synthesis is None:
         raise TypeError("record_synthesis first: the offering is written from it")
     if not claims:
         raise TypeError("an offering makes at least one claim")
     gateway = IndexGateway(ctx)
+    selected_brief = session.briefs.get(brief) if brief else None
+    scoped_corpora = [selected_brief.corpus] if selected_brief and selected_brief.corpus else []
+    enforce_corpus = bool(selected_brief and selected_brief.corpus)
     failures, checked = [], []
     for i, claim in enumerate(claims, 1):
         text = str(claim.get("text") or "").strip()
@@ -1604,31 +2006,130 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         if not text or not source or not quote:
             failures.append(f"claim {i}: needs text, source and quote")
             continue
+        if enforce_corpus:
+            in_scope = any(_in_corpus(ctx.vault, None, c, name=source, handle=source)
+                           for c in scoped_corpora)
+            if not in_scope and not graph_evidence.is_code_handle(source):
+                row_for_scope = gateway.run(lambda engine, s=source: engine.index.note_row(s))
+                staged_for_scope = find_read_staged(ctx, source) if row_for_scope is None else None
+                in_scope = any(_in_corpus(ctx.vault, None, c, name=source,
+                                           row=row_for_scope, staged_item=staged_for_scope,
+                                           handle=source)
+                               for c in scoped_corpora)
+            if not in_scope and graph_evidence.is_code_handle(source):
+                graph = source.split("/entity:", 1)[0].casefold()
+                in_scope = any(graph in {str(g).casefold() for g in c.get("graphs", [])}
+                               for c in scoped_corpora)
+            if not in_scope:
+                raise Refusal("CORPUS_SCOPE", f"{source!r} is outside brief {brief}'s corpus")
         if len(quote.split()) < MIN_QUOTE_WORDS:
             failures.append(f"claim {i}: a quote of fewer than {MIN_QUOTE_WORDS} words "
                             f"proves nothing")
             continue
         cite_as = ""
-        if is_handle(source):
-            # A paper graph's cite_as: the quote is checked against the paper's Source note,
-            # by the same checks as any note (owner, 2026-11-20).
+        acceptance_state = "accepted"
+        classification: dict[str, str] = {}
+        staged_id = ""
+        if graph_evidence.is_code_handle(source):
             try:
-                cite_as, source = source, note_for(ctx, source)
-            except TypeError as exc:
-                failures.append(f"claim {i}: {exc}")
+                placement = graph_evidence.resolve_code_entity(ctx, source, quote)
+            except Exception as exc:  # unavailable, malformed, and stale graph reads all become an explicit gap
+                detail = getattr(exc, "detail", str(exc))
+                gap = f"Code placement for claim {i} could not be verified: {detail}"
+                _record_research_gap(ctx, brief or "session", gap, "code_placement")
                 continue
-        where = gateway.run(lambda engine: _quote_found(ctx, engine, source, quote))
+            checked.append({"text": text, "source": source, "quote": quote,
+                            "input_index": i - 1,
+                            "found_in": placement["source_locator"],
+                            "source_locator": placement["source_locator"],
+                            "acceptance_state": "verified_code_entity",
+                            "classification": {"source_kind": "repository_code"},
+                            "code_placement": {k: placement[k] for k in (
+                                "graph", "entity_id", "qualified_name", "kind", "repo_id",
+                                "revision", "rel_path", "start_line", "end_line", "source_locator")},
+                            "verified_text": placement["text"]})
+            continue
+        if is_handle(source):
+            found = resolve_graph_handle(ctx, source)
+            if found["note"]:
+                cite_as, source = source, found["note"]
+                row = gateway.run(lambda engine, s=source: engine.index.note_row(s))
+                fm_row = json.loads(row["frontmatter"] or "{}") if row is not None else {}
+                classification = _note_classification(ctx, row, fm_row) if row is not None else {}
+                if enforce_corpus and not any(
+                    _in_corpus(ctx.vault, None, c, name=source, row=row, handle=cite_as)
+                    for c in scoped_corpora
+                ):
+                    raise Refusal("CORPUS_SCOPE", f"{cite_as} is outside the brief's corpus")
+            elif found.get("staged_id"):
+                cite_as = source
+                source = found["staged_name"]
+                acceptance_state = found["acceptance_state"]
+                classification = dict(found["classification"])
+                staged_id = found["staged_id"]
+                staged_item = find_read_staged(ctx, staged_id)
+                if enforce_corpus and not any(
+                    _in_corpus(ctx.vault, None, c, staged_item=staged_item, handle=cite_as)
+                    for c in scoped_corpora
+                ):
+                    raise Refusal("CORPUS_SCOPE", f"{cite_as} is outside the brief's corpus")
+            else:
+                failures.append(
+                    f"claim {i}: {found['handle']} ({found['title']!r}) has no Source note in "
+                    f"this library yet, so its text cannot be quoted: cite a paper that has one, "
+                    f"or a person accepts it from staging first"
+                )
+                continue
+        elif source.startswith("project:"):
+            acceptance_state = "project_file"
+            classification = {"source_kind": "project_file"}
+        else:
+            row = gateway.run(lambda engine, s=source: engine.index.note_row(s))
+            if row is not None:
+                if enforce_corpus and not any(
+                    _in_corpus(ctx.vault, None, c, name=source, row=row)
+                    for c in scoped_corpora
+                ):
+                    raise Refusal("CORPUS_SCOPE", f"{source!r} is outside the brief's corpus")
+                fm_row = json.loads(row["frontmatter"] or "{}")
+                classification = _note_classification(ctx, row, fm_row)
+                if fm_row.get("graph_paper"):
+                    cite_as = str(fm_row["graph_paper"])
+            else:
+                staged_item = find_read_staged(ctx, source)
+                if staged_item is not None:
+                    if enforce_corpus and not any(
+                        _in_corpus(ctx.vault, None, c, staged_item=staged_item)
+                        for c in scoped_corpora
+                    ):
+                        raise Refusal("CORPUS_SCOPE", f"{source!r} is outside the brief's corpus")
+                    source = str(staged_item.get("name") or staged_item["id"])
+                    acceptance_state = "unaccepted/read"
+                    classification = staged_classification(ctx, staged_item)
+                    staged_id = staged_item["id"]
+                    pub = (staged_item.get("processing") or {}).get("publication") or {}
+                    if pub.get("cite_as"):
+                        cite_as = str(pub["cite_as"])
+        where = gateway.run(lambda engine, s=source, q=quote: _quote_found(ctx, engine, s, q))
         if not where:
-            miss = gateway.run(lambda engine: _quote_miss(ctx, engine, source, quote))
+            miss = gateway.run(lambda engine, s=source, q=quote: _quote_miss(ctx, engine, s, q))
             failures.append(f"claim {i}: {miss}")
             continue
-        checked.append({"text": text, "source": source, "quote": quote, "found_in": where,
-                        **({"cite_as": cite_as} if cite_as else {})})
+        checked.append({
+            "text": text, "source": source, "quote": quote, "input_index": i - 1, "found_in": where,
+            "source_locator": where, "acceptance_state": acceptance_state,
+            "classification": classification,
+            **({"staged_id": staged_id} if staged_id else {}),
+            **({"cite_as": cite_as} if cite_as else {}),
+        })
     if failures:
         raise Refusal("EVIDENCE_QUOTE_VERIFIED", "; ".join(failures))
+    if not checked:
+        raise Refusal("RESEARCH_GAP_ONLY", "no claims could be verified; code placement gaps were ticketed")
     review = _review_claims(ctx, gateway, checked) if _reviewing(ctx) else []
-    challenges, runnable = [], []
-    for i, (claim, c, verdict) in enumerate(zip(claims, checked, review), 1):
+    challenges, runnable, dropped = [], [], set()
+    for i, (c, verdict) in enumerate(zip(checked, review), 1):
+        claim = claims[c.get("input_index", i - 1)]
         run_id = _runnable(ctx, c["text"], c["source"], verdict, "offering", session.id)
         if run_id:
             verdict["run_id"] = run_id
@@ -1638,20 +2139,37 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
             # 2026-11-20: an insight report was staged with a claim that was word salad; its
             # quote was verbatim, so only reading the claim itself could catch it. A rebuttal
             # does not keep it: the claim is rewritten.
-            challenges.append(f"claim {i} is not a readable sentence ({verdict['reason']}): "
-                              f"rewrite it as one plain sentence that its quote supports")
-            continue
-        if verdict["verdict"] != "fails":
-            continue
-        rebuttal = str(claim.get("rebuttal") or "").strip()
-        if rebuttal:
-            c["challenge"] = {**verdict, "rebuttal": rebuttal}
+            reason = f"claim {i} is not a readable sentence ({verdict['reason']})"
+            rebuttal = ""
+        elif verdict["verdict"] == "fails":
+            reason = (f"claim {i}: {verdict['reason']} The passage says: "
+                      f"\"{verdict['counter_quote']}\"")
+            rebuttal = str(claim.get("rebuttal") or "").strip()
         else:
-            challenges.append(f"claim {i}: {verdict['reason']} The passage says: "
-                              f"\"{verdict['counter_quote']}\"" +
-                              (f" (a failing input was given - "
-                               f"{claim_run_shown(verdict['failing_input'])}; a person can "
-                               f"run it: claim run {run_id})" if run_id else ""))
+            reason = ""
+            rebuttal = ""
+        if reason:
+            if rebuttal:
+                c["challenge"] = {**verdict, "rebuttal": rebuttal}
+                continue
+            claim_key = str(claim.get("claim_id") or
+                            f"{brief or 'session'}:{c.get('source', '')}:{c.get('input_index', i - 1)}")
+            redrafts = int(session.claim_redrafts.get(claim_key, 0))
+            if redrafts >= 2:
+                gap = (f"Claim {claim_key!r} was dropped after two redrafts because the Oracle "
+                       f"still challenged it: {reason}")
+                _record_research_gap(ctx, brief or "session", gap, "claim_redraft_limit")
+                dropped.add(i - 1)
+                continue
+            _event(ctx, {"type": "claim_redraft", "key": claim_key, "count": redrafts + 1})
+            challenges.append(f"{reason}; redraft {redrafts + 1} of 2 remains. Rewrite the claim "
+                              f"to match its evidence, or keep `claim_id={claim_key!r}` on each attempt")
+            continue
+    if dropped:
+        checked = [c for j, c in enumerate(checked) if j not in dropped]
+        review = [v for j, v in enumerate(review) if j not in dropped]
+        if not checked:
+            raise Refusal("RESEARCH_GAP_ONLY", "all claims were dropped after the redraft limit; gaps were ticketed")
     if review:
         _event(ctx, {"type": "review", "of": "draft_offering", "verdicts": [
             {"claim": c["text"][:200], **v} for c, v in zip(checked, review)]})
@@ -1660,20 +2178,94 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
                       "keep it with claims[i].rebuttal - then the person decides",
                       {"runnable": runnable} if runnable else None)
     slug = notes.safe_name(title)
-    offering_id = f"{session.id}-{re.sub(r'[^a-z0-9]+', '-', slug.lower()).strip('-')[:40]}"
-    sources = sorted({c["source"] for c in checked if not c["source"].startswith("project:")})
+    suffix = f"-{brief.lower()}" if brief else ""
+    offering_id = f"{session.id}-{re.sub(r'[^a-z0-9]+', '-', slug.lower()).strip('-')[:40]}{suffix}"
+    # D6: Unresolved / incomplete reviews or unavailable Oracle are NEVER staged as offerings.
+    held_indices = [n for n, v in enumerate(review, 1) if v["verdict"] in ("unchecked", "queued")]
+    if held_indices:
+        from ..tickets import TicketStore
+        ticket_ids: list[str] = []
+        for n in held_indices:
+            v = review[n - 1]
+            t = TicketStore(ctx.vault).ensure(
+                "held_claim", f"offering:{offering_id}/claim:{n}",
+                summary=f"claim {n} held unstaged without a completed Oracle review ({v['verdict']})",
+                evidence={"claim": checked[n - 1]["text"][:300],
+                          "reason": v.get("reason", "")[:300],
+                          "reviewer": v.get("reviewer") or {}},
+                opened_by="claim-review")
+            ticket_ids.append(t["id"])
+        held_dir = ctx.vault.work("staging") / "held-claims"
+        held_dir.mkdir(parents=True, exist_ok=True)
+        held_path = held_dir / f"{offering_id}.json"
+        atomic_write_text(held_path, json.dumps({
+            "offering": offering_id,
+            "title": slug,
+            "session": session.id,
+            "kind": kind,
+            "held_claims": held_indices,
+            "tickets": ticket_ids,
+            "claims": checked,
+            "review": review,
+        }, ensure_ascii=False, indent=2))
+        held_rel = held_path.relative_to(ctx.vault.root).as_posix()
+        _event(ctx, {"type": "offering", "id": offering_id, "title": slug, "status": "held",
+                     "path": held_rel, "brief": brief,
+                     "claims": len(checked), "held_claims": held_indices})
+        rev_info = (review[0].get("reviewer") or {})
+        oracle_unavail = rev_info.get("status") in ("unavailable", "unassigned", "same_model")
+        rule_code = "ORACLE_UNAVAILABLE" if oracle_unavail else "CLAIM_REVIEW_HELD"
+        detail = (f"claim review could not run on an independent Oracle ({rev_info.get('status')}): "
+                  f"offering held at {held_rel} with no Clerk fallback"
+                  if oracle_unavail else
+                  f"claim(s) {held_indices} did not complete Oracle review and are held at "
+                  f"{held_rel} (tickets: {', '.join(ticket_ids)})")
+        raise Refusal(rule_code, detail, {"offering": offering_id, "held_claims": held_indices,
+                                          "held_path": held_rel, "tickets": ticket_ids})
+    accepted_sources = sorted({c["source"] for c in checked if c.get("acceptance_state") == "accepted"})
+    unaccepted_sources: list[dict[str, Any]] = []
+    seen_unaccepted: set[str] = set()
+    for c in checked:
+        if c.get("acceptance_state") == "unaccepted/read":
+            key = c.get("staged_id") or c["source"]
+            if key not in seen_unaccepted:
+                seen_unaccepted.add(key)
+                unaccepted_sources.append({
+                    "name": c["source"],
+                    "staged_id": c.get("staged_id", ""),
+                    "acceptance_state": c["acceptance_state"],
+                    "classification": c.get("classification") or {},
+                    "source_locator": c["source_locator"],
+                    **({"cite_as": c["cite_as"]} if c.get("cite_as") else {}),
+                })
+    claim_sources = [{
+        "claim": idx,
+        "source": c["source"],
+        "acceptance_state": c["acceptance_state"],
+        "classification": c.get("classification") or {},
+        "source_locator": c["source_locator"],
+        **({"staged_id": c["staged_id"]} if c.get("staged_id") else {}),
+        **({"cite_as": c["cite_as"]} if c.get("cite_as") else {}),
+        **({"code_placement": c["code_placement"]} if c.get("code_placement") else {}),
+    } for idx, c in enumerate(checked, 1)]
+    session = _session(ctx)  # include any code-placement/redraft gaps recorded above
+    brief_gaps = [g["text"] for g in session.research_gaps if g.get("brief") == brief]
     fm = {"type": "offering", "offering_kind": kind, "status": "draft",
-          "created": session.opened_at[:10], "sources": [f"[[{s}]]" for s in sources],
+          "created": session.opened_at[:10], "sources": [f"[[{s}]]" for s in accepted_sources],
           "project": session.project, "attested_by": "agent", "session": session.id,
+          "claim_sources": claim_sources,
+          "brief": brief,
+          **({"gaps": brief_gaps} if brief_gaps else {}),
+          **({"unaccepted_sources": unaccepted_sources} if unaccepted_sources else {}),
           **({"cite_as": sorted({c["cite_as"] for c in checked if c.get("cite_as")})}
              if any(c.get("cite_as") for c in checked) else {})}
     # The prose is the scribe's to write, from these parts alone; the quotes
     # are set by code, verbatim, under their claims.
-    written = scribe.compose(scribe.offering(slug, summary, checked, session.synthesis),
+    written = scribe.compose(scribe.offering(slug, summary, checked, synthesis),
                              scribe_endpoint(ctx))
     prose = written["sections"]
     claims_md = "\n\n".join(
-        f"{i}. {text}\n   > {c['quote']}\n   - {_cite(c['source'])} ({c['found_in']})"
+        f"{i}. {text}\n   > {c['quote']}\n   - {_format_claim_source(c)}"
         + (f"; cite as `{c['cite_as']}`" if c.get("cite_as") else "")
         + (f"\n   - ⚑ Challenged by review: {c['challenge']['reason']} The passage says: "
            f"\"{c['challenge']['counter_quote']}\" Kept because: {c['challenge']['rebuttal']}"
@@ -1685,41 +2277,37 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     kept = sum(1 for c in checked if c.get("challenge"))
     if review:
         fm["review"] = {"by": next((v["model"] for v in review if v["model"]), ""),
-                        "reviewer": (review[0].get("reviewer") or {}).get("role", "clerk"),
+                        "reviewer": (review[0].get("reviewer") or {}).get("role", "oracle"),
                         "independence": (review[0].get("reviewer") or {}).get("status", ""),
                         **{k: sum(v["verdict"] == k for v in review)
                            for k in ("holds", "unchecked", "queued")},
                         "challenged_kept": kept}
-        # A claim no review completed is held as a ticket for the Lead (M4, as-is W-VER-02): it is
-        # still staged, as before, and the ticket says it was not checked.
-        try:
-            from ..tickets import TicketStore
-            for n, v in enumerate(review, 1):
-                if v["verdict"] in ("unchecked", "queued"):
-                    TicketStore(ctx.vault).ensure(
-                        "held_claim", f"offering:{offering_id}/claim:{n}",
-                        summary=f"claim {n} was staged without a completed review ({v['verdict']})",
-                        evidence={"claim": checked[n - 1]["text"][:300], "reason": v.get("reason", "")[:300]},
-                        opened_by="claim-review")
-        except Exception:                                    # noqa: BLE001 - never blocks staging
-            pass
+    source_lines = [f"- [[{s}]]" for s in accepted_sources] + [
+        f"- `{u['name']}` [unaccepted/read; {_format_classification(u['classification'])}; "
+        f"locator: {u['source_locator']}]"
+        + (f" (cite as `{u['cite_as']}`)" if u.get("cite_as") else "")
+        for u in unaccepted_sources
+    ]
     body = notes.compose(slug, [
         ("Summary", prose.get("summary", summary)), ("Claims", claims_md),
         ("Together", prose.get("together", "")),
         ("Unknowns", prose.get("unknowns", "")),
         ("Open First", prose.get("open_first", "") or "Not stated."),
-        ("Sources", "\n".join(f"- [[{s}]]" for s in sources))])
+        ("Gaps", "\n".join(f"- {g}" for g in brief_gaps) if brief_gaps else "None stated."),
+        ("Sources", "\n".join(source_lines))])
     staging = ctx.vault.work("staging") / "offerings"
     staging.mkdir(parents=True, exist_ok=True)
     path = staging / f"{offering_id}.md"
     atomic_write_text(path, notes.render(fm, body))
     rel = path.relative_to(ctx.vault.root).as_posix()
     _event(ctx, {"type": "offering", "id": offering_id, "title": slug, "status": "staged",
-                 "path": rel, "claims": len(checked), **({"challenged": kept} if kept else {})})
+                 "path": rel, "brief": brief, "claims": len(checked),
+                 **({"challenged": kept} if kept else {})})
     return {"staged": rel, "offering": offering_id, "claims_verified": len(checked),
             "next": f"promote_offering(offering='{offering_id}'): a staged offering is not in "
                     f"the vault yet",
             "composed_by": written["composed_by"],
+            **({"unaccepted_sources": unaccepted_sources} if unaccepted_sources else {}),
             **({"runnable": runnable} if runnable else {}),
             **({"kept_as_given": written["kept_as_given"]} if written["kept_as_given"]
                else {}),
@@ -1731,35 +2319,36 @@ REVIEW_WINDOW = 2000         # characters of the source either side of a claim's
 
 
 def _reviewing(ctx: Context) -> bool:
-    """§4 G3 is opt-in per library: `review_offerings = true` under [clerk],
-    routed like any clerk task (`route_review = "<provider>:<model>"`)."""
-    from .. import effort
-    return bool((ctx.vault.config().get("clerk") or {}).get("review_offerings")) or \
-        ("effort" in ctx.extras and bool(effort.of(ctx)["review_offerings"]))
-    # (a surface with no effort setting - the CLI, MCP, tests - keeps the library's opt-in)
+    """D6: Claim review on offerings is always on."""
+    return True
 
 
 def _review_claims(ctx: Context, gateway: IndexGateway, checked: list[dict]) -> list[dict[str, str]]:
     """One `review` task per claim: the claim, its quote and the passage the
     quote sits in - never the draft, its summary or the synthesis, so the
     draft's framing cannot lean on the verdict (Chain-of-Verification)."""
+    endpoint, reviewer = _review_route(ctx)
+    if endpoint is None:
+        why = f"[oracle unavailable: {reviewer.get('reason') or reviewer.get('status') or 'unassigned'}]"
+        return [{"verdict": "unchecked", "counter_quote": "", "reason": why,
+                 "model": "", "reviewer": reviewer} for _ in checked]
     tasks = []
     for c in checked:
-        text = gateway.run(lambda engine: _quote_source(ctx, engine, c["source"], c["quote"]))[1]
+        text = c.get("verified_text") or gateway.run(
+            lambda engine, c=c: _quote_source(ctx, engine, c["source"], c["quote"]))[1]
         at = clerk.locate(c["quote"], text)
         start = max(0, at - REVIEW_WINDOW) if at >= 0 else 0
         tasks.append(clerk.review(c["text"], c["quote"],
                                   text[start:(at if at >= 0 else 0) + len(c["quote"])
                                        + REVIEW_WINDOW]))
     out = []
-    endpoint, reviewer = _review_route(ctx)
-    for r in clerk.run(tasks, endpoint, ctx.vault.work("queue") / "clerk"):
+    for r in clerk.run(tasks, endpoint, ctx.vault.work("queue") / "oracle"):
         verdict = r.value.get("verdict", "unchecked") if r.ok else (
             "queued" if r.status == "queued" else "unchecked")
         if verdict == "unsupported":        # the quote was found; a silent passage proves nothing
             verdict = "unchecked"
         # 2026-11-20: an insight report's reviews came back "unchecked" with no reason; the
-        # Clerk's own problem (a failed schema check, a refused route) is said instead.
+        # reviewer's own problem (a failed schema check, a refused route) is said instead.
         why = str(r.value.get("reason", "")) if r.ok else \
             f"[review not completed: {clip_reason(r)}]"
         out.append({"verdict": verdict, "counter_quote": str(r.value.get("counter_quote", "")),
@@ -1770,28 +2359,45 @@ def _review_claims(ctx: Context, gateway: IndexGateway, checked: list[dict]) -> 
 
 
 def _review_route(ctx: Context) -> tuple[Any, dict[str, Any]]:
-    """Who reviews the claims (M4; policy: review kept apart from the work).
+    """Who reviews the claims (M4 + D6: review kept apart from the work, no Clerk fallback).
 
-    An oracle a person assigned, whose model differs from the Lead's (who drafted the claims), reviews
-    them. Without one, the Clerk's route reviews them, as before. An oracle that resolves to the
-    Lead's own model is not used: the review falls back to the Clerk, and a ticket says so."""
+    Requires an assigned Oracle endpoint whose resolved model differs from the Lead's.
+    When the Oracle is missing, unavailable, or resolves to the Lead's model, opens an
+    `oracle_unavailable` ticket and returns `(None, info)` so claims hold rather than
+    falling back to the Clerk."""
     from ..oracle import independence
     from .staging import _profile_endpoint
     oracle = ctx.extras.get("oracle")
-    if oracle is not None and ctx.vault is not None:
+    unavailable_reason = str(ctx.extras.get("oracle_unavailable") or "")
+    if oracle is None or unavailable_reason:
+        if ctx.vault is not None:
+            try:
+                from ..tickets import TicketStore
+                TicketStore(ctx.vault).ensure(
+                    "oracle_unavailable", "oracle:unavailable",
+                    summary="no independent Oracle is available for claim review; "
+                            "no Clerk fallback permitted",
+                    evidence={"status": "unavailable", "reason": unavailable_reason or "no oracle assigned"},
+                    opened_by="claim-review")
+            except Exception:                                # noqa: BLE001
+                pass
+        return None, {"role": "oracle", "status": "unavailable",
+                      "reason": unavailable_reason or "no oracle assigned"}
+    if ctx.vault is not None:
         check = independence(ctx.vault, "lead", "oracle")
         if check["status"] == "independent":
             return _profile_endpoint(ctx, "oracle", oracle, 3), {"role": "oracle", **check}
         try:
             from ..tickets import TicketStore
-            TicketStore(ctx.vault).ensure("oracle_unavailable", "oracle:same-model-as-lead",
-                                          summary="the assigned oracle resolves to the Lead's own model; "
-                                                  "claims were reviewed on the Clerk's route instead",
-                                          evidence=check, opened_by="claim-review")
-        except Exception:                                    # noqa: BLE001 - never blocks the review
+            TicketStore(ctx.vault).ensure(
+                "oracle_unavailable", f"oracle:{check['status']}",
+                summary=f"assigned Oracle is not independent ({check['status']}); "
+                        "no Clerk fallback permitted",
+                evidence=check, opened_by="claim-review")
+        except Exception:                                    # noqa: BLE001
             pass
-        return clerk_endpoint(ctx), {"role": "clerk", **check}
-    return clerk_endpoint(ctx), {"role": "clerk", "status": "no oracle assigned"}
+        return None, {"role": "oracle", **check}
+    return None, {"role": "oracle", "status": "unavailable", "reason": "no vault"}
 
 
 def clip_reason(result: Any) -> str:

@@ -15,11 +15,12 @@ from resource_librarian.tools.sessions import (decide_offering, staged_offering,
                                                staged_offerings)
 
 from test_review_gate import SUMMARY, to_synthesise
-from test_sessions import OSQUERY_LINE, Model, library  # noqa: F401  (fixture)
+from test_sessions import OSQUERY_LINE, Model, enable_oracle, library  # noqa: F401  (fixture)
 
 
 def drafted(library):
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     to_synthesise(m)
     out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[
         {"text": "osquery queries the OS with SQL", "source": "osquery", "quote": OSQUERY_LINE}])

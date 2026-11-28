@@ -29,6 +29,23 @@ def library(vault):
     return vault
 
 
+def enable_oracle(vault, endpoint=None):
+    """Assign an independent Lead/Oracle pair and return the Oracle endpoint."""
+    from resource_librarian.role_routes import RoleRouteBinding, RoleRouteStore
+    rows = RoleRouteStore(vault).raw()
+    rows["lead"] = RoleRouteBinding(role="lead", host_id="preset-deepinfra",
+                                    model_id="zai-org/GLM-5.3", protocol="openai_chat",
+                                    source="explicit")
+    rows["oracle"] = RoleRouteBinding(role="oracle", host_id="preset-deepinfra",
+                                      model_id="google/gemma-4-26B-A4B-it", protocol="openai_chat",
+                                      source="explicit")
+    RoleRouteStore(vault).save(rows)
+    if endpoint is not None:
+        return endpoint
+    return clerk.Scripted(lambda payload: {"verdict": "holds", "counter_quote": "", "reason": "checked"}
+                          if payload["task"] == "review" else {})
+
+
 class Model:
     """A scripted model: calls tools through the registry and keeps its context."""
 
@@ -73,6 +90,7 @@ class Model:
 
 def test_add_project_walk(library):
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     opened = m.ok("open_session", purpose="add_project")
     assert opened["session"]["phase"] == "frame"
 
@@ -214,6 +232,7 @@ def test_suggest_reads_the_project_and_never_writes_it(library, tmp_path):
     library.config_path.write_text(render_config(config))
 
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     m.ok("create_project", name="HostWatch", stage="active", summary="Watches hosts.",
          disqualifiers=["requires a GPU"], repository=str(project))
     m.ok("open_session", purpose="suggest", project="HostWatch")
