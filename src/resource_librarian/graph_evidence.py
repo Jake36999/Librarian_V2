@@ -25,10 +25,200 @@ from .rules import Refusal
 # refused, so no stored link of a library with a space in its title resolved). No edge spaces.
 HANDLE = re.compile(r"^(?P<graph>[A-Za-z0-9](?:[\w .\-]{0,118}[\w.\-])?)/(?P<doc>doc:\d+)$")
 GET_DOCUMENT = "mcp__geo-grapher__paper_get_document"
+GET_ENTITY_CONTENT = "mcp__geo-grapher__get_entity_content"
 
 
 def is_handle(value: Any) -> bool:
     return isinstance(value, str) and HANDLE.match(value.strip()) is not None
+
+
+def is_code_handle(value: Any) -> bool:
+    return isinstance(value, str) and "/entity:" in value.strip()
+
+
+def _tool_payload(out: Any) -> dict[str, Any]:
+    """Unwrap the Core's JSON and MCP content envelopes without guessing evidence."""
+    if not isinstance(out, dict):
+        return {}
+    value: Any = out.get("structuredContent") or out.get("result") or out
+    content = out.get("content")
+    if isinstance(content, str):
+        try:
+            value = json.loads(content)
+        except ValueError:
+            return {}
+    elif isinstance(content, list):
+        for item in content:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                try:
+                    value = json.loads(item["text"])
+                    break
+                except ValueError:
+                    continue
+    if isinstance(value, dict):
+        return value
+    return {}
+
+
+def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
+    """Verify a code placement against original source returned for a known graph entity.
+
+    The returned `quote` must occur in source chunks for that entity. A graph label and entity
+    ID are accepted only as the exact handle format returned by Geo-Grapher. No file path or
+    prose description is treated as proof of a code placement.
+    """
+    from .registry import REGISTRY
+    value = str(handle or "").strip()
+    labels = graph_labels(ctx.vault) if ctx is not None and getattr(ctx, "vault", None) else []
+    label = next((name for name in sorted(labels, key=len, reverse=True)
+                  if value.startswith(name + "/entity:")), "")
+    if not label:
+        raise Refusal("CODE_GRAPH_UNAVAILABLE", "the code entity does not name a graph in this library")
+    entity_id = value[len(label) + 1:]
+    if not entity_id.startswith("entity:") or len(entity_id) <= len("entity:"):
+        raise TypeError("a code entity handle must include the entity ID returned by search_entities")
+    if GET_ENTITY_CONTENT not in REGISTRY:
+        raise Refusal("CODE_GRAPH_UNAVAILABLE", "this library's Geo-Grapher entity-content tool is not connected")
+    out = REGISTRY.get(GET_ENTITY_CONTENT).fn(ctx, graph_id=label, entity_id=entity_id)
+    if not isinstance(out, dict) or out.get("error") or out.get("is_error"):
+        raise Refusal("CODE_GRAPH_UNAVAILABLE", f"Geo-Grapher could not read {value}")
+    payload = _tool_payload(out)
+    chunks: list[dict[str, Any]] = []
+    entities: list[dict[str, Any]] = []
+
+    def collect(node: Any, depth: int = 0) -> None:
+        if depth > 8:
+            return
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if key in ("chunks", "entities", "nodes") and isinstance(child, list):
+                    target = chunks if key == "chunks" else entities
+                    target.extend(v for v in child if isinstance(v, dict))
+                if isinstance(child, (dict, list)):
+                    collect(child, depth + 1)
+        elif isinstance(node, list):
+            for child in node:
+                collect(child, depth + 1)
+
+    collect(payload)
+    collect(out)
+    entity = next((e for e in entities if str(e.get("entity_id") or e.get("id") or "")
+                   in (entity_id, value)), {})
+    # Some v1.0 responses put the canonical entity only in the content envelope.
+    if not entity:
+        candidate = payload.get("entity")
+        if isinstance(candidate, dict):
+            entity = candidate
+    returned_id = str(entity.get("entity_id") or entity.get("id") or "")
+    if not returned_id or returned_id not in (entity_id, value):
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"Geo-Grapher did not confirm the exact entity {value}")
+    if not chunks:
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} returned no original source chunks")
+    source_chunks = [c for c in chunks if isinstance(c.get("text"), str)
+                     and isinstance(c.get("source"), dict)
+                     and c["source"].get("rel_path")]
+    if not source_chunks:
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} has no repository source path")
+    full = "\n".join(str(c["text"]) for c in source_chunks)
+    needle = " ".join(str(quote or "").casefold().split())
+    normalized = " ".join(full.casefold().split())
+    if not needle or needle not in normalized:
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"the quoted passage is not present in {value}'s source")
+    sources = [c["source"] for c in source_chunks]
+    first = min(int(s.get("start_line") or 1) for s in sources)
+    last = max(int(s.get("end_line") or first) for s in sources)
+    source = sources[0]
+    repo = str(source.get("repo_id") or "")
+    revision = str(source.get("revision") or "")
+    path = str(source.get("rel_path") or "")
+    if not repo or not revision or first < 1 or last < first:
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} lacks a revisioned repository line locator")
+    if any(str(s.get("repo_id") or "") != repo or str(s.get("revision") or "") != revision
+           or str(s.get("rel_path") or "") != path for s in sources):
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} returned mixed source locations")
+    locator = f"{repo}/{path}@{revision}:{first}-{last}"
+    return {"handle": value, "graph": label, "entity_id": entity_id,
+            "qualified_name": str(entity.get("qualified_name") or ""),
+            "kind": str(entity.get("kind") or ""), "repo_id": repo,
+            "revision": revision, "rel_path": path, "start_line": first,
+            "end_line": last, "source_locator": locator, "text": full}
+
+
+def is_read_unaccepted(item: dict[str, Any]) -> bool:
+    """True when a staged source item has been read (full or partial) and not yet accepted."""
+    if not isinstance(item, dict) or item.get("kind") != "source":
+        return False
+    status = str(item.get("status") or "")
+    if status in ("accepted", "queued", "rejected"):
+        return False
+    if status in ("enriched", "partial"):
+        return True
+    read_stage = ((item.get("processing") or {}).get("stages") or {}).get("read") or {}
+    if read_stage.get("status") in ("complete", "partial"):
+        return True
+    from .deep_read import progress
+    return progress(item)["read"] > 0
+
+
+def staged_classification(ctx: Any, item: dict[str, Any]) -> dict[str, str]:
+    """Existing classification (source_kind, purpose, stratum, authorship) for a staged item."""
+    from .access import PURPOSE_AUTHORSHIP, _native_authorship
+    from .folder_review import decision_for
+    purpose = str(item.get("purpose") or "")
+    stratum = str(item.get("stratum") or "")
+    authorship = str(item.get("authorship") or (item.get("fields") or {}).get("authorship") or "")
+    rel_file = str(item.get("file") or "")
+    if ctx is not None and getattr(ctx, "vault", None) is not None and rel_file:
+        from pathlib import Path
+        candidate = Path(rel_file)
+        path = candidate if candidate.is_absolute() else ctx.vault.root / candidate
+        decision = decision_for(ctx.vault, path)
+        if decision:
+            purpose = purpose or str(decision.get("purpose") or "")
+            authorship = authorship or str(decision.get("authorship") or PURPOSE_AUTHORSHIP.get(purpose) or "")
+        if not authorship:
+            authorship = str(_native_authorship(ctx, rel_file) or "")
+    pub = (item.get("processing") or {}).get("publication") or {}
+    if not stratum:
+        stratum = authorship or str(pub.get("provenance") or "")
+    if not authorship and stratum in ("owner_created", "generated", "third_party"):
+        authorship = stratum
+    out = {"source_kind": str(item.get("source_kind") or "paper")}
+    if purpose:
+        out["purpose"] = purpose
+    if stratum:
+        out["stratum"] = stratum
+    if authorship:
+        out["authorship"] = authorship
+    return out
+
+
+def find_read_staged(ctx: Any, identifier: str, *, title: str = "") -> dict[str, Any] | None:
+    """Locate a read-but-unaccepted staged source by id, name, title, or cite_as handle."""
+    if ctx is None or getattr(ctx, "vault", None) is None:
+        return None
+    from .staging import StagingStore
+    wanted = str(identifier or "").strip()
+    wanted_cf = wanted.casefold()
+    title_cf = str(title or "").strip().casefold()
+    for item in StagingStore(ctx.vault).items(kind="source"):
+        if not is_read_unaccepted(item):
+            continue
+        pub = (item.get("processing") or {}).get("publication") or {}
+        cite_as = str(pub.get("cite_as") or item.get("graph_paper") or "").strip()
+        if wanted and (
+            item.get("id") == wanted
+            or cite_as == wanted
+            or str(item.get("name") or "").strip().casefold() == wanted_cf
+            or str(item.get("title") or "").strip().casefold() == wanted_cf
+        ):
+            return item
+        if title_cf and (
+            str(item.get("name") or "").strip().casefold() == title_cf
+            or str(item.get("title") or "").strip().casefold() == title_cf
+        ):
+            return item
+    return None
 
 
 def resolve(ctx: Any, handle: str) -> dict[str, Any]:
@@ -60,11 +250,28 @@ def resolve(ctx: Any, handle: str) -> dict[str, Any]:
     linked = IndexGateway(ctx).run(lambda engine: _linked_note(engine, wanted))
     row = None if linked else (IndexGateway(ctx).run(lambda engine: engine.index.note_row(title))
                                if title else None)
+    note_name = linked or (row["name"] if row is not None else "")
+    extra: dict[str, Any] = {}
+    linked_by = "stored link" if linked else ("title" if row is not None else "")
+    if not note_name:
+        staged = find_read_staged(ctx, wanted, title=title)
+        if staged is not None:
+            pub = (staged.get("processing") or {}).get("publication") or {}
+            by_pub = pub.get("cite_as") == wanted or staged.get("graph_paper") == wanted
+            linked_by = "staged publication" if by_pub else "staged title"
+            extra = {
+                "staged_id": staged["id"],
+                "staged_name": staged.get("name") or staged["id"],
+                "staged_status": staged.get("status", ""),
+                "acceptance_state": "unaccepted/read",
+                "classification": staged_classification(ctx, staged),
+                "source_locator": str(staged.get("clean_file") or staged.get("file") or wanted),
+            }
     return {"handle": wanted, "graph": match["graph"],
             "doc": match["doc"], "title": title,
             "provenance": str(doc.get("provenance") or data.get("provenance") or ""),
-            "note": linked or (row["name"] if row is not None else ""),
-            "linked_by": "stored link" if linked else ("title" if row is not None else "")}
+            "note": note_name,
+            "linked_by": linked_by, **extra}
 
 
 def _linked_note(engine: Any, handle: str) -> str:
@@ -115,7 +322,10 @@ GEO_NOTE = (
     "documents and data, `-third-party-papers` holds papers. A paper's text is read by "
     "section: paper_get_outline gives the section ids for paper_get_section. A paper's "
     "cite_as ('<label>/doc:N') can be put forward with add_candidate and cited as a claim's "
-    "source in draft_offering; its quote is checked against the paper's Source note.")
+    "source in draft_offering; its quote is checked against the paper's Source note. For a "
+    "code placement, search_entities returns the exact `<label>/entity:<entity_id>` handle; "
+    "cite that handle and quote its source in draft_offering. The Core verifies the entity, "
+    "source revision and line locator with get_entity_content.")
 
 
 def geo_note(vault: Any) -> str:

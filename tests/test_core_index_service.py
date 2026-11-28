@@ -317,7 +317,7 @@ def test_session_offering_walk_uses_core_index_without_holding_it_during_review(
     from resource_librarian.app import App
     from resource_librarian.keys import KeyStore
     from test_review_gate import CLAIM, SUMMARY, to_synthesise
-    from test_sessions import OSQUERY_LINE, Model
+    from test_sessions import OSQUERY_LINE, Model, enable_oracle
     add_source(vault.root, "osquery", OSQUERY_LINE,
                "Query operating system state such as processes and open sockets.")
     vault.set_setting("clerk", "review_offerings", True)
@@ -331,8 +331,9 @@ def test_session_offering_walk_uses_core_index_without_holding_it_during_review(
             return {"verdict": "holds", "counter_quote": "", "reason": "checked"}
         return {"queries": ["operating system state database"]}
     model = Model(vault)
+    scripted = clerk.Scripted(answer)
     model.ctx.extras.update(index_service=app.index_service, vault_writer=app.writer,
-                            clerk=clerk.Scripted(answer))
+                            clerk=scripted, oracle=enable_oracle(vault, scripted))
     try:
         monkeypatch.setattr(library, "Index", _no_direct_index)
         to_synthesise(model)

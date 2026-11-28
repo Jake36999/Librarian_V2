@@ -26,7 +26,7 @@ from resource_librarian.mcp_server import LibrarianServer  # noqa: E402
 from resource_librarian.registry import REGISTRY, Context  # noqa: E402
 
 from test_intake import RESPONSES, clerk_answers  # noqa: E402
-from walks import add_project_walk, artefacts, library  # noqa: E402
+from walks import add_project_walk, artefacts, library, passing_oracle  # noqa: E402
 from test_workflows import backlog  # noqa: E402
 
 MODES = ["legacy", "auto"]          # the handshake era and the 2026-07-28 era
@@ -67,7 +67,21 @@ def live_core():
         app.broker.set_mode(mode)
         if extras:
             plain = app._extras
-            app._extras = lambda: {**plain(), **extras}
+            def test_extras():
+                current = plain()
+                if "oracle" in extras:
+                    # This test supplies its own independent scripted endpoint and role-route
+                    # bindings. App has no real provider in this test environment, so its
+                    # unavailable marker is stale after the explicit fake endpoint is supplied.
+                    from resource_librarian.oracle import independence
+                    assert independence(vault, "lead", "oracle")["status"] == "independent"
+                    current.pop("oracle_unavailable", None)
+                    factory = current.get("background_profile_endpoint")
+                    if callable(factory):
+                        current["background_profile_endpoint"] = lambda role, endpoint, tier: (
+                            endpoint if role == "oracle" else factory(role, endpoint, tier))
+                return {**current, **extras}
+            app._extras = test_extras
         server = build(app, 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         _publish(vault.root, f"http://127.0.0.1:{server.server_address[1]}", os.getpid(), app.token)
@@ -292,14 +306,14 @@ def test_the_same_session_through_mcp_and_the_core_leaves_the_same_artefacts(tmp
     calls leave when made in an identical Core directly (its broker, writer,
     clerk queue and review - with questions returned, not awaited, as MCP's are)."""
     direct = library(tmp_path / "direct")
-    direct_core = live_core(direct)
+    direct_core = live_core(direct, oracle=passing_oracle())
     extras = {k: v for k, v in direct_core._extras().items() if k != "waiters"}
     ctx = Context(tier="contribute", vault=direct, extras={**extras, "caller_kind": "mcp", "caller": "mcp"})
     direct_session = add_project_walk(direct, lambda _tool, **a: REGISTRY.call(_tool, a, ctx))
     direct_core.close_runtime()
 
     served = library(tmp_path / "served")
-    core = live_core(served)
+    core = live_core(served, oracle=passing_oracle())
     served_session = run(LibrarianServer(served, "contribute"),
                          lambda call: add_project_walk(served, call))
     core.close_runtime()                  # release the lease before reading every file

@@ -15,7 +15,7 @@ from resource_librarian.registry import REGISTRY, Context
 from conftest import add_source
 from docker_fake import Docker
 from test_review_gate import CLAIM, SUMMARY, reviewing, to_synthesise
-from test_sessions import OSQUERY_LINE, Model, library  # noqa: F401  (fixture)
+from test_sessions import OSQUERY_LINE, Model, enable_oracle, library  # noqa: F401  (fixture)
 
 GOOD = {"call": "dates.parse:parse_date", "args": ["31/02/2020"], "kwargs": {"strict": True},
         "expect": "raises", "value": "ValueError"}
@@ -63,15 +63,16 @@ def scripted_review(verdict, counter="", failing=None):
 def test_a_challenge_with_a_failing_input_is_kept_for_a_person_and_never_run(library):
     reviewing(library)
     m = Model(library)
-    m.ctx.extras["clerk"] = scripted_review(
+    m.ctx.extras["oracle"] = enable_oracle(library, scripted_review(
         "fails", OSQUERY_LINE[:40], {"call": "osquery.tables:query", "expect": "raises",
-                                     "arguments": '{"args": ["SELECT 1"]}', "value": "KeyError"})
+                                     "arguments": '{"args": ["SELECT 1"]}', "value": "KeyError"}))
     to_synthesise(m)
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     assert out["refused"] == "REVIEW_CHALLENGED"
     [runnable] = out["runnable"]
     assert runnable["input"] == 'osquery.tables:query("SELECT 1") raises KeyError'
-    assert f"claim run {runnable['run_id']}" in out["detail"]
+    assert runnable["run_id"]
+    assert "redraft 1 of 2 remains" in out["detail"]
     [listed] = REGISTRY.call("list_claim_runs", {}, Context(tier="consult", vault=library))["runs"]
     assert listed["verdict"] == "not run" and listed["source"] == "osquery"
     # kept with a rebuttal: the staged offering says so, and that nothing ran

@@ -89,7 +89,9 @@ def _add_tool_parsers(sub: argparse._SubParsersAction) -> None:
             schema = _json_type(hints.get(param.name, str))
             required = param.default is param.empty
             flag = f"--{param.name.replace('_', '-')}"
-            if schema["type"] == "boolean":
+            if isinstance(schema.get("anyOf"), list):
+                p.add_argument(flag, dest=param.name, type=_union_cli_value(schema), required=required)
+            elif schema["type"] == "boolean":
                 p.add_argument(flag, dest=param.name, action="store_true")
             elif schema["type"] == "array":
                 p.add_argument(flag, dest=param.name, nargs="*", required=required)
@@ -100,6 +102,22 @@ def _add_tool_parsers(sub: argparse._SubParsersAction) -> None:
                 p.add_argument(flag, dest=param.name, required=required,
                                choices=schema.get("enum"))
         p.set_defaults(tool=spec.name)
+
+
+def _union_cli_value(schema: dict[str, Any]):
+    """Parse JSON-shaped union arguments without forcing plain strings into JSON."""
+    allowed = {str(item.get("type")) for item in schema.get("anyOf", []) if isinstance(item, dict)}
+    def parse(value: str):
+        try:
+            parsed = json.loads(value)
+        except (TypeError, ValueError):
+            return value
+        actual = ("null" if parsed is None else "object" if isinstance(parsed, dict) else
+                  "array" if isinstance(parsed, list) else "boolean" if isinstance(parsed, bool) else
+                  "integer" if isinstance(parsed, int) else "number" if isinstance(parsed, float) else
+                  "string")
+        return parsed if actual in allowed else value
+    return parse
 
 
 def build_parser() -> argparse.ArgumentParser:

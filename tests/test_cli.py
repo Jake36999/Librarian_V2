@@ -15,6 +15,16 @@ def test_every_tool_has_a_subcommand():
     assert set(REGISTRY.names()) <= set(sub.choices)
 
 
+def test_cli_preserves_object_and_string_values_for_union_arguments():
+    parser = cli.build_parser()
+    obj = parser.parse_args(["open_brief", "--need", "a need", "--disqualifiers", "none",
+                             "--corpus", '{"folders":["Sources/papers"]}'])
+    assert obj.corpus == {"folders": ["Sources/papers"]}
+    text = parser.parse_args(["open_brief", "--need", "a need", "--disqualifiers", "none",
+                              "--corpus", "Sources/papers"])
+    assert text.corpus == "Sources/papers"
+
+
 def test_init_then_status(tmp_path, capsys):
     code, out = run(capsys, "init", str(tmp_path / "v"), "--name", "V")
     assert code == 0 and ".librarian/config.toml" in out["created"]

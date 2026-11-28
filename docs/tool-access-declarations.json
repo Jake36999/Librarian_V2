@@ -80,7 +80,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1943,
+        "line": 2628,
         "symbol": "activity"
       },
       "fingerprint": {
@@ -108,11 +108,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1335,
+        "line": 1543,
         "symbol": "add_candidate"
       },
       "fingerprint": {
-        "source_sha256": "a0b6d601e2ed11ba4d7ccff20ac45bd4532a7ec8ab9ece4d936ca718b0ee5d69",
+        "source_sha256": "e3647d588bd287bac09bde9be07cee3ea49892b5614b1ba873cb30d136228311",
         "schema_sha256": "7ed6fbc2fd45ad3f8d844bf67cbf32995ec491d78eed485d1bd4988d17c5d184",
         "effect": "write",
         "open_world": false,
@@ -170,7 +170,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 501,
+        "line": 529,
         "symbol": "advance"
       },
       "fingerprint": {
@@ -230,7 +230,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 478,
+        "line": 506,
         "symbol": "answer"
       },
       "fingerprint": {
@@ -292,7 +292,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 440,
+        "line": 468,
         "symbol": "ask_user"
       },
       "fingerprint": {
@@ -326,7 +326,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 598,
+        "line": 638,
         "symbol": "audit_projection"
       },
       "fingerprint": {
@@ -380,7 +380,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/batch.py",
-        "line": 33,
+        "line": 34,
         "symbol": "batch_cancel"
       },
       "fingerprint": {
@@ -414,7 +414,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/batch.py",
-        "line": 24,
+        "line": 25,
         "symbol": "batch_status"
       },
       "fingerprint": {
@@ -440,7 +440,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 337,
+        "line": 365,
         "symbol": "branch_session"
       },
       "fingerprint": {
@@ -614,7 +614,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1264,
+        "line": 1506,
         "symbol": "checkpoint"
       },
       "fingerprint": {
@@ -678,7 +678,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 752,
+        "line": 820,
         "symbol": "clerk_next"
       },
       "fingerprint": {
@@ -707,7 +707,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 763,
+        "line": 831,
         "symbol": "clerk_submit"
       },
       "fingerprint": {
@@ -735,7 +735,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1053,
+        "line": 1259,
         "symbol": "close_brief"
       },
       "fingerprint": {
@@ -763,7 +763,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 543,
+        "line": 583,
         "symbol": "close_session"
       },
       "fingerprint": {
@@ -947,7 +947,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 739,
+        "line": 807,
         "symbol": "concept_candidates"
       },
       "fingerprint": {
@@ -981,7 +981,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 713,
+        "line": 756,
         "symbol": "create_project"
       },
       "fingerprint": {
@@ -1009,7 +1009,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1376,
+        "line": 1643,
         "symbol": "decide"
       },
       "fingerprint": {
@@ -1044,7 +1044,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 281,
+        "line": 313,
         "symbol": "deep_read_tool"
       },
       "fingerprint": {
@@ -1079,7 +1079,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 298,
+        "line": 330,
         "symbol": "deep_read_note"
       },
       "fingerprint": {
@@ -1113,7 +1113,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/delegate.py",
-        "line": 31,
+        "line": 37,
         "symbol": "delegate"
       },
       "fingerprint": {
@@ -1299,7 +1299,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/plan_dispatch.py",
-        "line": 158,
+        "line": 191,
         "symbol": "dispatch_plan"
       },
       "fingerprint": {
@@ -1396,12 +1396,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1582,
+        "line": 1971,
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "5327c1f15e2ba251e416d3313f04dbfd9f4e43f00cd262d62f6b1539efa01f1b",
-        "schema_sha256": "c94c85a38d69e20f5f4e8d7ec0440db4e80e5ec6aa092a98c054d1a8bd3fb0e2",
+        "source_sha256": "621d8b45278817e06bb2705200c2d0aab0cd147d6515085c473fc85c46c8fdbe",
+        "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -1490,7 +1490,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 334,
+        "line": 351,
         "symbol": "embed_index"
       },
       "fingerprint": {
@@ -1672,7 +1672,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 533,
+        "line": 581,
         "symbol": "evaluate"
       },
       "fingerprint": {
@@ -1698,7 +1698,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 682,
+        "line": 725,
         "symbol": "extend_budget"
       },
       "fingerprint": {
@@ -1793,7 +1793,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 374,
+        "line": 391,
         "symbol": "filters_tool"
       },
       "fingerprint": {
@@ -1865,7 +1865,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 382,
+        "line": 399,
         "symbol": "get_note"
       },
       "fingerprint": {
@@ -1921,7 +1921,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 207,
+        "line": 224,
         "symbol": "index_tool"
       },
       "fingerprint": {
@@ -1949,7 +1949,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 229,
+        "line": 246,
         "symbol": "index_status"
       },
       "fingerprint": {
@@ -2106,7 +2106,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 722,
+        "line": 790,
         "symbol": "lens_list"
       },
       "fingerprint": {
@@ -2206,7 +2206,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 731,
+        "line": 799,
         "symbol": "lens_show"
       },
       "fingerprint": {
@@ -2337,7 +2337,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/browse.py",
-        "line": 90,
+        "line": 110,
         "symbol": "list_files"
       },
       "fingerprint": {
@@ -2371,7 +2371,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 280,
+        "line": 308,
         "symbol": "list_sessions"
       },
       "fingerprint": {
@@ -2433,7 +2433,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1313,
+        "line": 1630,
         "symbol": "log_use"
       },
       "fingerprint": {
@@ -2684,7 +2684,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 412,
+        "line": 436,
         "symbol": "note_move"
       },
       "fingerprint": {
@@ -2755,12 +2755,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 974,
+        "line": 1155,
         "symbol": "open_brief"
       },
       "fingerprint": {
-        "source_sha256": "34d65bdc325e4d66ae6c7f2c29a5e59fe30b2fb2db2599992481b95ea9d739d8",
-        "schema_sha256": "d2415204ac33920c2f5d066efe7f8e71c2151e51c0358e05356db2cb59784d29",
+        "source_sha256": "6f59ba92b69ab9885e826eba48a0bfb53f922547e8ccf5100eb5aabc23852188",
+        "schema_sha256": "493f5c6e7b16a7559287b0dd0ecc998fe35c99f525f3138a9acdc7b1ae3c485d",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -2789,7 +2789,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 227,
+        "line": 255,
         "symbol": "open_session"
       },
       "fingerprint": {
@@ -2817,7 +2817,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 310,
+        "line": 338,
         "symbol": "park_session"
       },
       "fingerprint": {
@@ -2914,7 +2914,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 922,
+        "line": 965,
         "symbol": "project_edit"
       },
       "fingerprint": {
@@ -2949,7 +2949,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 950,
+        "line": 993,
         "symbol": "project_map"
       },
       "fingerprint": {
@@ -2984,7 +2984,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 908,
+        "line": 951,
         "symbol": "project_scan"
       },
       "fingerprint": {
@@ -3012,7 +3012,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1685,
+        "line": 2344,
         "symbol": "promote_offering"
       },
       "fingerprint": {
@@ -3080,7 +3080,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/intake.py",
-        "line": 153,
+        "line": 164,
         "symbol": "queue_list"
       },
       "fingerprint": {
@@ -3108,7 +3108,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/intake.py",
-        "line": 164,
+        "line": 175,
         "symbol": "queue_remove"
       },
       "fingerprint": {
@@ -3136,7 +3136,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/intake.py",
-        "line": 182,
+        "line": 193,
         "symbol": "queue_retry"
       },
       "fingerprint": {
@@ -3405,7 +3405,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/browse.py",
-        "line": 67,
+        "line": 87,
         "symbol": "read_file"
       },
       "fingerprint": {
@@ -3441,7 +3441,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 769,
+        "line": 812,
         "symbol": "read_project"
       },
       "fingerprint": {
@@ -3550,7 +3550,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/browse.py",
-        "line": 38,
+        "line": 58,
         "symbol": "read_url"
       },
       "fingerprint": {
@@ -3578,7 +3578,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1942,
+        "line": 2482,
         "symbol": "record_application"
       },
       "fingerprint": {
@@ -3606,7 +3606,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 371,
+        "line": 399,
         "symbol": "record_assumptions"
       },
       "fingerprint": {
@@ -3634,12 +3634,12 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1351,
+        "line": 1688,
         "symbol": "record_synthesis"
       },
       "fingerprint": {
-        "source_sha256": "921328d379fec13a8d852c6baa876a218be3f48babf54e8538b6bc8014fd079f",
-        "schema_sha256": "2d715fc211423d535a78b88c71c482fa5ad1f38a6d9f72b5120c1e0597ca5e22",
+        "source_sha256": "71d8c12c177efd182ac31f1279c02e212554bbf48ab64511e49718368134a7a0",
+        "schema_sha256": "4e3a250c2dc58c49907add74cdf6809e1d459bcec5e02c479befadb1175b6a22",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -3750,7 +3750,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1999,
+        "line": 2699,
         "symbol": "reflection_accept"
       },
       "fingerprint": {
@@ -3785,7 +3785,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 2037,
+        "line": 2654,
         "symbol": "reflection_draft"
       },
       "fingerprint": {
@@ -3839,7 +3839,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 694,
+        "line": 709,
         "symbol": "request_budget"
       },
       "fingerprint": {
@@ -3901,11 +3901,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1077,
+        "line": 1283,
         "symbol": "research_round"
       },
       "fingerprint": {
-        "source_sha256": "813efb40e8623d2c1d82efa7044103344cf987c979da6ee0ee7b7f023b3d644f",
+        "source_sha256": "744ce5dc95ebcc5e1c48f8000767e91dcd93c8a7b796a0571e896f4d88972ee4",
         "schema_sha256": "e64c40c9c7a6d71ae4c766f096146b15d2fa39b823f139708f749bb1c86ee9c8",
         "effect": "write",
         "open_world": false,
@@ -3935,7 +3935,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 287,
+        "line": 315,
         "symbol": "resume_session"
       },
       "fingerprint": {
@@ -3963,7 +3963,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 856,
+        "line": 899,
         "symbol": "review_due_open"
       },
       "fingerprint": {
@@ -3989,7 +3989,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 317,
+        "line": 345,
         "symbol": "rewind_session"
       },
       "fingerprint": {
@@ -4083,7 +4083,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/browse.py",
-        "line": 108,
+        "line": 128,
         "symbol": "run_list"
       },
       "fingerprint": {
@@ -4185,7 +4185,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 135,
+        "line": 137,
         "symbol": "run_status"
       },
       "fingerprint": {
@@ -4491,7 +4491,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 236,
+        "line": 253,
         "symbol": "search_tool"
       },
       "fingerprint": {
@@ -4519,7 +4519,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 257,
+        "line": 274,
         "symbol": "search_feedback"
       },
       "fingerprint": {
@@ -4556,7 +4556,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/work_search.py",
-        "line": 74,
+        "line": 102,
         "symbol": "search_work"
       },
       "fingerprint": {
@@ -4590,7 +4590,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 303,
+        "line": 331,
         "symbol": "session_status"
       },
       "fingerprint": {
@@ -4644,7 +4644,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 572,
+        "line": 612,
         "symbol": "set_requirement"
       },
       "fingerprint": {
@@ -4769,7 +4769,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 706,
+        "line": 774,
         "symbol": "staging_flag"
       },
       "fingerprint": {
@@ -4804,7 +4804,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 156,
+        "line": 179,
         "symbol": "staging_list"
       },
       "fingerprint": {
@@ -4839,7 +4839,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 257,
+        "line": 289,
         "symbol": "staging_preview"
       },
       "fingerprint": {
@@ -4874,7 +4874,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 270,
+        "line": 302,
         "symbol": "staging_review"
       },
       "fingerprint": {
@@ -4909,7 +4909,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 236,
+        "line": 268,
         "symbol": "staging_show"
       },
       "fingerprint": {
@@ -4978,7 +4978,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 465,
+        "line": 489,
         "symbol": "task_add"
       },
       "fingerprint": {
@@ -5006,7 +5006,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 496,
+        "line": 520,
         "symbol": "task_done"
       },
       "fingerprint": {
@@ -5032,7 +5032,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 2020,
+        "line": 2720,
         "symbol": "task_route"
       },
       "fingerprint": {
@@ -5137,7 +5137,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 833,
+        "line": 876,
         "symbol": "understanding_due"
       },
       "fingerprint": {
@@ -5165,7 +5165,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 802,
+        "line": 845,
         "symbol": "understanding_record"
       },
       "fingerprint": {
@@ -5193,7 +5193,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 351,
+        "line": 379,
         "symbol": "update_plan"
       },
       "fingerprint": {
@@ -5475,7 +5475,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 352,
+        "line": 369,
         "symbol": "verify_access"
       },
       "fingerprint": {
@@ -5660,7 +5660,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1898,
+        "line": 2566,
         "symbol": "clear_session_taint"
       },
       "fingerprint": {
@@ -5695,7 +5695,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 44,
+        "line": 87,
         "symbol": "read_source_section"
       },
       "fingerprint": {
@@ -5729,7 +5729,7 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 20,
+        "line": 62,
         "symbol": "verify_source_pages"
       },
       "fingerprint": {
@@ -5756,7 +5756,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 11,
+        "line": 13,
         "symbol": "request_raw_source_access"
       },
       "fingerprint": {
@@ -5870,7 +5870,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 122,
+        "line": 172,
         "symbol": "folder_accept"
       },
       "fingerprint": {
@@ -5897,7 +5897,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 140,
+        "line": 190,
         "symbol": "folder_accept_policy"
       },
       "fingerprint": {
@@ -5922,7 +5922,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 98,
+        "line": 208,
         "symbol": "folder_approve_batch"
       },
       "fingerprint": {
@@ -5949,7 +5949,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 60,
+        "line": 111,
         "symbol": "folder_draft"
       },
       "fingerprint": {
@@ -5976,7 +5976,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 135,
+        "line": 136,
         "symbol": "folder_draft_pending"
       },
       "fingerprint": {
@@ -6030,7 +6030,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 39,
+        "line": 90,
         "symbol": "folder_overview"
       },
       "fingerprint": {
@@ -6057,7 +6057,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 108,
+        "line": 218,
         "symbol": "folder_queue_sources"
       },
       "fingerprint": {
@@ -6084,7 +6084,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 49,
+        "line": 100,
         "symbol": "folder_survey"
       },
       "fingerprint": {
@@ -6244,7 +6244,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 125,
+        "line": 235,
         "symbol": "folder_queue_accepted"
       },
       "fingerprint": {
@@ -6271,7 +6271,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/folders.py",
-        "line": 158,
+        "line": 330,
         "symbol": "ingestion_ledger"
       },
       "fingerprint": {

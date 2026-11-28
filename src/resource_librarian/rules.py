@@ -37,6 +37,12 @@ _RULES = [
          "Every claim in an offering carries a quote: the exact text it rests "
          "on, found in the cited Source, its evidence, or the project file. A quote that "
          "cannot be found refuses the whole draft."),
+    Rule("ORACLE_UNAVAILABLE", "truth",
+         "Claim review requires an independent qualified Oracle distinct from the Lead; "
+         "no Clerk fallback is permitted. Assign an independent Oracle and retry."),
+    Rule("CLAIM_REVIEW_HELD", "truth",
+         "One or more claims could not complete independent Oracle review and are held "
+         "unstaged for review (held_claim ticket opened)."),
     Rule("REVIEW_CHALLENGED", "truth",
          "Where a library turns review on, a claim a reviewer found unsupported - with the "
          "passage's own words to show it - goes back to the lead model: revise it, or keep "
@@ -77,6 +83,18 @@ _RULES = [
     Rule("EVERY_RESULT_SAYS_WHY", "search",
          "Every result carries a reason assembled from what matched, never "
          "generated."),
+    Rule("CORPUS_SCOPE", "search",
+         "When a brief defines a corpus scope, candidates and citations must come from "
+         "that corpus only."),
+    Rule("CODE_GRAPH_UNAVAILABLE", "search",
+         "A repository-code placement is not claimed unless the library's own Geo-Grapher "
+         "can resolve its exact code entity. State the placement as a gap and open a ticket."),
+    Rule("CODE_ENTITY_UNVERIFIED", "truth",
+         "A repository-code placement must name the exact returned entity and quote its "
+         "source chunk at a revisioned file and line locator; otherwise state a gap."),
+    Rule("RESEARCH_GAP_ONLY", "truth",
+         "When no claim remains verifiable, keep the stated research gap and ticket; do not "
+         "stage an unsupported offering."),
     Rule("RANKING_UNBENCHMARKED", "search",
          "A ranking candidate becomes the active policy only after its offline benchmark "
          "is recorded, so the person selects it on evidence. Run ranking_benchmark first; "

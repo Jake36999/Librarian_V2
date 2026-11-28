@@ -4,13 +4,14 @@ research request opened as a learn session is told so."""
 from resource_librarian.registry import REGISTRY, Context
 
 from test_review_gate import SUMMARY, to_synthesise
-from test_sessions import OSQUERY_LINE, Model, library  # noqa: F401  (fixture)
+from test_sessions import OSQUERY_LINE, Model, enable_oracle, library  # noqa: F401  (fixture)
 
 PARAPHRASE = "Exposes the operating system as a database you can query using SQL."
 
 
 def test_a_quote_not_found_is_answered_with_the_closest_passage(library):
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     to_synthesise(m)
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[
         {"text": "osquery queries the OS with SQL", "source": "osquery", "quote": PARAPHRASE}])
@@ -57,6 +58,7 @@ def test_a_closest_passage_is_never_a_heading(library):
 
 def test_a_staged_offering_holds_synthesise_until_it_is_promoted(library):
     m = Model(library)
+    m.ctx.extras["oracle"] = enable_oracle(library)
     to_synthesise(m)
     out = m.ok("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[
         {"text": "osquery queries the OS with SQL", "source": "osquery", "quote": OSQUERY_LINE}])

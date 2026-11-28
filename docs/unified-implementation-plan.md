@@ -8401,3 +8401,15 @@ On local branch `feat/track-b1-g4-integration`, wired person and policy folder a
 ### 28 November 2026 — finisher verification
 
 Installed G5/B3 wheel seam validated; graph identity uses canonical library basename; receipt and accepted Source graph_paper verified. Full isolated suite: 2957 passed, 2 skipped, 5 deselected in 985.05s. Focused tests and regression inventory recorded in reports/2026-11-28-g5-b3-installed-seam/README.md. No merge or push.
+
+### Track E: Research fitted to a brief (2026-11-28)
+
+E2 and E3 complete in the isolated `feat/track-e-research` checkout; no push or merge. `Session.syntheses` now retains a separate synthesis by brief ID while the legacy `synthesis` projection remains available for old session logs. The synthesis gate and `draft_offering(brief=...)` keep each report tied to its own evidence and corpus. Code-entity placements require the exact active Geo-Grapher entity, a quote present in its original source chunk, and a repository/revision/path/line locator; unavailable or unverifiable placements become visible gaps with `partial_or_unmet` tickets. Claim redrafts are counted per stable claim key: after two redrafts the still-challenged claim is dropped with a stated gap and ticket. A requested cross-project comparison remains an explicit gap until G6 provides the accepted-bridge search capability.
+
+E2 verification also fixed Registry coercion of multi-type union arguments so `open_brief(corpus={...})` preserves its object shape, and `draft_offering` enforces the selected brief's corpus. D6 always-on independent Oracle review and no-Clerk-fallback behavior remain in place. `tests/test_track_e_m7.py`: 11 passed, including E2 candidate/quote/budget cases, per-brief synthesis, code-placement verification and gap fallback, redraft exhaustion, G6 deferral, and D6 clarification/rebuttal. The affected-module run passed **156 passed, 1 deselected**; the full clean-clone suite passed **2968 passed, 2 skipped, 5 deselected**. The regression audit against `c22781f` found no tool, module, route, test, assertion, or documentation deletions. Two intentional inventory differences are documented in the report: the expanded `GEO_NOTE` and three explicit code-placement/gap refusal rules. Local branch only; no push or merge. Report: `reports/2026-11-28-track-e-research/README.md`.
+
+
+### 28 November — Track E live-provider measurement
+Five scoped synthetic-corpus questions completed through the Registry using Qwen3-235 research writing and independent Gemma Oracle review: 15 provider calls, 5,129 input + 1,090 output tokens, provider-estimated $0.00085697, no budget extension, five distinct syntheses and staged offerings retaining unaccepted/read classification and conversion/page locators. See reports/2026-11-28-track-e-measured-research/README.md. Deterministic orchestration, fixture preparation, no real-world corpus or Tier-0 turn measurement, no live queue mutation, no push/merge.
+
+Measurement verification: 11 focused tests passed; full suite 2,968 passed, 2 skipped, 5 deselected in 997.58s. Inventory versus verified E head: 0 differences and 0 added tools. No production code changed.
