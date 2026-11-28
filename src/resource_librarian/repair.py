@@ -166,7 +166,8 @@ def resolve_authority(
 
     # Interactive Owner acting directly. Any unattended commission is resolved
     # from Core's authenticated CommissionStore, never supplied as a mapping.
-    is_owner = ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+    is_owner = (ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+                and (ctx.extras.get("actor") or {}).get("kind") != "agent")
     if is_owner:
         return {"authorized": True, "mode": "owner_direct", "by": "person"}
 
@@ -250,7 +251,8 @@ def install_remedy_workflow(
     report = workflows.validate(definition, library)
     if report["errors"]:
         raise workflows.DefinitionError("invalid remedy workflow: " + "; ".join(report["errors"]))
-    is_owner = ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+    is_owner = (ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+                and (ctx.extras.get("actor") or {}).get("kind") != "agent")
     save_out = library.save(yaml_text, accepted_by_person=False)
     saved_def = library.get(definition.name)
     manifest = manifests.compile_process(definition.name, library)
