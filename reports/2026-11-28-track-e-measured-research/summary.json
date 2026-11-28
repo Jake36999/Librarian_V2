@@ -1,0 +1,836 @@
+{
+  "run_id": "e-measure-4f548a24de",
+  "status": "completed",
+  "corpus_kind": "synthetic benchmark passages authored for this measurement",
+  "orchestration": "deterministic Registry calls; no external Tier-0 model",
+  "cost_usd": 0.0008569699999999999,
+  "elapsed_seconds": 60.42200000002049,
+  "briefs": [
+    {
+      "brief": "B1",
+      "question": "How did the cache affect latency?",
+      "staged": ".librarian/staging/offerings/20261128-1252-8d438d-latency-measured-offering-b1.md",
+      "frontmatter": {
+        "type": "offering",
+        "offering_kind": "branch_offering",
+        "status": "draft",
+        "created": "2026-11-28",
+        "sources": [],
+        "project": "",
+        "attested_by": "agent",
+        "session": "20261128-1252-8d438d",
+        "claim_sources": [
+          {
+            "claim": 1,
+            "source": "Latency",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-1:.librarian/conversions/fca45b80721d0cee84254e998550c927.md#p.1",
+            "staged_id": "paper-1",
+            "cite_as": "Measured-papers/doc:1"
+          }
+        ],
+        "brief": "B1",
+        "unaccepted_sources": [
+          {
+            "name": "Latency",
+            "staged_id": "paper-1",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-1:.librarian/conversions/fca45b80721d0cee84254e998550c927.md#p.1",
+            "cite_as": "Measured-papers/doc:1"
+          }
+        ],
+        "cite_as": [
+          "Measured-papers/doc:1"
+        ],
+        "review": {
+          "by": "google/gemma-4-26B-A4B-it",
+          "reviewer": "oracle",
+          "independence": "independent",
+          "holds": 1,
+          "unchecked": 0,
+          "queued": 0,
+          "challenged_kept": 0
+        }
+      },
+      "body": "# Latency measured offering\n\n## Summary\nThe synthetic cache benchmark improved median latency significantly on a single CPU host, but no data was collected on tail latency.\n\n## Claims\n1. The cache reduced median latency on one CPU host.\n   > The synthetic cache benchmark reduced median latency from 40 milliseconds to 12 milliseconds on one CPU host.\n   - `Latency` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-1:.librarian/conversions/fca45b80721d0cee84254e998550c927.md#p.1]; cite as `Measured-papers/doc:1`\n\n## Together\nThe synthetic cache benchmark improved median latency significantly on a single CPU host, but no data was collected on tail latency.\n\n## Unknowns\n['tail latency impact', 'performance on multi-CPU systems', 'real-world workload applicability']\n\n## Open First\nLatency\n\n## Gaps\nNone stated.\n\n## Sources\n- `Latency` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-1:.librarian/conversions/fca45b80721d0cee84254e998550c927.md#p.1] (cite as `Measured-papers/doc:1`)\n",
+      "budget": {
+        "digest": "9b50a1b6ad27d358",
+        "enforce": "report",
+        "brief_count": 5,
+        "total_envelope": 336,
+        "used": 29,
+        "envelope_left": 307,
+        "phase_left": 50,
+        "envelope_exceeded": false
+      },
+      "offering_sha256": "c14e7607202f03c81d6b0b604457deb15f37bb3f8ec5eaa1dedb919ba4025be4"
+    },
+    {
+      "brief": "B2",
+      "question": "How did sparse storage affect memory?",
+      "staged": ".librarian/staging/offerings/20261128-1252-8d438d-memory-measured-offering-b2.md",
+      "frontmatter": {
+        "type": "offering",
+        "offering_kind": "branch_offering",
+        "status": "draft",
+        "created": "2026-11-28",
+        "sources": [],
+        "project": "",
+        "attested_by": "agent",
+        "session": "20261128-1252-8d438d",
+        "claim_sources": [
+          {
+            "claim": 1,
+            "source": "Memory",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-2:.librarian/conversions/a1fe2bfacb8c87c1a7977927b04adcc0.md#p.1",
+            "staged_id": "paper-2",
+            "cite_as": "Measured-papers/doc:2"
+          }
+        ],
+        "brief": "B2",
+        "unaccepted_sources": [
+          {
+            "name": "Memory",
+            "staged_id": "paper-2",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-2:.librarian/conversions/a1fe2bfacb8c87c1a7977927b04adcc0.md#p.1",
+            "cite_as": "Measured-papers/doc:2"
+          }
+        ],
+        "cite_as": [
+          "Measured-papers/doc:2"
+        ],
+        "review": {
+          "by": "google/gemma-4-26B-A4B-it",
+          "reviewer": "oracle",
+          "independence": "independent",
+          "holds": 1,
+          "unchecked": 0,
+          "queued": 0,
+          "challenged_kept": 0
+        }
+      },
+      "body": "# Memory measured offering\n\n## Summary\nSparse storage reduced peak memory usage significantly in the experiment.\n\n## Claims\n1. Sparse storage reduced peak resident memory in the tested scenario.\n   > The synthetic sparse storage experiment reduced peak resident memory from 8 gigabytes to 3 gigabytes on a 100000 record fixture.\n   - `Memory` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-2:.librarian/conversions/a1fe2bfacb8c87c1a7977927b04adcc0.md#p.1]; cite as `Measured-papers/doc:2`\n\n## Together\nSparse storage reduced peak memory usage significantly in the experiment.\n\n## Unknowns\n['throughput impact', 'effect on different record sizes', 'long-term memory behavior']\n\n## Open First\nMemory\n\n## Gaps\nNone stated.\n\n## Sources\n- `Memory` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-2:.librarian/conversions/a1fe2bfacb8c87c1a7977927b04adcc0.md#p.1] (cite as `Measured-papers/doc:2`)\n",
+      "budget": {
+        "digest": "9b50a1b6ad27d358",
+        "enforce": "report",
+        "brief_count": 5,
+        "total_envelope": 336,
+        "used": 31,
+        "envelope_left": 305,
+        "phase_left": 48,
+        "envelope_exceeded": false
+      },
+      "offering_sha256": "ca04adaf688c59061b6127849ee27ff27574a7c93e681f0a8664203bd1b78c83"
+    },
+    {
+      "brief": "B3",
+      "question": "What does the recovery experiment establish?",
+      "staged": ".librarian/staging/offerings/20261128-1252-8d438d-recovery-measured-offering-b3.md",
+      "frontmatter": {
+        "type": "offering",
+        "offering_kind": "branch_offering",
+        "status": "draft",
+        "created": "2026-11-28",
+        "sources": [],
+        "project": "",
+        "attested_by": "agent",
+        "session": "20261128-1252-8d438d",
+        "claim_sources": [
+          {
+            "claim": 1,
+            "source": "Recovery",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-3:.librarian/conversions/f31cc3a7cca53162c44854f8c6fe82cc.md#p.1",
+            "staged_id": "paper-3",
+            "cite_as": "Measured-papers/doc:3"
+          }
+        ],
+        "brief": "B3",
+        "unaccepted_sources": [
+          {
+            "name": "Recovery",
+            "staged_id": "paper-3",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-3:.librarian/conversions/f31cc3a7cca53162c44854f8c6fe82cc.md#p.1",
+            "cite_as": "Measured-papers/doc:3"
+          }
+        ],
+        "cite_as": [
+          "Measured-papers/doc:3"
+        ],
+        "review": {
+          "by": "google/gemma-4-26B-A4B-it",
+          "reviewer": "oracle",
+          "independence": "independent",
+          "holds": 1,
+          "unchecked": 0,
+          "queued": 0,
+          "challenged_kept": 0
+        }
+      },
+      "body": "# Recovery measured offering\n\n## Summary\nThe recovery experiment successfully restored all committed records after a simulated process interruption, but did not test recovery under machine power failure conditions.\n\n## Claims\n1. The recovery experiment establishes full restoration of committed records after a simulated process interruption, but does not evaluate power failure recovery.\n   > The synthetic recovery experiment restored 100 committed records after a simulated process interruption.\n   - `Recovery` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-3:.librarian/conversions/f31cc3a7cca53162c44854f8c6fe82cc.md#p.1]; cite as `Measured-papers/doc:3`\n\n## Together\nThe recovery experiment successfully restored all committed records after a simulated process interruption, but did not test recovery under machine power failure conditions.\n\n## Unknowns\n['Whether the system can recover from a machine power failure.', 'The behavior of uncommitted records during interruption.', 'The mechanism used to restore the records.']\n\n## Open First\nRecovery\n\n## Gaps\nNone stated.\n\n## Sources\n- `Recovery` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-3:.librarian/conversions/f31cc3a7cca53162c44854f8c6fe82cc.md#p.1] (cite as `Measured-papers/doc:3`)\n",
+      "budget": {
+        "digest": "9b50a1b6ad27d358",
+        "enforce": "report",
+        "brief_count": 5,
+        "total_envelope": 336,
+        "used": 33,
+        "envelope_left": 303,
+        "phase_left": 46,
+        "envelope_exceeded": false
+      },
+      "offering_sha256": "cb9b6b7a8c58864752d17aaf3ff404522aa9f3cd62ab6f669d6bef9f68b4ad22"
+    },
+    {
+      "brief": "B4",
+      "question": "What concurrency was tested?",
+      "staged": ".librarian/staging/offerings/20261128-1252-8d438d-concurrency-measured-offering-b4.md",
+      "frontmatter": {
+        "type": "offering",
+        "offering_kind": "branch_offering",
+        "status": "draft",
+        "created": "2026-11-28",
+        "sources": [],
+        "project": "",
+        "attested_by": "agent",
+        "session": "20261128-1252-8d438d",
+        "claim_sources": [
+          {
+            "claim": 1,
+            "source": "Concurrency",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-4:.librarian/conversions/ef4f216027060bda3612693c6658dc68.md#p.1",
+            "staged_id": "paper-4",
+            "cite_as": "Measured-papers/doc:4"
+          }
+        ],
+        "brief": "B4",
+        "unaccepted_sources": [
+          {
+            "name": "Concurrency",
+            "staged_id": "paper-4",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-4:.librarian/conversions/ef4f216027060bda3612693c6658dc68.md#p.1",
+            "cite_as": "Measured-papers/doc:4"
+          }
+        ],
+        "cite_as": [
+          "Measured-papers/doc:4"
+        ],
+        "review": {
+          "by": "google/gemma-4-26B-A4B-it",
+          "reviewer": "oracle",
+          "independence": "independent",
+          "holds": 1,
+          "unchecked": 0,
+          "queued": 0,
+          "challenged_kept": 0
+        }
+      },
+      "body": "# Concurrency measured offering\n\n## Summary\nThe experiment evaluated a specific concurrency setup involving four readers and one writer, confirming data integrity for committed records under these conditions, but excluded scenarios with multiple writers.\n\n## Claims\n1. The system was tested with four concurrent readers and one writer.\n   > The synthetic concurrency experiment ran four concurrent readers and one writer without losing committed records.\n   - `Concurrency` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-4:.librarian/conversions/ef4f216027060bda3612693c6658dc68.md#p.1]; cite as `Measured-papers/doc:4`\n\n## Together\nThe experiment evaluated a specific concurrency setup involving four readers and one writer, confirming data integrity for committed records under these conditions, but excluded scenarios with multiple writers.\n\n## Unknowns\nThe behavior of the system under multiple writer concurrency and the impact on performance or consistency in such scenarios are unknown.\n\n## Open First\nConcurrency\n\n## Gaps\nNone stated.\n\n## Sources\n- `Concurrency` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-4:.librarian/conversions/ef4f216027060bda3612693c6658dc68.md#p.1] (cite as `Measured-papers/doc:4`)\n",
+      "budget": {
+        "digest": "9b50a1b6ad27d358",
+        "enforce": "report",
+        "brief_count": 5,
+        "total_envelope": 336,
+        "used": 35,
+        "envelope_left": 301,
+        "phase_left": 44,
+        "envelope_exceeded": false
+      },
+      "offering_sha256": "a593678523cda21b3bfd60776cae80f50c505966f2ea30c0d4567ae9ec2af554"
+    },
+    {
+      "brief": "B5",
+      "question": "What indexing cost was measured?",
+      "staged": ".librarian/staging/offerings/20261128-1252-8d438d-indexing-measured-offering-b5.md",
+      "frontmatter": {
+        "type": "offering",
+        "offering_kind": "branch_offering",
+        "status": "draft",
+        "created": "2026-11-28",
+        "sources": [],
+        "project": "",
+        "attested_by": "agent",
+        "session": "20261128-1252-8d438d",
+        "claim_sources": [
+          {
+            "claim": 1,
+            "source": "Indexing",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-5:.librarian/conversions/b037953b68153dfa7f8aca663b6c084f.md#p.1",
+            "staged_id": "paper-5",
+            "cite_as": "Measured-papers/doc:5"
+          }
+        ],
+        "brief": "B5",
+        "unaccepted_sources": [
+          {
+            "name": "Indexing",
+            "staged_id": "paper-5",
+            "acceptance_state": "unaccepted/read",
+            "classification": {
+              "source_kind": "paper",
+              "purpose": "third-party",
+              "stratum": "third_party",
+              "authorship": "third_party"
+            },
+            "source_locator": "staged:paper-5:.librarian/conversions/b037953b68153dfa7f8aca663b6c084f.md#p.1",
+            "cite_as": "Measured-papers/doc:5"
+          }
+        ],
+        "cite_as": [
+          "Measured-papers/doc:5"
+        ],
+        "review": {
+          "by": "google/gemma-4-26B-A4B-it",
+          "reviewer": "oracle",
+          "independence": "independent",
+          "holds": 1,
+          "unchecked": 0,
+          "queued": 0,
+          "challenged_kept": 0
+        }
+      },
+      "body": "# Indexing measured offering\n\n## Summary\nThe indexing cost was measured in terms of time required to index a fixed number of documents on a single CPU.\n\n## Claims\n1. The measured indexing cost was 20 seconds to process 100 documents on a single CPU.\n   > The synthetic indexing experiment indexed 100 documents in 20 seconds on a single CPU host.\n   - `Indexing` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-5:.librarian/conversions/b037953b68153dfa7f8aca663b6c084f.md#p.1]; cite as `Measured-papers/doc:5`\n\n## Together\nThe indexing cost was measured in terms of time required to index a fixed number of documents on a single CPU.\n\n## Unknowns\n['cost for incremental indexing', 'resource usage (e.g., memory, CPU utilization)', 'scalability beyond 100 documents', 'performance on multi-CPU or distributed systems']\n\n## Open First\nIndexing\n\n## Gaps\nNone stated.\n\n## Sources\n- `Indexing` [unaccepted/read; source_kind=paper, purpose=third-party, stratum=third_party, authorship=third_party; locator: staged:paper-5:.librarian/conversions/b037953b68153dfa7f8aca663b6c084f.md#p.1] (cite as `Measured-papers/doc:5`)\n",
+      "budget": {
+        "digest": "9b50a1b6ad27d358",
+        "enforce": "report",
+        "brief_count": 5,
+        "total_envelope": 336,
+        "used": 37,
+        "envelope_left": 299,
+        "phase_left": 42,
+        "envelope_exceeded": false
+      },
+      "offering_sha256": "cd8d99cfd28fe5a2bf7263c933d1dd787c23b864459de4f428362a85b4d8ad24"
+    }
+  ],
+  "syntheses": {
+    "B1": {
+      "t": "2026-11-28T12:52:25+00:00",
+      "outcome": "offering",
+      "together": "The synthetic cache benchmark improved median latency significantly on a single CPU host, but no data was collected on tail latency.",
+      "unknowns": "['tail latency impact', 'performance on multi-CPU systems', 'real-world workload applicability']",
+      "open_first": "Latency",
+      "cost": "",
+      "reason": "",
+      "kept": [
+        "Latency"
+      ],
+      "brief": "B1"
+    },
+    "B2": {
+      "t": "2026-11-28T12:52:34+00:00",
+      "outcome": "offering",
+      "together": "Sparse storage reduced peak memory usage significantly in the experiment.",
+      "unknowns": "['throughput impact', 'effect on different record sizes', 'long-term memory behavior']",
+      "open_first": "Memory",
+      "cost": "",
+      "reason": "",
+      "kept": [
+        "Memory"
+      ],
+      "brief": "B2"
+    },
+    "B3": {
+      "t": "2026-11-28T12:52:47+00:00",
+      "outcome": "offering",
+      "together": "The recovery experiment successfully restored all committed records after a simulated process interruption, but did not test recovery under machine power failure conditions.",
+      "unknowns": "['Whether the system can recover from a machine power failure.', 'The behavior of uncommitted records during interruption.', 'The mechanism used to restore the records.']",
+      "open_first": "Recovery",
+      "cost": "",
+      "reason": "",
+      "kept": [
+        "Recovery"
+      ],
+      "brief": "B3"
+    },
+    "B4": {
+      "t": "2026-11-28T12:52:57+00:00",
+      "outcome": "offering",
+      "together": "The experiment evaluated a specific concurrency setup involving four readers and one writer, confirming data integrity for committed records under these conditions, but excluded scenarios with multiple writers.",
+      "unknowns": "The behavior of the system under multiple writer concurrency and the impact on performance or consistency in such scenarios are unknown.",
+      "open_first": "Concurrency",
+      "cost": "",
+      "reason": "",
+      "kept": [
+        "Concurrency"
+      ],
+      "brief": "B4"
+    },
+    "B5": {
+      "t": "2026-11-28T12:53:11+00:00",
+      "outcome": "offering",
+      "together": "The indexing cost was measured in terms of time required to index a fixed number of documents on a single CPU.",
+      "unknowns": "['cost for incremental indexing', 'resource usage (e.g., memory, CPU utilization)', 'scalability beyond 100 documents', 'performance on multi-CPU or distributed systems']",
+      "open_first": "Indexing",
+      "cost": "",
+      "reason": "",
+      "kept": [
+        "Indexing"
+      ],
+      "brief": "B5"
+    }
+  },
+  "extended": {},
+  "unaccepted_source_count": 5,
+  "provider_calls": [
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 244,
+        "total_tokens": 264,
+        "completion_tokens": 20,
+        "estimated_cost": 2.388e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 0.8899999999557622,
+      "request_sha256": "7e5dd4c7f30aff41a04f09084a11def9d1af71f28550b3d6e444adc865ff78f5"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 244,
+        "total_tokens": 269,
+        "completion_tokens": 25,
+        "estimated_cost": 2.558e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 0.7029999999795109,
+      "request_sha256": "107981605ecb189b43d4ee34b4ce207dd4d59735b8ecccf47a0aa5eb42c1b4a6"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 244,
+        "total_tokens": 262,
+        "completion_tokens": 18,
+        "estimated_cost": 2.32e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 0.875,
+      "request_sha256": "c523f72f646b36ffc21e6f2fea376124bc9cd3b187a0c7512015ff7b952dc169"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 242,
+        "total_tokens": 259,
+        "completion_tokens": 17,
+        "estimated_cost": 2.2719999999999996e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 0.8130000000237487,
+      "request_sha256": "f3af4f0418009797963662bc4c9c2f62a2be543659d95ac82571a420869ed300"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 243,
+        "total_tokens": 261,
+        "completion_tokens": 18,
+        "estimated_cost": 2.313e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 1.0,
+      "request_sha256": "d1cfa65c1674bdd3406e21e57716001c0816bad200e4d26033b6406640616559"
+    },
+    {
+      "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "usage": {
+        "prompt_tokens": 111,
+        "total_tokens": 210,
+        "completion_tokens": 99,
+        "estimated_cost": 6.444e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 5.264999999955762,
+      "request_sha256": "16c6ce581f3df342ffe95248f6e2057e2197a2d5891d16793247e8440c1238fe"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 668,
+        "total_tokens": 748,
+        "completion_tokens": 80,
+        "estimated_cost": 7.396e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 2.3439999999827705,
+      "request_sha256": "5d7801490317fc07b6377091e570e17c797a95e2db2ce8ffb81c9a94996c77bb"
+    },
+    {
+      "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "usage": {
+        "prompt_tokens": 119,
+        "total_tokens": 214,
+        "completion_tokens": 95,
+        "estimated_cost": 6.296000000000001e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 6.797000000020489,
+      "request_sha256": "299517cb204625869ce7dea08004415e0199acb2016e254b43e8ac0019064927"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 686,
+        "total_tokens": 784,
+        "completion_tokens": 98,
+        "estimated_cost": 8.133999999999999e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 3.2810000000172295,
+      "request_sha256": "bef0a91eb6ee2c1727e7f0dea652c5b77d46e52f3b28327e00ed7e381894c407"
+    },
+    {
+      "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "usage": {
+        "prompt_tokens": 108,
+        "total_tokens": 229,
+        "completion_tokens": 121,
+        "estimated_cost": 7.627e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 9.686999999976251,
+      "request_sha256": "60212a7b849c965fdf8ddcf6228a9d9b61f956dcb35a658cb9be37271121adbb"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 673,
+        "total_tokens": 772,
+        "completion_tokens": 99,
+        "estimated_cost": 8.077000000000001e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 3.0160000000032596,
+      "request_sha256": "4d37216d18c83408d9c0d751a32fb01fcabc82e987ad309c71f22028b55546d8"
+    },
+    {
+      "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "usage": {
+        "prompt_tokens": 103,
+        "total_tokens": 209,
+        "completion_tokens": 106,
+        "estimated_cost": 6.757e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 7.062999999965541,
+      "request_sha256": "64af95a083fc4ec868e5b2236325957c06ef73c0c48d18142db2b22563218d67"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 658,
+        "total_tokens": 732,
+        "completion_tokens": 74,
+        "estimated_cost": 7.122e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 1.3439999999827705,
+      "request_sha256": "4666163da33d8c492f9be115e0c682e8a4d1fe11b9c05dce7c8241156c95a907"
+    },
+    {
+      "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "usage": {
+        "prompt_tokens": 109,
+        "total_tokens": 242,
+        "completion_tokens": 133,
+        "estimated_cost": 8.296000000000002e-05,
+        "prompt_tokens_details": null
+      },
+      "elapsed_seconds": 12.312000000034459,
+      "request_sha256": "a0f2045e89e1423f9c03ac1471c2bf07b86178c02df3792a50ddcca59c26f362"
+    },
+    {
+      "model": "google/gemma-4-26B-A4B-it",
+      "usage": {
+        "prompt_tokens": 677,
+        "total_tokens": 764,
+        "completion_tokens": 87,
+        "estimated_cost": 7.697e-05,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "elapsed_seconds": 1.452999999979511,
+      "request_sha256": "08a98489456dd77c8130bb2bd6f589b126c1f5760194a54f30f4cca2fc1f4e24"
+    }
+  ],
+  "lead_outputs": [
+    {
+      "synthesis": "The synthetic cache benchmark improved median latency significantly on a single CPU host, but no data was collected on tail latency.",
+      "unknowns": [
+        "tail latency impact",
+        "performance on multi-CPU systems",
+        "real-world workload applicability"
+      ],
+      "claim": "The cache reduced median latency on one CPU host.",
+      "quote": "The synthetic cache benchmark reduced median latency from 40 milliseconds to 12 milliseconds on one CPU host."
+    },
+    {
+      "synthesis": "Sparse storage reduced peak memory usage significantly in the experiment.",
+      "unknowns": [
+        "throughput impact",
+        "effect on different record sizes",
+        "long-term memory behavior"
+      ],
+      "claim": "Sparse storage reduced peak resident memory in the tested scenario.",
+      "quote": "The synthetic sparse storage experiment reduced peak resident memory from 8 gigabytes to 3 gigabytes on a 100000 record fixture."
+    },
+    {
+      "synthesis": "The recovery experiment successfully restored all committed records after a simulated process interruption, but did not test recovery under machine power failure conditions.",
+      "unknowns": [
+        "Whether the system can recover from a machine power failure.",
+        "The behavior of uncommitted records during interruption.",
+        "The mechanism used to restore the records."
+      ],
+      "claim": "The recovery experiment establishes full restoration of committed records after a simulated process interruption, but does not evaluate power failure recovery.",
+      "quote": "The synthetic recovery experiment restored 100 committed records after a simulated process interruption."
+    },
+    {
+      "synthesis": "The experiment evaluated a specific concurrency setup involving four readers and one writer, confirming data integrity for committed records under these conditions, but excluded scenarios with multiple writers.",
+      "unknowns": "The behavior of the system under multiple writer concurrency and the impact on performance or consistency in such scenarios are unknown.",
+      "claim": "The system was tested with four concurrent readers and one writer.",
+      "quote": "The synthetic concurrency experiment ran four concurrent readers and one writer without losing committed records."
+    },
+    {
+      "synthesis": "The indexing cost was measured in terms of time required to index a fixed number of documents on a single CPU.",
+      "unknowns": [
+        "cost for incremental indexing",
+        "resource usage (e.g., memory, CPU utilization)",
+        "scalability beyond 100 documents",
+        "performance on multi-CPU or distributed systems"
+      ],
+      "claim": "The measured indexing cost was 20 seconds to process 100 documents on a single CPU.",
+      "quote": "The synthetic indexing experiment indexed 100 documents in 20 seconds on a single CPU host."
+    }
+  ],
+  "models": {
+    "google/gemma-4-26B-A4B-it": {
+      "calls": 10,
+      "prompt_tokens": 4579,
+      "completion_tokens": 536,
+      "estimated_cost_usd": 0.00050277
+    },
+    "Qwen/Qwen3-235B-A22B-Instruct-2507": {
+      "calls": 5,
+      "prompt_tokens": 550,
+      "completion_tokens": 554,
+      "estimated_cost_usd": 0.00035420000000000004
+    }
+  },
+  "core_call_count": 41,
+  "raw_trace_path": "G:\\Librarian-work\\tmp\\track-e-live-measurement\\summary.json",
+  "source_files": [
+    {
+      "path": "Inbox\\papers\\1.pdf",
+      "sha256": "4d0a1b652d8934c301a0b1c14a8d1610450721290f0e86c7b37d4ecc2dadb433"
+    },
+    {
+      "path": "Inbox\\papers\\2.pdf",
+      "sha256": "64923662ff637304ca7005b0bd73e305766c4218d5ec10bdfc3ddd7cbb062e75"
+    },
+    {
+      "path": "Inbox\\papers\\3.pdf",
+      "sha256": "f06b68de56353ea8861b2083f873ec2f636bcc69cee6834456172486c32669f1"
+    },
+    {
+      "path": "Inbox\\papers\\4.pdf",
+      "sha256": "febd2c09ab72b89bfb1de4e79acb8c17583cc252d7ba557661d0a624cd69fc08"
+    },
+    {
+      "path": "Inbox\\papers\\5.pdf",
+      "sha256": "bf7366147b7e779e88d58371864586fd9e29a5a84ce329e1c33ed84b00d6716b"
+    }
+  ],
+  "review_events": [
+    {
+      "t": "2026-11-28T12:52:27+00:00",
+      "type": "review",
+      "of": "draft_offering",
+      "verdicts": [
+        {
+          "claim": "The cache reduced median latency on one CPU host.",
+          "verdict": "holds",
+          "counter_quote": "The synthetic cache benchmark reduced median latency from 40 milliseconds to 12 milliseconds on one CPU host.",
+          "reason": "The passage explicitly states that the benchmark reduced median latency on one CPU host.",
+          "model": "google/gemma-4-26B-A4B-it",
+          "reviewer": {
+            "role": "oracle",
+            "worker": "lead",
+            "reviewer": "oracle",
+            "status": "independent",
+            "worker_model": "qwen3-235b-a22b-instruct-2507",
+            "reviewer_model": "gemma-4-26b-a4b-it"
+          }
+        }
+      ]
+    },
+    {
+      "t": "2026-11-28T12:52:37+00:00",
+      "type": "review",
+      "of": "draft_offering",
+      "verdicts": [
+        {
+          "claim": "Sparse storage reduced peak resident memory in the tested scenario.",
+          "verdict": "holds",
+          "counter_quote": "The synthetic sparse storage experiment reduced peak resident memory from 8 gigabytes to 3 gigabytes on a 100000 record fixture.",
+          "reason": "The passage explicitly states that the sparse storage experiment reduced peak resident memory from 8 gigabytes to 3 gigabytes.",
+          "model": "google/gemma-4-26B-A4B-it",
+          "reviewer": {
+            "role": "oracle",
+            "worker": "lead",
+            "reviewer": "oracle",
+            "status": "independent",
+            "worker_model": "qwen3-235b-a22b-instruct-2507",
+            "reviewer_model": "gemma-4-26b-a4b-it"
+          }
+        }
+      ]
+    },
+    {
+      "t": "2026-11-28T12:52:50+00:00",
+      "type": "review",
+      "of": "draft_offering",
+      "verdicts": [
+        {
+          "claim": "The recovery experiment establishes full restoration of committed records after a simulated process interruption, but does not evaluate power failure recovery.",
+          "verdict": "holds",
+          "counter_quote": "The synthetic recovery experiment restored 100 committed records after a simulated process interruption. It did not simulate a machine power failure.",
+          "reason": "The passage confirms the restoration of 100 committed records after a process interruption and explicitly states that it did not simulate a machine power failure.",
+          "model": "google/gemma-4-26B-A4B-it",
+          "reviewer": {
+            "role": "oracle",
+            "worker": "lead",
+            "reviewer": "oracle",
+            "status": "independent",
+            "worker_model": "qwen3-235b-a22b-instruct-2507",
+            "reviewer_model": "gemma-4-26b-a4b-it"
+          }
+        }
+      ]
+    },
+    {
+      "t": "2026-11-28T12:52:59+00:00",
+      "type": "review",
+      "of": "draft_offering",
+      "verdicts": [
+        {
+          "claim": "The system was tested with four concurrent readers and one writer.",
+          "verdict": "holds",
+          "counter_quote": "The synthetic concurrency experiment ran four concurrent readers and one writer without losing committed records.",
+          "reason": "The passage explicitly states that the experiment ran four concurrent readers and one writer.",
+          "model": "google/gemma-4-26B-A4B-it",
+          "reviewer": {
+            "role": "oracle",
+            "worker": "lead",
+            "reviewer": "oracle",
+            "status": "independent",
+            "worker_model": "qwen3-235b-a22b-instruct-2507",
+            "reviewer_model": "gemma-4-26b-a4b-it"
+          }
+        }
+      ]
+    },
+    {
+      "t": "2026-11-28T12:53:12+00:00",
+      "type": "review",
+      "of": "draft_offering",
+      "verdicts": [
+        {
+          "claim": "The measured indexing cost was 20 seconds to process 100 documents on a single CPU.",
+          "verdict": "holds",
+          "counter_quote": "The synthetic indexing experiment indexed 100 documents in 20 seconds on a single CPU host.",
+          "reason": "The passage directly states that 100 documents were indexed in 20 seconds on a single CPU host.",
+          "model": "google/gemma-4-26B-A4B-it",
+          "reviewer": {
+            "role": "oracle",
+            "worker": "lead",
+            "reviewer": "oracle",
+            "status": "independent",
+            "worker_model": "qwen3-235b-a22b-instruct-2507",
+            "reviewer_model": "gemma-4-26b-a4b-it"
+          }
+        }
+      ]
+    }
+  ]
+}
