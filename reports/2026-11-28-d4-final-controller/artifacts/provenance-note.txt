@@ -1,0 +1,1 @@
+AST snapshot retains original exact Python baseline; new code admission baseline differs only by UTF-8 normalization in documentation. No graph entity or source file changed. Prior failed controller outcome preserved.

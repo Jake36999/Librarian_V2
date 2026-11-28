@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "admission": {
+    "package_id": "4fc3730930c0-wp1",
+    "task_id": "4fc3730930c0",
+    "objective": "Prevent agent-attributed person-surface contexts from self-approving Owner-only repair/remedy acceptance; preserve true Owner and exact commissioned paths",
+    "class": "implementation",
+    "base_revision": "5911996469049d426e1c2665c6fe34bfd94531ff",
+    "write_targets": [
+      "src/resource_librarian/repair.py"
+    ],
+    "read_targets": [
+      "src/resource_librarian/repair.py",
+      "src/resource_librarian/commissions.py",
+      "tests/test_d4_actor_authority.py",
+      "tests/test_repair_loop.py",
+      "tests/test_commissions.py",
+      "tests/test_staging_file_reads.py"
+    ],
+    "forbidden_targets": [
+      "tests/",
+      "docs/",
+      "src/resource_librarian/commissions.py"
+    ],
+    "protected_targets": [
+      {
+        "path": "tests/test_d4_actor_authority.py",
+        "sha256": "1c6024fb5b4f9eacd732bd5c81e9111df48f16b3a5ac70628e0c2d10b279814c"
+      },
+      {
+        "path": "tests/test_repair_loop.py",
+        "sha256": "9834e911578c4d2d648b2282f9a20f8f6aee3dca75c78e9ea3f8697da2b7846f"
+      },
+      {
+        "path": "tests/test_commissions.py",
+        "sha256": "f018d7ac31599cc5ac2ac0e75098c7e9b00181aefb64ca5c7e00d8a98c33a87e"
+      },
+      {
+        "path": "tests/test_staging_file_reads.py",
+        "sha256": "762c257461f2a10474d53ab4b7e72b8a1ef89ea5c60cd41c8ac2cabbd76c2d1c"
+      }
+    ],
+    "preserve": [
+      "True Owner approval remains valid",
+      "Exact scoped commissions remain valid",
+      "No reserved decision becomes automatic"
+    ],
+    "checks": [
+      {
+        "id": "oracle",
+        "kind": "oracle",
+        "expected_before": "fail",
+        "covers": [
+          "P1"
+        ],
+        "command": ".venv/Scripts/python.exe -m pytest tests/test_d4_actor_authority.py -q --basetemp G:/Librarian-work/tmp/d4-guarded-utf8/controller-oracle"
+      },
+      {
+        "id": "existing",
+        "kind": "regression",
+        "expected_before": "pass",
+        "covers": [
+          "P2"
+        ],
+        "command": ".venv/Scripts/python.exe -m pytest tests/test_repair_loop.py tests/test_commissions.py tests/test_broker.py tests/test_staging_file_reads.py -q --basetemp G:/Librarian-work/tmp/d4-guarded-utf8/controller-existing"
+      },
+      {
+        "id": "suite",
+        "kind": "suite",
+        "expected_before": "pass",
+        "covers": [
+          "P2"
+        ],
+        "command": ".venv/Scripts/python.exe -c \"import glob,pytest;raise SystemExit(pytest.main(glob.glob('tests/test_*.py')+['-q','--tb=short','-o','faulthandler_timeout=120','--basetemp','G:/Librarian-work/tmp/d4-guarded-utf8/controller-full']))\""
+      }
+    ],
+    "acceptance_predicates": [
+      {
+        "id": "P1",
+        "kind": "behaviour",
+        "text": "Declared agent attribution cannot count as direct Owner approval for repair or remedy acceptance"
+      },
+      {
+        "id": "P2",
+        "kind": "integrates",
+        "text": "True Owner, exact commissioned repair and existing system capabilities remain operational"
+      }
+    ],
+    "environment": {
+      "python": "3.11.3",
+      "venv": ".venv",
+      "dependency_sha256": "325ce7360557827fc609fb57ee8682cdb1435399c6c2b49eaa78fb9ad9dd8796"
+    },
+    "owner_host_gate": false,
+    "roles": {
+      "drafter_model": "openai/gpt-6.1-sol-local-codex",
+      "reviewer_model": "zai-org/GLM-5.3",
+      "merge_owner": "tier-0"
+    },
+    "budget": {
+      "pool": "2026-11-28-large-model-headroom",
+      "task_usd": 0.1,
+      "max_calls": 1,
+      "max_repair_rounds": 0,
+      "wall_clock_s": 3600
+    },
+    "stop_conditions": [
+      "Protected fixtures need edits",
+      "Scope exceeds repair.py",
+      "Need permission expansion"
+    ],
+    "documentation_consequence": "Record real D4 candidate; local Codex worker, no private export; independent GLM review was behavioral-only and truncated, no approval; root code review required Graph scope: g_5c8a1bcba3e4ec950ad93575 snapshot snapshot:4adfcdb3af8d4194463f39045ab95264b41f6195e7fd256f909052fb1c70c71f; dependants: src/resource_librarian/repair.py."
+  }
+}

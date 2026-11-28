@@ -1,0 +1,17 @@
+[
+  {
+    "instruction": "Prevent agent-attributed person-surface contexts from self-approving Owner-only repair/remedy acceptance; preserve true Owner and exact commissioned paths. Change only the two existing direct Owner predicates to also exclude actor.kind=agent. Do not alter the commission path or tests.\n\nFORMAT: return each changed file in full inside <<<FILE path>>> ... <<<END FILE>>> blocks (path relative to the repository root, one block per file, no diffs, no other files); only these paths may be written: src/resource_librarian/repair.py; do not edit tests or fixtures you were not given as write targets.\nExample, exactly this shape (the bare path, no quotes or path=):\n<<<FILE src/resource_librarian/repair.py>>>\n...the whole file...\n<<<END FILE>>>\n",
+    "files": [
+      "src/resource_librarian/commissions.py",
+      "src/resource_librarian/repair.py",
+      "tests/test_commissions.py",
+      "tests/test_d4_actor_authority.py",
+      "tests/test_repair_loop.py",
+      "tests/test_staging_file_reads.py"
+    ],
+    "worktree": "G:\\Librarian-work\\tmp\\d4-guarded-utf8\\controller\\worktree",
+    "round": 0,
+    "model": "openai/gpt-6.1-sol-local-codex",
+    "source": "replayed genuine local Codex child reply; byte-identical repair target verified against original immutable baseline"
+  }
+]
