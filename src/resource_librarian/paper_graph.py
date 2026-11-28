@@ -160,12 +160,13 @@ def write_artifact(vault, item, *, text_layer=False):
     # marked so in the record the batch keeps, and only the publish stage's rewrite from the text
     # layer is ever published. The file's own format is Geo-Grapher's and stays as it was.
     return {'path': path.relative_to(vault.root).as_posix(), 'coverage': data['coverage'],
-            'sha256': file_sha256(path), 'source': data['file_path'], 'authorship': 'generated',
+            'sha256': file_sha256(path), 'source': data['file_path'],
+            'authorship': (data.get('original') or {}).get('authorship'),
             'provisional': not text_layer}
 
 
 def publish_artifact(vault, item, artifact):
-    """Publish only within the person's accepted, current folder assignment."""
+    """Publish to the current accepted folder, or the library papers graph when uncovered."""
     from . import folder_review
     config = folder_review.configuration(vault)
     if not config.get('enabled'):
@@ -175,12 +176,15 @@ def publish_artifact(vault, item, artifact):
     source = Path(artifact['source']).resolve()
     review = folder_review.FolderReview(vault)
     candidates = []
+    covered = False
     for card in review.list():
+        root = Path(card['source_root']) / card['path']
+        if source.is_relative_to(root.resolve()):
+            covered = True
         # An inherited, undecided card is covered by its parent's decision (2026-11-16: every
         # research PDF sat under one, so none could publish); a folder decided on its own is not.
         if card.get('inherited') and not card.get('decision') and not card.get('pending_decision'):
             continue
-        root = Path(card['source_root']) / card['path']
         if source.is_relative_to(root.resolve()):
             candidates.append((len(root.parts), card))
     card = max(candidates, key=lambda r:r[0])[1] if candidates else None
@@ -189,13 +193,33 @@ def publish_artifact(vault, item, artifact):
     accepted_by = (card or {}).get('decision', {}).get('accepted_by')
     trusted = accepted_by == 'person' or (accepted_by == 'agent-policy'
                                           and str(vault.setting('promotion', 'mode') or 'person') == 'agent')
-    if (not card or card['status'] != 'accepted' or card.get('pending_decision') or not trusted
-            or card['decision']['purpose'] == 'exclude'):
-        return dict(status='awaiting_accepted_folder', published=False)
-    review.validate(card)
+    library_papers = False
+    if card:
+        if (card['status'] != 'accepted' or card.get('pending_decision') or not trusted
+                or card['decision']['purpose'] == 'exclude'):
+            return dict(status='awaiting_accepted_folder', published=False)
+        review.validate(card)
+        graph_label = card['decision']['graph']
+    else:
+        # A reviewed folder assignment remains the governing boundary whenever one covers the
+        # source. The library-level route exists only for a full conversion with no folder card.
+        if covered:
+            return dict(status='awaiting_accepted_folder', published=False)
+        try:
+            source.relative_to(vault.root.resolve())
+        except ValueError:
+            return dict(status='awaiting_accepted_folder', published=False)
+        authorship = artifact.get('authorship')
+        if authorship not in {'owner_created', 'third_party', 'generated'}:
+            return dict(status='authorship_unknown', published=False,
+                        reason='PAPER_AUTHORSHIP_UNKNOWN: the original source has no classified authorship')
+        library_papers = True
+        graph_label = f'{vault.root.name}-papers-{authorship}'
     path = vault.root / artifact['path']
     if file_sha256(path) != artifact['sha256']:
         raise ValueError('PAPER_ARTIFACT_STALE: rebuild the free projection')
     return folder_review.cli(config, ['import-library-paper', '--catalog',
         str(vault.librarian / 'geographer/catalog.sqlite')], dict(library=str(vault.root),
-        graph_label=card['decision']['graph'], artifact=str(path), artifact_sha256=artifact['sha256']))
+        graph_label=graph_label, library_papers=library_papers,
+        authorship=artifact.get('authorship'),
+        artifact=str(path), artifact_sha256=artifact['sha256']))

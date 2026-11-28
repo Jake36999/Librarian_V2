@@ -8392,3 +8392,12 @@ Verification: the UI bundle built; three consecutive browser smokes passed all 5
 ### B1 — G4 integration and M5 acceptance (2026-11-28)
 
 On local branch `feat/track-b1-g4-integration`, wired person and policy folder acceptance to Geo-Grapher's `target_groups`, preserving full-apply compatibility while limiting rebuilds to affected old/new graph groups. Added regression cases for reassignment, exclusion, inherited child exclusion, and policy acceptance across roots. The supervised scratch M5 run accepted all eight DataManagement sources with graph-paper receipts and no waiting/unaccounted items; runtime 947 seconds, DeepInfra spend $0.154029. G5 wheel compatibility was also verified on the same isolated cohort: seven complete papers published, one 8/9 partial was correctly withheld. Full suite: 2,958 passed, 2 skipped, 5 deselected. Regression audit against `c22781f`: 0 differences to account for, 0 tools added; deletion audit empty. Committed locally; no push or merge.
+
+### 2026-11-28 — Track B3, library-level papers graph (local branch)
+
+- Implemented W-PUB-02 fallback for fully read PDFs without an accepted folder card. Publication stays on the most-specific accepted folder graph when covered; the fallback requires an in-root original and known authorship, and refuses unknown or mismatched authorship. Geo-Grapher creates an owned `library_papers` graph per authorship stratum with an empty code snapshot. Existing v1.2 paper receipt fields remain unchanged.
+- Verification: Librarian full suite `2,957 passed, 2 skipped, 5 deselected`; Geo-Grapher full suite `991 passed, 2 skipped, 2 deselected`; frontend build passed. Regression audit from `c22781f`: `0 difference(s) to account for; 0 tool(s) added`; deletion audit found no removed tests/assertions or documentation lines. The local code branch is `feat/track-b3-librarian` (base `c22781f`); implementation commit `3655ee6` (plan hash update follows in a plan-only commit).
+
+### 28 November 2026 — finisher verification
+
+Installed G5/B3 wheel seam validated; graph identity uses canonical library basename; receipt and accepted Source graph_paper verified. Full isolated suite: 2957 passed, 2 skipped, 5 deselected in 985.05s. Focused tests and regression inventory recorded in reports/2026-11-28-g5-b3-installed-seam/README.md. No merge or push.

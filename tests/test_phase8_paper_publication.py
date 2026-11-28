@@ -65,7 +65,25 @@ def test_a_complete_text_layer_gets_a_free_page_anchored_conversion(paper, monke
     assert paper_graph.export_document(vault, {'name': 'Plain', 'file': 'Inbox/original.pdf'})['coverage']['status']         == 'catalogue_only'                                                # only the publish stage asks for it
 
 
-def test_publication_never_uses_failed_or_unreviewed_folder(paper, monkeypatch):
+def test_uncovered_inbox_paper_uses_library_papers_graph(paper, monkeypatch):
+    from resource_librarian import folder_review, paper_graph
+    vault, _, converted = paper
+    monkeypatch.setattr(folder_review, 'configuration', lambda _: {'enabled':True})
+    monkeypatch.setattr(folder_review.FolderReview, 'list', lambda _: [])
+    calls = []
+    monkeypatch.setattr(folder_review, 'cli', lambda config, operation, payload:
+                        calls.append((operation, payload)) or {'geographer_version':'0.2.0', 'published':True})
+    item = {'name':'Study', 'file':'Inbox/original.pdf', 'clean_file':converted['path']}
+    artifact = paper_graph.write_artifact(vault, item)
+    result = paper_graph.publish_artifact(vault, item, artifact)
+    assert result['published'] and len(calls) == 1
+    assert vault.title != vault.root.name
+    assert calls[0][1]['graph_label'] == f'{vault.root.name}-papers-{artifact["authorship"]}'
+    assert calls[0][1]['library_papers'] is True
+    assert calls[0][1]['authorship'] == artifact['authorship']
+
+
+def test_uncovered_inbox_paper_with_unknown_authorship_is_held(paper, monkeypatch):
     from resource_librarian import folder_review, paper_graph
     vault, _, converted = paper
     monkeypatch.setattr(folder_review, 'configuration', lambda _: {'enabled':True})
@@ -73,7 +91,9 @@ def test_publication_never_uses_failed_or_unreviewed_folder(paper, monkeypatch):
     monkeypatch.setattr(folder_review, 'cli', lambda *a: (_ for _ in ()).throw(AssertionError('must not publish')))
     item = {'name':'Study', 'file':'Inbox/original.pdf', 'clean_file':converted['path']}
     artifact = paper_graph.write_artifact(vault, item)
-    assert paper_graph.publish_artifact(vault, item, artifact)['status'] == 'awaiting_accepted_folder'
+    artifact['authorship'] = None
+    out = paper_graph.publish_artifact(vault, item, artifact)
+    assert out['status'] == 'authorship_unknown' and 'PAPER_AUTHORSHIP_UNKNOWN' in out['reason']
 
 
 def test_paper_export_can_use_an_accepted_external_original(paper, monkeypatch, tmp_path):
