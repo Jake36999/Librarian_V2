@@ -8375,6 +8375,6 @@ They supersede `reports/2026-11-28-delegation-briefs.md`. Each sprint ends in a 
 C/D shared commission digest, repair closure, exactly-once admission, real-store repair tests, legacy Broker adapter compatibility, and corrected C3 measurement attribution. Full isolated suite: 3011 passed, 2 skipped, 5 deselected in 883.46s. Focused tests and regression inventory recorded in reports/2026-11-28-cd-integration-closeout/README.md. No merge or push.
 
 
-### 2026-11-28 — Guard staged-record reads against concurrent Core replacement
+### 2026-11-28 â€” Guard staged-record reads against concurrent Core replacement
 
 Follow-up ticket90d1dbd1b843 diagnosed three staged JSON readers bypassing the existing per-path Core IO guard. load/items/summaries now reuse file_access.read_text; no new retry, exception suppression, schema/status/order change or whole-store lock. Deterministic held-replacement oracle failed all3 readers before fix, with7 preservation cases passing; focused staging/IO/M5 suite51passed. Full explicit-module suite3021passed/2skipped/5deselected in958.67s. Interface inventory0differences (211tools,175modules,98routes,105rules). Lock ordering/reentrancy and external denial scope documented in reports/2026-11-28-staging-read-guard/README.md. Original D4 escalations retained; fresh D4 evaluation against this guarded baseline is still required. Local only, no merge/push.
