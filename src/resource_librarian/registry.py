@@ -582,8 +582,12 @@ class Registry:
                     preview = preview_call()
                 else:
                     preview = None
-                permission = broker.check(spec, kwargs, ctx, preview=preview,
-                                          commissioned_publication=commissioned_publication) or "allowed"
+                # Preserve the Broker adapter call contract for ordinary calls. Only
+                # the new commissioned exception requires the additional keyword.
+                broker_options = {"preview": preview}
+                if commissioned_publication:
+                    broker_options["commissioned_publication"] = True
+                permission = broker.check(spec, kwargs, ctx, **broker_options) or "allowed"
                 if review_sources and not commissioned_publication:
                     if not permission.startswith('asked:'):
                         raise Refusal('COMPOSITION_REFUSED', 'Canonical publication requires an explicit person review')

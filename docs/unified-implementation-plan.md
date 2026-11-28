@@ -8369,3 +8369,7 @@ The tracks:
 
 They supersede `reports/2026-11-28-delegation-briefs.md`. Each sprint ends in a report that a tier-0 reviewer checks against its "done when" before merging.
 
+
+### 28 November 2026 — finisher verification
+
+C/D shared commission digest, repair closure, exactly-once admission, real-store repair tests, legacy Broker adapter compatibility, and corrected C3 measurement attribution. Full isolated suite: 3011 passed, 2 skipped, 5 deselected in 883.46s. Focused tests and regression inventory recorded in reports/2026-11-28-cd-integration-closeout/README.md. No merge or push.

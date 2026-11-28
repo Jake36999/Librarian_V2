@@ -6300,7 +6300,7 @@
         "symbol": "grant_commission"
       },
       "fingerprint": {
-        "source_sha256": "0fdf629cfe439f13ec01e2cc0dc0cf156bb65a428df7e722d1ceb798191e30ef",
+        "source_sha256": "21a9f9a104dcce880b6a19f05f74c60df121fb9c5c9101bbeba677723525b3cf",
         "schema_sha256": "7878e0bc638951938b4937721bde9a5e18b8ccdb6ac0b39423bb6c57ebe48251",
         "effect": "vault_write",
         "open_world": false,
@@ -6427,6 +6427,87 @@
         "source_sha256": "dcbbc923f8e258be599be1af2266fcc8b734de8ff536d6d92ae2c0cc59c513cc",
         "schema_sha256": "6a17f2cbd8860ed080a3844e23298f0eac70a3c4389e4d38581a0b2dd4eb831c",
         "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "repair_install_remedy",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 21,
+        "symbol": "repair_install_remedy"
+      },
+      "fingerprint": {
+        "source_sha256": "21302639af0fba3bb75d7a16f338807763feb612740a9e9c976ab1b886e80091",
+        "schema_sha256": "8de11bb61b47148735ba8dbc3bb8a8523361109fe137fbf5073231f70bd6ffde",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "repair_remedies",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 14,
+        "symbol": "repair_remedies"
+      },
+      "fingerprint": {
+        "source_sha256": "af90e2739035df1a06bc44b6724285d03fb189d76f57c2a107905dd4e477b5a3",
+        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "repair_ticket",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 34,
+        "symbol": "repair_ticket"
+      },
+      "fingerprint": {
+        "source_sha256": "93abf1dc45463deecdb5981f663d52bc38b3d2bc0ef6e4d71d2b53c39d7c132f",
+        "schema_sha256": "44f4c6d003518f857a78e4c17d25d8b326773154d0477ace2c0bcf2a843df06c",
+        "effect": "write",
         "open_world": false,
         "external": false,
         "sessionless": false

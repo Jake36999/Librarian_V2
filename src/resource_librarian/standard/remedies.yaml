@@ -1,0 +1,23 @@
+# Mapped remedies for the Doctor repair loop (implementation plan M6; Track D D2/D3).
+# Each entry maps a ticket class and scope prefix to a bounded workflow over existing actions,
+# its maximum mandate, and a compensation description (shown on failure, never auto-run).
+version: 1
+remedies:
+  R5:
+    title: "Re-index unfindable accepted note"
+    ticket_class: mapped_shortfall
+    scope_prefix: "findability:"
+    workflow: reindex-note
+    workflow_inputs:
+      rebuild: true
+    mandate:
+      max_tier: contribute
+      effects: [read, write]
+      changes: [indexes]
+      open_world: false
+      max_steps: 3
+      max_paid_calls: 0
+      writes_originals: false
+    compensation: >
+      None required: the search index is derived and disposable; no note or attached original was
+      modified. Inspect the note's frontmatter and inbound Topic or Master Index links manually.

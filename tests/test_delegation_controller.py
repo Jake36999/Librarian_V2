@@ -22,6 +22,14 @@ controller = importlib.util.module_from_spec(SPEC)
 sys.modules["delegation_controller"] = controller
 SPEC.loader.exec_module(controller)
 import check_work_package  # noqa: E402  (on the path through the controller)
+from resource_librarian.tickets import TicketStore  # noqa: E402
+from resource_librarian.vault import Vault  # noqa: E402
+PACKAGE_BUILDER_SPEC = importlib.util.spec_from_file_location(
+    "code_change_package", SCRIPTS / "code_change_package.py")
+assert PACKAGE_BUILDER_SPEC is not None and PACKAGE_BUILDER_SPEC.loader is not None
+package_builder = importlib.util.module_from_spec(PACKAGE_BUILDER_SPEC)
+sys.modules["code_change_package"] = package_builder
+PACKAGE_BUILDER_SPEC.loader.exec_module(package_builder)
 
 VENV_PYTHON = Path(sys.executable)
 CALC = "def double(x):\n    return x + x\n"
@@ -151,6 +159,102 @@ def test_a_correct_first_reply_is_applied_checked_and_committed(toy, tmp_path):
     sent = worker.calls[0]
     assert sorted(sent["files"]) == ["src/toy/calc.py", "tests/test_calc.py", "tests/test_existing.py"]
     assert "<<<FILE" in sent["instruction"] and "src/toy/calc.py" in sent["instruction"]
+
+
+def test_code_change_ticket_builds_admission_and_stub_worker_finishes_in_worktree(toy, tmp_path):
+    """D4: ticket evidence carries graph dependants; controller owns checks; stub costs nothing."""
+    base = git(toy, "rev-parse", "HEAD").strip()
+    vault = Vault(tmp_path / "vault")
+    ticket = TicketStore(vault).ensure(
+        "code_change", "toy:triple", summary="add triple to toy calculator",
+        evidence={
+            "objective": "Add triple(x) to the toy calculator while preserving double(x).",
+            "graph": {"graph_id": "toy-code", "snapshot_id": "snap-1", "dependants": [
+                {"path": "src/toy/calc.py", "symbol": "double"},
+                {"path": "tests/test_calc.py", "symbol": "test_triple"},
+                {"path": "tests/test_existing.py", "symbol": "test_double"},
+            ]},
+            "base_revision": base,
+            "write_targets": ["src/toy/calc.py"],
+            "read_targets": ["src/toy/calc.py", "tests/test_calc.py", "tests/test_existing.py"],
+            "forbidden_targets": ["tests/"],
+            "protected_targets": [{"path": "tests/test_calc.py"},
+                                  {"path": "tests/test_existing.py"}],
+            "preserve": ["double(x) remains unchanged"],
+            "checks": [
+                {"id": "oracle", "command": ".venv/Scripts/python.exe -m pytest tests/test_calc.py -q",
+                 "kind": "oracle", "expected_before": "fail", "covers": ["P1"]},
+                {"id": "existing", "command": ".venv/Scripts/python.exe -m pytest tests/test_existing.py -q",
+                 "kind": "regression", "expected_before": "pass", "covers": ["P2"]},
+                {"id": "suite", "command": ".venv/Scripts/python.exe -m pytest tests -q",
+                 "kind": "suite", "expected_before": "pass", "covers": ["P2"]},
+            ],
+            "acceptance_predicates": [
+                {"id": "P1", "kind": "behaviour", "text": "triple(3) == 9"},
+                {"id": "P2", "kind": "integrates", "text": "the existing double test still passes"},
+            ],
+            "python": "3.11.3", "venv": ".venv", "owner_host_gate": False,
+            "roles": {"drafter_model": "deepseek-ai/DeepSeek-V4-Pro",
+                      "reviewer_model": "anthropic/claude", "merge_owner": "tier-0"},
+            "budget": {"pool": "2026-11-28-tracks", "task_usd": 0.05,
+                       "max_calls": 1, "max_repair_rounds": 0, "wall_clock_s": 120},
+            "stop_conditions": ["a protected test would need to change"],
+            "documentation_consequence": "update the code-change ticket with the landed commit",
+        },
+    )
+    package_data = package_builder.build_from_vault(vault.root, ticket["id"], toy)
+    assert check_work_package.check(package_data) == []
+    assert package_data["admission"]["write_targets"] == ["src/toy/calc.py"]
+    assert package_data["admission"]["protected_targets"] == [
+        {"path": "tests/test_calc.py", "sha256": committed(toy, "tests/test_calc.py")},
+        {"path": "tests/test_existing.py", "sha256": committed(toy, "tests/test_existing.py")},
+    ]
+    pkg_path = tmp_path / "d4-ticket-package.json"
+    pkg_path.write_text(json.dumps(package_data), encoding="utf-8")
+    brief = tmp_path / "d4-ticket-brief.txt"
+    brief.write_text(package_data["admission"]["objective"], encoding="utf-8")
+    record = controller.run_package(
+        pkg_path, brief, worker=FakeWorker(GOOD), repository=toy,
+        venv_python=VENV_PYTHON, out_dir=tmp_path / "d4-ticket-out",
+    )
+    assert record["completion"]["proposed_disposition"] == "accept"
+    assert record["completion"]["cost_usd"] == 0.0
+    assert record["completion"]["protected_targets_intact"] is True
+    assert {result["id"] for result in record["completion"]["check_results"]} == {
+        "oracle", "existing", "suite",
+    }
+    assert record["execution"]["controller"] == "controller"
+    assert check_work_package.check(record) == []
+
+
+def test_runner_worker_forwards_shared_ledger_and_call_cap(toy, tmp_path, monkeypatch):
+    """DELEG-06 workers reserve each call in the shared pool, not a private default ledger."""
+    package_path = package(toy, tmp_path)
+    out_dir = tmp_path / "runner-out"
+    ledger = tmp_path / "shared-ledger.json"
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="stub")
+
+    monkeypatch.setattr(controller.subprocess, "run", fake_run)
+    worker = controller.runner_worker(
+        model="Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo",
+        pool="2026-11-28-tracks", budget_usd=15, agent="test-worker",
+        package_path=package_path, out_dir=out_dir, max_output_tokens=2048,
+        timeout_s=60, venv_python=VENV_PYTHON,
+        runner_path=Path("G:/Librarian-work/codex-track-coordination/scripts/delegate_deepinfra.py"),
+        ledger_path=ledger, call_cap_usd=0.15, no_thinking=True,
+    )
+    result = worker("Add triple", ["src/toy/calc.py"], tmp_path / "tree", "", 0)
+    command = captured["command"]
+    assert result.exit_code == 1
+    assert command[command.index("--ledger") + 1] == str(ledger)
+    assert command[command.index("--call-cap-usd") + 1] == "0.15"
+    assert command[command.index("--total-budget-usd") + 1] == "15"
+    assert "--no-thinking" in command
 
 
 def test_a_failing_check_is_fed_back_for_a_repair_round(toy, tmp_path):

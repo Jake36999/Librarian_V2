@@ -1,6 +1,6 @@
 # Track C3: Commissioned Ingestion Measurement
 
-**Status:** complete on fresh scratch run `20261128T055052-c3-178893`; all 8 sources accepted and handed over in two Tier-0 turns.
+**Status:** complete on fresh scratch run `20261128T055052-c3-178893`; all 8 sources accepted and handed over in two scripted Core phases.
 **Run harness:** [`scripts/run_c3_commission.py`](../../scripts/run_c3_commission.py)
 
 ## Preflight
@@ -13,7 +13,7 @@ No library was created and no model call was made by preflight.
 
 ## Final measured result
 
-The final measurement ran in `G:\Libraries\_scratch\track-c3-measured-final4-20261128\library`, from an empty staging state. The commissioned `ingest-folder` pipeline itself queued exactly 8 sources; no source was pre-queued. It processed all 8 to an eligible state (7 `enriched`, 1 `partial`), the consolidated question listed all 8, and the single answer accepted all 8. The commission recorded `handover.status = completed` at `2026-11-28T06:09:16Z`, with `tier0_turns = 2`, no deferred or reserved items, 11 person/Core calls, and 3 MCP calls. The partial item followed the existing HTTP 429 cleanup fallback; its read completed from raw extraction and it remained eligible. The queue step and question/answer path completed without a permission timeout.
+The final measurement ran in `G:\Libraries\_scratch\track-c3-measured-final4-20261128\library`, from an empty staging state. The commissioned `ingest-folder` pipeline itself queued exactly 8 sources; no source was pre-queued. It processed all 8 to an eligible state (7 `enriched`, 1 `partial`), the consolidated question listed all 8, and the single answer accepted all 8. The commission recorded `handover.status = completed` at `2026-11-28T06:09:16Z`, with a historical harness field `tier0_turns = 2` (assigned, not measured), no deferred or reserved items, 11 person/Core calls, and 3 MCP calls. The partial item followed the existing HTTP 429 cleanup fallback; its read completed from raw extraction and it remained eligible. The queue step and question/answer path completed without a permission timeout.
 
 The library recorded **$0.154893** actual model spend, below both the **$0.25** application reservation and library ceiling. The shared ledger settled run `20261128T055052-c3-178893` as `completed` at that amount. The 8 source-folder SHA-256 values before and after matched. The scratch library was isolated; the fixed source folder and shared intake queue were not written. Full step records, item IDs, call/token totals, and before/after hashes are in the run's `summary.json`.
 
@@ -60,4 +60,10 @@ The first sanitized MiMo Pro review (`20261128T012959-763a220d`) returned no rev
 - Access audit: **208 registered / 103 content / 0 problems**.
 - Current adjacent commission/Broker/staging/batch/session/access suite: **101 passed, 1 deselected**. The single deselection is the CredRead `WinError 5` test independently reproduced on unchanged base `c22781f`.
 - The all-suite invocation is not green: it is baseline-blocked by intermittent Windows MCP/Geo teardown hangs and CredRead failures reproduced on unchanged `c22781f`. No broad test exclusions were used to claim a clean full-suite pass.
-- Regression comparison and deletion audit are recorded above; the §19 entry and reports were committed locally in `248fac6`. No push or merge was made.
+- Regression comparison and deletion audit are recorded above; the §19 entry and reports were committed locally in `af084f7`. No push or merge was made.
+
+## M0 comparison and measurement correction
+
+M0 reports 8 main-path and 10 worst-path Tier-0 turns as diagram model figures, explicitly stating that historical turns were not measured. The C3 runner records 3 MCP calls and 11 person/Core calls, including setup and inspection; it invokes no external Tier-0 model. Therefore two grouped phases cannot establish a measured 75% turn reduction or token saving against M0. Actual Tier-0 turns and model tokens are unmeasured, not zero.
+
+The runner now records `tier0_turns=null`, `tier0_model_tokens=null`, `measurement_kind=scripted_core_phases` and the number of logical phases actually entered. The historical run summary remains immutable evidence, with its assigned field explained here. Accepted notes, completed handover, source hashes and actual provider usage remain valid evidence. An external-harness token/turn comparison requires an observed model trace and a comparable baseline; the available M0 record cannot supply that baseline.

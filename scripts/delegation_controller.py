@@ -203,6 +203,9 @@ def runner_worker(
     timeout_s: float,
     venv_python: Path,
     runner_path: Path,
+    ledger_path: Path | None = None,
+    call_cap_usd: float = 0.25,
+    no_thinking: bool = False,
 ) -> Worker:
     """Return a Worker that calls the runner as a subprocess."""
     package = json.loads(package_path.read_text(encoding="utf-8"))
@@ -227,6 +230,7 @@ def runner_worker(
             "--work-package", str(package_path),
             "--pool", pool,
             "--total-budget-usd", str(budget_usd),
+            "--call-cap-usd", str(call_cap_usd),
             "--agent", agent,
             "--model", model,
             "--role", "drafter" if round_no == 0 else "builder",
@@ -235,6 +239,10 @@ def runner_worker(
             "--max-output-tokens", str(max_output_tokens),
             "--timeout", str(timeout_s),
         ]
+        if ledger_path is not None:
+            cmd += ["--ledger", str(ledger_path)]
+        if no_thinking:
+            cmd.append("--no-thinking")
         if parent_run_id:
             cmd += ["--parent-run", parent_run_id]
         for f in files:
@@ -781,6 +789,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--max-output-tokens", type=int, default=12000)
     parser.add_argument("--timeout", type=float, default=900)
+    parser.add_argument("--ledger", type=Path, default=None,
+                        help="shared schema-2 ledger used by every delegated call")
+    parser.add_argument("--call-cap-usd", type=float, default=0.25)
+    parser.add_argument("--no-thinking", action="store_true",
+                        help="request a direct bounded response from compatible models")
     args = parser.parse_args(argv)
     # Refuse here, not after the lead has prepared a run: the runner would
     # refuse every call and the controller would report "repeated_failure".
@@ -809,6 +822,9 @@ def main(argv: list[str] | None = None) -> int:
         timeout_s=args.timeout,
         venv_python=venv_python,
         runner_path=_SCRIPTS / "delegate_deepinfra.py",
+        ledger_path=args.ledger,
+        call_cap_usd=args.call_cap_usd,
+        no_thinking=args.no_thinking,
     )
 
     record = run_package(

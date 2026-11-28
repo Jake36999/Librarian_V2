@@ -1,0 +1,690 @@
+"""Supervised and commissioned ticket repair loop (M6 / Track D).
+
+Implements the first end-to-end mapped repair loop (remedy R5 for ``mapped_shortfall``
+findability tickets) while preserving the existing ``doctor`` install check untouched:
+- Remedies run only after blast-radius and mandate checks (``manifests.py``).
+- Remedy installation and execution stay subject to Owner approval (or an explicit Track C
+  commission in unattended mode; reserved decisions are never delegable).
+- A SEPARATE Oracle (distinct resolved model via ``oracle.independence`` and isolated context)
+  verifies the defect before repair and re-checks the repaired state before closing the ticket.
+- Failed rechecks keep the ticket open, attach the shown-never-run compensation plan, and
+  escalate ``recheck_failed`` to the Owner.
+- Internal Doctor/repair exceptions raise a ``critical`` ticket instead of looping.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from functools import lru_cache
+from importlib import resources
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+import yaml
+
+from . import manifests, notes, promote, workflows
+from . import clerk
+from .checkpoints import CheckpointStore
+from .oracle import independence
+from .registry import REGISTRY, TIERS, Context
+from .staging import StagingStore
+from .tickets import TicketStore
+
+DOCTOR_MAX_STEPS = 3
+DOCTOR_MAX_PAID_CALLS = 2
+
+
+@lru_cache(maxsize=1)
+def load_catalogue() -> dict[str, dict[str, Any]]:
+    """Load and validate standard/remedies.yaml."""
+    text = (resources.files("resource_librarian") / "standard" / "remedies.yaml").read_text(encoding="utf-8")
+    data = yaml.safe_load(text) or {}
+    if data.get("version") != 1 or not isinstance(data.get("remedies"), dict):
+        raise ValueError("remedies.yaml: expected version: 1 and a remedies mapping")
+    out: dict[str, dict[str, Any]] = {}
+    for remedy_id, spec in data["remedies"].items():
+        if not isinstance(spec, dict) or not spec.get("ticket_class") or not spec.get("workflow"):
+            raise ValueError(f"remedies.yaml: {remedy_id} needs ticket_class and workflow")
+        mandate = dict(spec.get("mandate") or {})
+        mandate.setdefault("max_tier", "contribute")
+        mandate.setdefault("effects", ["read", "write"])
+        mandate.setdefault("changes", [])
+        mandate.setdefault("open_world", False)
+        mandate.setdefault("max_steps", DOCTOR_MAX_STEPS)
+        mandate.setdefault("max_paid_calls", DOCTOR_MAX_PAID_CALLS)
+        mandate.setdefault("writes_originals", False)
+        out[str(remedy_id)] = {**spec, "id": str(remedy_id), "mandate": mandate}
+    return out
+
+
+def match_remedy(ticket: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Find the accepted catalogue remedy matching a ticket's class and scope."""
+    cls = str(ticket.get("class") or "")
+    scope = str(ticket.get("scope") or "")
+    for spec in load_catalogue().values():
+        if spec["ticket_class"] != cls:
+            continue
+        prefix = str(spec.get("scope_prefix") or "")
+        if not prefix or scope.startswith(prefix):
+            return dict(spec)
+    return None
+
+
+def _narrow_mandate(base: Mapping[str, Any], override: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Combine Doctor/remedy bounds with an optional parent mandate; override may only narrow."""
+    rank = {t: i for i, t in enumerate(TIERS)}
+    out = {
+        "max_tier": str(base.get("max_tier", "contribute")),
+        "effects": list(base.get("effects") or ["read", "write"]),
+        "changes": list(base.get("changes") or []),
+        "open_world": bool(base.get("open_world", False)),
+        "deny": list(base.get("deny") or []),
+        "parent_layer": int(base.get("parent_layer", 2)),
+        "max_steps": min(DOCTOR_MAX_STEPS, int(base.get("max_steps", DOCTOR_MAX_STEPS))),
+        "max_paid_calls": min(DOCTOR_MAX_PAID_CALLS, int(base.get("max_paid_calls", DOCTOR_MAX_PAID_CALLS))),
+        "writes_originals": bool(base.get("writes_originals", False)),
+    }
+    if not override:
+        return out
+    if "max_tier" in override and override["max_tier"] in rank:
+        if rank[override["max_tier"]] < rank[out["max_tier"]]:
+            out["max_tier"] = override["max_tier"]
+    if "effects" in override:
+        allowed_effects = set(override["effects"])
+        out["effects"] = [e for e in out["effects"] if e in allowed_effects]
+    if "changes" in override:
+        allowed_changes = set(override["changes"])
+        out["changes"] = [c for c in out["changes"] if c in allowed_changes]
+    if "open_world" in override:
+        out["open_world"] = out["open_world"] and bool(override["open_world"])
+    if "deny" in override:
+        out["deny"] = sorted(set(out["deny"]) | set(override["deny"]))
+    if "parent_layer" in override:
+        out["parent_layer"] = min(out["parent_layer"], int(override["parent_layer"]))
+    if "max_steps" in override:
+        out["max_steps"] = min(out["max_steps"], int(override["max_steps"]))
+    if "max_paid_calls" in override:
+        out["max_paid_calls"] = min(out["max_paid_calls"], int(override["max_paid_calls"]))
+    return out
+
+
+def assess_blast_radius(
+    vault: Any,
+    remedy: Mapping[str, Any],
+    *,
+    mandate_override: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Compute a remedy workflow's manifest and check it against the effective mandate."""
+    library = workflows.Library(vault)
+    manifest = manifests.compile_process(str(remedy["workflow"]), library)
+    problems = manifests.problems_in(manifest)
+    effective = _narrow_mandate(remedy["mandate"], mandate_override)
+    violations = list(problems) + manifests.check(manifest, effective)
+
+    actions = manifest.get("actions") or []
+    if len(actions) > effective["max_steps"]:
+        violations.append(f"step count {len(actions)} exceeds Doctor bound {effective['max_steps']}")
+
+    paid_calls = sum(1 for a in actions if a.get("open_world"))
+    if paid_calls > effective["max_paid_calls"]:
+        violations.append(f"paid/open-world calls {paid_calls} exceed Doctor bound {effective['max_paid_calls']}")
+
+    if not effective["writes_originals"]:
+        forbidden = [a["action"] for a in actions if a.get("action") in ("project_edit", "vault_push")
+                     or "outside" in (a.get("changes") or [])]
+        if forbidden:
+            violations.append(f"writes originals or outside state: {forbidden}")
+
+    definition = library.get(str(remedy["workflow"]))
+    if not library.is_accepted(definition):
+        violations.append(f"workflow {remedy['workflow']!r} is not accepted by the Owner")
+
+    return {
+        "within_radius": not violations,
+        "manifest": manifest,
+        "effective_mandate": effective,
+        "violations": violations,
+    }
+
+
+def resolve_authority(
+    vault: Any,
+    ctx: Context,
+    ticket: Mapping[str, Any],
+    remedy: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    *,
+    note_name: str,
+    note_path: Path | None,
+) -> dict[str, Any]:
+    """Verify explicit Owner approval (supervised) or valid Track C commission (unattended).
+
+    Never auto-approves unattended runs without a matching commission or Owner decision.
+    """
+    digest = str(manifest.get("digest") or "")
+    scope_key = f"remedy:{remedy['id']}:{ticket['id']}:{digest}"
+
+    # Interactive Owner acting directly. Any unattended commission is resolved
+    # from Core's authenticated CommissionStore, never supplied as a mapping.
+    is_owner = ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+    if is_owner:
+        return {"authorized": True, "mode": "owner_direct", "by": "person"}
+
+    commission_id = str(ctx.extras.get("commission_id") or "")
+    if commission_id:
+        try:
+            from .commissions import CommissionStore, process_manifest_digest
+        except ImportError:
+            return {"authorized": False, "mode": "commission_unavailable",
+                    "reason": "Core CommissionStore is not installed in this build"}
+        if note_path is None:
+            return {"authorized": False, "mode": "commission_refused",
+                    "reason": "the repair target could not be resolved to a note path"}
+        inputs = {
+            "workflow_inputs": dict(remedy.get("workflow_inputs") or {}),
+            "ticket_id": str(ticket["id"]),
+            "note": note_name,
+        }
+        inputs_digest = hashlib.sha256(json.dumps(
+            inputs, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
+        try:
+            store = CommissionStore(vault)
+            grant = store.authorize(
+                ctx,
+                decision="repair_ticket",
+                tool="repair_ticket",
+                process=str(remedy["workflow"]),
+                inputs_digest=inputs_digest,
+                folder_root=str(note_path.parent),
+            )
+            if str(grant.get("manifest_digest") or "") != process_manifest_digest(ctx, str(remedy["workflow"])):
+                return {"authorized": False, "mode": "commission_refused",
+                        "reason": "commission is bound to a different workflow manifest"}
+            return {"authorized": True, "mode": "commission", "commission_ref": grant.get("commission_ref"),
+                    "steps_used": int(grant.get("steps_used", 0))}
+        except Exception as exc:  # noqa: BLE001 - invalid/unavailable grants fail closed
+            return {"authorized": False, "mode": "commission_refused",
+                    "reason": f"Core commission authorization refused: {exc}"}
+
+    # Supervised Owner approval: only an already-resolved checkpoint tied to
+    # this ticket and exact compiled manifest can authorize execution.
+    checkpoints = CheckpointStore(vault)
+    for row in reversed(checkpoints.all(pending_only=False)):
+        if row["type"] == "operation_recovery" and row["scope"] == scope_key:
+            ev = row.get("evidence") or {}
+            exact = (ev.get("ticket_id") == ticket["id"]
+                     and ev.get("remedy_id") == remedy["id"]
+                     and ev.get("workflow") == remedy["workflow"]
+                     and ev.get("manifest_digest") == digest)
+            if row.get("resolution") == "approve":
+                if exact:
+                    return {"authorized": True, "mode": "owner_checkpoint",
+                            "checkpoint_id": row["id"], "by": "person"}
+                return {"authorized": False, "mode": "owner_checkpoint_mismatch",
+                        "checkpoint_id": row["id"],
+                        "reason": "Owner approval evidence does not match this ticket and manifest"}
+            if row.get("resolution") == "decline":
+                return {"authorized": False, "mode": "owner_declined", "checkpoint_id": row["id"]}
+
+    pending = checkpoints.ensure(
+        "operation_recovery",
+        scope_key,
+        evidence={"ticket_id": ticket["id"], "remedy_id": remedy["id"],
+                  "workflow": remedy["workflow"], "manifest_digest": digest,
+                  "changes": manifest["rollup"]["changes"],
+                  "compensation": remedy.get("compensation", "")},
+        choices=["approve", "decline"],
+        requester="doctor",
+    )
+    return {"authorized": False, "mode": "awaiting_owner_approval", "checkpoint": pending}
+
+
+def install_remedy_workflow(
+    ctx: Context,
+    yaml_text: str,
+) -> dict[str, Any]:
+    """Install a remedy workflow into the vault, subject to explicit Owner approval."""
+    library = workflows.Library(ctx.vault)
+    definition = workflows.parse(yaml_text)
+    report = workflows.validate(definition, library)
+    if report["errors"]:
+        raise workflows.DefinitionError("invalid remedy workflow: " + "; ".join(report["errors"]))
+    is_owner = ctx.tier == "curate" and ctx.extras.get("caller_kind") == "person"
+    save_out = library.save(yaml_text, accepted_by_person=False)
+    saved_def = library.get(definition.name)
+    manifest = manifests.compile_process(definition.name, library)
+    scope_key = f"install_remedy:{definition.name}:{saved_def.digest}"
+    checkpoints = CheckpointStore(ctx.vault)
+
+    approved = is_owner
+    stale_checkpoint = None
+    if not approved:
+        for row in reversed(checkpoints.all(pending_only=False)):
+            if row["type"] == "operation_recovery" and row["scope"] == scope_key:
+                ev = row.get("evidence") or {}
+                exact = (ev.get("name") == definition.name
+                         and ev.get("digest") == saved_def.digest
+                         and ev.get("manifest_digest") == manifest["digest"])
+                if row.get("resolution") == "approve" and exact:
+                    approved = True
+                    break
+                if row.get("resolution") == "approve":
+                    stale_checkpoint = row
+                    break
+                if row.get("resolution") == "decline":
+                    return {"installed": True, "accepted": False, "status": "owner_declined",
+                            "name": definition.name, "digest": saved_def.digest, "checkpoint": row}
+
+    if stale_checkpoint is not None:
+        return {"installed": True, "accepted": False, "status": "owner_approval_stale",
+                "name": definition.name, "digest": saved_def.digest,
+                "manifest_digest": manifest["digest"], "checkpoint": stale_checkpoint}
+
+    if not approved:
+        cp = checkpoints.ensure(
+            "operation_recovery",
+            scope_key,
+            evidence={"name": definition.name, "digest": saved_def.digest,
+                      "manifest_digest": manifest["digest"],
+                      "changes": manifest["rollup"]["changes"]},
+            choices=["approve", "decline"],
+            requester="doctor",
+        )
+        return {"installed": True, "accepted": False, "status": "awaiting_owner_approval",
+                "name": definition.name, "digest": saved_def.digest,
+                "manifest_digest": manifest["digest"], "checkpoint": cp, "saved": save_out}
+
+    cp = checkpoints.ensure(
+        "operation_recovery",
+        scope_key,
+        evidence={"name": definition.name, "digest": saved_def.digest,
+                  "manifest_digest": manifest["digest"],
+                  "changes": manifest["rollup"]["changes"]},
+        choices=["approve", "decline"],
+        requester="doctor",
+    )
+    if not cp.get("resolution"):
+        cp = checkpoints.resolve(cp["id"], "approve")
+    accepted = library.accept(definition.name)
+    return {"installed": True, "accepted": True, "status": "accepted", "name": definition.name,
+            "digest": accepted.get("digest", saved_def.digest),
+            "manifest_digest": manifest["digest"], "checkpoint_id": cp["id"]}
+
+
+def draft_unmapped_remedy(
+    vault: Any,
+    ticket: Mapping[str, Any],
+    yaml_text: str = "",
+    *,
+    by: str = "doctor",
+) -> dict[str, Any]:
+    """For an unmapped ticket, save an unaccepted draft at most and never install/run it."""
+    tickets = TicketStore(vault)
+    draft_info: dict[str, Any] = {}
+    if yaml_text.strip():
+        library = workflows.Library(vault)
+        draft_info = library.save(yaml_text, accepted_by_person=False)
+    tickets.note(
+        ticket["id"],
+        by,
+        f"unmapped failure: no accepted catalogue remedy matches ({ticket['class']} / {ticket['scope']})"
+        + (f"; saved unaccepted draft {draft_info.get('saved')}" if draft_info else ""),
+        handover_to="lead",
+    )
+    esc = tickets.ensure(
+        "remedy_unavailable",
+        f"unmapped:{ticket['id']}",
+        summary=f"no accepted remedy for {ticket['class']} ({ticket['scope']})",
+        evidence={"ticket_id": ticket["id"], "class": ticket["class"], "scope": ticket["scope"],
+                  **({"draft": draft_info} if draft_info else {})},
+        opened_by="doctor",
+    )
+    return {"status": "unmapped", "ticket_status": "open", "installed": False, "executed": False,
+            "draft": draft_info or None, "escalation_ticket": esc}
+
+
+def _resolve_r5_note(vault: Any, ticket: Mapping[str, Any]) -> str:
+    """Resolve the catalogued note name from a mapped_shortfall findability ticket."""
+    evidence = ticket.get("evidence") or {}
+    if evidence.get("note"):
+        return str(evidence["note"]).strip()
+    if evidence.get("path"):
+        return Path(str(evidence["path"])).stem
+    scope = str(ticket.get("scope") or "")
+    target_id = scope[len("findability:"):] if scope.startswith("findability:") else scope
+    item_id = str(evidence.get("item") or target_id)
+    if item_id:
+        try:
+            item = StagingStore(vault).load(item_id)
+            if item.get("accepted_to"):
+                return Path(str(item["accepted_to"])).stem
+            if item.get("name"):
+                return str(item["name"])
+        except (TypeError, OSError, ValueError):
+            pass
+    return target_id
+
+
+def _note_path(vault: Any, note_name: str) -> Path | None:
+    """Resolve one exact note path for commission folder binding and hash checks."""
+    matches = [path for path in notes.iter_paths(vault.root) if notes.load(path).name == note_name]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _markdown_hashes(vault: Any) -> dict[str, str]:
+    """SHA-256 of every markdown note in the vault to verify R5 never alters originals/notes."""
+    hashes: dict[str, str] = {}
+    for path in sorted(notes.iter_paths(vault.root)):
+        rel = path.relative_to(vault.root).as_posix()
+        hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+def _note_snippet(vault: Any, note_name: str) -> dict[str, Any]:
+    """Read-only snapshot of the target note for the isolated Oracle context."""
+    for path in notes.iter_paths(vault.root):
+        loaded = notes.load(path)
+        if loaded.name == note_name:
+            rel = path.relative_to(vault.root).as_posix()
+            return {"found": True, "path": rel, "title": loaded.frontmatter.get("title", loaded.name),
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    return {"found": False, "path": "", "title": "", "sha256": ""}
+
+
+def _run_oracle_check(
+    ctx: Context,
+    ticket: Mapping[str, Any],
+    note_name: str,
+    phase: str,
+    *,
+    worker_role: str = "repair",
+    oracle_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
+    repair_receipt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run an isolated pre- or post-repair check under a SEPARATE Oracle route."""
+    indep = independence(ctx.vault, worker_role, "oracle")
+    if indep["status"] != "independent":
+        return {"ok": False, "status": "oracle_unavailable", "phase": phase, "independence": indep}
+
+    # Isolated Tier-A check against the current derived index (refresh=False).
+    from .tools.library import IndexGateway
+    missed = IndexGateway(ctx, refresh=False, include_vectors=False).run(
+        lambda engine: promote.findability(engine, note_name)
+    )
+    note_info = _note_snippet(ctx.vault, note_name)
+    tier_a_ok = note_info["found"] and not missed
+
+    payload = {
+        "phase": phase,
+        "ticket": {"id": ticket["id"], "class": ticket["class"], "scope": ticket["scope"],
+                   "summary": ticket.get("summary", "")},
+        "note": note_name,
+        "note_info": note_info,
+        "tier_a": {"ok": tier_a_ok, "missed": missed},
+        "oracle_model": indep["reviewer_model"],
+        "worker_model": indep["worker_model"],
+        **({"repair_receipt": dict(repair_receipt)} if repair_receipt is not None else {}),
+    }
+
+    if oracle_judge is not None:
+        # A test/injected reviewer is explicit; production tools never provide
+        # this callback and therefore must use the configured Oracle endpoint.
+        raw_verdict = dict(oracle_judge(payload) or {})
+        verdict = str(raw_verdict.get("verdict") or "").lower()
+        reviewer_model = str(raw_verdict.get("model") or indep["reviewer_model"])
+        tier_b = {"verdict": verdict if verdict in {"pass", "fail"} else "fail",
+                  "reason": str(raw_verdict.get("reason") or ""),
+                  "model": reviewer_model, "mode": "oracle_judge"}
+    else:
+        # The independent route is a real model review, not merely a second
+        # label on the deterministic index check. Missing routes, malformed
+        # output and invocation failures all fail closed and keep the ticket open.
+        endpoint = ctx.extras.get("oracle")
+        if endpoint is None:
+            return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                    "independence": {**indep, "reason": "no Oracle endpoint is available"}}
+        try:
+            from .tools.staging import _profile_endpoint
+            endpoint = _profile_endpoint(ctx, "oracle", endpoint, 3)
+            schema = {
+                "type": "object", "required": ["verdict", "reason"],
+                "properties": {
+                    "verdict": {"type": "string", "enum": ["pass", "fail"]},
+                    "reason": {"type": "string", "maxLength": 1200},
+                }, "additionalProperties": False,
+            }
+            prompt = (
+                "Independently assess this Librarian repair check. Use only the supplied evidence. "
+                "Return pass only if the note is present and the deterministic findability check "
+                "passes; otherwise return fail. Do not propose or perform changes. The pre phase "
+                "checks the original defect; the post phase checks the repaired state and receipt. "
+                "Return the required JSON object only.\n\nEvidence:\n" +
+                json.dumps(payload, sort_keys=True, ensure_ascii=False)
+            )
+            raw, actual_model = endpoint.complete({
+                "task": "repair_oracle_check",
+                "system": "You are an independent, read-only Oracle. You did not perform the repair.",
+                "user": prompt,
+                "schema": schema,
+                "temperature": 0.0,
+                "max_tokens": 400,
+            })
+            verdict_data, problems = clerk.parse(raw, schema)
+            actual_norm = str(actual_model or "").strip().casefold().rsplit("/", 1)[-1]
+            worker_norm = str(indep.get("worker_model") or "").strip().casefold().rsplit("/", 1)[-1]
+            if problems or actual_norm == worker_norm or actual_norm != indep["reviewer_model"]:
+                return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                        "independence": {**indep, "reason": problems or
+                            f"invoked model {actual_model!r} did not match the independent Oracle assignment"}}
+            verdict = str(verdict_data.get("verdict") or "").lower()
+            if verdict not in {"pass", "fail"}:
+                return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                        "independence": {**indep, "reason": "Oracle returned no closed verdict"}}
+            tier_b = {"verdict": verdict, "reason": str(verdict_data.get("reason") or ""),
+                      "model": actual_model, "mode": "oracle_endpoint"}
+        except Exception as exc:  # noqa: BLE001 - Oracle failures keep the ticket open
+            return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                    "independence": {**indep, "reason": f"Oracle invocation failed: {type(exc).__name__}: {exc}"[:400]}}
+
+    passed = tier_a_ok and tier_b["verdict"] == "pass"
+    return {
+        "ok": passed,
+        "status": "pass" if passed else "fail",
+        "phase": phase,
+        "independence": indep,
+        "note": note_name,
+        "note_sha256": note_info["sha256"],
+        "tier_a": {"ok": tier_a_ok, "missed": missed},
+        "tier_b": tier_b,
+    }
+
+
+def _open_critical_on_error(vault: Any, ticket_id: str, exc: BaseException) -> dict[str, Any]:
+    """A failure inside Doctor/repair raises a critical ticket instead of looping."""
+    tickets = TicketStore(vault)
+    crit = tickets.ensure(
+        "critical",
+        f"doctor:{ticket_id}",
+        summary=f"internal repair failure on ticket {ticket_id}: {type(exc).__name__}: {str(exc)[:200]}",
+        evidence={"ticket_id": ticket_id, "error": f"{type(exc).__name__}: {str(exc)[:300]}"},
+        opened_by="doctor",
+    )
+    try:
+        tickets.note(ticket_id, "doctor", f"internal repair failure ({type(exc).__name__}); "
+                     f"raised critical ticket {crit['id']}", handover_to="owner")
+    except (KeyError, ValueError):
+        pass
+    return {"status": "critical_error", "ticket_status": "open", "critical_ticket": crit}
+
+
+def _remedy_context(ctx: Context, manifest: Mapping[str, Any]) -> Context:
+    """Create a repair execution Context with bounded workflow_grant if a Broker is attached."""
+    extras = dict(ctx.extras)
+    if extras.get("broker") is not None:
+        extras["workflow_grant"] = {
+            "label": f"remedy {manifest['process']}",
+            "tools": frozenset(a["action"] for a in manifest.get("actions") or [] if a.get("declared")),
+        }
+    return Context(tier=ctx.tier, vault=ctx.vault, session=ctx.session, extras=extras)
+
+
+def run_ticket_repair(
+    ctx: Context,
+    ticket_id: str,
+    *,
+    mandate: Mapping[str, Any] | None = None,
+    oracle_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
+    worker_role: str = "repair",
+    draft_yaml: str = "",
+) -> dict[str, Any]:
+    """Run the full supervised/commissioned repair cycle for one open ticket."""
+    if ctx.vault is None:
+        raise ValueError("repair requires an open vault")
+    tickets = TicketStore(ctx.vault)
+    ticket = tickets.get(ticket_id)
+    if ticket["status"] != "open":
+        raise ValueError(f"ticket {ticket_id} is already {ticket['status']}")
+
+    try:
+        remedy = match_remedy(ticket)
+        if remedy is None:
+            return draft_unmapped_remedy(ctx.vault, ticket, draft_yaml)
+
+        blast = assess_blast_radius(ctx.vault, remedy, mandate_override=mandate)
+        if not blast["within_radius"]:
+            esc = tickets.ensure(
+                "radius_exceeds_mandate",
+                f"remedy:{remedy['id']}:{ticket_id}",
+                summary=f"remedy {remedy['id']} exceeds mandate: {'; '.join(blast['violations'][:3])}",
+                evidence={"ticket_id": ticket_id, "remedy_id": remedy["id"],
+                          "violations": blast["violations"],
+                          "changes": blast["manifest"]["rollup"]["changes"],
+                          "compensation": remedy["compensation"]},
+                opened_by="doctor",
+            )
+            tickets.note(ticket_id, "doctor",
+                         f"outside blast radius ({'; '.join(blast['violations'])}); escalated to owner",
+                         handover_to="owner")
+            return {"status": "outside_radius", "ticket_status": "open",
+                    "violations": blast["violations"], "escalation_ticket": esc}
+
+        manifest = blast["manifest"]
+        note_name = _resolve_r5_note(ctx.vault, ticket)
+        note_path = _note_path(ctx.vault, note_name)
+        auth = resolve_authority(ctx.vault, ctx, ticket, remedy, manifest,
+                                 note_name=note_name, note_path=note_path)
+        if not auth["authorized"]:
+            return {"status": auth["mode"], "ticket_status": "open", "authority": auth}
+
+        pre_check = _run_oracle_check(ctx, ticket, note_name, "pre",
+                                      worker_role=worker_role, oracle_judge=oracle_judge)
+        if pre_check["status"] == "oracle_unavailable":
+            esc = tickets.ensure(
+                "oracle_unavailable",
+                f"oracle:{worker_role}:{ticket_id}",
+                summary="Oracle is unassigned or resolves to the same model as the repair worker",
+                evidence=pre_check["independence"],
+                opened_by="doctor",
+            )
+            return {"status": "oracle_unavailable", "ticket_status": "open",
+                    "independence": pre_check["independence"], "escalation_ticket": esc}
+
+        pre_hashes = _markdown_hashes(ctx.vault)
+        repair_ctx = _remedy_context(ctx, manifest)
+        router = workflows.Router(None)
+        runner = workflows.Runner(workflows.Library(ctx.vault), repair_ctx, router, require_accepted=True)
+        run_result = runner.start(remedy["workflow"], dict(remedy.get("workflow_inputs") or {}))
+        if run_result.get("status") != "finished":
+            raise RuntimeError(f"remedy workflow {remedy['workflow']!r} ended with {run_result.get('status')}")
+
+        post_hashes = _markdown_hashes(ctx.vault)
+        if post_hashes != pre_hashes:
+            raise RuntimeError("remedy altered markdown notes or originals, violating read-only invariant")
+
+        repair_receipt = {
+            "remedy_id": remedy["id"],
+            "workflow": remedy["workflow"],
+            "manifest_digest": manifest["digest"],
+            "run_id": run_result.get("run", ""),
+            "authority_mode": auth["mode"],
+            "changes": manifest["rollup"]["changes"],
+            "pre_note_sha256": pre_check["note_sha256"],
+        }
+        tickets.note(
+            ticket_id,
+            worker_role,
+            f"ran remedy {remedy['id']} ({remedy['workflow']}, manifest {manifest['digest']}) "
+            f"under {auth['mode']}; awaiting separate Oracle recheck",
+        )
+
+        post_check = _run_oracle_check(ctx, ticket, note_name, "post",
+                                       worker_role=worker_role, oracle_judge=oracle_judge,
+                                       repair_receipt=repair_receipt)
+        if post_check["status"] == "oracle_unavailable":
+            esc = tickets.ensure(
+                "oracle_unavailable",
+                f"oracle:{worker_role}:{ticket_id}",
+                summary="Oracle became unavailable or collided with repair worker during recheck",
+                evidence=post_check["independence"],
+                opened_by="doctor",
+            )
+            return {"status": "oracle_unavailable", "ticket_status": "open",
+                    "pre_check": pre_check, "repair": repair_receipt, "post_check": post_check,
+                    "escalation_ticket": esc}
+
+        if post_check["ok"] and post_check["note_sha256"] == pre_check["note_sha256"]:
+            closed = tickets.close(
+                ticket_id,
+                "oracle",
+                f"Oracle ({post_check['independence']['reviewer_model']}) verified {note_name!r} "
+                f"findable after {remedy['id']} ({remedy['workflow']}, manifest {manifest['digest']})",
+            )
+            return {
+                "status": "repaired_and_closed",
+                "ticket_status": closed["status"],
+                "ticket": closed,
+                "authority": auth,
+                "pre_check": pre_check,
+                "repair": repair_receipt,
+                "post_check": post_check,
+            }
+
+        # Failed recheck: ticket stays OPEN, compensation is shown (never run), escalate to Owner.
+        compensation = str(remedy.get("compensation") or "")
+        tickets.note(
+            ticket_id,
+            "oracle",
+            f"post-repair recheck failed for {note_name!r} "
+            f"(missed={post_check['tier_a']['missed']}, tier_b={post_check['tier_b']['verdict']}); "
+            f"compensation shown (never auto-run): {compensation}",
+            handover_to="owner",
+        )
+        esc = tickets.ensure(
+            "recheck_failed",
+            f"recheck:{ticket_id}",
+            summary=f"remedy {remedy['id']} did not resolve {ticket['scope']}; ticket kept open",
+            evidence={"ticket_id": ticket_id, "remedy_id": remedy["id"], "note": note_name,
+                      "missed": post_check["tier_a"]["missed"], "tier_b": post_check["tier_b"],
+                      "compensation": compensation, "auto_rollback": False},
+            opened_by="oracle",
+        )
+        return {
+            "status": "recheck_failed",
+            "ticket_status": "open",
+            "ticket": tickets.get(ticket_id),
+            "authority": auth,
+            "pre_check": pre_check,
+            "repair": repair_receipt,
+            "post_check": post_check,
+            "compensation": compensation,
+            "auto_rollback": False,
+            "escalation_ticket": esc,
+        }
+    except Exception as exc:                              # noqa: BLE001 - Doctor failures raise critical ticket
+        return _open_critical_on_error(ctx.vault, ticket_id, exc)
+
+
+def list_remedies() -> list[dict[str, Any]]:
+    """Return all catalogued remedies for inspection."""
+    return [dict(v) for v in load_catalogue().values()]

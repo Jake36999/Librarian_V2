@@ -107,6 +107,39 @@ def test_agent_saved_definitions_wait_for_a_person(vault):
                          a)["refused"] == "PERSON_CONFIRMS"            # an edit revokes it
 
 
+def test_d5_clean_process_is_validated_accepted_and_refuses_definition_drift(vault):
+    """A cleanly run process enters the Owner-pinned repertoire only at its exact digest."""
+    owner = person(vault)
+    worker = agent(vault)
+    assert REGISTRY.call("validate_workflow", {"yaml_text": GOOD}, owner)["valid"] is True
+    saved = REGISTRY.call("save_workflow", {"yaml_text": GOOD}, owner)
+    assert "error" not in saved
+    first_run = REGISTRY.call("run_workflow", {
+        "name": "find-and-review", "inputs": {"query": "pilot"},
+    }, owner)
+    assert first_run["status"] == "finished"
+
+    accepted = REGISTRY.call("accept_workflow", {"name": "find-and-review"}, owner)
+    definition = workflows.Library(vault).get("find-and-review")
+    assert accepted["accepted"] is True
+    assert accepted["digest"] == definition.digest
+    assert workflows.Library(vault).is_accepted(definition) is True
+    assert REGISTRY.call("run_workflow", {
+        "name": "find-and-review", "inputs": {"query": "pilot"},
+    }, worker)["status"] == "finished"
+
+    path = vault.librarian / "workflows" / "find-and-review.yaml"
+    path.write_text(path.read_text(encoding="utf-8").replace("limit: 3", "limit: 4"),
+                    encoding="utf-8")
+    drifted = workflows.Library(vault).get("find-and-review")
+    assert drifted.digest != accepted["digest"]
+    assert workflows.Library(vault).is_accepted(drifted) is False
+    refused = REGISTRY.call("run_workflow", {
+        "name": "find-and-review", "inputs": {"query": "pilot"},
+    }, worker)
+    assert refused["refused"] == "PERSON_CONFIRMS"
+
+
 def test_the_composition_rules_direct_uses_validate_and_run(vault):
     # Policy composition.md rules 1-2 (M1b): an action directly in a pipeline, a workflow inside a
     # workflow and a pipeline inside a pipeline, each without a cycle. Before, all three were refused.

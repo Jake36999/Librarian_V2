@@ -190,7 +190,8 @@ def main() -> None:
     if args.execute:
         reserve_app_run(ledger_tools, run_id)
     summary = {"run_id": run_id, "source_folder": str(FOLDER), "source_inventory_before": check["source_inventory"],
-               "commission_secret_recorded": False, "tier0_turns": 2, "steps": [],
+               "commission_secret_recorded": False, "tier0_turns": None, "tier0_model_tokens": None,
+               "measurement_kind": "scripted_core_phases", "logical_phases_started": 0, "steps": [],
                "preflight_only": bool(args.prepare_only)}
     vault = Vault(LIBRARY)
     app = None
@@ -311,7 +312,8 @@ def main() -> None:
             step(summary, "measured library confirmed empty before pipeline", {
                 "queued_from_folders": queued_before_run, "staged_source_rows": len(preexisting_rows)})
 
-            # Tier-0 turn one: execute the entire commissioned ingest process.
+            # Scripted phase one; no external Tier-0 model is invoked.
+            summary["logical_phases_started"] = 1
             run = unwrap(app.mcp_call("run_pipeline", {"name": "ingest-folder", "inputs": inputs,
                                                           "commission_id": capability}, session=session,
                                       tier="contribute"))
@@ -342,7 +344,8 @@ def main() -> None:
             step(summary, "commissioned pipeline verified its own eight queued sources", {
                 "queued_from_folders": queued_by_pipeline, "source_rows": len(pipeline_rows)})
 
-            # Tier-0 turn two: collect one current question, then answer it once.
+            # Scripted phase two; count entry rather than assigning observed model turns.
+            summary["logical_phases_started"] = 2
             question = unwrap(app.mcp_call("commission_question", {
                 "commission_id": capability}, session=session, tier="contribute"))
             eligible = [str(item["id"]) for item in question.get("items", [])]
@@ -405,7 +408,7 @@ def main() -> None:
     if status != "completed":
         raise RuntimeError(f"C3 run ended with status {status}; see {BASE / 'summary.json'}")
     print("done", json.dumps({k: summary.get(k) for k in
-                               ("tier0_turns", "accepted_ids", "handover_status", "spend_usd",
+                               ("tier0_turns", "logical_phases_started", "measurement_kind", "accepted_ids", "handover_status", "spend_usd",
                                 "elapsed_seconds")}))
 
 

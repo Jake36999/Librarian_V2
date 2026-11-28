@@ -38,6 +38,12 @@ changes:
   index: [indexes]
   dik_rebuild: [indexes]
   community_rebuild: [indexes]
+  # Fault register mutations: tickets are a separate state store, not staging or sessions.
+  ticket_note: [tickets]
+  ticket_close: [tickets]
+  # Ticket repair tools (M6 / Track D).
+  repair_ticket: [indexes, tickets]
+  repair_install_remedy: [staging]
   # An external project's record: its Applications/ note, and its unresolved sources queued.
   record_application: [notes, staging]
   # Beyond the library.
