@@ -42,6 +42,7 @@ from typing import Any, Callable, Iterable
 
 from . import clerk, notes
 from .coordination import atomic_write_text
+from .file_access import read_text
 from .lenses import LensStore
 from .promote import Draft, PromotionInterruptedError, promote
 from .rules import Refusal
@@ -166,7 +167,7 @@ class StagingStore:
 
     def load(self, item_id: str) -> dict[str, Any]:
         path = self.path(item_id)
-        item = json.loads(path.read_text(encoding="utf-8"))
+        item = json.loads(read_text(path, encoding="utf-8"))
         self.validate_item(item, item_id, path.parent.name)
         return item
 
@@ -196,7 +197,7 @@ class StagingStore:
             if not folder.is_dir():
                 continue
             for path in sorted(folder.glob("*.json")):
-                item = json.loads(path.read_text(encoding="utf-8"))
+                item = json.loads(read_text(path, encoding="utf-8"))
                 if not status or item.get("status") == status:
                     yield item
 
@@ -219,7 +220,7 @@ class StagingStore:
                 signature = (stat.st_mtime_ns, stat.st_size)
                 hit = cache.get(entry.name)
                 if hit is None or hit[0] != signature:
-                    item = json.loads(Path(entry.path).read_text(encoding="utf-8"))
+                    item = json.loads(read_text(Path(entry.path), encoding="utf-8"))
                     hit = (signature, _summary(item))
                 fresh[entry.name] = hit
         with _SUMMARIES_LOCK:
