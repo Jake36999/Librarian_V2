@@ -22,6 +22,16 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => {
   if (m.type() === "error" && !/status of 409/.test(m.text())) errors.push(m.text());
 });
+await page.addInitScript(() => {
+  const NativeEventSource = window.EventSource;
+  window.__librarianEventSources = [];
+  window.EventSource = class extends NativeEventSource {
+    constructor(...args) {
+      super(...args);
+      window.__librarianEventSources.push(this);
+    }
+  };
+});
 const step = (name) => console.log("✓", name);
 const expect = async (cond, what) => { if (!(await cond)) throw new Error(`expected: ${what}`); };
 
@@ -983,27 +993,53 @@ const auditedSession = await page.evaluate(async () => {
   if (!attached.ok) throw new Error(await attached.text());
   return session;
 });
+let auditedStateReads = 0;
+const countAuditedState = (request) => {
+  if (request.url().endsWith("/api/state") && request.method() === "GET") auditedStateReads++;
+};
+page.on("request", countAuditedState);
 await page.reload();
 await page.waitForSelector("header nav");
+await page.waitForSelector(".lib-live[aria-label='Event stream connected']");
+await page.waitForTimeout(50);
+await expect(auditedStateReads === 1,
+  "the initial event-stream connection does not repeat the state read already done at startup");
 await page.waitForSelector(".lib-predicate-inspector code:has-text('R1.p1')");
 await expect(page.isVisible(".lib-predicate-inspector >> text=evidence = E1"),
   "the inspector shows the person-bound subject");
 await expect(page.isVisible(".lib-predicate-inspector >> text=Core verification from exact or bounded checks"),
   "the inspector distinguishes verifier authority from person acceptance");
 await page.fill(`input[aria-label='Evidence needed for R1']`, "a second independent quote");
+const forcedRefresh = page.waitForResponse((r) => r.url().endsWith("/api/state") && r.request().method() === "GET");
+await page.evaluate(() => {
+  const stream = window.__librarianEventSources?.at(-1);
+  if (!stream) throw new Error("the app's event stream was not captured");
+  stream.dispatchEvent(new MessageEvent("resync_required", { data: JSON.stringify({
+    type: "resync_required", epoch: "smoke-refresh", seq: 1000,
+  }) }));
+});
+await forcedRefresh;
+await expect(page.inputValue(`input[aria-label='Evidence needed for R1']`).then((v) => v === "a second independent quote"),
+  "an in-flight evidence draft survives a canonical state refresh");
+await expect(page.locator(".lib-predicate-inspector button:has-text('Request evidence')").isEnabled(),
+  "the request button stays enabled after a canonical state refresh");
 const evidenceRequest = page.waitForResponse((r) => r.url().endsWith("/api/tool/request_evidence") &&
   r.request().method() === "POST");
 const inspectorRefresh = page.waitForResponse((r) => r.url().endsWith("/api/tool/session_status") &&
   r.request().method() === "POST");
-await page.click(".lib-predicate-inspector button:has-text('Request evidence')");
-await Promise.all([evidenceRequest, inspectorRefresh]);
+await Promise.all([
+  page.click(".lib-predicate-inspector button:has-text('Request evidence')"),
+  evidenceRequest,
+  inspectorRefresh,
+]);
 await page.waitForSelector(".lib-predicate-inspector code:has-text('R1.p2')");
 await expect(page.isVisible(".lib-predicate-inspector >> text=revision 2"),
   "the inspector refreshes after its existing person action");
 await expect(page.evaluate(() => document.body.textContent?.includes("Person acceptance is a separate judgment")),
   "the inspector never presents person acceptance as verification");
 await expect(Boolean(auditedSession), "the audited smoke thread has an id");
-step("audited predicate inspector shows bindings and refreshes after a person review action");
+step("audited inspector preserves drafts through refresh and avoids the redundant initial state read");
+page.off("request", countAuditedState);
 
 // MF-007: the app's dialog rules stay inside its own dialog. A host's or
 // another plugin's dialog keeps the browser's own styling.
@@ -1320,6 +1356,16 @@ await page.waitForSelector(".lib-predicate-inspector");
 await page.fill("input[aria-label='Evidence needed for R1']", "a second quote");
 await page.click(".lib-predicate-inspector button:has-text('Request evidence')");
 await page.waitForSelector(".lib-predicate-inspector >> text=refused (AUDIT_EVENT_INVALID): that requirement is not open");
+const refusalRefresh = page.waitForResponse((r) => r.url().endsWith("/api/state") && r.request().method() === "GET");
+await page.evaluate(() => {
+  const stream = window.__librarianEventSources?.at(-1);
+  if (!stream) throw new Error("the app's event stream was not captured");
+  stream.dispatchEvent(new MessageEvent("resync_required", { data: JSON.stringify({
+    type: "resync_required", epoch: "smoke-refusal-refresh", seq: 1001,
+  }) }));
+});
+await refusalRefresh;
+await page.waitForSelector(".lib-predicate-inspector >> text=refused (AUDIT_EVENT_INVALID): that requirement is not open");
 await page.click(".lib-predicate-inspector .lib-refusal-details summary");
 await expect(page.isVisible(".lib-predicate-inspector .lib-refusal-details pre >> text=unknown_id"),
   "the refusal's structured details are there on demand");
@@ -1333,7 +1379,18 @@ await page.waitForFunction(() => {
   return !!body && (!!body.querySelector("pre") || (body.textContent ?? "").startsWith("No skeleton"));
 });
 await expect(skeletonReads === 1, "opening the skeleton reads it once");
-step("stop reasons, exact text-only revision, refusal details and the skeleton on demand");
+const skeletonRefresh = page.waitForResponse((r) => r.url().endsWith("/api/state") && r.request().method() === "GET");
+await page.evaluate(() => {
+  const stream = window.__librarianEventSources?.at(-1);
+  if (!stream) throw new Error("the app's event stream was not captured");
+  stream.dispatchEvent(new MessageEvent("resync_required", { data: JSON.stringify({
+    type: "resync_required", epoch: "smoke-skeleton-refresh", seq: 1002,
+  }) }));
+});
+await skeletonRefresh;
+await page.waitForSelector(".lib-predicate-inspector .lib-inspector-skeleton pre");
+await expect(skeletonReads === 1, "an open skeleton is not fetched again on a state refresh");
+step("stop reasons, exact text-only revision, refusal persistence and one skeleton read across refresh");
 
 // Phone width: nothing overflows sideways.
 await page.setViewportSize({ width: 390, height: 800 });

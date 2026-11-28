@@ -585,6 +585,8 @@ export class Chat {
         const predicates = predicateRows(requirement.predicates, rid);
         const artifacts = namedRows(requirement.artifacts, "id");
         const actionStatus = h("div", { class: "inspector-action-status", role: "status" });
+        const statusKey = this.inspectorKey(session, "status", rid);
+        this.renderActionStatus(statusKey, actionStatus);
         return h("div", { class: `requirement-card status-${safeClass(status)}` },
           h("div", { class: "requirement-heading" }, h("strong", {}, rid),
             h("span", { class: `inspector-state state-${safeClass(status)}` }, statusLabel(status))),
@@ -596,16 +598,30 @@ export class Chat {
           actionable && (status === "blocked" || status === "failed")
             ? this.reviseForm(session, requirement, actionStatus) : null,
           !actionable ? null
-            : this.inspectorActions(session, rid, closure, artifacts, actionStatus),
+            : this.inspectorActions(session, rid, closure, artifacts, actionStatus, statusKey),
           actionStatus);
       }),
-      actionable && session.purpose === "audited" ? this.skeletonView() : null);
+      actionable && session.purpose === "audited" ? this.skeletonView(session) : null);
   }
 
-  // MF-010: the inspector is rebuilt on every state update, so what the person
-  // opened and typed is kept here, by requirement, across rebuilds.
+  // MF-010: the inspector is rebuilt on every state update, so its local state
+  // is kept by session and requirement across rebuilds.
   private disclosures = new Set<string>();
   private drafts = new Map<string, string>();
+  private actionStatuses = new Map<string, { kind: "updating" | "refused" | "error"; value?: any }>();
+  private skeletonCache = new Map<string, Promise<any>>();
+
+  private inspectorKey(session: Session, kind: string, requirement: string, artifact = ""): string {
+    return [String(session?.session ?? ""), kind, requirement, artifact].join(":");
+  }
+
+  private renderActionStatus(key: string, status: HTMLElement): void {
+    const saved = this.actionStatuses.get(key);
+    if (!saved) return;
+    if (saved.kind === "updating") clear(status, h("span", { class: "dim" }, "Updating…"));
+    else if (saved.kind === "refused") clear(status, refusalView(saved.value));
+    else clear(status, h("span", { class: "error" }, String(saved.value ?? "The action failed.")));
+  }
 
   private disclosure(key: string, summary: string, ...body: (Node | null)[]): HTMLElement {
     return h("details", { class: "inspector-disclosure", open: this.disclosures.has(key),
@@ -620,6 +636,8 @@ export class Chat {
    *  person named, with its parameters, are sent back exactly as projected. */
   private reviseForm(session: Session, requirement: Record<string, any>, status: HTMLElement): HTMLElement {
     const rid = String(requirement.id ?? "");
+    const draftKey = this.inspectorKey(session, "revise", rid);
+    const statusKey = this.inspectorKey(session, "status", rid);
     const original = String(requirement.text ?? "");
     const predicates = (Array.isArray(requirement.predicates) ? requirement.predicates : []) as any[];
     const verifiers: Record<string, unknown> = {};
@@ -627,35 +645,44 @@ export class Chat {
       if (p?.verifier?.id) verifiers[String(p.text)] = { verifier: String(p.verifier.id), params: { ...(p.subject ?? {}) } };
     }
     const text = h("textarea", { class: "f short", "aria-label": `Revised wording for ${rid}` }) as HTMLTextAreaElement;
-    text.value = this.drafts.get(rid) ?? original;
+    text.value = this.drafts.get(draftKey) ?? original;
     const save = h("button", { class: "ghost" }, "Revise and reopen") as HTMLButtonElement;
     const sync = () => { save.disabled = !text.value.trim() || text.value.trim() === original.trim(); };
-    text.oninput = () => { this.drafts.set(rid, text.value); sync(); };
+    text.oninput = () => { this.drafts.set(draftKey, text.value); sync(); };
     sync();
     save.onclick = () => {
-      this.drafts.delete(rid);
       void this.inspectorAction(session, "set_requirement", {
         requirement_id: rid, text: text.value.trim(), closure: String(requirement.closure ?? "authoritative"),
-        predicates: predicates.map((p) => String(p.text)), verifiers }, save, status);
+        predicates: predicates.map((p) => String(p.text)), verifiers }, save, status, statusKey, [draftKey]);
     };
-    return this.disclosure(`revise:${rid}`, "Revise the wording and reopen",
+    return this.disclosure(this.inspectorKey(session, "disclosure", `revise:${rid}`), "Revise the wording and reopen",
       h("p", { class: "dim" }, "Only the wording changes. The predicates and the verifiers you named, with their "
         + "parameters, are kept exactly. A revision reopens the requirement and makes earlier results stale."),
       text, h("div", { class: "inspector-action-row" }, save));
   }
 
   /** MF-010: the contract skeleton, read only when the person opens it. */
-  private skeletonView(): HTMLElement {
+  private skeletonView(session: Session): HTMLElement {
+    const sessionId = String(session?.session ?? "");
     const body = h("div", { class: "inspector-skeleton" }, h("p", { class: "dim" }, "Loading…"));
     const load = async () => {
+      let pending: Promise<any> | undefined;
       try {
-        const out = await this.api.get("/api/session/skeleton");
+        pending = this.skeletonCache.get(sessionId);
+        if (!pending) {
+          pending = this.api.get("/api/session/skeleton");
+          this.skeletonCache.set(sessionId, pending);
+        }
+        const out = await pending;
         clear(body, out.skeleton
           ? h("pre", { class: "checkpoint-evidence" }, JSON.stringify(out.skeleton, null, 2))
           : h("p", { class: "dim" }, `No skeleton: ${String(out.reason ?? "none is being prepared")}.`));
-      } catch (e) { clear(body, h("p", { class: "error" }, (e as Error).message)); }
+      } catch (e) {
+        if (pending && this.skeletonCache.get(sessionId) === pending) this.skeletonCache.delete(sessionId);
+        clear(body, h("p", { class: "error" }, (e as Error).message));
+      }
     };
-    const view = this.disclosure("skeleton", "Contract skeleton", h("p", { class: "dim" },
+    const view = this.disclosure(this.inspectorKey(session, "disclosure", "skeleton"), "Contract skeleton", h("p", { class: "dim" },
       "admit_contract's arguments built from your bindings alone. A predicate with no verifier you named is "
         + "listed under needs, never guessed."), body);
     view.addEventListener("toggle", () => { if ((view as HTMLDetailsElement).open) void load(); });
@@ -715,14 +742,18 @@ export class Chat {
   }
 
   private inspectorActions(session: Session, requirement: string, closure: string,
-                           artifacts: Record<string, any>[], status: HTMLElement): HTMLElement {
+                           artifacts: Record<string, any>[], status: HTMLElement, statusKey: string): HTMLElement {
+    const evidenceKey = this.inspectorKey(session, "evidence", requirement);
     const evidence = h("input", { type: "text", "aria-label": `Evidence needed for ${requirement}`,
       placeholder: "Evidence or check needed" }) as HTMLInputElement;
-    const request = h("button", { class: "ghost", disabled: true }, "Request evidence") as HTMLButtonElement;
-    evidence.oninput = () => { request.disabled = !evidence.value.trim(); };
+    evidence.value = this.drafts.get(evidenceKey) ?? "";
+    const updating = this.actionStatuses.get(statusKey)?.kind === "updating";
+    const request = h("button", { class: "ghost", disabled: updating || !evidence.value.trim() }, "Request evidence") as HTMLButtonElement;
+    evidence.oninput = () => { this.drafts.set(evidenceKey, evidence.value); request.disabled = !evidence.value.trim(); };
     request.onclick = () => {
       const what = evidence.value.trim();
-      if (what) void this.inspectorAction(session, "request_evidence", { requirement, what }, request, status);
+      if (what) void this.inspectorAction(session, "request_evidence", { requirement, what }, request, status,
+        statusKey, [evidenceKey]);
     };
     const rows: HTMLElement[] = [h("div", { class: "inspector-action-row" }, evidence, request)];
 
@@ -730,17 +761,19 @@ export class Chat {
     for (const artifact of artifacts) {
       const id = String(artifact.id ?? artifact.artifact ?? "");
       if (!id) continue;
+      const reasonKey = this.inspectorKey(session, "reject", requirement, id);
       const reason = h("input", { type: "text", "aria-label": `Reason for rejecting ${id}`,
         placeholder: "Reason if rejecting" }) as HTMLInputElement;
-      const accept = h("button", { class: "ghost" }, "Accept") as HTMLButtonElement;
-      const reject = h("button", { class: "ghost", disabled: true }, "Reject") as HTMLButtonElement;
-      reason.oninput = () => { reject.disabled = !reason.value.trim(); };
+      reason.value = this.drafts.get(reasonKey) ?? "";
+      const accept = h("button", { class: "ghost", disabled: updating }, "Accept") as HTMLButtonElement;
+      const reject = h("button", { class: "ghost", disabled: updating || !reason.value.trim() }, "Reject") as HTMLButtonElement;
+      reason.oninput = () => { this.drafts.set(reasonKey, reason.value); reject.disabled = !reason.value.trim(); };
       accept.onclick = () => void this.inspectorAction(session, "accept_artifact",
-        { requirement, artifact: id }, accept, status);
+        { requirement, artifact: id }, accept, status, statusKey);
       reject.onclick = () => {
         const why = reason.value.trim();
         if (why) void this.inspectorAction(session, "reject_artifact",
-          { requirement, artifact: id, reason: why }, reject, status);
+          { requirement, artifact: id, reason: why }, reject, status, statusKey, [reasonKey]);
       };
       rows.push(h("div", { class: "inspector-artifact" },
         h("div", {}, h("strong", {}, id), artifact.path ? " · " : "",
@@ -754,8 +787,10 @@ export class Chat {
   }
 
   private async inspectorAction(session: Session, tool: string, args: Record<string, unknown>,
-                                button: HTMLButtonElement, status: HTMLElement): Promise<void> {
+                                button: HTMLButtonElement, status: HTMLElement, statusKey: string,
+                                clearDraftKeys: string[] = []): Promise<void> {
     button.disabled = true;
+    this.actionStatuses.set(statusKey, { kind: "updating" });
     clear(status, h("span", { class: "dim" }, "Updating…"));
     try {
       const sessionId = String(session?.session ?? "");
@@ -763,14 +798,19 @@ export class Chat {
       if (out.error || out.refused) {
         // MF-010: a refusal keeps its code and structured details, on demand.
         button.disabled = false;
+        this.actionStatuses.set(statusKey, { kind: "refused", value: out });
         clear(status, refusalView(out));
         return;
       }
       const fresh = await this.api.tool("session_status", {}, sessionId);
       if (fresh.error || fresh.refused) throw new Error(String(fresh.detail ?? fresh.refused ?? fresh.error));
+      this.actionStatuses.delete(statusKey);
+      for (const key of clearDraftKeys) this.drafts.delete(key);
+      this.skeletonCache.delete(sessionId);
       this.hooks.onSession(fresh as Session);
     } catch (error) {
       button.disabled = false;
+      this.actionStatuses.set(statusKey, { kind: "error", value: (error as Error).message });
       clear(status, h("span", { class: "error" }, (error as Error).message));
     }
   }

@@ -8382,3 +8382,10 @@ Follow-up ticket90d1dbd1b843 diagnosed three staged JSON readers bypassing the e
 ### 28 November 2026 - final real D4 controller acceptance
 
 Reviewed actor-authority candidate 5fde6616: protected oracle 2 pass, existing 74 pass, full suite 3023 pass/2 skip/5 deselected; inventory zero differences. Staging guard and UTF-8 heading fixes independently verified. Portable report: reports/2026-11-28-d4-final-controller/README.md. No merge/push/landing; independent abstract review truncated and not approval.
+
+### Track A: predicate-inspector refresh race (2026-11-28)
+
+The A1 trace confirmed that the audited-inspector failures were caused by a redundant `/api/state` read on the initial EventSource connection. Re-rendering during that request discarded inspector input and refusal state, disabled the recreated action button, and could reload an open skeleton. A2 now skips only that already-covered initial refresh, retains inspector state per session and requirement across rebuilds, and shares skeleton reads while they are in flight. Reconnects still refresh canonical state. The smoke forces a resync after typing and verifies that the evidence draft and enabled button survive before submitting. It also checks that startup performs only one state read before the first event-stream connection.
+
+Verification: the UI bundle built; three consecutive browser smokes passed all 56 steps; and the regression inventory against `c22781f` reported zero differences (`203` tools, `172` modules, `98` routes and `86` rules), with no deletions reported. The first full clean-clone suite run reported `2,956 passed, 1 skipped, 5 deselected`, with one transient Windows `PermissionError` in `test_m5_planted.py` while reading a staging file during an active batch; its isolated rerun passed. The final sequential full suite, after other test runs were idle, passed **2,957 tests, 1 skipped, 5 deselected in 886.38s**. The earlier transient did not recur and is not classified as a baseline defect. See `reports/2026-11-28-track-a-ui-smoke/README.md`.
+

@@ -426,12 +426,23 @@ class App {
       this.warn(`The core did not answer: ${(e as Error).message}. Is \`resource-librarian app\` running?`);
       return;
     }
+    let eventStreamOpened = false;
+    let refreshWhenReconnected = false;
     this.stopEvents = this.api.events(this.state.event_stream, (event) => this.onEvent(event), (live) => {
       this.live.className = cls(`live ${live ? "on" : "off"}`);
       this.live.setAttribute("aria-label", live ? "Event stream connected" : "Event stream reconnecting");
       this.live.title = live ? "Event stream connected" : "Event stream reconnecting";
       this.live.textContent = live ? "●" : "○ reconnecting";
-      if (live) void this.refresh();
+      if (live) {
+        // `start()` already fetched canonical state before opening EventSource.
+        // Skip only that first successful connection; a failed initial attempt
+        // or any later reconnect still needs a fresh state snapshot.
+        if (eventStreamOpened || refreshWhenReconnected) void this.refresh();
+        eventStreamOpened = true;
+        refreshWhenReconnected = false;
+      } else {
+        refreshWhenReconnected = true;
+      }
     });
     this.input.focus();
   }
