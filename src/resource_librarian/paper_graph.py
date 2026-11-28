@@ -214,7 +214,7 @@ def publish_artifact(vault, item, artifact):
             return dict(status='authorship_unknown', published=False,
                         reason='PAPER_AUTHORSHIP_UNKNOWN: the original source has no classified authorship')
         library_papers = True
-        graph_label = f'{vault.title}-papers-{authorship}'
+        graph_label = f'{vault.root.name}-papers-{authorship}'
     path = vault.root / artifact['path']
     if file_sha256(path) != artifact['sha256']:
         raise ValueError('PAPER_ARTIFACT_STALE: rebuild the free projection')

@@ -77,6 +77,8 @@ def test_uncovered_inbox_paper_uses_library_papers_graph(paper, monkeypatch):
     artifact = paper_graph.write_artifact(vault, item)
     result = paper_graph.publish_artifact(vault, item, artifact)
     assert result['published'] and len(calls) == 1
+    assert vault.title != vault.root.name
+    assert calls[0][1]['graph_label'] == f'{vault.root.name}-papers-{artifact["authorship"]}'
     assert calls[0][1]['library_papers'] is True
     assert calls[0][1]['authorship'] == artifact['authorship']
 
