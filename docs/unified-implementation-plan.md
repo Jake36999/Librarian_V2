@@ -8368,3 +8368,8 @@ The tracks:
 
 They supersede `reports/2026-11-28-delegation-briefs.md`. Each sprint ends in a report that a tier-0 reviewer checks against its "done when" before merging.
 
+
+### 2026-11-28 — Track B3, library-level papers graph (local branch)
+
+- Implemented W-PUB-02 fallback for fully read PDFs without an accepted folder card. Publication stays on the most-specific accepted folder graph when covered; the fallback requires an in-root original and known authorship, and refuses unknown or mismatched authorship. Geo-Grapher creates an owned `library_papers` graph per authorship stratum with an empty code snapshot. Existing v1.2 paper receipt fields remain unchanged.
+- Verification: Librarian full suite `2,957 passed, 2 skipped, 5 deselected`; Geo-Grapher full suite `991 passed, 2 skipped, 2 deselected`; frontend build passed. Regression audit from `c22781f`: `0 difference(s) to account for; 0 tool(s) added`; deletion audit found no removed tests/assertions or documentation lines. The local code branch is `feat/track-b3-librarian` (base `c22781f`); exact commit hash will be recorded in the follow-up plan-only commit.
