@@ -305,6 +305,35 @@ def cli(config, operation, payload):
     return result
 
 
+def _target_groups_for(pairs, selected):
+    """Distinct graph labels touched by `pairs` of `(old_card, new_card)`.
+
+    Includes each newly assigned non-exclude graph, any prior graph a re-decided card moved
+    from or excluded itself out of, and any previously-accepted non-excluded ancestor graph
+    that covered a non-withheld child now leaving it.
+    """
+    decided_ids = {new['id'] for _, new in pairs}
+    raw = []
+    for old, new in pairs:
+        decision = new.get('decision') or {}
+        if decision.get('purpose') != 'exclude' and decision.get('graph'):
+            raw.append(decision['graph'])
+        prev = (old or {}).get('decision') or (old or {}).get('previous_decision') or {}
+        if prev.get('purpose') != 'exclude' and prev.get('graph'):
+            raw.append(prev['graph'])
+        if old is not None and not withheld(old):
+            rel = new['path']
+            for anc in selected:
+                if anc['id'] in decided_ids or anc['source_root'] != new['source_root']:
+                    continue
+                anc_dec = anc.get('decision') or {}
+                if anc_dec.get('purpose') == 'exclude' or not anc_dec.get('graph'):
+                    continue
+                if anc['path'] == '.' or (rel != '.' and rel.startswith(anc['path'] + '/')):
+                    raw.append(anc_dec['graph'])
+    return list(dict.fromkeys(str(g).strip() for g in raw if isinstance(g, str) and str(g).strip()))
+
+
 class FolderReview:
     def __init__(self, vault, *, planner=None, applier=None, surveyor=None, commit=None):
         """`surveyor(root)` walks a source root and `commit(fn)` runs one write. A Core passes a
@@ -586,7 +615,7 @@ class FolderReview:
                 {'evidence': [e['id'] for e in card['evidence']]})
             if any(r['outcome'] == 'contradicted' for r in claims):
                 raise ValueError('FOLDER_PROVENANCE: description contradicts its inventory')
-        candidate = dict(card, decision=dict(purpose=purpose, authorship=authorship, graph=graph.strip(),
+        candidate = dict(card, decision=dict(purpose=purpose, authorship=authorship, graph=(graph or '').strip(),
                          description=description if description is not None else card['description']['text'],
                          accepted_by='person', accepted_at=now_iso()), status='accepted')
         candidate.update(authorship=authorship, authorship_resolution='declared' if authorship else 'excluded')
@@ -608,13 +637,16 @@ class FolderReview:
                 raise ValueError(f'FOLDER_STALE: accepted folder {relative} changed; survey again before applying any group')
             validate_card(self.vault, member, entries)
         # Persist the read barrier before ingestion; a failed graph build cannot enable writes.
+        targets = _target_groups_for([(card, candidate)], selected)
         request = dict(library=str(self.vault.root), decisions=selected, inventory=inventory(found),
                        withheld=withheld_paths(all_cards, selected))
+        if targets:
+            request['target_groups'] = targets
+        should_apply = bool(targets) or bool(card.get('application'))
         card.update(status='processing', pending_decision=candidate['decision'])
         self.commit(lambda: (self._root_access(candidate), self.store.save(card)))
         try:
-            result = (self._apply(request)
-                if purpose != 'exclude' or card.get('application') or any(c['decision']['purpose'] != 'exclude' for c in selected) else {})
+            result = self._apply(request) if should_apply else {}
         except Exception:
             card.update(status='failed', failure='graph application failed; read-only barrier retained')
             self.commit(lambda: self.store.save(card)); raise
@@ -736,9 +768,10 @@ class FolderReview:
                 rule = 'data/logs authorship inferred from its nearest classified ancestor folder'
             by_path[rel] = dict(card, decision=dict(purpose=purpose))   # children see it this pass
             chosen.append(dict(card, decision=dict(purpose=purpose, authorship=authorship,
-                graph=suggested_graph(self.vault.title, Path(root).name, purpose,
-                                      third_party_scope(self.vault),
-                                      observed_modality(card.get('partition'))),  # never a stale suggestion
+                graph='' if purpose == 'exclude' else suggested_graph(
+                    self.vault.title, Path(root).name, purpose,
+                    third_party_scope(self.vault),
+                    observed_modality(card.get('partition'))),  # never a stale suggestion
                 description=card['description']['text'],
                 accepted_by='agent-policy', accepted_at=now_iso(),
                 policy=dict(mode='agent', rule=rule)),
@@ -754,11 +787,16 @@ class FolderReview:
             self.commit(barrier)
             ids = {c['id'] for c in chosen}
             listed = self.list()
+            listed_by_id = {c['id']: c for c in listed}
             selected = [c for c in listed if c['id'] not in ids and c['status'] == 'accepted' and c.get('decision')] + chosen
+            targets = _target_groups_for([(listed_by_id.get(c['id']), c) for c in chosen], selected)
             request = dict(library=str(self.vault.root), decisions=selected, inventory=inventory(found),
                            withheld=withheld_paths([c for c in listed if c['id'] not in ids], selected))
+            if targets:
+                request['target_groups'] = targets
+            should_apply = bool(targets) or any((listed_by_id.get(c['id']) or {}).get('application') for c in chosen)
             try:
-                result = self._apply(request)
+                result = self._apply(request) if should_apply else {}
             except Exception:
                 # Nothing was accepted, so no folder it would have attached may stay attached
                 # (2026-11-17: a failed build left the new roots in the manifest).
