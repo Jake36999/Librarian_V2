@@ -604,3 +604,80 @@ def test_a_change_inside_an_excluded_folder_blocks_no_other_accept(library):
     with pytest.raises(ValueError, match='FOLDER_STALE'):
         review.accept(alpha['id'], alpha['folder_fingerprint'], purpose='third-party',
                       graph='library-third-party', person=True)
+
+
+def test_accept_targets_only_touched_groups_and_preserves_siblings(library):
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+    (source / 'src/sub').mkdir(); (source / 'src/sub/s.py').write_text('inherited')
+    applied = []
+    review = FolderReview(vault, planner=fake_planner, applier=lambda request: applied.append(request) or {'graphs': []})
+    cards = {c['path']: c for c in review.survey(source)['cards']}
+
+    review.accept(cards['src']['id'], cards['src']['folder_fingerprint'],
+                  purpose='own-current', graph='library-code', person=True)
+    assert applied[-1]['target_groups'] == ['library-code']
+
+    review.accept(cards['docs']['id'], cards['docs']['folder_fingerprint'],
+                  purpose='own-docs', graph='library-docs', person=True)
+    assert applied[-1]['target_groups'] == ['library-docs']
+    assert {c['path'] for c in applied[-1]['decisions']} == {'src', 'docs'}
+
+    docs_v2 = {c['path']: c for c in review.list()}['docs']
+    review.accept(docs_v2['id'], docs_v2['folder_fingerprint'],
+                  purpose='own-docs', graph='library-docs-v2', person=True)
+    assert applied[-1]['target_groups'] == ['library-docs-v2', 'library-docs']
+
+    docs_ex = {c['path']: c for c in review.list()}['docs']
+    review.accept(docs_ex['id'], docs_ex['folder_fingerprint'],
+                  purpose='exclude', graph='', person=True)
+    assert applied[-1]['target_groups'] == ['library-docs-v2']
+
+    before_count = len(applied)
+    beta = {c['path']: c for c in review.list()}['third_party_beta']
+    review.accept(beta['id'], beta['folder_fingerprint'], purpose='exclude', graph='', person=True)
+    assert len(applied) == before_count                      # withheld sibling never in any graph: no rebuild
+
+    sub = {c['path']: c for c in review.list()}['src/sub']
+    assert sub['inherited'] is True
+    review.accept(sub['id'], sub['folder_fingerprint'], purpose='exclude', graph='', person=True)
+    assert len(applied) == before_count + 1
+    assert applied[-1]['target_groups'] == ['library-code']
+
+
+def test_accept_by_policy_targets_only_chosen_groups(library, tmp_path):
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+    other = tmp_path / 'other'; other.mkdir(); (other / 'src').mkdir(); (other / 'src/x.py').write_text('other')
+    def planner(found):
+        if found.canonical_root == str(other.resolve()):
+            return {'plan_version': 'workspace-init-v1', 'geographer_version': '0.2.0',
+                    'shared_survey_fingerprint': found.fingerprint, 'root': found.canonical_root,
+                    'partitions': [dict(key='src', subtrees=['src'], file_counts={'.py': 1}, bytes=5,
+                                        suggestion=dict(purpose='own-current', reasons=['synthetic']))],
+                    'excluded': [], 'credential_refusals': {'count': 0, 'paths': []}}
+        return fake_planner(found)
+    applied = []
+    review = FolderReview(vault, planner=planner, applier=lambda request: applied.append(request) or {'graphs': []})
+    other_card = review.survey(other)['cards'][0]
+    review.accept(other_card['id'], other_card['folder_fingerprint'],
+                  purpose='own-current', graph='other-code', person=True)
+
+    _agent_mode(vault)
+    review.survey(source)
+    _checked(review)
+    cards = {c['path']: c for c in review.list() if c['source_root'] == str(source.resolve())}
+    cards['third_party_beta']['sensitivity'] = dict(sensitivity='review_required', reason='hold')
+    review.store.save(cards['third_party_beta'])
+    cards['docs']['suggested_purpose'] = 'exclude'
+    review.store.save(cards['docs'])
+
+    before_count = len(applied)
+    out = review.accept_by_policy(source)
+    assert len(applied) == before_count + 1
+    assert set(applied[-1]['target_groups']) == {'library-source', 'library-third-party'}
+    assert 'other-code' not in applied[-1]['target_groups']
+    assert any(c['decision']['graph'] == 'other-code' for c in applied[-1]['decisions'])
+    after = {c['path']: c for c in review.list() if c['source_root'] == str(source.resolve())}
+    assert after['docs']['decision']['graph'] == ''
+    assert 'docs' in out['accepted']

@@ -8368,3 +8368,7 @@ The tracks:
 
 They supersede `reports/2026-11-28-delegation-briefs.md`. Each sprint ends in a report that a tier-0 reviewer checks against its "done when" before merging.
 
+
+### B1 — G4 integration and M5 acceptance (2026-11-28)
+
+On local branch `feat/track-b1-g4-integration`, wired person and policy folder acceptance to Geo-Grapher's `target_groups`, preserving full-apply compatibility while limiting rebuilds to affected old/new graph groups. Added regression cases for reassignment, exclusion, inherited child exclusion, and policy acceptance across roots. The supervised scratch M5 run accepted all eight DataManagement sources with graph-paper receipts and no waiting/unaccounted items; runtime 947 seconds, DeepInfra spend $0.154029. G5 wheel compatibility was also verified on the same isolated cohort: seven complete papers published, one 8/9 partial was correctly withheld. Full suite: 2,958 passed, 2 skipped, 5 deselected. Regression audit against `c22781f`: 0 differences to account for, 0 tools added; deletion audit empty. Committed locally; no push or merge.
