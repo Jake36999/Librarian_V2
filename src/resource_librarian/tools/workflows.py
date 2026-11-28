@@ -1,6 +1,8 @@
 """Workflows and pipelines as tools: list, validate, save, accept, run."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .. import clerk, workflows
 from ..registry import Card, Context, tool
 from ..rules import Refusal
@@ -108,6 +110,14 @@ def _run(ctx: Context, name: str, inputs: dict | None, kind: str) -> dict:
     d = library.get(name)
     if d.kind != kind:
         raise TypeError(f"{name!r} is a {d.kind}; use run_{d.kind}")
+    commission_id = str(ctx.extras.get("commission_id") or "")
+    if commission_id:
+        from ..commissions import CommissionStore, inputs_digest
+        tool_name = "run_pipeline" if kind == "pipeline" else "run_workflow"
+        authorized = CommissionStore(ctx.vault).authorize(
+            ctx, tool=tool_name, process=name, inputs_digest=inputs_digest(inputs or {}))
+        ctx = replace(ctx, extras={**ctx.extras, "commission_process": name,
+                                   "commission_inputs_digest": authorized["inputs_digest"]})
     runner = workflows.Runner(library, ctx, _router(ctx),
                               require_accepted=ctx.tier != "curate")
     return runner.start(name, inputs or {})
@@ -119,7 +129,10 @@ def _run(ctx: Context, name: str, inputs: dict | None, kind: str) -> dict:
       card=Card("Run a workflow: a standard set of actions, with no model",
                 "a known sequence of actions should happen",
                 "Each step runs with the caller's own tier and the session's gates"))
-def run_workflow(ctx: Context, name: str, inputs: dict | None = None) -> dict:
+def run_workflow(ctx: Context, name: str, inputs: dict | None = None,
+                 commission_id: str = "") -> dict:
+    if commission_id:
+        ctx = replace(ctx, extras={**ctx.extras, "commission_id": commission_id})
     return _run(ctx, name, inputs, "workflow")
 
 
@@ -130,7 +143,10 @@ def run_workflow(ctx: Context, name: str, inputs: dict | None = None) -> dict:
                 "a model choosing among fixed options",
                 "a multi-stage job should run, possibly in the background",
                 "Pauses (never guesses) when a routing model is unavailable"))
-def run_pipeline(ctx: Context, name: str, inputs: dict | None = None) -> dict:
+def run_pipeline(ctx: Context, name: str, inputs: dict | None = None,
+                 commission_id: str = "") -> dict:
+    if commission_id:
+        ctx = replace(ctx, extras={**ctx.extras, "commission_id": commission_id})
     return _run(ctx, name, inputs, "pipeline")
 
 

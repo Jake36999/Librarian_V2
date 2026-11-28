@@ -289,7 +289,27 @@ def ingestion_begin(ctx: Context, root: str, reason: str = "") -> dict:
     if not ready:
         return {"approved": 0, "started": False, "held": False, "sensitive": sensitive,
                 "detail": "nothing staged from this folder waits to be approved"}
-    if not (_is_person(ctx) and ctx.tier == "curate"):
+    commissioned = False
+    commission = None
+    commission_id = str(ctx.extras.get("commission_id") or "")
+    if not (_is_person(ctx) and ctx.tier == "curate") and commission_id:
+        from pathlib import Path
+        from ..commissions import CommissionStore
+        folder_path = Path(root)
+        if not folder_path.is_absolute():
+            folder_path = ctx.vault.root / folder_path
+        folder_path = folder_path.resolve()
+        store = CommissionStore(ctx.vault)
+        process_name = str(ctx.extras.get("commission_process") or "")
+        inputs_fingerprint = str(ctx.extras.get("commission_inputs_digest") or "")
+        store.authorize(ctx, decision="approve_staged_sources", tool="ingestion_begin",
+                        process=process_name, inputs_digest=inputs_fingerprint,
+                        folder_root=str(folder_path))
+        commission = store.authorize(ctx, decision="start_batch", tool="ingestion_begin",
+                                      process=process_name, inputs_digest=inputs_fingerprint,
+                                      folder_root=str(folder_path))
+        commissioned = True
+    if not ((_is_person(ctx) and ctx.tier == "curate") or commissioned):
         held = {}
 
         def hold():
@@ -314,7 +334,20 @@ def ingestion_begin(ctx: Context, root: str, reason: str = "") -> dict:
         for row in out.get("results") or []:
             (refused.append({"id": row.get("id"), "why": str(row.get("refused") or row.get("error"))[:200]})
              if ("refused" in row or "error" in row) else approved.append(row.get("id")))
-    begun = REGISTRY.call("process_approved", {"background": True}, ctx) if approved else {}
+    # A commissioned run returns one completed result to the overseer so it can
+    # assemble a single acceptance question; the ordinary person path keeps its
+    # existing background behavior.
+    if approved:
+        batch_ctx = ctx
+        if commissioned and commission is not None:
+            from ..commissions import commissioned_batch_source_ids
+            batch_ids = commissioned_batch_source_ids(ctx.vault, commission, approved)
+            batch_ctx = Context(tier=ctx.tier, vault=ctx.vault, session=ctx.session,
+                                extras={**ctx.extras,
+                                        "_commissioned_batch_item_ids": batch_ids})
+        begun = REGISTRY.call("process_approved", {"background": not commissioned}, batch_ctx)
+    else:
+        begun = {}
 
     def recheck():
         store = TicketStore(ctx.vault)

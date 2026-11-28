@@ -118,6 +118,18 @@ def _profile_endpoint(ctx: Context, role: str, endpoint: clerk.Endpoint | None,
     """
     factory = ctx.extras.get("background_profile_endpoint")
     if endpoint is not None and callable(factory):
+        # Core-backed endpoints receive the active context so their pre-model
+        # dispatch guard can enforce a commission's spend ceiling. Keep the
+        # established three-argument contract for standalone adapters.
+        import inspect
+        try:
+            parameters = inspect.signature(factory).parameters.values()
+            accepts_context = any(p.name == "context" or p.kind == inspect.Parameter.VAR_KEYWORD
+                                  for p in parameters)
+        except (TypeError, ValueError):
+            accepts_context = False
+        if accepts_context:
+            return factory(role, endpoint, tier, context=ctx)
         return factory(role, endpoint, tier)
     return endpoint
 
@@ -386,6 +398,13 @@ def _decision_intent(ctx: Context, kwargs: dict) -> WriteIntent | None:
     for item_id in kwargs.get("item_ids") or []:
         try:
             item, state, observed = _snapshot(ctx, item_id)
+            expected_item_digests = kwargs.get("expected_item_digests")
+            if expected_item_digests is not None:
+                if not isinstance(expected_item_digests, dict) or set(expected_item_digests) != set(kwargs.get("item_ids") or []):
+                    raise TypeError("expected_item_digests must name every decided item exactly once")
+                if expected_item_digests.get(item["id"]) != staging.item_fingerprint(item):
+                    raise Refusal("COMMISSION_QUESTION_STALE",
+                                  "a source changed after the consolidated question was shown")
             items.append(item)
             snapshots[item["id"]] = (state, observed)
         except TypeError:
@@ -556,7 +575,8 @@ def staging_decide(ctx: Context, item_ids: list[str],
                    decision: Literal["accept", "approve", "reject", "defer"], reason: str = "",
                    bottom_line: str = "", what_it_solves: str = "",
                    fields: dict | None = None, dry_run: bool = False, revision: str = "",
-                   staged_revision: str = "", item_fields: dict | None = None) -> dict:
+                   staged_revision: str = "", item_fields: dict | None = None,
+                   expected_item_digests: dict[str, str] | None = None) -> dict:
     store = _store(ctx)
     if item_fields is not None:
         # Each item's own corrections in one batch accept (2026-11-19, ACCEPT-02): a research

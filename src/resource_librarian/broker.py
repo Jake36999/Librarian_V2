@@ -139,10 +139,11 @@ class Broker:
 
     # -- deciding ------------------------------------------------------------
     def _policy(self, tool: str, effect: str, open_world: bool, session: str,
-                granted: bool = False) -> str:
+                granted: bool = False, commissioned: bool = False) -> str:
         """`granted`: the call is a step of a workflow a person approved or started (see
-        `check`). It lifts only the per-write question; Deny, Plan mode, a tool set to Ask and
-        the always-ask tools all still apply."""
+        `check`). `commissioned` is a Core-verified bounded authority record. A commission may
+        satisfy an explicit per-tool Ask for its exact registered action; ordinary workflow
+        grants may not. Deny, Plan mode and always-ask tools still apply to both."""
         if tool in self.harness:
             return "allow"
         setting = self.settings.get(tool, "")
@@ -151,7 +152,7 @@ class Broker:
         writes = effect != "read"
         if self._mode == "plan" and writes:
             return "deny"
-        if setting == "ask":
+        if setting == "ask" and not commissioned:
             return "ask"
         if not writes:
             return "allow"
@@ -166,13 +167,15 @@ class Broker:
         return "ask"
 
     def check(self, spec: ToolSpec, arguments: dict[str, Any], ctx: Any,
-              preview: dict[str, Any] | None = None) -> str:
+              preview: dict[str, Any] | None = None, *,
+              commissioned_publication: bool = False) -> str:
         """Allow, refuse, or wait for a person. Called by `Registry.call`; returns how it
         was allowed (the trace records it, Requirements Addendum R3)."""
         session = str(getattr(ctx, "session", "") or "")
-        # A dry run writes nothing (staging_decide, project_edit): it is decided as a read, so
-        # Plan mode can show the diff it would propose.
-        effect = "read" if (arguments or {}).get("dry_run") is True else spec.effect
+        # Only declared previews and staging's explicit rehearsal are non-writing dry runs.
+        dry_run_read = ((arguments or {}).get("dry_run") is True and
+                        (spec.previews or spec.name == "staging_decide"))
+        effect = "read" if dry_run_read else spec.effect
         if effect != "read" and spec.name in RUN_TOOLS:
             effect = _run_effect(arguments, ctx, effect)
         # A workflow a person approved (the exact batch they approved for ingestion) or started
@@ -181,9 +184,32 @@ class Broker:
         # one decision. Only the run's own ctx carries the grant; an agent's call never does.
         grant = ctx.extras.get("workflow_grant") or {}
         in_grant = spec.name in (grant.get("tools") or ())
-        verdict = self._policy(spec.name, effect, spec.open_world, session, granted=in_grant)
+        commission_id = str(ctx.extras.get("commission_id") or "")
+        commissioned = False
+        if commission_id:
+            from .commissions import CommissionStore, commission_step_required
+            decision = ""
+            if spec.name == "process_approved":
+                decision = "start_batch"
+            elif spec.name == "staging_decide":
+                decision = {"approve": "approve_staged_sources",
+                            "accept": "accept_sources"}.get(
+                                str((arguments or {}).get("decision") or ""), "")
+            elif spec.name == "repair_ticket":
+                decision = "repair_ticket"
+            elif spec.name == "commission_answer":
+                decision = "accept_sources"
+            record = CommissionStore(ctx.vault).authorize(
+                ctx, decision=decision, tool=spec.name,
+                consume_step=commission_step_required(
+                    spec.name, dry_run=(arguments or {}).get("dry_run") is True))
+            in_grant = True
+            commissioned = True
+            grant = {"label": f"commission {record['commission_ref']}"}
+        verdict = self._policy(spec.name, effect, spec.open_world, session, granted=in_grant,
+                               commissioned=commissioned)
         review_sources = tuple(ctx.extras.get('_publication_review', []))
-        if review_sources and verdict != 'deny':
+        if review_sources and verdict != 'deny' and not commissioned_publication:
             verdict = 'ask'
         if verdict == "allow":
             if effect != "read" and in_grant and self.settings.get(spec.name) != "allow" and                     self._mode != "auto":

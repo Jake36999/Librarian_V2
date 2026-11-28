@@ -2385,7 +2385,8 @@ class App:
         return {"provider": "", "model": model, "base_url": base_url}
 
     def _background_profile_guard(self, profile: Any, endpoint: Any,
-                                  fallback_route: dict[str, Any] | None = None) -> dict[str, Any] | None:
+                                  fallback_route: dict[str, Any] | None = None,
+                                  context: Any = None) -> dict[str, Any] | None:
         """Apply the Clerk/Scribe profile before each single-shot model call."""
         route = self._background_endpoint_route(endpoint, fallback_route)
         if not str(route.get("host_id") or route.get("provider") or "") or not route.get("model"):
@@ -2407,9 +2408,15 @@ class App:
         if self.usage_log.over_ceiling():
             raise ValueError("the library's budget ceiling ([budget] ceiling_usd) is reached; raise it "
                              "to continue")
+        if context is not None and (getattr(context, "extras", {}) or {}).get("commission_id"):
+            # Enforce the narrower commission cap before each background model
+            # dispatch, not only when the enclosing registered tool is called.
+            from .commissions import CommissionStore
+            CommissionStore(self.vault).authorize(context)
         return self._route_rate_card(route, profile)
 
-    def _background_profile_endpoint(self, role: str, endpoint: Any, tier: int) -> Any:
+    def _background_profile_endpoint(self, role: str, endpoint: Any, tier: int,
+                                     *, context: Any = None) -> Any:
         """Wrap one configured background endpoint in its fixed role profile.
 
         The ``tier`` argument is a compatibility bridge for a ProviderEndpoint
@@ -2433,7 +2440,8 @@ class App:
                 # assignment changes and borrow evidence for a different one.
                 if self._role_choice(binding_role) != fallback_route:
                     raise ValueError(f"{role} route changed; restart this task on its selected route")
-            return self._background_profile_guard(current, target, fallback_route)
+            return self._background_profile_guard(current, target, fallback_route,
+                                                  context=context)
 
         actual = self._background_endpoint_route(endpoint, fallback_route)
         headroom = getattr(endpoint, 'output_headroom_tokens', None)
@@ -3075,6 +3083,11 @@ class App:
         extras.pop("agent_profile", None)
         extras.pop("profile_store", None)
         extras["caller_kind"] = "person"
+        if name == "grant_commission":
+            # The grant tool excludes writes the Owner has independently set
+            # to Ask or Deny, even though the person's own call bypasses the
+            # permission broker.
+            extras["broker_settings"] = dict(self.broker.settings)
         if actor:
             # F2 (W7, 2026-11-21): an outside agent using the person's surface says so, and what
             # it decides is recorded as the agent's (tools/staging.py: decided_by_of).

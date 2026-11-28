@@ -822,7 +822,8 @@ def status(vault: Vault, run_id: str = "") -> dict[str, Any]:
 
 
 def start(ctx: Context, requested_by: str, resume: str = "",
-          background: bool = False, retry_waiting: bool = False) -> dict[str, Any]:
+          background: bool = False, retry_waiting: bool = False,
+          item_ids: list[str] | None = None) -> dict[str, Any]:
     """Begin the approved batch, or resume an interrupted one. Idempotent: while one runs,
     another start reports it and does nothing. `retry_waiting` first puts back the sources
     whose steps waited for a model: their finished steps carry over, so only the waiting
@@ -832,7 +833,7 @@ def start(ctx: Context, requested_by: str, resume: str = "",
     # wait on the actor while holding _GUARD in the calling thread.
     reservation = []
     def begin():
-        result = _begin(ctx, requested_by, resume, retry_waiting)
+        result = _begin(ctx, requested_by, resume, retry_waiting, item_ids)
         if not isinstance(result, dict):
             reservation.append(result[0])
         return result
@@ -855,8 +856,20 @@ def start(ctx: Context, requested_by: str, resume: str = "",
     # The person approved exactly this set for ingestion; the stages below are that decision
     # carried out, so they are not asked about again source by source. Only this worker's
     # context holds the grant, and only for the tools the stages call.
-    worker_ctx = Context(tier=ctx.tier, vault=vault, extras={
-        **ctx.extras, "cancel": cancel, "_batch_run": run_id,
+    # A commission is bound to the authenticated Core session that granted it.
+    # Carry that session only for the already-verified commissioned worker;
+    # uncommissioned batch execution retains its historical sessionless context.
+    worker_extras = dict(ctx.extras)
+    commissioned_batch = bool(ctx.extras.get("commission_id") and item_ids is not None)
+    if commissioned_batch:
+        # The caller's publication review was checked for process_approved itself. Do not
+        # propagate that per-call marker to stage tools; each nested action recomputes its
+        # own provenance guard from the still-tainted session and the exact stage scope.
+        worker_extras.pop("_publication_review", None)
+    worker_ctx = Context(tier=ctx.tier, vault=vault,
+                         session=ctx.session if commissioned_batch else None,
+                         extras={
+        **worker_extras, "cancel": cancel, "_batch_run": run_id,
         "workflow_grant": {"label": f"approved ingestion {run_id}", "tools": STAGE_TOOLS}})
     if background:
         thread = threading.Thread(target=_run, args=(worker_ctx, run_id, items, cancel),
@@ -879,7 +892,8 @@ def start(ctx: Context, requested_by: str, resume: str = "",
 
 
 def _begin(ctx: Context, requested_by: str, resume: str,
-           retry_waiting: bool) -> dict[str, Any] | tuple[str, list[str], threading.Event]:
+           retry_waiting: bool, item_ids: list[str] | None = None
+           ) -> dict[str, Any] | tuple[str, list[str], threading.Event]:
     vault = ctx.vault
     runs = _Runs(ctx)
     with _GUARD:
@@ -896,6 +910,8 @@ def _begin(ctx: Context, requested_by: str, resume: str,
                 _update_item(ctx, item_id, lambda fresh, item=item: fresh.update(
                     status=item["status"], history=item["history"]))
         if resume:
+            if item_ids is not None:
+                raise ValueError("a resumed batch uses its recorded item set")
             events = runs.events(resume)
             if events[0].get("kind") != "batch" or events[0].get("name") != NAME:
                 raise TypeError("resume must name an approved-source batch, not another workflow")
@@ -904,7 +920,27 @@ def _begin(ctx: Context, requested_by: str, resume: str,
             run_id, items = resume, events[0].get("items", [])
             runs.append(run_id, {"type": "resumed", "by": requested_by})
         else:
-            items = waiting(vault)
+            if item_ids is None:
+                items = waiting(vault)
+            else:
+                if not ctx.extras.get("commission_id"):
+                    from .rules import Refusal
+                    raise Refusal("COMMISSION_SCOPE", "an explicit batch item set requires a commission")
+                from .commissions import CommissionStore, commissioned_batch_source_ids
+                commission = CommissionStore(vault).authorize(
+                    ctx, decision="start_batch", tool="process_approved",
+                    process=str(ctx.extras.get("commission_process") or ""),
+                    inputs_digest=str(ctx.extras.get("commission_inputs_digest") or ""))
+                requested = [str(value) for value in item_ids]
+                if not requested or len(requested) != len(set(requested)) or \
+                        sorted(requested) != commissioned_batch_source_ids(vault, commission, requested):
+                    from .rules import Refusal
+                    raise Refusal("COMMISSION_SCOPE", "the approved batch items changed or exceed the pinned folder")
+                available = set(waiting(vault))
+                if not set(requested).issubset(available):
+                    from .rules import Refusal
+                    raise Refusal("COMMISSION_SCOPE", "a commissioned source is no longer approved")
+                items = requested
             if not items:
                 return {"started": False, "waiting": 0, "detail": "nothing is approved"}
             run_id = f"batch-{now_iso()[:10]}-{secrets.token_hex(3)}"

@@ -1764,8 +1764,18 @@ def before_call(tool_name: str, effect: str, ctx: Any) -> None:
     if session.status != "open":
         raise Refusal("SESSION_REQUIRED", f"session {session.id} is {session.status}; "
                                           f"resume_session first")
+    commissioned = False
+    commission_id = str((getattr(ctx, "extras", None) or {}).get("commission_id") or "")
+    if commission_id:
+        # A person-issued commission is a scoped authority for this run. Its
+        # own process/step bounds replace the generic phase and call-budget
+        # gates for the tools it names; the registry still enforces its tool,
+        # reserved-decision and Core permission checks.
+        from .commissions import CommissionStore
+        CommissionStore(ctx.vault).authorize(ctx, tool=tool_name)
+        commissioned = True
     phases = WRITES.get(tool_name)
-    if phases is not None and session.phase not in phases:
+    if phases is not None and session.phase not in phases and not commissioned:
         allowed = [p for p in session.phases if p in phases]
         raise Refusal("PHASE_GATE",
                       f"{tool_name!r} is a write unlocked in "
@@ -1775,7 +1785,7 @@ def before_call(tool_name: str, effect: str, ctx: Any) -> None:
     # (the pane's lens list, a desk read) are neither refused by it nor
     # charged to it - found by the browser smoke test, 2026-09-28, when a
     # spent frame budget hid the person's own lens list behind BUDGET_SPENT.
-    if session.budget_left() == 0 and not _is_person(ctx) and not (
+    if session.budget_left() == 0 and not _is_person(ctx) and not commissioned and not (
             tool_name in INSPECTION and effect == "read"):
         raise Refusal("BUDGET_SPENT", session.next_step(ctx.vault))
 
@@ -1912,7 +1922,7 @@ def _trace_item(item: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-_SECRET_NAME = re.compile(r"(?:^|_)(?:key|token|secret|password|passwd|auth)(?:$|_)", re.I)
+_SECRET_NAME = re.compile(r"(?:^|_)(?:key|token|secret|password|passwd|auth|commission_id)(?:$|_)", re.I)
 
 
 def _trace_value(name: str, value: Any) -> Any:

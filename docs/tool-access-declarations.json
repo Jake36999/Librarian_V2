@@ -2884,7 +2884,7 @@
         "symbol": "process_approved"
       },
       "fingerprint": {
-        "source_sha256": "96e513e1e5ea2d807f1d044eb55e1dc5de2b96d41eb7a0dec6ab67c3e9f30d9f",
+        "source_sha256": "60926f41b68d806707e54028ac3c1942dc5c7e90188f89276703d65e4732e254",
         "schema_sha256": "248490c609b25d8084131dff9f8299e2b3e2965c7f8f09cc4846b27787ceb35a",
         "effect": "write",
         "open_world": true,
@@ -4117,12 +4117,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 126,
+        "line": 139,
         "symbol": "run_pipeline"
       },
       "fingerprint": {
-        "source_sha256": "d271dd4def6fa018d005e7ba432ea2bb1e5946d3131b4a815c09df6cfeb7056d",
-        "schema_sha256": "0e3f7880937957966c5086b1cab0802055e0f1bdcfacb9e29b5f7d73032c506c",
+        "source_sha256": "c9af42d931daeb4cc19280e94995b5f6799c0d84992f00a5eabdb610ff11015c",
+        "schema_sha256": "bee8cf27a9fe209543b2f64e07384422914f31984ca1143f9dfea441d19fc359",
         "effect": "write",
         "open_world": true,
         "external": false,
@@ -4219,12 +4219,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 116,
+        "line": 126,
         "symbol": "run_workflow"
       },
       "fingerprint": {
-        "source_sha256": "72a771d749825d9a3d353200572baf2b5e1d18453baf1e3cf44b002bba8d291f",
-        "schema_sha256": "0e3f7880937957966c5086b1cab0802055e0f1bdcfacb9e29b5f7d73032c506c",
+        "source_sha256": "0462bb37f0fdca44e9756c72b42a4809f5057be904f3090ea2ac62c79ff1338c",
+        "schema_sha256": "bee8cf27a9fe209543b2f64e07384422914f31984ca1143f9dfea441d19fc359",
         "effect": "write",
         "open_world": true,
         "external": false,
@@ -4741,12 +4741,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 544,
+        "line": 563,
         "symbol": "staging_decide"
       },
       "fingerprint": {
-        "source_sha256": "9fa3e28a78f8ff22f7d115f8e0728efd122e442522b69648516bd20a50d3a64f",
-        "schema_sha256": "269eb5420887b52769f7072d567b1d112c73ed488a9eb3f534d0a6f0b35a1600",
+        "source_sha256": "151585bf0d877bbed300833171598dc4164cbacaa95641ce54ac42ca8b15eb0c",
+        "schema_sha256": "f605e869aba053d11c55c6c48e8f47c8fe3374fb028a6fb461ba5cf64b7df140",
         "effect": "vault_write",
         "open_world": false,
         "external": false,
@@ -6007,7 +6007,7 @@
         "symbol": "ingestion_begin"
       },
       "fingerprint": {
-        "source_sha256": "f44fa6930efc19df7426be108a53c97fe9e7a0761a0d15a73d25fd37b35cd14b",
+        "source_sha256": "a56fd66e2ed388a7033cec807fa93aacf8e285beb3e54b0187bc0aad3be4cc3b",
         "schema_sha256": "6ca2cad19c00a567c940f37f9152227f89cc975138708bc1138e113554e0b93b",
         "effect": "write",
         "open_world": true,
@@ -6278,6 +6278,155 @@
         "source_sha256": "e08d65f24667a65bbed7645979f596e03c34bff83ba19735ee312f5fb96c365d",
         "schema_sha256": "1c754deb13a40befe281ea08e9fda9be717d3f8a3cfa318f4b6b6ba163d38bd9",
         "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "grant_commission",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 71,
+        "symbol": "grant_commission"
+      },
+      "fingerprint": {
+        "source_sha256": "0fdf629cfe439f13ec01e2cc0dc0cf156bb65a428df7e722d1ceb798191e30ef",
+        "schema_sha256": "7878e0bc638951938b4937721bde9a5e18b8ccdb6ac0b39423bb6c57ebe48251",
+        "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "list_commissions",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 138,
+        "symbol": "list_commissions"
+      },
+      "fingerprint": {
+        "source_sha256": "f8498ad062f324f2b08ada44f562a1a5e5c0a4361262bdc8b7ab7294390ac340",
+        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns authorization scope/status metadata only; never returns the bearer token.",
+      "data_classification": "authorization_metadata"
+    },
+    {
+      "tool": "revoke_commission",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 147,
+        "symbol": "revoke_commission"
+      },
+      "fingerprint": {
+        "source_sha256": "edafbaec800e4f9a0243437b08212c997f5732cedda5c484c60b708db8687ebb",
+        "schema_sha256": "b89a84b15964aa03a544aaf18c30382397247fdabc6d2550684630cf43d1131b",
+        "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Revocation metadata only; person-only Core action.",
+      "data_classification": "authorization_metadata"
+    },
+    {
+      "tool": "commission_question",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 196,
+        "symbol": "commission_question"
+      },
+      "fingerprint": {
+        "source_sha256": "5b00ea35b4bfcd4808f2b1975da5ab582db94bb855ae8ee2870afc2230425d66",
+        "schema_sha256": "7494969af25ecd9b0a5d9742e214c5452b01592a5bb7382805a5760bc260db42",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns source identity, coverage, sensitivity and folder metadata; no source body. Bind answers to exact staged-record digests.",
+      "data_classification": "source_decision_metadata"
+    },
+    {
+      "tool": "commission_answer",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 218,
+        "symbol": "commission_answer"
+      },
+      "fingerprint": {
+        "source_sha256": "dcbbc923f8e258be599be1af2266fcc8b734de8ff536d6d92ae2c0cc59c513cc",
+        "schema_sha256": "6a17f2cbd8860ed080a3844e23298f0eac70a3c4389e4d38581a0b2dd4eb831c",
+        "effect": "vault_write",
         "open_world": false,
         "external": false,
         "sessionless": false

@@ -98,6 +98,13 @@ def _acceptance_review(oldest_days: int | None) -> dict[str, Any]:
     return {"review_days": days, "overdue": oldest_days > days}
 
 
+def item_fingerprint(item: dict[str, Any]) -> str:
+    """Stable digest of a staged JSON record for decision freshness checks."""
+    encoded = json.dumps(item, sort_keys=True, ensure_ascii=False,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def coverage_of(item: dict[str, Any]) -> tuple[str, list[str]]:
     """How much of a source was read when it is accepted, and what was not examined - kept
     on its note (Research Pipeline §7): `full`, `partial n/m`, or `captured` for a source

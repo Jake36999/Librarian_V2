@@ -18,8 +18,23 @@ from ..registry import Card, Context, tool
 def process_approved(ctx: Context, resume: str = "", background: bool = False,
                      retry_waiting: bool = False, optical_all_pages: bool = False) -> dict:
     ctx.extras["optical_all_pages"] = optical_all_pages
-    return batch.start(ctx, requested_by=ctx.tier, resume=resume, background=background,
-                       retry_waiting=retry_waiting)
+    requested_by = ctx.tier
+    item_ids = None
+    if ctx.extras.get("commission_id"):
+        from ..commissions import CommissionStore, commissioned_batch_source_ids
+        commission = CommissionStore(ctx.vault).authorize(
+            ctx, decision="start_batch", tool="process_approved",
+            process=str(ctx.extras.get("commission_process") or ""),
+            inputs_digest=str(ctx.extras.get("commission_inputs_digest") or ""))
+        item_ids = ctx.extras.get("_commissioned_batch_item_ids")
+        if not isinstance(item_ids, (list, tuple)) or \
+                sorted(str(value) for value in item_ids) != \
+                commissioned_batch_source_ids(ctx.vault, commission, item_ids):
+            from ..rules import Refusal
+            raise Refusal("COMMISSION_SCOPE", "the commissioned batch source set is stale or outside its folder")
+        requested_by = f"overseer:{commission['caller_label']} [commission {commission['commission_ref']}]"
+    return batch.start(ctx, requested_by=requested_by, resume=resume, background=background,
+                       retry_waiting=retry_waiting, item_ids=item_ids)
 
 
 @tool("batch_status", tier="consult", effect="read",

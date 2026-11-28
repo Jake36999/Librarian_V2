@@ -92,6 +92,76 @@ def _profile_tier(ctx: Context) -> str:
     return TIERS[min(TIERS.index(requested), TIERS.index(ceiling))]
 
 
+def _commission_allows_publication(record: dict[str, Any] | None, spec: Any,
+                                   arguments: dict[str, Any], ctx: Context) -> bool:
+    """Whether a Core-verified commission covers this exact provenance-sensitive decision.
+
+    This narrow exception lets an overseer carry out an approved source decision for the
+    pinned connected folder. It does not clear session taint or authorize other writes.
+    """
+    if not record:
+        return False
+    decisions = set(record.get("permitted_decisions") or ())
+    if spec.name == "process_approved":
+        from .commissions import inputs_digest
+        if "start_batch" not in decisions or \
+                "process_approved" not in set(record.get("allowed_tools") or ()) or \
+                record.get("process") != "ingest-folder" or \
+                (record.get("inputs") or {}).get("start_batch") is not True or \
+                ctx.extras.get("commission_process") != "ingest-folder" or \
+                ctx.extras.get("commission_inputs_digest") != inputs_digest(record.get("inputs") or {}) or \
+                arguments.get("background") is True:
+            return False
+        item_ids = ctx.extras.get("_commissioned_batch_item_ids")
+        if not isinstance(item_ids, (list, tuple)) or not item_ids:
+            return False
+        try:
+            from .commissions import commissioned_batch_source_ids
+            requested = [str(value) for value in item_ids]
+            return len(requested) == len(set(requested)) and \
+                sorted(requested) == commissioned_batch_source_ids(ctx.vault, record, requested)
+        except (OSError, TypeError, ValueError, Refusal):
+            return False
+    if spec.name == "commission_answer":
+        return ("accept_sources" in decisions and
+                bool(record.get("folder_root")) and
+                "commission_answer" in set(record.get("allowed_tools") or ()))
+    if spec.name != "staging_decide":
+        return False
+    action = str(arguments.get("decision") or "")
+    required = {"approve": "approve_staged_sources", "accept": "accept_sources"}.get(action)
+    if not required or required not in decisions:
+        return False
+    folder_value = str(record.get("folder_root") or "")
+    if not folder_value or "staging_decide" not in set(record.get("allowed_tools") or ()):
+        return False
+    try:
+        from pathlib import Path
+        from .staging import StagingStore
+        folder = Path(folder_value).resolve()
+        ids = arguments.get("item_ids")
+        if not isinstance(ids, list) or not ids:
+            return False
+        store = StagingStore(ctx.vault)
+        for item_id in ids:
+            item = store.load(str(item_id))
+            if item.get("kind") != "source" or item.get("sensitivity") == "review":
+                return False
+            candidate = item.get("source_root") or item.get("file") or \
+                (item.get("fields") or {}).get("file")
+            if not isinstance(candidate, str) or not candidate:
+                return False
+            source = Path(candidate).expanduser()
+            if not source.is_absolute():
+                source = ctx.vault.root / source
+            resolved = source.resolve()
+            if resolved != folder and not resolved.is_relative_to(folder):
+                return False
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -342,7 +412,45 @@ class Registry:
         permission, kwargs, intent = "no broker", None, None
         authorization: dict[str, Any] | None = None
         try:
+            # An overseer presents the Core-issued commission with the root
+            # workflow call. Keep it in runtime context so nested registered
+            # actions can verify the same capability without copying it into
+            # their own arguments or run inputs.
+            raw_arguments = arguments if isinstance(arguments, dict) else {}
+            if name in {"run_pipeline", "run_workflow", "commission_question", "commission_answer"} \
+                    and raw_arguments.get("commission_id"):
+                ctx = replace(ctx, extras={**ctx.extras,
+                                           "commission_id": str(raw_arguments["commission_id"])})
             effective = _profile_tier(ctx)
+            commission = None
+            commission_auth = None
+            commission_id = str(ctx.extras.get("commission_id") or "")
+            commission_spec = self._tools.get(name)
+            if commission_id and commission_spec is not None:
+                from .commissions import CommissionStore, inputs_digest
+                decision = ""
+                if name == "process_approved":
+                    decision = "start_batch"
+                elif name == "staging_decide":
+                    decision = {"approve": "approve_staged_sources",
+                                "accept": "accept_sources"}.get(
+                                    str(raw_arguments.get("decision") or ""), "")
+                elif name == "repair_ticket":
+                    decision = "repair_ticket"
+                elif name == "commission_answer":
+                    decision = "accept_sources"
+                process_name = str(raw_arguments.get("name") or "") if name in {
+                    "run_pipeline", "run_workflow"} else ""
+                exact_inputs = raw_arguments.get("inputs") if isinstance(
+                    raw_arguments.get("inputs"), dict) else {}
+                commission_store = CommissionStore(ctx.vault)
+                commission_auth = (commission_store, decision, process_name,
+                                   inputs_digest(exact_inputs) if process_name else "")
+                commission = commission_store.authorize(
+                    ctx, decision=decision, tool=name, process=process_name,
+                    inputs_digest=commission_auth[3], consume_step=False)
+                if TIERS.index(commission_spec.tier) > TIERS.index(effective):
+                    effective = commission_spec.tier
             spec = self.check(name, effective)
             if spec.orchestrates:
                 from .coordination import on_writer_thread
@@ -386,6 +494,15 @@ class Registry:
                                                         f"this library (Settings -> Projects)")
             kwargs, coerced = coerce(spec, arguments or {})
             adjusted += coerced
+            commission_consumes_step = False
+            if commission_auth is not None:
+                from .commissions import commission_step_required
+                commission_store, decision, process_name, exact_inputs_digest = commission_auth
+                commission_consumes_step = commission_step_required(
+                    name, dry_run=kwargs.get("dry_run") is True)
+                commission = commission_store.authorize(
+                    ctx, decision=decision, tool=name, process=process_name,
+                    inputs_digest=exact_inputs_digest, consume_step=commission_consumes_step)
             adjusted += resolve_references(spec, kwargs, ctx)
             if hooks:
                 hooks[0](name, spec.effect, ctx)
@@ -405,6 +522,7 @@ class Registry:
             broker = ctx.extras.get("broker")
             from .access import publication_guard
             from .read_access import guard as read_guard
+            commissioned_publication = _commission_allows_publication(commission, spec, kwargs, ctx)
             read_guard(spec, kwargs, ctx)
             review_sources = publication_guard(spec, kwargs, ctx)
             if review_sources:
@@ -423,7 +541,8 @@ class Registry:
                 # SQLite-owning implementation code uses the Core's
                 # IndexService explicitly for its short transaction instead.
                 current_sources = publication_guard(spec, kwargs, ctx)
-                if current_sources and not ctx.extras.get('_publication_review_accepted'):
+                if current_sources and not ctx.extras.get('_publication_review_accepted') \
+                        and not commissioned_publication:
                     raise Refusal('COMPOSITION_REFUSED', 'A fresh person review is required; use staging',
                                   {'taint_sources': current_sources})
                 if current_sources and current_sources != review_sources:
@@ -463,11 +582,17 @@ class Registry:
                     preview = preview_call()
                 else:
                     preview = None
-                permission = broker.check(spec, kwargs, ctx, preview=preview) or "allowed"
-                if review_sources:
+                permission = broker.check(spec, kwargs, ctx, preview=preview,
+                                          commissioned_publication=commissioned_publication) or "allowed"
+                if review_sources and not commissioned_publication:
                     if not permission.startswith('asked:'):
                         raise Refusal('COMPOSITION_REFUSED', 'Canonical publication requires an explicit person review')
                     ctx = replace(ctx, extras={**ctx.extras, '_publication_review_accepted': True})
+            if commission is not None and commission_consumes_step:
+                # Reserve the step before execution; an interrupted write is
+                # charged too, so retries cannot exceed the granted bound.
+                from .commissions import CommissionStore
+                CommissionStore(ctx.vault).consume(commission_id)
             # A local app can provide one VaultWriter for all Librarian-originated
             # mutations.  CLI/tests without one retain the direct, backwards
             # compatible path.  The registry remains the enforcement boundary;
