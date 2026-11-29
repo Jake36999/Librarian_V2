@@ -3162,7 +3162,8 @@ class App:
     def decide_offering(self, offering: str, decision: str) -> dict[str, Any]:
         from .tools.sessions import decide_offering
         ctx = Context(tier="curate", vault=self.vault,
-                      extras={k: v for k, v in self._extras().items() if k != "broker"})
+                      extras={**{k: v for k, v in self._extras().items() if k != "broker"},
+                              "caller_kind": "person"})
         try:
             action = lambda: decide_offering(ctx, offering, decision)
             result = self._serialized("browser-promotion", action)

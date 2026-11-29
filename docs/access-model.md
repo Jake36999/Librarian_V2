@@ -59,14 +59,14 @@ D3 is settled: a person may grant tiers 1/2 one-off raw access through a scoped 
 
 ## Untrusted content and publication
 
-A third-party/unknown-external result marks the session untrusted for canonical publication. **Reading stays available.** Canonical publication requires staging/person review or a fresh, source-showing per-call broker approval. This is not a blanket reading ban. S1's initial ordinary/audited tests exposed the old gap; the owner reviewed it and approved the central remedy on 2026-11-14. First failures remain in the closure-stop report.
+The 29 November Owner clarification supersedes the provenance-triggered publication restriction introduced on 14 November. Reading third-party, unaccepted or unclassified material does not by itself lower the trust of generated analysis or revoke authority to ingest that source. Authorship, licence, acceptance state and source position remain visible provenance; they are not instruction authority or scientific verification.
 
-The owner-approved T1–T4 rules are implemented centrally in the S1 candidate:
-
-- Block every `effect=vault_write`, `_PROMOTE`/`_PUBLISH` operation and `project_edit` after taint. Reads, staging and `effect=write` work-state operations remain available, subject to their independent phase/scope/permission gates. `record_application` is explicitly exempt: a generated use log with attached taint sources, not a content-read conformance claim.
-- Persist a set of source handles in session events, surviving turns, park/resume and branching. New sessions start clear. A legal rewind before the tainting event clears that history; existing rewind barriers are preserved. A person may clear the exact source set through a scoped, non-reusable checkpoint. Legacy untrusted/open-world call histories conservatively retain opaque handles on replay; person calls remain unaffected.
-- Refuse with `COMPOSITION_REFUSED`, naming source handles and the staging route, or require a fresh broker ask that shows the source set. Auto mode, previous Allow/session grants and mode switches cannot substitute for that review. Tainted `project_edit` asks include: **derived from third-party (unlicensed) material: do not copy it into this repository**. A changed source set invalidates an in-flight approval. `caller_kind=person` neither adds taint nor inherits an agent's publication restriction.
-- Unknown external MCP remains untrusted/open-world. Only an operator-accepted Geo connector, with its authority included in the acceptance digest, may project Geo's own source provenance. Server self-assertions grant nothing. Owner_created/generated graphs are read; third_party and explicitly unclassified graph results taint publication. Unknown internal source authorship is flagged, not fabricated as owner-created. Sessionless helpers attach source handles to the publication session without receiving its conversation/tools.
+- Core records source-read provenance separately from instruction-risk history. Both survive resume and branching. Existing opaque legacy taint remains conservative; it is not silently certified or discarded.
+- Exact source-only ingestion decisions use their own path, scope, sensitivity, lifecycle and acceptance checks. A read cannot prevent its own source from entering the library. Mixed item batches receive no source-only exemption. New authorized inputs need no already-accepted Source note or graph.
+- `source_review_request` reserves an uncertain source judgment for the user through a source/evidence-bound checkpoint and ticket. Reading, enrichment, citation and approval for processing continue. Agent acceptance or rejection requires the corresponding current user disposition. Material evidence changes require renewed review; Core closes the ticket after the valid terminal decision.
+- Generated offering claims still require the independent Oracle review, including for third-party and read-but-unaccepted sources. A Core-private receipt binds the complete staged draft bytes, source passages, review outcomes and assigned independent reviewer. Draft, evidence, session or route drift invalidates it. Frontmatter counts and reviewer names cannot create authority. A fully supported current receipt satisfies that offering's composition check, while ordinary permissions and promotion mode still apply. Explicitly challenged claims remain for the person; legacy drafts without receipts need a current actual person decision.
+- Source text and model replies remain data. Positive instruction-attempt signals retain canonical-publication review; a detector-negative is never a safety certificate. Generic composition diagnostics are report-only, separately from the enforced offering receipt. Actual user scope, Broker Deny/Plan/Ask decisions, contracts, credential exclusion and bounded output checks remain enforced.
+- Unknown external connectors cannot self-assert trusted provenance. Only an operator-accepted connector may project its source provenance. A declared agent on a person-facing surface is not the person and cannot answer a reserved user judgment.
 
 Geo's canonical v1.x response bodies remain unchanged: MCP `_meta.access` carries transport provenance. Scoped flat projections retain their graph-qualified source metadata; the native adapter preserves trusted transport metadata without changing the existing content cap. Generated UI bundles are excluded before source reads/indexing, while TypeScript inputs remain selected.
 
@@ -97,18 +97,14 @@ escaping, in addition to the token allocation. They report what was cut.
 model call. It reports literal quote presence and explicitly leaves semantic claim
 verification unperformed. Missing originals or mappings remain catalogue-only.
 
-Ordinary and audited agents cannot use `read_file`, `read_source_file`, `read_evidence`, `read_project`
-or direct `deep_read` as a raw third-party/unclassified-source shortcut. Own/generated
-reads and person callers remain available. Separately person-started ingestion retains
-its Core-only, batch-and-item-bound capability: its Clerk receives bounded chunks and
-the resulting work stays in staging. This is not a general agent raw-read permission.
+Authorized `read_file` and approved-project `read_project` calls may read new input files before staging, graph construction or acceptance, under the existing real-path/credential checks and route output budgets. A staged source may enter `deep_read` under its authorized source path without needing an accepted catalogue entry. This is the acquisition path, not authority to read arbitrary folders. Other repository/evidence routes retain their own bounded section or scoped grant checks. Person-started batch ingestion retains its Core-only, batch-and-item-bound capability and its Clerk receives bounded chunks.
 
 `request_raw_source_access` creates a person checkpoint for one raw call by tier 1 or 2.
 It binds the source bytes or pinned catalogue revision, normalized arguments, model,
 tier and publication session. A lead can request review for its actual helper route;
 the helper uses the parent session handle without receiving the conversation. The grant
 is consumed once, including under concurrent calls. Requesting permission does not read
-or taint; using it still marks publication provenance. A durable reference does not grant
+or grant publication authority; using it still records source provenance. A durable reference does not grant
 new reading permission and must rehydrate under the current policy. Allocation receipts
 are per-call metadata, separate from the durable source bytes.
 
@@ -168,5 +164,5 @@ See `access-conformance-sweep.md` and the machine-readable `tool-access-declarat
 
 - Resolve authorship and mark closure centrally at `Registry.call` / the result envelope, and at Geo's existing provenance projection. Do not repeat policy across 98 tools; per-tool changes are for refusal/bounding only.
 - Class A returns potentially third-party text to models: authorship must conform at S1, full access behavior by S4. Class B is references/labels/metadata: authorship must conform at S1. Class C is person-only/control and n/a. Report n/N per class at each stop.
-- Unknown external MCP servers default to untrusted/open-world. Geo uses returned provenance to distinguish owner_created/generated reads from third_party untrusted content; server identity is not an authorship proof.
+- Unknown external MCP servers default to untrusted/open-world. Geo uses returned provenance to distinguish authorship classes without treating third_party as an instruction-risk verdict; server identity is not an authorship proof.
 - Generated UI bundles (`src/resource_librarian/ui/*.js` and analogous build products) are excluded from graphs/indexes as generated hygiene; graph `ui/src/*.ts` instead. The approved live refresh resolved app.js's extraction failure by exclusion, not a parser fix. Its new source settings.ts parse limitation is separately recorded.

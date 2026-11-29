@@ -42,7 +42,8 @@ def test_search_snippet_resolves_note_authorship_and_trusted_geo_json_wrapper(va
     p.write_text('---\nauthorship: third_party\n---\n\n# Ref\nText.', encoding='utf-8')
     spec = ToolSpec('search', lambda ctx: {}, 'consult', 'read', Card('Search'))
     out = result_access(spec, {}, {'results': [{'name': 'ref', 'fields': {}}]}, Context(vault=vault))
-    assert out['taint_sources']
+    assert out['provenance_sources']
+    assert not out['taint_sources']
     geo = ToolSpec('geo', lambda ctx: {}, 'consult', 'read', Card('Geo'), external=True,
                    provenance_authority='geographer')
     result = {'content': json.dumps({'graph_id': 'g', 'cite_as': 'own/root',
@@ -156,7 +157,8 @@ def test_catalogue_note_authorship_does_not_promote_the_repository_it_describes(
         {'source': 'curated', 'path': 'm.py', 'text': 'fixture original'}, Context(vault=vault))
     assert out['sources'][0]['authorship'] is None
     assert out['sources'][0]['authorship_resolution'] == 'unclassified'
-    assert out['taint_sources']
+    assert out['provenance_sources']
+    assert not out['taint_sources']
 
 
 def test_conversion_origin_uses_person_declared_physical_root(vault):

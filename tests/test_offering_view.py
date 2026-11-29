@@ -28,7 +28,7 @@ def drafted(library):
 
 
 def person(library):
-    return Context(tier="curate", vault=library)
+    return Context(tier="curate", vault=library, extras={"caller_kind": "person"})
 
 
 def test_a_staged_draft_is_listed_and_shown_in_full(library):
@@ -119,3 +119,13 @@ def test_promote_offering_by_the_agent_is_unchanged(library):
                   Context(tier="curate", vault=library, session=m.ctx.session))
     promoted = m.ok("promote_offering", offering=offering)
     assert promoted["by"] == "person" and promoted["findable"]
+
+
+def test_declared_agent_cannot_use_the_person_offering_decision(library):
+    from resource_librarian.rules import Refusal
+    _, offering = drafted(library)
+    ctx = Context(tier="curate", vault=library,
+                  extras={"caller_kind": "person", "actor": {"kind": "agent"}})
+    with pytest.raises(Refusal, match="PERSON_CONFIRMS"):
+        decide_offering(ctx, offering, "promote")
+    assert staged_offerings(library)[0]["status"] == "staged"

@@ -102,6 +102,27 @@ def artefacts(vault, session):
                                                                            "-wal", "-shm")):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        if rel == ".librarian/verification/offering-receipts.json":
+            # Scope keys and draft digests include the deliberately masked
+            # session ID. Check their internal links before normalizing only
+            # those dynamic identities; retain all claims/evidence/verdicts.
+            import json
+            import re
+            data = json.loads(text)
+            records = data["records"]
+            assert set(data["active"].values()) == set(records)
+            digests = {r["draft_digest"] for r in records.values()}
+            assert all(re.fullmatch(r"[a-f0-9]{64}", d) for d in digests)
+            assert set(data.get("person_questions", {}).values()) <= digests
+            normalized = []
+            for rid, record in records.items():
+                assert record["receipt_id"] == rid
+                assert record["session"] == session
+                normalized.append({k: v for k, v in record.items()
+                                   if k not in {"receipt_id", "draft_digest"}})
+            data = {"schema": data["schema"], "records": sorted(normalized, key=lambda r: r["path"]),
+                    "active": len(data["active"]), "person_questions": len(data.get("person_questions", {}))}
+            text = json.dumps(data, sort_keys=True)
         if rel == ".librarian/tickets.json":       # a ticket's id is random, like a session's (M3)
             import re
             text = re.sub(r'"id": "[0-9a-f]{12}"', '"id": "TICKET"', text)

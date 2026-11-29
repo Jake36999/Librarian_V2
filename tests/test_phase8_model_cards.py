@@ -94,7 +94,7 @@ def test_model_refresh_refuses_when_target_changed_after_staging(vault, owner_mo
         compose_revision(store, item)
 
 
-def test_distributor_section_taints_but_owner_reading_notes_do_not(vault):
+def test_distributor_section_retains_provenance_without_tainting_owner_reading_notes(vault):
     from resource_librarian.registry import Context, REGISTRY
     from resource_librarian.session import SessionStore
     import resource_librarian.tools  # noqa: F401
@@ -107,8 +107,9 @@ def test_distributor_section_taints_but_owner_reading_notes_do_not(vault):
     out = REGISTRY.call('get_note', {'name': 'Mixed card', 'sections': ['Reading Notes']}, ctx)
     assert out['found'] and not SessionStore(vault).load(sid).taint_sources
     out = REGISTRY.call('get_note', {'name': 'Mixed card', 'sections': ['Model Card']}, ctx)
-    assert out['found'] and SessionStore(vault).load(sid).taint_sources
-    assert any('Model Card' in source for source in SessionStore(vault).load(sid).taint_sources)
+    assert out['found'] and not SessionStore(vault).load(sid).taint_sources
+    assert any('Model Card' in source for source in SessionStore(vault).load(sid).provenance_sources)
+    assert any(s.get('authorship') == 'third_party' for s in out['access']['sources'])
 
 
 def test_generated_card_cannot_claim_owner_field_authority():
@@ -191,7 +192,8 @@ def test_invalid_section_authorship_is_unclassified_not_owner_trust(vault, inval
     sid = SessionStore(vault).new('explore', question='Read a card').id
     out = REGISTRY.call('get_note', {'name': 'Invalid card'}, Context(vault=vault, session=sid))
     assert out['found']
-    assert SessionStore(vault).load(sid).taint_sources
+    assert SessionStore(vault).load(sid).provenance_sources
+    assert not SessionStore(vault).load(sid).taint_sources
     assert any(s.get('authorship_resolution') == 'unclassified' for s in out['access']['sources'])
 
 

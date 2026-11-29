@@ -118,7 +118,19 @@ def guard(spec, arguments, ctx, *, consume=False):
         # a person began, never by an agent's own call (2026-11-19, WF-D3: every UI start was
         # refused THIRD_PARTY_ROUTE_REQUIRED). The Clerk still sees bounded chunks only.
         return
+    if spec.name == 'deep_read':
+        from .staging import StagingStore
+        item=StagingStore(ctx.vault).load(arguments['item_id'])
+        if item.get('kind') == 'source':
+            # Acquiring a source cannot require its already-accepted catalogue
+            # note or graph. Scope still resolves through authorized roots.
+            if item.get('file'):source_path(ctx,str(item['file']))
+            return
     handle, authorship = raw_target(spec, arguments, ctx)
+    if handle and spec.name in {'read_file','read_project'}:
+        # raw_target already enforces real path/project/credential authority;
+        # bound_raw_result still applies the route's output budget.
+        return
     if (handle and Path(handle).suffix.lower() == '.pdf'
             and spec.name in {'read_file', 'read_project'}):
         # raw_target already checked containment or the actual person reference.

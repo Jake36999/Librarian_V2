@@ -548,6 +548,8 @@ def _source_draft(store, item, bottom_line, what_it_solves, decided_by, session,
                   fields, batch, index_call):
     """Resolve the approved prose/metadata without moving attachments."""
     from . import dik
+    from .source_review import check as check_source_review
+    check_source_review(store.vault,item,decided_by)
     review = ((item.get("promotion_progress") or {}).get("review") or
               (item.get("review") or {}).get("draft") or {})
     merged = dict(item.get("fields") or {})
@@ -879,6 +881,8 @@ def _save_decision(store, item, guard=None):
     else:
         rel = store.path(item["id"]).relative_to(store.vault.root).as_posix()
         guard.write(rel, json.dumps(item, ensure_ascii=False, indent=1))
+    from .source_review import complete as complete_source_review
+    complete_source_review(store.vault,item)
 
 
 def _accept_prepared_source(store, item, plan, index_call, leases, entry, guard=None,
@@ -972,6 +976,9 @@ def _decide_one(store, engine, item_id, decision, reason, bottom_line, what_it_s
                         f"queue_retry it, or reject it")
     if item["status"] not in DECIDABLE[decision]:
         raise TypeError(f"{item_id} is already {item['status']}")
+    if decision in ("reject", "accept") and item.get("kind") == "source":
+        from .source_review import check as check_source_review
+        check_source_review(store.vault,item,decided_by,decision)
     entry = {"decision": decision, "by": decided_by, "at": now_iso(), "reason": reason}
     if item.get("revision_of"):
         if decision == "approve":
@@ -991,6 +998,8 @@ def _decide_one(store, engine, item_id, decision, reason, bottom_line, what_it_s
             target = operation_path(store.vault, rejection_plan["quarantine"])
         retained = [str(item[key]) for key in ("file", "clean_file") if item.get(key)]
         quarantined_to = store.quarantine(item, reason, target=target)
+        from .source_review import complete as complete_source_review
+        complete_source_review(store.vault, item)
         return {"id": item_id, "status": "rejected", "quarantined": True,
                 "quarantined_to": quarantined_to, "originals_retained": retained}
     if decision == "defer":

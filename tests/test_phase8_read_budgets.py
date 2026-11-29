@@ -111,26 +111,32 @@ def raw_grant(vault, monkeypatch):
 
 
 def test_person_approved_raw_grant_is_one_call_and_does_not_clear_taint(raw_grant):
+    from resource_librarian.read_access import _raw_grant
     from resource_librarian.session import SessionStore
     ctx, checkpoint, store = raw_grant
-    denied = REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx)
-    assert denied['refused'] == 'THIRD_PARTY_ROUTE_REQUIRED'
-    store.resolve(checkpoint['id'], 'approve')  # scripted person action, no model/network
-    out = REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx)
-    assert out['text'] == 'Third-party source.', out
-    again = REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx)
-    assert again['refused'] == 'THIRD_PARTY_ROUTE_REQUIRED'
-    assert SessionStore(ctx.vault).load(ctx.session).taint_sources
+    spec, args = REGISTRY.get("read_file"), {"path": "Inbox/external.txt"}
+    assert not _raw_grant(spec, args, ctx, consume=True)
+    # Authorized input reads no longer depend on this optional source-access grant.
+    assert REGISTRY.call("read_file", args, ctx)["text"] == "Third-party source."
+    SessionStore(ctx.vault).append(ctx.session, {"type": "taint", "sources": ["explicit-risk"]})
+    store.resolve(checkpoint["id"], "approve")
+    assert _raw_grant(spec, args, ctx, consume=True)
+    assert not _raw_grant(spec, args, ctx, consume=True)
+    assert SessionStore(ctx.vault).load(ctx.session).taint_sources == ["explicit-risk"]
+
 
 
 def test_raw_grant_is_bound_to_source_bytes_and_actual_route(raw_grant):
+    from resource_librarian.read_access import _raw_grant
     ctx, checkpoint, store = raw_grant
-    store.resolve(checkpoint['id'], 'approve')
-    ctx.extras['read_route']['model'] = 'different-model'
-    assert REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx)['refused'] == 'THIRD_PARTY_ROUTE_REQUIRED'
-    ctx.extras['read_route']['model'] = 'fixture-helper'
-    (ctx.vault.root / 'Inbox/external.txt').write_text('Changed source.', encoding='utf-8')
-    assert REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx)['refused'] == 'THIRD_PARTY_ROUTE_REQUIRED'
+    store.resolve(checkpoint["id"], "approve")
+    spec, args = REGISTRY.get("read_file"), {"path": "Inbox/external.txt"}
+    ctx.extras["read_route"]["model"] = "different-model"
+    assert not _raw_grant(spec, args, ctx, consume=True)
+    ctx.extras["read_route"]["model"] = "fixture-helper"
+    (ctx.vault.root / "Inbox/external.txt").write_text("Changed source.", encoding="utf-8")
+    assert not _raw_grant(spec, args, ctx, consume=True)
+
 
 
 def test_tier3_cannot_request_a_raw_grant(raw_grant):
@@ -149,12 +155,15 @@ def test_requesting_permission_does_not_itself_read_or_taint(raw_grant):
 
 def test_one_raw_grant_cannot_be_spent_twice_by_concurrent_calls(raw_grant):
     from concurrent.futures import ThreadPoolExecutor
+    from resource_librarian.read_access import _raw_grant
     ctx, checkpoint, store = raw_grant
-    store.resolve(checkpoint['id'], 'approve')
+    store.resolve(checkpoint["id"], "approve")
+    spec, args = REGISTRY.get("read_file"), {"path": "Inbox/external.txt"}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, ctx), range(2)))
-    assert sum(r.get('text') == 'Third-party source.' for r in results) == 1, results
-    assert sum(r.get('refused') == 'THIRD_PARTY_ROUTE_REQUIRED' for r in results) == 1, results
+        results = list(pool.map(lambda _: _raw_grant(spec, args, ctx, consume=True), range(2)))
+    assert results.count(True) == 1, results
+    assert results.count(False) == 1, results
+
 
 
 def test_profile_cannot_inflate_the_actual_routes_declared_window():
@@ -200,7 +209,7 @@ def test_helper_loop_uses_its_own_resolved_route_window(vault, monkeypatch):
     assert limits == [(2, 32768)]
 
 
-def test_unclassified_original_page_read_taints_publication(vault, monkeypatch):
+def test_unclassified_original_page_read_records_provenance_without_trust_downgrade(vault, monkeypatch):
     from conftest import pdf_bytes
     from resource_librarian.session import SessionStore
     path = vault.root / 'Inbox/unknown.pdf'
@@ -211,19 +220,24 @@ def test_unclassified_original_page_read_taints_publication(vault, monkeypatch):
         'context_tokens': 8192, 'prompt_tokens': 500, 'visible_output_tokens': 1800, 'reasoning_reserve_tokens': 0}})
     out = REGISTRY.call('verify_source_pages', {'source': 'Inbox/unknown.pdf', 'pages': [1], 'claim': 'Unknown'}, ctx)
     assert 'error' not in out, out
-    assert out['access']['taint_sources']
-    assert SessionStore(vault).load(sid).taint_sources
+    assert out['access']['provenance_sources']
+    assert not out['access']['taint_sources']
+    assert SessionStore(vault).load(sid).provenance_sources
+    assert not SessionStore(vault).load(sid).taint_sources
 
 
 def test_sessionless_helper_can_consume_its_parent_scoped_read_grant(raw_grant):
     from dataclasses import replace
+    from resource_librarian.read_access import _raw_grant
     ctx, checkpoint, store = raw_grant
-    store.resolve(checkpoint['id'], 'approve')
-    helper = replace(ctx, tier='consult', session=None,
-                     extras={**ctx.extras, '_publication_session': ctx.session, 'caller': 'research_helper'})
-    out = REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, helper)
-    assert out.get('text') == 'Third-party source.', out
-    assert REGISTRY.call('read_file', {'path': 'Inbox/external.txt'}, helper)['refused'] == 'THIRD_PARTY_ROUTE_REQUIRED'
+    store.resolve(checkpoint["id"], "approve")
+    helper = replace(ctx, tier="consult", session=None,
+                     extras={**ctx.extras, "_publication_session": ctx.session, "caller": "research_helper"})
+    spec, args = REGISTRY.get("read_file"), {"path": "Inbox/external.txt"}
+    assert _raw_grant(spec, args, helper, consume=True)
+    assert not _raw_grant(spec, args, helper, consume=True)
+    assert REGISTRY.call("read_file", args, helper)["text"] == "Third-party source."
+
 
 
 def test_lead_can_request_person_review_for_the_actual_helper_route(raw_grant):
@@ -277,7 +291,7 @@ def test_clerk_packet_reports_actual_effective_allocations(monkeypatch):
     assert budget['expected_output_tokens'] <= 1800
 
 
-def test_deep_read_cannot_bypass_the_located_section_route(vault, monkeypatch):
+def test_staged_deep_read_needs_authorized_input_but_no_preexisting_graph(vault, monkeypatch):
     from resource_librarian.staging import StagingStore
     from resource_librarian.read_access import guard
     from resource_librarian.rules import Refusal
@@ -285,7 +299,14 @@ def test_deep_read_cannot_bypass_the_located_section_route(vault, monkeypatch):
         'source_kind': 'paper', 'file': 'Inbox/study.pdf'})
     (vault.root / 'Inbox/study.pdf').write_bytes(b'fixture')
     monkeypatch.setattr(access, '_native_authorship', lambda *args: 'third_party')
-    with pytest.raises(Refusal, match='THIRD_PARTY_ROUTE_REQUIRED'):
+    guard(REGISTRY.get('deep_read'), {'item_id': 'external-study'}, Context(vault=vault))
+    # Authorization still comes from a real input root, not a staged path string.
+    outside = vault.root.parent / "outside.pdf"
+    outside.write_bytes(b"not an authorized input")
+    item = StagingStore(vault).load("external-study")
+    item["file"] = str(outside)
+    StagingStore(vault).save(item)
+    with pytest.raises((Refusal, TypeError, ValueError)):
         guard(REGISTRY.get('deep_read'), {'item_id': 'external-study'}, Context(vault=vault))
 
 

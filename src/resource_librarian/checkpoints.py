@@ -111,6 +111,19 @@ class CheckpointStore:
                 return self._public(row)
         raise KeyError(f"no checkpoint {checkpoint_id!r}")
 
+    def supersede(self, checkpoint_id: str, replacement: str) -> dict[str, Any]:
+        """Retire a stale Core operation without pretending the person approved or declined."""
+        with lock_for(self.path):
+            rows = self._load()
+            for row in rows:
+                if row.id == checkpoint_id:
+                    if not row.resolution:
+                        row.resolution, row.resolved_at = "superseded", now_iso()
+                        row.evidence = {**row.evidence, "superseded_by": replacement}
+                        self._save(rows)
+                    return self._public(row)
+            raise KeyError(checkpoint_id)
+
     def resolve(self, checkpoint_id: str, choice: str) -> dict[str, Any]:
         with lock_for(self.path):
             return self._resolve(checkpoint_id, choice)

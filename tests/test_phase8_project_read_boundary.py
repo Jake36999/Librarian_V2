@@ -27,11 +27,12 @@ def project_read(vault, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('authorship', ['third_party', None])
-def test_project_raw_read_needs_the_same_explicit_route(project_read, monkeypatch, authorship):
+def test_authorized_project_read_does_not_depend_on_source_authorship(project_read, monkeypatch, authorship):
     ctx, _ = project_read
     monkeypatch.setattr(access, '_native_authorship', lambda *args: authorship)
-    with pytest.raises(Refusal, match='THIRD_PARTY_ROUTE_REQUIRED'):
-        guard(REGISTRY.get('read_project'), {'path': 'module.py'}, ctx)
+    assert guard(REGISTRY.get('read_project'), {'path': 'module.py'}, ctx) is None
+    with pytest.raises(TypeError, match='inside the person-approved project'):
+        guard(REGISTRY.get('read_project'), {'path': '../outside.py'}, ctx)
 
 
 def test_project_listing_is_metadata_and_person_access_is_unchanged(project_read):
@@ -43,18 +44,21 @@ def test_project_listing_is_metadata_and_person_access_is_unchanged(project_read
 
 def test_project_grant_is_one_call_and_pins_original_bytes(project_read):
     from resource_librarian.checkpoints import CheckpointStore
+    from resource_librarian.read_access import _raw_grant
     ctx, path = project_read
     args = {'path': 'module.py'}
+    spec = REGISTRY.get('read_project')
     request = request_raw(ctx, 'read_project', args)
     CheckpointStore(ctx.vault).resolve(request['checkpoint']['id'], 'approve')
-    assert guard(REGISTRY.get('read_project'), args, ctx, consume=True) is None
-    with pytest.raises(Refusal, match='THIRD_PARTY_ROUTE_REQUIRED'):
-        guard(REGISTRY.get('read_project'), args, ctx, consume=True)
+    assert _raw_grant(spec, args, ctx, consume=True)
+    assert not _raw_grant(spec, args, ctx, consume=True)
     request = request_raw(ctx, 'read_project', args)
     CheckpointStore(ctx.vault).resolve(request['checkpoint']['id'], 'approve')
     path.write_text('REFERENCE = 43\n', encoding='utf-8')
-    with pytest.raises(Refusal, match='THIRD_PARTY_ROUTE_REQUIRED'):
-        guard(REGISTRY.get('read_project'), args, ctx)
+    assert not _raw_grant(spec, args, ctx, consume=False)
+    # Changed source bytes still need no catalogue entry to be read under the
+    # already authorized project root; the optional old grant is not authority.
+    assert guard(spec, args, ctx) is None
 
 
 def test_project_result_keeps_the_route_character_cap(project_read):

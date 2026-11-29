@@ -188,7 +188,8 @@ def test_third_party_attached_pdf_reads_without_grant_and_retains_provenance(att
     result = REGISTRY.call("read_file", {"path": str(pdf)}, Context(tier="consult", vault=vault))
     assert result.get("text") == "Paper text", result
     assert any(row["authorship"] == "third_party" for row in result["access"]["sources"])
-    assert result["access"]["taint_sources"]
+    assert result["access"]["provenance_sources"]
+    assert not result["access"]["taint_sources"]
 
 
 def test_authorship_lookup_does_not_validate_presentation_descriptions(vault, monkeypatch):

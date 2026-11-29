@@ -20,8 +20,9 @@ changes:
   ocr_pdf: [staging, outside]
   deep_read: [staging, outside]
   staging_review: [staging, outside]
+  source_review_request: [staging, tickets]
   # Acceptance writes the note and catalogues it.
-  staging_decide: [staging, notes, indexes]
+  staging_decide: [staging, notes, indexes, tickets]
   # The batch: staged items, their derived data, and publication into the library's paper graph.
   process_approved: [staging, indexes, graphs, outside]
   batch_cancel: [staging]

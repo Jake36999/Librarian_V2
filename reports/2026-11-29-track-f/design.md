@@ -1,0 +1,7 @@
+# Track F implementation design addendum
+
+Source provenance is audit data, not publication authority. Preserve source_read provenance for all authorships separately from legacy/genuine risk taint. Positive instruction-attempt signals can retain an enforced review; detector absence never certifies safety. Existing contracts, paths, credentials, Broker choices and output budgets remain enforced. Generic new composition checks ship report-first across all source classes; generated offering claims require positive Core verification receipts and source/draft/reviewer freshness. Legacy opaque risks remain conservative rather than silently erased.
+
+Exact source ingestion decisions bypass only the provenance-composition gate, not their own sensitivity, uncertainty, phase, scope or permission gates. Mixed item kinds do not get a source exemption. A source_review_request records explicit uncertainty, a current evidence fingerprint and a user checkpoint/ticket without changing the source lifecycle; reading/enrichment remain possible and agent acceptance requires a matching current human disposition. Raw/new source reads inside authorized roots and bounded staged reads need no accepted Source or graph.
+
+The Core receipt is protected state separate from caller-visible frontmatter. It binds full staged bytes, source passages and reviewer assignments/outcomes; stale content cannot reuse a positive verdict. Explicitly challenged claims retain actual human confirmation. A shared true-person predicate rejects agent-attributed person-surface contexts.

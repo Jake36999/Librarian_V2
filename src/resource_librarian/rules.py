@@ -23,6 +23,13 @@ class Rule:
 
 
 _RULES = [
+    Rule("SOURCE_REVIEW_REQUIRED", "truth", "The user decides an explicitly uncertain source judgment; reading and enrichment remain available."),
+    Rule("SOURCE_REVIEW_STALE", "truth", "Changed source evidence requires a fresh user judgment."),
+    Rule("REVIEW_RECEIPT_REQUIRED", "truth", "Offering promotion needs a Core verification receipt or a current actual person decision for a legacy draft."),
+    Rule("REVIEW_RECEIPT_STALE", "truth", "Changed draft bytes, source evidence or reviewer assignment invalidate the offering verification."),
+    Rule("REVIEW_RECEIPT_SCOPE", "truth", "A verification receipt applies only to its exact staged offering and session."),
+    Rule("REVIEW_RECEIPT_INVALID", "truth", "Only a complete independently reviewed Core record can authorize verified offering promotion."),
+    Rule("REVIEW_RECEIPT_CHALLENGED", "truth", "A challenged offering needs the person's explicit decision."),
     # --- truth and evidence ------------------------------------------------
     Rule("MARKDOWN_IS_TRUTH", "truth",
          "Notes are authoritative. Everything under .librarian/ is derived and "

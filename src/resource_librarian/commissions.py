@@ -29,6 +29,7 @@ RESERVED_DECISIONS = frozenset({"sensitivity_review", "promotion_mode", "lead_ov
 NESTED_ACTIONS = {
     "folder_queue_accepted": ("folder_queue_sources",),
     "folder_queue_sources": ("ingest",),
+    "ingestion_begin": ("source_review_request",),
 }
 
 

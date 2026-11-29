@@ -62,7 +62,7 @@ def test_state_classes_are_declared_or_derived_and_always_known():
         classes, how = manifests.changes_of(name)
         assert set(classes) <= set(manifests.STATE_CLASSES), name
         assert how in ("declared", "derived")
-    assert manifests.changes_of("staging_decide") == (("staging", "notes", "indexes"), "declared")
+    assert manifests.changes_of("staging_decide") == (("staging", "notes", "indexes", "tickets"), "declared")
     assert manifests.changes_of("ticket_note") == (("tickets",), "declared")
     assert manifests.changes_of("ticket_close") == (("tickets",), "declared")
     assert manifests.changes_of("repair_ticket") == (("indexes", "tickets"), "declared")

@@ -512,6 +512,8 @@ def answer(ctx: Context, question_id: str, answer: str) -> dict:
     session = _session(ctx)
     if not any(q["id"] == question_id for q in session.questions):
         raise TypeError(f"no question {question_id!r} in this session")
+    if (ctx.extras.get("actor") or {}).get("kind") == "agent":
+        raise Refusal("PERSON_CONFIRMS", "the reserved answer must come from the person")
     _event(ctx, {"type": "answer", "id": question_id, "answer": answer, "by": ctx.tier})
     asked = next(q for q in session.questions if q["id"] == question_id)
     if asked["kind"] == "budget" and str(answer).strip().lower().startswith(("extend", "yes")):
@@ -2264,6 +2266,26 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     # are set by code, verbatim, under their claims.
     written = scribe.compose(scribe.offering(slug, summary, checked, synthesis),
                              scribe_endpoint(ctx))
+    # The scribe may restate a claim after its first Oracle review. Grounding
+    # alone is not semantic equivalence: only an independently supported rewrite
+    # may replace the reviewed sentence. Otherwise retain the original sentence.
+    rewritten = [(i, {**c, "text": written["claims"][i]})
+                 for i, c in enumerate(checked)
+                 if written["claims"][i] != c["text"] and not c.get("challenge")]
+    rewritten_verdicts = _review_claims(ctx, gateway, [c for _, c in rewritten]) if rewritten else []
+    for (i, candidate), verdict in zip(rewritten, rewritten_verdicts):
+        if verdict["verdict"] == "holds":
+            checked[i] = candidate
+            review[i] = verdict
+        else:
+            written["claims"][i] = checked[i]["text"]
+            written.setdefault("kept_as_given", []).append(f"claim {i + 1}: rewrite not independently supported")
+    for i, c in enumerate(checked):
+        if c.get("challenge"):
+            written["claims"][i] = c["text"]
+    if rewritten:
+        _event(ctx, {"type": "review", "of": "offering_scribe_rewrites", "verdicts": [
+            {"claim": c["text"][:200], **v} for (_, c), v in zip(rewritten, rewritten_verdicts)]})
     prose = written["sections"]
     claims_md = "\n\n".join(
         f"{i}. {text}\n   > {c['quote']}\n   - {_format_claim_source(c)}"
@@ -2300,6 +2322,8 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     staging.mkdir(parents=True, exist_ok=True)
     path = staging / f"{offering_id}.md"
     atomic_write_text(path, notes.render(fm, body))
+    from ..verification_receipts import issue as issue_review_receipt
+    issue_review_receipt(ctx, path, checked, review)
     rel = path.relative_to(ctx.vault.root).as_posix()
     _event(ctx, {"type": "offering", "id": offering_id, "title": slug, "status": "staged",
                  "path": rel, "brief": brief, "claims": len(checked),
@@ -2333,10 +2357,19 @@ def _review_claims(ctx: Context, gateway: IndexGateway, checked: list[dict]) -> 
         why = f"[oracle unavailable: {reviewer.get('reason') or reviewer.get('status') or 'unassigned'}]"
         return [{"verdict": "unchecked", "counter_quote": "", "reason": why,
                  "model": "", "reviewer": reviewer} for _ in checked]
+    from ..verification_receipts import _digest as review_digest, _route as review_route
+    bound_route = review_route(ctx)
     tasks = []
     for c in checked:
-        text = c.get("verified_text") or gateway.run(
-            lambda engine, c=c: _quote_source(ctx, engine, c["source"], c["quote"]))[1]
+        if c.get("verified_text"):
+            text = c["verified_text"]
+        else:
+            location, text = gateway.run(
+                lambda engine, c=c: _quote_source(ctx, engine, c["source"], c["quote"]))
+            if location.startswith("note:"):
+                _metadata, text, _error = notes.parse(text)
+        c["_reviewed_text_digest"] = review_digest(text)
+        c["_reviewed_route"] = bound_route
         at = clerk.locate(c["quote"], text)
         start = max(0, at - REVIEW_WINDOW) if at >= 0 else 0
         tasks.append(clerk.review(c["text"], c["quote"],
@@ -2446,7 +2479,8 @@ def _promote_offering_intent(ctx: Context, kwargs: dict[str, Any]) -> WriteInten
     if record is None or not record.get("path"):
         return WriteIntent(())                    # the tool refuses it in its own words
     folder = notes.safe_name(session.project or "Insights")
-    return WriteIntent((f"Offerings/{folder}/{record['title']}.md",))
+    return WriteIntent((f"Offerings/{folder}/{record['title']}.md",
+                        ".librarian/verification/offering-receipts.json"))
 
 
 @tool("promote_offering", tier="contribute", effect="vault_write", phases=("synthesise",),
@@ -2470,6 +2504,12 @@ def promote_offering(ctx: Context, offering: str) -> dict:
             if any(q["kind"] == "confirm" and q.get("ref") == offering
                    for q in session.open_questions()):
                 return {"promoted": False, "waiting_for": "the person's answer"}
+            from ..verification_receipts import remember_person_question, _digest as review_digest
+            from ..file_access import read_bytes as read_staged_bytes
+            staged_path = ctx.vault.root / record["path"]
+            shown_digest = review_digest(read_staged_bytes(staged_path))
+            question_id = f"q{len(session.questions) + 1}"
+            remember_person_question(ctx, staged_path, question_id, shown_digest)
             return {**_ask(ctx, f"Promote the offering {record['title']!r} "
                                 f"({record['path']}) into the vault?", "confirm", offering,
                            ["yes", "no"]), "promoted": False}
@@ -2490,7 +2530,27 @@ def _promote_staged(ctx: Context, session, record: dict) -> dict:
     destination = ctx.vault.root / "Offerings" / notes.safe_name(folder) / f"{record['title']}.md"
     if destination.exists():
         raise TypeError(f"{destination.relative_to(ctx.vault.root)} already exists")
-    note = notes.load(source)
+    from ..verification_receipts import validate as validate_review_receipt, current_person_answer
+    from ..access import person as is_person
+    answer = session.answered("confirm", offering)
+    explicit_person = is_person(ctx) or current_person_answer(ctx, source, answer)
+    verified = None
+    try:
+        verified = validate_review_receipt(ctx, source, require_supported=not explicit_person)
+    except Refusal as refusal:
+        # Legacy drafts have no Core receipt. Only an actual current person
+        # decision may migrate them; stale issued receipts are never ignored.
+        if refusal.code != "REVIEW_RECEIPT_REQUIRED" or not explicit_person:
+            raise
+    if verified is not None:
+        from ..file_access import read_text as read_staged_text
+        captured = verified["verified_draft_text"]
+        if read_staged_text(source, encoding="utf-8") != captured:
+            raise Refusal("REVIEW_RECEIPT_STALE", "the staged offering changed after receipt validation")
+        frontmatter, body, error = notes.parse(captured)
+        note = notes.Note(source.stem, source, frontmatter, body, error)
+    else:
+        note = notes.load(source)
     note.frontmatter["status"] = "active"
     IndexGateway(ctx).run(lambda engine: None)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -2561,6 +2621,9 @@ def decide_offering(ctx: Context, offering: str, decision: str) -> dict:
     carries it out. Otherwise it is carried out here, recorded in the draft's own
     session log. A person's decision is not held to the phase the agent's session
     has reached: a draft left staged when its session closed can still be promoted."""
+    from ..access import person as is_person
+    if not is_person(ctx):
+        raise Refusal("PERSON_CONFIRMS", "the staged offering decision must come from the person")
     if decision not in ("promote", "decline"):
         raise TypeError("decision is 'promote' or 'decline'")
     row = next((r for r in staged_offerings(ctx.vault) if r["offering"] == offering), None)

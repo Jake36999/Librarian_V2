@@ -30,4 +30,4 @@ C3 proves a successful scripted Core path, not measured Tier-0 model turn/token 
 
 The existing main-checkout dirty/untracked files were not reset, deleted or adopted. All remediation and report edits are isolated here. No unknown uv.lock origin is asserted.
 
-Track F broader provenance/judgment/authority redesign was subsequently authorized for implementation after design review; it is being developed in an isolated candidate and is not claimed implemented by this initial remediation commit. Written design: source-trust-design.md.
+Track F broader provenance/judgment/authority redesign was subsequently authorized and implemented after written design review as a follow-up to this initial remediation commit. Its complete evidence is in ../2026-11-29-track-f/README.md; the initial a17c099 closeout above remains distinct. Written design: source-trust-design.md.

@@ -503,11 +503,18 @@ class Registry:
             if commission_auth is not None:
                 from .commissions import commission_step_required
                 commission_store, decision, process_name, exact_inputs_digest = commission_auth
+                if name == "staging_decide":
+                    decision = {"approve": "approve_staged_sources", "accept": "accept_sources"}.get(
+                        str(kwargs.get("decision") or ""), "")
                 commission_consumes_step = commission_step_required(
                     name, dry_run=kwargs.get("dry_run") is True)
                 commission = commission_store.authorize(
                     ctx, decision=decision, tool=name, process=process_name,
                     inputs_digest=exact_inputs_digest, consume_step=commission_consumes_step)
+                if (name == "process_approved" or
+                        (name == "staging_decide" and kwargs.get("decision") in {"approve", "accept"})):
+                    if not _commission_allows_publication(commission, spec, kwargs, ctx):
+                        raise Refusal("COMMISSION_SCOPE", "the source operation exceeds the pinned commission scope")
             adjusted += resolve_references(spec, kwargs, ctx)
             if hooks:
                 hooks[0](name, spec.effect, ctx)

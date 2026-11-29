@@ -586,7 +586,7 @@ def test_commissioned_approval_satisfies_provenance_ask_only_inside_pinned_folde
 
         outside_refused = REGISTRY.call("staging_decide", {
             "item_ids": ["outside"], "decision": "approve"}, commissioned)
-        assert outside_refused.get("refused") == "PERMISSION_UNANSWERED", outside_refused
+        assert outside_refused.get("refused") == "COMMISSION_SCOPE", outside_refused
         assert store.load("outside")["status"] == "staged"
     finally:
         index.close()
@@ -759,7 +759,7 @@ def test_commissioned_process_approved_is_folder_scoped_and_satisfies_provenance
     assert run_items == ["inside"]
     assert [worker.session for worker in worker_contexts] == [session]
     assert "_publication_review" not in worker_contexts[0].extras
-    assert SessionStore(vault).load(session).taint_sources == ["process_approved", "third-party-paper"]
+    assert SessionStore(vault).load(session).taint_sources == ["third-party-paper"]
     assert staging.load("inside")["status"] == "processing"
     assert staging.load("outside")["status"] == "approved"
 
@@ -805,10 +805,10 @@ def test_commissioned_process_approved_fails_closed_for_missing_or_wrong_folder_
 
     wrong_scope = REGISTRY.call("process_approved", {"background": False},
                                 context(["inside", "outside"], Broker(mode="auto", timeout=0.01)))
-    assert wrong_scope.get("refused") == "PERMISSION_UNANSWERED", wrong_scope
+    assert wrong_scope.get("refused") == "COMMISSION_SCOPE", wrong_scope
     no_core_scope = REGISTRY.call("process_approved", {"background": False},
                                   context(None, Broker(mode="auto", timeout=0.01)))
-    assert no_core_scope.get("refused") == "PERMISSION_UNANSWERED", no_core_scope
+    assert no_core_scope.get("refused") == "COMMISSION_SCOPE", no_core_scope
     denied = REGISTRY.call("process_approved", {"background": False},
                            context(["inside"], Broker(mode="ask", tool_settings={
                                "process_approved": "deny"}, timeout=0.01)))

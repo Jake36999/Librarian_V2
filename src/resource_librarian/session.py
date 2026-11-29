@@ -588,6 +588,7 @@ class Session:
     # key), folded from `call` events so composition survives a resume.
     contract_calls: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     taint_sources: list[str] = field(default_factory=list)
+    provenance_sources: list[str] = field(default_factory=list)
     # REMED-06: the Lead's questions (answered or not) and refused calls since
     # the last audit progress, folded from the log.
     stall: dict[str, int] = field(default_factory=lambda: {"questions": 0, "refusals": 0})
@@ -697,6 +698,8 @@ class Session:
                 if timestamp:
                     safe["t"] = timestamp
                 self.model_events.append(safe)
+        elif kind == "source_read":
+            self.provenance_sources = sorted(set(self.provenance_sources) | set(event.get("sources", [])))
         elif kind == "taint":
             self.taint_sources = sorted(set(self.taint_sources) | set(event.get('sources', [])))
         elif kind == "taint_clear" and event.get('by') == 'person':
@@ -1110,6 +1113,7 @@ class Session:
         env_budget = self.research_envelope_status()
         return {"session": self.id, "purpose": self.purpose, "project": self.project,
                 'taint_sources': list(self.taint_sources),
+                'source_provenance': list(self.provenance_sources),
                 "mode": self.mode, "status": self.status, "phase": self.phase,
                 "phases": list(self.phases), "open_items": self.missing(vault),
                 **({"round": self.audit_round} if self.purpose == "audited" else {}),
@@ -1553,10 +1557,15 @@ class SessionStore:
         new_id = self._new_id()
         new_path = self.path(new_id)
         inherited_sources = self.load(session_id).taint_sources
+        inherited_provenance = self.load(session_id).provenance_sources
 
         def write() -> None:
             new_path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write_text(new_path, "\n".join(kept) + "\n")
+            if inherited_provenance:
+                with _append_lock(new_path):
+                    _write_event_locked(new_path, {"type":"source_read", "sources":inherited_provenance,
+                                                  "branched_from":session_id})
             if inherited_sources:
                 with _append_lock(new_path):
                     _write_event_locked(new_path, {'type': 'taint', 'sources': inherited_sources,

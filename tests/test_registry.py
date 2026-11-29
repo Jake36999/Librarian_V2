@@ -170,7 +170,9 @@ def test_external_names_lists_only_external_tools(reg):
 def test_coerce_uses_the_external_schema_not_fn_hints(reg):
     reg.register(external_spec())
     out = reg.call("mcp__demo__search", {"query": "x", "limit": "3"}, Context(tier="contribute"))
-    assert out.pop('access')['taint_sources']
+    provenance = out.pop('access')
+    assert provenance['provenance_sources']
+    assert not provenance['taint_sources']
     assert out == {"query": "x", "limit": 3}
     missing = reg.call("mcp__demo__search", {}, Context(tier="contribute"))
     assert missing["error"] == "invalid_arguments"

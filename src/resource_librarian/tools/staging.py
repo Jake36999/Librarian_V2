@@ -382,7 +382,7 @@ BATCH_SHARED = ("a batch accept cannot share one Bottom Line or one set of field
                 "at a time")
 
 
-def _decision_intent(ctx: Context, kwargs: dict) -> WriteIntent | None:
+def _decision_intent_impl(ctx: Context, kwargs: dict) -> WriteIntent | None:
     """Selected staging writes: explicit paths, checked before any approval.
 
     Single new-source acceptance includes managed attachment copies and views.
@@ -560,6 +560,23 @@ def _decision_intent(ctx: Context, kwargs: dict) -> WriteIntent | None:
                        absent=tuple(absent), observed=tuple(observed), prepared=prepared)
 
 
+def _decision_intent(ctx: Context, kwargs: dict) -> WriteIntent | None:
+    intent = _decision_intent_impl(ctx, kwargs)
+    if intent is None or kwargs.get("dry_run") or kwargs.get("decision") not in {"accept", "reject"}:
+        return intent
+    source_items = False
+    for item_id in kwargs.get("item_ids") or []:
+        try:
+            source_items = source_items or _store(ctx).load(item_id).get("kind") == "source"
+        except TypeError:
+            pass  # Preserve the domain's per-item invalid-ID result.
+    if source_items:
+        from dataclasses import replace
+        return replace(intent, targets=tuple(dict.fromkeys((*intent.targets,
+            ".librarian/source-reviews.json", ".librarian/tickets.json", ".librarian/checkpoints.json"))))
+    return intent
+
+
 @tool("staging_decide", tier="contribute", effect="vault_write", phases=("judge", "ingest", "seed", "assess"),
       intent=_decision_intent,
       post_write=True,
@@ -731,6 +748,16 @@ def staging_decide(ctx: Context, item_ids: list[str],
             continue
         item_id = str(result.get("id") or "")
         item = before.get(item_id, {})
+        if item.get("kind") == "source" and result.get("status") in {"accepted", "rejected"}:
+            from ..source_review import complete as complete_source_review
+            try:
+                decided_item = store.load(item_id)
+            except TypeError:
+                # Rejection already recorded its disposition before moving the
+                # source to quarantine; it no longer has a staging record.
+                decided_item = None
+            if decided_item is not None:
+                complete_source_review(ctx.vault, decided_item)
         session_id = str((item.get("found_for") or {}).get("session") or ctx.session or "")
         if not session_id or not item:
             continue

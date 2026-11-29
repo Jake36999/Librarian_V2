@@ -234,7 +234,7 @@
         "symbol": "answer"
       },
       "fingerprint": {
-        "source_sha256": "181c55be38959c7798517fb76bd62f5cd8949e256682d32170cefb9f01a0f95f",
+        "source_sha256": "c3b0e9e97baff0a2ecc50e59df3a10691a14dd72a31acf7dbbe836670b224743",
         "schema_sha256": "5804d2fec2ac26157cfc60b9b11d6af9766977936fd75047518f6ea6271de784",
         "effect": "write",
         "open_world": false,
@@ -1396,11 +1396,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1971,
+        "line": 1973,
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "370083fd6e41c6f337cd72a4555c5c4ba4687285b416911868ae67cc60e45c18",
+        "source_sha256": "41a5ac50454db7f9bd6f13eebe4a45f079bf481c7149f75c3edf55486e6b176b",
         "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,
@@ -3012,11 +3012,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 2344,
+        "line": 2466,
         "symbol": "promote_offering"
       },
       "fingerprint": {
-        "source_sha256": "a98a8daf19f01f54c31903e1d5b021c176ed1cc82ccd613cd36ab38c1c03c419",
+        "source_sha256": "03cd0fc875c7926373e131a338b5d2a52afad37cdd208429f9c446edc2e9f8f3",
         "schema_sha256": "e84ba22667523b9c19dd0e785574eb8619bc9e5f83805a5337474c9281eeb23c",
         "effect": "vault_write",
         "open_world": false,
@@ -4741,11 +4741,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/staging.py",
-        "line": 563,
+        "line": 580,
         "symbol": "staging_decide"
       },
       "fingerprint": {
-        "source_sha256": "151585bf0d877bbed300833171598dc4164cbacaa95641ce54ac42ca8b15eb0c",
+        "source_sha256": "e59b1e4517cb01ec70651e49cc2e53f9557f2d12fd3bbccba608d47b5f9cfcae",
         "schema_sha256": "f605e869aba053d11c55c6c48e8f47c8fe3374fb028a6fb461ba5cf64b7df140",
         "effect": "vault_write",
         "open_world": false,
@@ -6507,6 +6507,33 @@
       "fingerprint": {
         "source_sha256": "93abf1dc45463deecdb5981f663d52bc38b3d2bc0ef6e4d71d2b53c39d7c132f",
         "schema_sha256": "44f4c6d003518f857a78e4c17d25d8b326773154d0477ace2c0bcf2a843df06c",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "source_review_request",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_review.py",
+        "line": 10,
+        "symbol": "source_review_request"
+      },
+      "fingerprint": {
+        "source_sha256": "c2eb4f91dcdef1bc893850ad08ec75861a5fa5c47d8768219f5efe0b0cb2abe0",
+        "schema_sha256": "b3f0bd5522bdc67d30307ce37dcb38df8d5eef0d9a0b828ad0971b79bc7a9233",
         "effect": "write",
         "open_world": false,
         "external": false,

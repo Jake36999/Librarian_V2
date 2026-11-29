@@ -1,6 +1,6 @@
 # Track F design: source provenance, judgment and generated analysis
 
-Status: written design for the Owner's added requirement; broader policy implementation is not yet claimed. Independent local code inspection confirmed the contradiction and the promotion-receipt gap below. No private source or paid calls were used for this review.
+Status: written before implementation and reviewed against the Core access, session, staging, commission and offering paths. The Owner authorized implementation after this design review; validation results are recorded in ../2026-11-29-track-f/README.md. Independent local code inspection confirmed the contradiction and the promotion-receipt gap below. No private source or paid calls were used for this review.
 
 ## Requirement
 
@@ -20,7 +20,7 @@ Sources remain readable, ingestible and citable before acceptance. Third-party a
 ## Implementation sequence
 
 - Exempt exact source ingestion decisions from provenance-only publication asks. Determine the registered tool and item kinds on Core data; never a caller-supplied bypass flag. A mixed source/offering batch gets no blanket exemption. Keep ordinary Broker Deny/Plan/ALWAYS_ASK, scope, sensitivity, promotion mode and acceptance validation.
-- Persist source uncertainty and its user decision separately from sensitivity. An agent defer intended as source review opens a reserved ticket. Reading continues; acceptance needs the person's current source-bound resolution. Core recheck closes the ticket after the corresponding valid decision.
+- Persist source uncertainty and its user decision separately from sensitivity. An agent explicitly requests source judgment with `source_review_request`, opening a reserved ticket; ordinary scheduling defer retains its existing meaning. Reading continues; acceptance needs the person's current source-bound resolution. Core recheck closes the ticket after the corresponding valid decision.
 - Add immutable output verification receipts before allowing reviewed offering promotion to bypass provenance-only asks. Current frontmatter counts are not proof: mutable staged Markdown can change after review. Reject drift in draft/source evidence, missing/mismatched reviewer identity or an incomplete verdict.
 - Separate new provenance-read history from genuine instruction-risk history. Preserve resume/branch behavior and historical events; do not silently treat legacy opaque taint as verified. Fresh positive verification satisfies the relevant output gate, rather than a scanner-negative being considered safety proof.
 - Maintain structural instruction defenses: trusted caller identity, tool roles, action contracts, explicit write targets, credential exclusion, qualification and budget checks. Instruction-like content can raise a review signal; regex absence is never permission or verification.
@@ -39,3 +39,8 @@ Sources remain readable, ingestible and citable before acceptance. Third-party a
 ## Rollout
 
 Keep these changes isolated and reviewable. Do not silently assign role models or write live-library state. Preserve user review for uncertain sources. Source acceptance is not a claim that its scientific position is true, and an accepted Source is not automatically authority for a generated claim. Product merge remains outside this remediation's authorization.
+
+
+## Design review disposition
+
+Proceed with implementation. Keep positive composition evidence separate from provenance and scope. The review identified three required additions: commissioned source operations must retain independent scope validation after removal of provenance asks; the receipt must bind evidence captured before the Oracle call and revalidate after it; and the actual person-facing Staging endpoint must explicitly carry person identity while rejecting declared-agent contexts. Do not certify post-review scribe rewrites from the earlier verdict. No merge, live-library action or automatic model assignment is authorized by this design review.
