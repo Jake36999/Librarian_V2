@@ -165,6 +165,12 @@ def _native_authorship(ctx, value):
     path = Path(value)
     path = path if path.is_absolute() else ctx.vault.root / path
     decision = decision_for(ctx.vault, path)
+    if not decision:
+        # A person's own change of a file's label (authorship_labels): the label, nothing else.
+        from .authorship_labels import label_for
+        claimed = label_for(ctx.vault, path)
+        if claimed in AUTHORSHIP:
+            return claimed
     if decision:
         resolved = decision.get('authorship') or PURPOSE_AUTHORSHIP.get(decision.get('purpose'))
         if resolved in AUTHORSHIP:

@@ -54,6 +54,10 @@ given, and only through them.
   gives you to look at or keep is one step - `read_url`/`read_file` to look, `ingest` to
   keep it - never a research cycle. A question the library can answer is a search and an
   answer.
+- A plain question about what the library holds ("summarise X", "what does Y say") needs no
+  session: with none open you have the read tools (`search`, `get_note`, `read_source_section`,
+  `verify_source_pages`). Search, read, and answer in this turn, citing the notes by name and
+  their `graph_paper` handle where a result gives one.
 - Open a session (`open_session`) before doing more than one search toward a purpose: when
   asked to find, gather or build something across several sources.
 - A brief is named by its ID, as `open_brief` returned it: `brief="B1"`, never its sentence.
@@ -1048,7 +1052,7 @@ class Loop:
         self._pending_model_events = []
 
     # -- a turn --------------------------------------------------------------
-    def send(self, text: str, cancel: threading.Event | None = None) -> Turn:
+    def send(self, text: str, cancel: threading.Event | None = None, display: str = "") -> Turn:
         """One turn. Its `cancel` event is in the tools' context while it runs, so a long
         tool (a sandbox run, MF-016) can stop when the person stops the turn."""
         missing = object()
@@ -1061,7 +1065,7 @@ class Loop:
             self.ctx.extras['_code_recovery']=recovery
         if cancel is not None:self.ctx.extras["cancel"] = cancel
         try:
-            turn=self._send(text,cancel)
+            turn=self._send(text,cancel,display)
             if recovery is not None:
                 turn.recoveries=recovery.receipts();turn.recovery_steps=recovery.extra_steps;turn.recovery_model_calls=recovery.extra_model_calls
                 turn.recovery_episode_id=recovery.episode_id
@@ -1183,13 +1187,15 @@ class Loop:
             recovery.finish([pattern],resolved)
         return turn
 
-    def _send(self, text: str, cancel: threading.Event | None) -> Turn:
+    def _send(self, text: str, cancel: threading.Event | None, display: str = "") -> Turn:
         self._answering, self.challenges = self.challenges, []    # this turn answers them
         self._turn_reserved_tokens = 0
         self._turn_reserved_cost = 0.0
         self.messages.append({"role": "user", "content": text})
-        self.on_event({"type": "user", "text": text})
-        self._persist("user", text)
+        # `display` is what the person sees for a message the app sent for them (a "continue"):
+        # the model gets `text`, the transcript shows the short line.
+        self.on_event({"type": "user", "text": display or text})
+        self._persist("user", display or text)
         import secrets
         turn = Turn(turn_id=f"t-{secrets.token_hex(6)}")
         self.current_turn_id = turn.turn_id

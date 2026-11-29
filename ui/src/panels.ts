@@ -224,6 +224,9 @@ const NOT_CHAT_MODALITY = /Embedding|Speech|Audio|Text_To_Image|Text_To_Video|Im
 const NOT_CHAT_NAME = /(^|\/)(bge|embed|e5-|gte-|nomic|minilm|mpnet|jina|arctic)|bria\/|pixverse|lightricks|seedream|seedance|[-_\/](t2v|i2v|t2i)([-_.\/]|$)|image-max|p-image|p-video|asr|whisper|voxtral|transcrib|tts|kokoro|chatterbox|orpheus|higgs/i;
 const isChatModel = (m: any): boolean => m.profile?.modality ? !NOT_CHAT_MODALITY.test(String(m.profile.modality))
   : !NOT_CHAT_NAME.test(String(m.id));
+/** Oracle and Repair are chat-model roles kept in the role routes, not service slots (M4). */
+const ROLE_SLOTS = new Set(["oracle", "repair"]);
+
 const SLOT_KIND: Record<string, { label: string; fits: (m: any) => boolean }> = {
   ocr: { label: "Vision models", fits: (m) => m.profile?.modality === "Image_To_Text" || VISION.test(String(m.id)) },
   embeddings: { label: "Embedding models", fits: (m) => m.profile?.modality === "Embeddings" || EMBED.test(String(m.id)) },
@@ -281,7 +284,8 @@ export class ModelTile {
   private async clearSlot(): Promise<void> {
     const slot = this.slot!;
     try {
-      await this.api.post("/api/services", { slot: slot.name, provider: "", model: "" });
+      if (ROLE_SLOTS.has(slot.name)) await this.api.post("/api/routes/role", { role: slot.name, route: null });
+      else await this.api.post("/api/services", { slot: slot.name, provider: "", model: "" });
       this.slot = null;
       slot.done();
     } catch (e) {
@@ -305,7 +309,8 @@ export class ModelTile {
       return;
     }
     try {
-      await this.api.post("/api/services", { slot: slot.name, provider, model });
+      if (ROLE_SLOTS.has(slot.name)) await this.api.post("/api/routes/role", { role: slot.name, route: { provider, model } });
+      else await this.api.post("/api/services", { slot: slot.name, provider, model });
       this.recordRecent(provider,model);
       this.slot = null;
       slot.done();

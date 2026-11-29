@@ -71,6 +71,8 @@ from .model_invocation import (InvocationPayload, InvocationRuntime,
 from .providers import DASHBOARDS, PRESETS, Provider, ProviderError, ToolDef, from_settings
 from .registry import REGISTRY, TIERS, Context
 from .role_routes import CHAT_ROLES, RoleRouteBinding, RoleRouteStore
+
+EXTRA_ROLES = ("oracle", "repair")
 from .rules import Refusal
 from .staging import StagingStore
 from .session import SessionStore, attach_core_writer, detach_core_writer
@@ -2802,7 +2804,11 @@ class App:
         return chosen
 
     # -- chat -------------------------------------------------------------
-    def chat(self, text: str) -> dict[str, Any]:
+    CONTINUE_TEXT = ("Continue the current research session from its next step. Read session_status first, "
+                     "complete the open work, and report any information you cannot verify as a gap. Do not "
+                     "claim the session or requested work is complete while session_status still shows open items.")
+
+    def chat(self, text: str, display: str = "") -> dict[str, Any]:
         text = (text or "").strip()
         if not text:
             raise ApiError(400, "an empty message")
@@ -2829,7 +2835,7 @@ class App:
                 # thread itself each turn (an unknown macro, a 600 s wait, parked again).
                 sent = (text + "\n\n[Librarian: this message resumed the parked thread; it is open "
                         "now. Do not try to resume it.]") if resumed else text
-                result = loop.send(sent, cancel=cancel)
+                result = loop.send(sent, cancel=cancel, display=display)
                 self._touch_desk(text)
                 event = {"type": "turn_done", **result.to_dict(), "session": self.session_view()}
             except Exception as exc:                        # noqa: BLE001
@@ -3749,6 +3755,15 @@ class App:
         if role not in CHAT_ROLES or role == "lead":
             raise ApiError(400, "role is scribe, clerk, research_helper, oracle or repair; choose the lead "
                                 "with set_lead")
+        if route is None and role in EXTRA_ROLES:
+            # Emptying the oracle or repair slot: with none assigned, offering claims are held.
+            def clear_slot() -> None:
+                rows = self.role_routes.raw()
+                if rows.pop(role, None) is not None:
+                    self.role_routes.save(rows)
+            self._serialized("role-route-settings", clear_slot)
+            self.hub.publish({"type": "tiers_changed", "role": role})
+            return {"role": role, "route": None, "cleared": True, "usable": False}
         if not isinstance(route, dict):
             raise ApiError(400, "route is one {provider|host_id, model}")
         clean = self._clean_tiers([route])[0]
@@ -3770,6 +3785,29 @@ class App:
         qualification = self.qualification_status(saved["host_id"], saved["model"], role)
         return {"role": role, "route": saved, "qualification": qualification,
                 "usable": bool((qualification.get("qualification") or {}).get("fresh"))}
+
+    def role_slots(self) -> dict[str, Any]:
+        """The oracle and repair slots for Settings: the assignment, its own qualification, and whether
+        the model differs from the Lead's (`oracle.independence`). Reads; decides nothing."""
+        from .oracle import independence
+        rows = self.role_routes.raw()
+        slots = []
+        for role in EXTRA_ROLES:
+            binding = rows.get(role)
+            assigned = binding is not None and bool(binding.model_id) and not binding.inherits_from
+            qualification: dict[str, Any] | None = None
+            if assigned:
+                try:
+                    qualification = self.qualification_status(binding.host_id, binding.model_id, role)
+                except Exception as exc:                  # noqa: BLE001 - a status read never fails the page
+                    qualification = {"qualification": None, "error": str(exc)[:200]}
+            q = (qualification or {}).get("qualification") or {}
+            slots.append({"role": role, "assigned": assigned,
+                          "route": {"host_id": binding.host_id, "model": binding.model_id} if assigned else None,
+                          "qualification": {"status": q.get("status"), "fresh": bool(q.get("fresh"))} if assigned else None,
+                          "independence": independence(self.vault, "lead", role)})
+        return {"slots": slots,
+                "note": "With no oracle assigned, offering claims are held for a person."}
 
     def lead_status(self, tiers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         if tiers is None:
@@ -4705,6 +4743,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, app.models((query.get("provider") or [""])[0]))
                 if url.path == "/api/hosts":
                     return self._json(200, app.host_list())
+                if url.path == "/api/role-slots":
+                    return self._json(200, app.role_slots())
                 if url.path == "/api/routes/readiness":
                     return self._json(200, app.route_readiness(
                         (query.get("profile") or [""])[0], (query.get("session") or [""])[0]))
@@ -4872,6 +4912,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return out
             if path == "/api/chat":
                 return app.chat(str(body.get("text") or ""))
+            if path == "/api/sources/label":
+                # A person changes a source's authorship label (G4); an agent cannot (PERSON_CONFIRMS).
+                return app.person_call("source_label", {"id": str(body.get("id") or ""),
+                                                        "label": str(body.get("label") or ""),
+                                                        "reason": str(body.get("reason") or "")})
+            if path == "/api/chat/continue":
+                # The instruction stays on the server; the transcript shows one short line.
+                return app.chat(app.CONTINUE_TEXT, display="Continued the session")
             if path == "/api/chat/cancel":
                 return app.cancel_turn()
             if path == "/api/chat/reset":

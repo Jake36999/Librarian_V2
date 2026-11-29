@@ -112,6 +112,26 @@ export class Staging {
   private evidenceMode = h("select", {"aria-label":"Review evidence layout"}, h("option",{value:"beside"},"Evidence beside draft"), h("option",{value:"demand"},"Evidence on demand")) as HTMLSelectElement;
   private stopped = false;
   dispose(): void { this.stopped = true; window.clearTimeout(this.poll); }
+
+  /** Authorship is a label, never a gate: a file is third_party unless a person says it is theirs. Setting
+   *  it moves the label, the paper's graph and its link; the original is never edited (Track G4). */
+  private labelControl(item: any): HTMLElement | null {
+    if (!item.id || !String(item.file ?? "").toLowerCase().endsWith(".pdf")) return null;
+    const label = h("select", { "aria-label": "Authorship label" },
+      h("option", { value: "third_party" }, "Someone else's (third party)"),
+      h("option", { value: "owner_created" }, "Mine (owner created)")) as HTMLSelectElement;
+    const status = h("span", { role: "status", class: "note" });
+    const apply = h("button", { type: "button", class: "ghost", onclick: async () => {
+      (apply as HTMLButtonElement).disabled = true; status.textContent = "Changing the label…";
+      try {
+        const out = await this.api.post("/api/sources/label", { id: item.id, label: label.value });
+        status.textContent = out.unchanged ? "Already labelled so."
+          : `Labelled ${out.label}; the paper ${out.published === "complete" ? "now sits in the matching graph" : "was not republished (" + (out.published ?? "no Geo-Grapher") + ")"}.`;
+      } catch (e) { status.textContent = (e as Error).message; }
+      finally { (apply as HTMLButtonElement).disabled = false; }
+    } }, "Set label");
+    return h("p", { class: "note" }, "Who made this file? ", label, " ", apply, " ", status);
+  }
   private pending = "";                      // an offering to open once the list loads
 
   constructor(private api: Api, private openNote: (name: string) => void,
@@ -809,6 +829,7 @@ export class Staging {
       !item.revision_of && (item.file || item.clean_file) ? h("p", { class: "note" },
         "Accepting this source copies attachments to managed Sources files; original project files stay in place.") : null,
       capture,
+      this.labelControl(item),
       item.revision_of ? h("p", { class: "note" }, "A revision of an accepted note, ",
         h("a", { class: "wl", href: "#", onclick: (e: Event) => { e.preventDefault(); this.openNote(item.revision_of); } }, item.revision_of),
         item.revision_kind === "dik"

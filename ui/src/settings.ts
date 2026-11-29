@@ -109,7 +109,7 @@ export class Settings {
     const library = state.vault_name || state.vault;
     this.libraryName.textContent = library ? `Library: ${library}` : "Opening library…";
     if (this.page !== "models") return;
-    this.body.querySelectorAll(".lib-settings-role").forEach((row, i) => {
+    this.body.querySelectorAll(".lib-settings-role:not(.lib-role-slot)").forEach((row, i) => {
       const selected = tiers[i], fallback = tiers[tiers.length - 1];
       const assignment = row.querySelector(".lib-settings-assignment")!;
       assignment.textContent = selected ? `${selected.model} · ${PROVIDERS[selected.provider] ?? selected.provider}`
@@ -276,8 +276,48 @@ export class Settings {
             catch(err) { button.after(h("span",{role:"alert"},(err as Error).message)); button.disabled = false; }
           }},"Clear from this role"));
       }),
+      h("h3", {}, "Review and repair"), this.roleSlots(),
       h("h3", {}, "Supporting services"), h("p", { class: "settings-help" }, "Expand a service to choose its model or check its configuration."),
       this.serviceModels(), more, researchSetups(this.api, this.state, this.refresh));
+  }
+
+  /** The Oracle and Repair slots: a model apart from the Lead that checks claims and repairs. With no
+   *  oracle assigned, offering claims are held for a person. Right-click a slot to empty it. */
+  private roleSlots(): HTMLElement {
+    const NAMES: Record<string, [string, string]> = {
+      oracle: ["Oracle", "Reviews claims apart from the Lead"],
+      repair: ["Repair", "Proposes fixes for held or failed work"],
+    };
+    const host = h("div", { class: "role-slots" }, h("p", { class: "dim" }, "Loading…"));
+    const paint = async () => {
+      try {
+        const out = await this.api.get("/api/role-slots");
+        clear(host, (out.slots as any[]).map((s: any) => {
+          const [label, job] = NAMES[s.role] ?? [s.role, ""];
+          const assignment = s.assigned ? `${s.route.model} · ${PROVIDERS[s.route.host_id] ?? s.route.host_id}` : "Not assigned";
+          const q = s.assigned ? (s.qualification?.fresh ? "qualified" : "not qualified yet: its tasks queue until it is") : "";
+          const ind = s.independence?.status;
+          const independence = ind === "same_model" ? "Same model as the Lead: a review by it is not independent."
+            : ind === "independent" ? "Differs from the Lead's model." : "";
+          const none = !s.assigned && s.role === "oracle" ? "With none assigned, offering claims are held for a person." : "";
+          const row = h("div", { class: `settings-role role-slot role-slot-${s.role}`,
+            title: s.assigned ? "Right-click to empty this slot" : "",
+            oncontextmenu: async (e: Event) => {
+              if (!s.assigned) return;
+              e.preventDefault();
+              await this.api.post("/api/routes/role", { role: s.role, route: null }); await paint();
+            } },
+            h("div", {}, h("strong", {}, label), h("small", {}, job)),
+            h("span", { class: "settings-assignment" }, assignment),
+            h("button", { class: "ghost", "aria-label": `Choose ${label} model`,
+              onclick: () => { this.dialog.close(); this.chooseModel?.(s.role, label, s.assigned ? { provider: s.route.host_id, model: s.route.model } : undefined); } }, "Choose"),
+            h("small", { class: "note role-slot-note" }, [q, independence, none].filter(Boolean).join(" · ")));
+          return row;
+        }));
+      } catch (e) { clear(host, h("p", { role: "alert" }, (e as Error).message)); }
+    };
+    void paint();
+    return host;
   }
 
   // -- page 1 --------------------------------------------------------------

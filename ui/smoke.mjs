@@ -463,6 +463,24 @@ await page.click("dialog.lib-settings .lib-slot-ocr", { button: "right" });
 await page.waitForSelector("dialog.lib-settings .lib-slot-ocr >> text=none chosen");
 step("right-click empties a service slot");
 
+// G2: the Oracle and Repair slots (M4): chosen through the model tile, kept as role routes. With none
+// assigned, the page says offering claims are held; the Oracle's model is compared with the Lead's.
+await section("Models & services");
+await page.waitForSelector("dialog.lib-settings .lib-role-slot-oracle");
+await expect(page.isVisible("dialog.lib-settings .lib-role-slot-oracle >> text=Not assigned"), "the oracle starts unassigned");
+await expect(page.isVisible("dialog.lib-settings .lib-role-slot-oracle >> text=offering claims are held"), "the page says what no oracle means");
+await page.click("dialog.lib-settings button[aria-label='Choose Oracle model']");
+await page.waitForSelector("#lib-models >> text=Choose the Oracle model");
+await page.click("#lib-models button:has-text('Show all')");
+await page.click("#lib-models .lib-model-card:has-text('openai/gpt-oss-20b')");
+await page.waitForSelector("dialog.lib-settings .lib-role-slot-oracle >> text=openai/gpt-oss-20b");
+await expect(page.isVisible("dialog.lib-settings .lib-role-slot-oracle >> text=Differs from the Lead's model") ||
+  page.isVisible("dialog.lib-settings .lib-role-slot-oracle >> text=Same model as the Lead"), "the oracle shows whether it differs from the Lead");
+step("G2: an oracle is assigned in Settings and compared with the Lead");
+await page.click("dialog.lib-settings .lib-role-slot-oracle", { button: "right" });
+await page.waitForSelector("dialog.lib-settings .lib-role-slot-oracle >> text=Not assigned");
+step("G2: right-click empties the oracle slot");
+
 // An exact custom host can be selected without adding it to preset provider
 // tiles. This is an assignment only; the smoke test makes no provider request.
 await section("Providers & keys");

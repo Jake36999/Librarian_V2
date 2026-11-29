@@ -8506,3 +8506,14 @@ The first library moved to the release (`3242876`) on the Owner's word. Record a
 - The vault's `geographer.json` and the plugin's `corePath` and files now point at them.
 - Verified: the Core starts on the vault, Geo-Grapher runs, the existing library loads intact, and its old paper databases open under the G5 code with their data. Nothing in the vault was changed beyond a takeover of an already-stale lease.
 - Left to the Owner: reload the plugin in Obsidian. Resource-Library, a Host-managed library, is the next decision.
+
+### Landed: Track G, G1 to G4 and the oracle slot (2026-11-29)
+
+All four sprints of `reports/2026-11-28-tracks/track-g-release-polish.md`, on the Owner's word.
+- **G1, a fast path for a plain question:** with no session open, the Lead is offered the read tools (`search`, `get_note`, `read_source_section`, `verify_source_pages`) next to the session tools (`agent_runtime.bundle_selection`), and its prompt says a plain question needs no session. A research request still opens one. Nothing is widened: the registry and profile ceiling still decide each call.
+- **G2, the oracle in Settings:** Models & services has a "Review and repair" block with an Oracle and a Repair slot, using the model tile. Each shows its qualification and whether it differs from the Lead's model (`oracle.independence`), says that with no oracle offering claims are held, and is emptied by right-click. New: `GET /api/role-slots`; `POST /api/routes/role` with `route: null` empties an oracle or repair slot.
+- **G3, continue and checkpoints:** `POST /api/chat/continue` keeps the instruction on the server; the transcript shows "Continued the session" (`Loop.send(display=...)`). The Checkpoints menu lists a waiting permission request (with Allow once / Deny) and an open question, and counts them. A `tiers_changed` event without tiers no longer blanks the tier list. The cheap polish items were not done.
+- **G4, change a source's authorship label:** `source_label` (curate, a person only: PERSON_CONFIRMS for an agent) records the change in the file's history (`authorship_labels.py`, `.librarian/authorship-labels.json`), republishes the paper into the matching `-papers-<label>` graph, and moves the Source note's `graph_paper` link; the original is never edited. A file under a reviewed folder is refused (LABEL_FROM_FOLDER): change the folder card. UI: "Who made this file?" on a PDF source in Staging; `POST /api/sources/label`.
+- **Not done, and why:** the earlier copy of a relabelled paper stays in its old graph's history. Retiring a paper from a graph is a Geo-Grapher operation that does not exist yet, so it is recorded in the result (`earlier_copy`), not removed.
+
+Tests: `test_g4_source_label.py`, `test_g1_g3_fast_path_and_continue.py`; the UI smoke gains two oracle steps (58 steps).

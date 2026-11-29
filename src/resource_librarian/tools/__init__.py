@@ -11,3 +11,4 @@ from . import tickets  # noqa: F401,E402  (tickets for failures and misalignment
 from . import repair  # noqa: F401,E402  (supervised ticket repair loop, M6 / Track D)
 
 from . import source_review  # noqa: F401 (source uncertainty, separate from provenance)
+from . import source_label  # noqa: F401,E402  (a person changes an authorship label, Track G4)

@@ -128,7 +128,7 @@ class App {
       onSession: (s) => this.setSession(s),
       resend: (text) => void this.sendText(text),
       newThread: () => void this.reset(),
-      continueSession: () => void this.sendText("Continue the current research session from its next step. Read session_status first, complete the open work, and report any information you cannot verify as a gap. Do not claim the session or requested work is complete while session_status still shows open items."),
+      continueSession: () => void this.sendText("", "/api/chat/continue"),
       openModelPicker: () => {
         this.toggle(this.models);
         if (this.models.open) void this.tile.refresh();
@@ -485,20 +485,26 @@ class App {
     }
     this.chat.handle(event);
     switch (event.type) {
-      case "permission_request":
+      case "permission_request": {
         this.waiting.add(String(event.id));
+        const rest = ((this.state.pending ?? []) as any[]).filter((r) => String(r.id) !== String(event.id));
+        this.state.pending = [...rest, event];
         this.paintWaiting();
+        this.paintToolbar();
         break;
+      }
       case "permission_decided":
         this.waiting.delete(String(event.id));
+        this.state.pending = ((this.state.pending ?? []) as any[]).filter((r) => String(r.id) !== String(event.id));
         this.paintWaiting();
+        this.paintToolbar();
         break;
       case "mode_changed":
         this.state.mode = event.to;
         this.paintToolbar();
         break;
       case "tiers_changed":
-        this.state.tiers = event.tiers;
+        if (event.tiers) this.state.tiers = event.tiers;
         if (this.settings.dialog.open) this.settings.syncState();
         this.tiersEpoch++;
         this.paintToolbar();
@@ -584,7 +590,8 @@ class App {
       : "Choose models", " ▾");
     this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : "";
     renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
-    const pending = ((this.state.pending_checkpoints ?? []) as any[]).length;
+    const pending = ((this.state.pending_checkpoints ?? []) as any[]).length + ((this.state.pending ?? []) as any[]).length
+      + ((this.session?.questions ?? []) as any[]).filter((q) => q.answer === null || q.answer === undefined).length;
     this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) ▾` : "Checkpoints ▾";
     if (this.checkpoints.open) this.renderCheckpoints();
   }
@@ -642,9 +649,25 @@ class App {
             onclick: () => void resolve(choice) },
             choice === "retry_after_review" ? "Mark reviewed; retry manually" : choice.replace(/_/g, " ")) as HTMLButtonElement) - 1])));
     };
+    // What blocks the turn right now: a permission request or a question the session asked.
+    // Both answer in the chat; they are listed here too so the menu never says nothing waits.
+    const permissions = (this.state.pending ?? []) as any[];
+    const questions = ((this.session?.questions ?? []) as any[]).filter((q) => q.answer === null || q.answer === undefined);
+    const blocking = [
+      ...permissions.map((p) => h("section", { class: "checkpoint blocking" },
+        h("strong", {}, "Permission needed"), h("small", { class: "dim" }, ` · ${String(p.tool ?? "")}`),
+        h("p", {}, `${String(p.tool ?? "A tool")} wants to ${p.effect === "read" ? "run" : "write"}.`),
+        h("div", { class: "row2" },
+          h("button", { class: "primary", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "allow_once" }).then(() => this.refreshCheckpoints()) }, "Allow once"),
+          h("button", { class: "ghost", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "deny" }).then(() => this.refreshCheckpoints()) }, "Deny")))),
+      ...questions.map((q) => h("section", { class: "checkpoint blocking" },
+        h("strong", {}, "The librarian is asking"), h("p", {}, String(q.question ?? q.text ?? "")),
+        h("button", { class: "ghost", onclick: () => { this.toggle(this.checkpoints); this.show("chat"); } }, "Answer in the chat"))),
+    ];
     clear(this.checkpoints.el,
       h("h4", {}, "Decisions waiting for you"),
-      rows.length ? rows.map(card) : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes."));
+      blocking, rows.map(card),
+      blocking.length || rows.length ? null : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes."));
   }
 
   private paintChips(): void {
@@ -721,6 +744,7 @@ class App {
       session = { ...this.session, ...session };
     this.session = session;
     this.chat.renderPlan(session);
+    this.paintToolbar();                 // an open question counts under Checkpoints
     if (!session) {
       this.title.textContent = "";
       this.crumb.textContent = "no thread";
@@ -952,12 +976,12 @@ class App {
    *  button - which resends the same text without touching the composer.
    *  One request at a time: a second press while one is pending sends
    *  nothing. True when the server accepted it. */
-  private async sendText(text: string): Promise<boolean> {
-    if (!text || this.sending) return false;
+  private async sendText(text: string, endpoint = "/api/chat"): Promise<boolean> {
+    if ((!text && endpoint === "/api/chat") || this.sending) return false;
     this.sending = true;
     this.paintSendButton();
     try {
-      await this.api.post("/api/chat", { text });
+      await this.api.post(endpoint, endpoint === "/api/chat" ? { text } : {});
       this.state.busy = true;
       return true;
     } catch (e) {

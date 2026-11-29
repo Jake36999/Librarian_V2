@@ -2372,6 +2372,7 @@ var EMBED = /(bge|embed|e5-|gte-|nomic|minilm|mpnet|potion|jina|arctic)/i;
 var NOT_CHAT_MODALITY = /Embedding|Speech|Audio|Text_To_Image|Text_To_Video|Image_To_Image|Image_To_Video|Video/i;
 var NOT_CHAT_NAME = /(^|\/)(bge|embed|e5-|gte-|nomic|minilm|mpnet|jina|arctic)|bria\/|pixverse|lightricks|seedream|seedance|[-_\/](t2v|i2v|t2i)([-_.\/]|$)|image-max|p-image|p-video|asr|whisper|voxtral|transcrib|tts|kokoro|chatterbox|orpheus|higgs/i;
 var isChatModel = (m) => m.profile?.modality ? !NOT_CHAT_MODALITY.test(String(m.profile.modality)) : !NOT_CHAT_NAME.test(String(m.id));
+var ROLE_SLOTS = /* @__PURE__ */ new Set(["oracle", "repair"]);
 var SLOT_KIND = {
   ocr: { label: "Vision models", fits: (m) => m.profile?.modality === "Image_To_Text" || VISION.test(String(m.id)) },
   embeddings: { label: "Embedding models", fits: (m) => m.profile?.modality === "Embeddings" || EMBED.test(String(m.id)) },
@@ -2443,7 +2444,8 @@ var ModelTile = class {
   async clearSlot() {
     const slot = this.slot;
     try {
-      await this.api.post("/api/services", { slot: slot.name, provider: "", model: "" });
+      if (ROLE_SLOTS.has(slot.name)) await this.api.post("/api/routes/role", { role: slot.name, route: null });
+      else await this.api.post("/api/services", { slot: slot.name, provider: "", model: "" });
       this.slot = null;
       slot.done();
     } catch (e) {
@@ -2471,7 +2473,8 @@ var ModelTile = class {
       return;
     }
     try {
-      await this.api.post("/api/services", { slot: slot.name, provider, model });
+      if (ROLE_SLOTS.has(slot.name)) await this.api.post("/api/routes/role", { role: slot.name, route: { provider, model } });
+      else await this.api.post("/api/services", { slot: slot.name, provider, model });
       this.recordRecent(provider, model);
       this.slot = null;
       slot.done();
@@ -3206,7 +3209,7 @@ var Settings = class {
     const library = state.vault_name || state.vault;
     this.libraryName.textContent = library ? `Library: ${library}` : "Opening library\u2026";
     if (this.page !== "models") return;
-    this.body.querySelectorAll(".lib-settings-role").forEach((row, i) => {
+    this.body.querySelectorAll(".lib-settings-role:not(.lib-role-slot)").forEach((row, i) => {
       const selected = tiers[i], fallback = tiers[tiers.length - 1];
       const assignment = row.querySelector(".lib-settings-assignment");
       assignment.textContent = selected ? `${selected.model} \xB7 ${PROVIDERS[selected.provider] ?? selected.provider}` : i > tiers.length ? `Choose ${CHAT_ROLES[i - 1][0]} first` + (fallback ? ` \xB7 currently uses ${fallback.model}` : "") : fallback ? `Uses ${fallback.model}` : "No model selected";
@@ -3424,12 +3427,65 @@ var Settings = class {
           } }, "Clear from this role")
         );
       }),
+      h("h3", {}, "Review and repair"),
+      this.roleSlots(),
       h("h3", {}, "Supporting services"),
       h("p", { class: "settings-help" }, "Expand a service to choose its model or check its configuration."),
       this.serviceModels(),
       more,
       researchSetups(this.api, this.state, this.refresh)
     );
+  }
+  /** The Oracle and Repair slots: a model apart from the Lead that checks claims and repairs. With no
+   *  oracle assigned, offering claims are held for a person. Right-click a slot to empty it. */
+  roleSlots() {
+    const NAMES = {
+      oracle: ["Oracle", "Reviews claims apart from the Lead"],
+      repair: ["Repair", "Proposes fixes for held or failed work"]
+    };
+    const host = h("div", { class: "role-slots" }, h("p", { class: "dim" }, "Loading\u2026"));
+    const paint = async () => {
+      try {
+        const out = await this.api.get("/api/role-slots");
+        clear(host, out.slots.map((s) => {
+          const [label, job] = NAMES[s.role] ?? [s.role, ""];
+          const assignment = s.assigned ? `${s.route.model} \xB7 ${PROVIDERS[s.route.host_id] ?? s.route.host_id}` : "Not assigned";
+          const q = s.assigned ? s.qualification?.fresh ? "qualified" : "not qualified yet: its tasks queue until it is" : "";
+          const ind = s.independence?.status;
+          const independence = ind === "same_model" ? "Same model as the Lead: a review by it is not independent." : ind === "independent" ? "Differs from the Lead's model." : "";
+          const none = !s.assigned && s.role === "oracle" ? "With none assigned, offering claims are held for a person." : "";
+          const row = h(
+            "div",
+            {
+              class: `settings-role role-slot role-slot-${s.role}`,
+              title: s.assigned ? "Right-click to empty this slot" : "",
+              oncontextmenu: async (e) => {
+                if (!s.assigned) return;
+                e.preventDefault();
+                await this.api.post("/api/routes/role", { role: s.role, route: null });
+                await paint();
+              }
+            },
+            h("div", {}, h("strong", {}, label), h("small", {}, job)),
+            h("span", { class: "settings-assignment" }, assignment),
+            h("button", {
+              class: "ghost",
+              "aria-label": `Choose ${label} model`,
+              onclick: () => {
+                this.dialog.close();
+                this.chooseModel?.(s.role, label, s.assigned ? { provider: s.route.host_id, model: s.route.model } : void 0);
+              }
+            }, "Choose"),
+            h("small", { class: "note role-slot-note" }, [q, independence, none].filter(Boolean).join(" \xB7 "))
+          );
+          return row;
+        }));
+      } catch (e) {
+        clear(host, h("p", { role: "alert" }, e.message));
+      }
+    };
+    void paint();
+    return host;
   }
   // -- page 1 --------------------------------------------------------------
   connections() {
@@ -6627,6 +6683,31 @@ var Staging = class {
     this.stopped = true;
     window.clearTimeout(this.poll);
   }
+  /** Authorship is a label, never a gate: a file is third_party unless a person says it is theirs. Setting
+   *  it moves the label, the paper's graph and its link; the original is never edited (Track G4). */
+  labelControl(item) {
+    if (!item.id || !String(item.file ?? "").toLowerCase().endsWith(".pdf")) return null;
+    const label = h(
+      "select",
+      { "aria-label": "Authorship label" },
+      h("option", { value: "third_party" }, "Someone else's (third party)"),
+      h("option", { value: "owner_created" }, "Mine (owner created)")
+    );
+    const status = h("span", { role: "status", class: "note" });
+    const apply = h("button", { type: "button", class: "ghost", onclick: async () => {
+      apply.disabled = true;
+      status.textContent = "Changing the label\u2026";
+      try {
+        const out = await this.api.post("/api/sources/label", { id: item.id, label: label.value });
+        status.textContent = out.unchanged ? "Already labelled so." : `Labelled ${out.label}; the paper ${out.published === "complete" ? "now sits in the matching graph" : "was not republished (" + (out.published ?? "no Geo-Grapher") + ")"}.`;
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        apply.disabled = false;
+      }
+    } }, "Set label");
+    return h("p", { class: "note" }, "Who made this file? ", label, " ", apply, " ", status);
+  }
   /** The bar over the list: how many are ticked, and what can be done with them. */
   paintBulk() {
     const status = this.bulkStatusFilter;
@@ -7267,6 +7348,7 @@ var Staging = class {
         "Accepting this source copies attachments to managed Sources files; original project files stay in place."
       ) : null,
       capture,
+      this.labelControl(item),
       item.revision_of ? h(
         "p",
         { class: "note" },
@@ -8139,7 +8221,7 @@ var App = class {
       onSession: (s) => this.setSession(s),
       resend: (text) => void this.sendText(text),
       newThread: () => void this.reset(),
-      continueSession: () => void this.sendText("Continue the current research session from its next step. Read session_status first, complete the open work, and report any information you cannot verify as a gap. Do not claim the session or requested work is complete while session_status still shows open items."),
+      continueSession: () => void this.sendText("", "/api/chat/continue"),
       openModelPicker: () => {
         this.toggle(this.models);
         if (this.models.open) void this.tile.refresh();
@@ -8571,20 +8653,26 @@ var App = class {
     }
     this.chat.handle(event);
     switch (event.type) {
-      case "permission_request":
+      case "permission_request": {
         this.waiting.add(String(event.id));
+        const rest = (this.state.pending ?? []).filter((r) => String(r.id) !== String(event.id));
+        this.state.pending = [...rest, event];
         this.paintWaiting();
+        this.paintToolbar();
         break;
+      }
       case "permission_decided":
         this.waiting.delete(String(event.id));
+        this.state.pending = (this.state.pending ?? []).filter((r) => String(r.id) !== String(event.id));
         this.paintWaiting();
+        this.paintToolbar();
         break;
       case "mode_changed":
         this.state.mode = event.to;
         this.paintToolbar();
         break;
       case "tiers_changed":
-        this.state.tiers = event.tiers;
+        if (event.tiers) this.state.tiers = event.tiers;
         if (this.settings.dialog.open) this.settings.syncState();
         this.tiersEpoch++;
         this.paintToolbar();
@@ -8660,7 +8748,7 @@ var App = class {
     ] : "Choose models", " \u25BE");
     this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : "";
     renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
-    const pending = (this.state.pending_checkpoints ?? []).length;
+    const pending = (this.state.pending_checkpoints ?? []).length + (this.state.pending ?? []).length + (this.session?.questions ?? []).filter((q) => q.answer === null || q.answer === void 0).length;
     this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) \u25BE` : "Checkpoints \u25BE";
     if (this.checkpoints.open) this.renderCheckpoints();
   }
@@ -8734,10 +8822,39 @@ var App = class {
         )))
       );
     };
+    const permissions = this.state.pending ?? [];
+    const questions = (this.session?.questions ?? []).filter((q) => q.answer === null || q.answer === void 0);
+    const blocking = [
+      ...permissions.map((p) => h(
+        "section",
+        { class: "checkpoint blocking" },
+        h("strong", {}, "Permission needed"),
+        h("small", { class: "dim" }, ` \xB7 ${String(p.tool ?? "")}`),
+        h("p", {}, `${String(p.tool ?? "A tool")} wants to ${p.effect === "read" ? "run" : "write"}.`),
+        h(
+          "div",
+          { class: "row2" },
+          h("button", { class: "primary", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "allow_once" }).then(() => this.refreshCheckpoints()) }, "Allow once"),
+          h("button", { class: "ghost", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "deny" }).then(() => this.refreshCheckpoints()) }, "Deny")
+        )
+      )),
+      ...questions.map((q) => h(
+        "section",
+        { class: "checkpoint blocking" },
+        h("strong", {}, "The librarian is asking"),
+        h("p", {}, String(q.question ?? q.text ?? "")),
+        h("button", { class: "ghost", onclick: () => {
+          this.toggle(this.checkpoints);
+          this.show("chat");
+        } }, "Answer in the chat")
+      ))
+    ];
     clear(
       this.checkpoints.el,
       h("h4", {}, "Decisions waiting for you"),
-      rows.length ? rows.map(card) : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes.")
+      blocking,
+      rows.map(card),
+      blocking.length || rows.length ? null : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes.")
     );
   }
   paintChips() {
@@ -8839,6 +8956,7 @@ var App = class {
       session = { ...this.session, ...session };
     this.session = session;
     this.chat.renderPlan(session);
+    this.paintToolbar();
     if (!session) {
       this.title.textContent = "";
       this.crumb.textContent = "no thread";
@@ -9094,12 +9212,12 @@ var App = class {
    *  button - which resends the same text without touching the composer.
    *  One request at a time: a second press while one is pending sends
    *  nothing. True when the server accepted it. */
-  async sendText(text) {
-    if (!text || this.sending) return false;
+  async sendText(text, endpoint = "/api/chat") {
+    if (!text && endpoint === "/api/chat" || this.sending) return false;
     this.sending = true;
     this.paintSendButton();
     try {
-      await this.api.post("/api/chat", { text });
+      await this.api.post(endpoint, endpoint === "/api/chat" ? { text } : {});
       this.state.busy = true;
       return true;
     } catch (e) {

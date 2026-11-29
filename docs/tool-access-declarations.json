@@ -6514,6 +6514,32 @@
       }
     },
     {
+      "tool": "source_label",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_label.py",
+        "line": 40,
+        "symbol": "source_label"
+      },
+      "fingerprint": {
+        "source_sha256": "69bd38f291e2c20bec17d7a69f7afcba35bc092c4f0ee653660b4b0a58f5ec0f",
+        "schema_sha256": "636735809bc732e5f6b1bb4a35b3d583bebcaaddf596dbf30152cd3a5fca74c5",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
       "tool": "source_review_request",
       "minimum_tier": "contribute",
       "actors": [

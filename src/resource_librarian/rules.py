@@ -189,6 +189,9 @@ _RULES = [
          "Writes the vault reserves for a person (promotion under `promotion.mode = "
          "\"person\"`, closing a session's offering) wait for a person's answer to a "
          "recorded question; the surface routes it to the person, never to the model."),
+    Rule("LABEL_FROM_FOLDER", "sessions",
+         "A file under a reviewed folder takes its authorship label from that folder's decision. "
+         "Change the folder card (purpose or authorship), not the file."),
     Rule("LENS_LIMIT", "sessions",
          "A thread holds at most three adopted lenses: each is an instruction in every "
          "later prompt. Drop one before adopting another."),

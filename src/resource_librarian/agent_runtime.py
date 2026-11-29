@@ -567,6 +567,13 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     names = declared_names
     if not names and phase_id:
         names = BUNDLES.get(phase_id, BUNDLES["session"]).names
+    if not phase_id:
+        # Fast path for a plain question: with no session open, the read tools are offered next to
+        # the session tools, so a question the library can answer is a search and a cited answer in
+        # one turn, with no brief and no write approval. A request that needs a brief still opens a
+        # session with `open_session`, as before. Nothing is widened: these are reads, and the
+        # registry and the profile ceiling still decide each call.
+        names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names]))
     bundle_allowed = not (profile and profile.allowed_bundles and
                           bundle_id not in profile.allowed_bundles and
                           "research" not in profile.allowed_bundles)
