@@ -8444,3 +8444,16 @@ But for every other canonical write (`write_note`, `edit_note`, `archive_note`, 
 - The exemption's `folder_accept_by_policy` is corrected to the real tool name, `folder_accept_policy`.
 
 Tests: `test_reconciliation_review_gate.py` (8). Five of them fail on `c07537d`.
+
+### Landed: the reconciled tracks (2026-11-29)
+
+On the Owner's word ("Land it now"), the reconciled candidate was fast-forwarded onto `feat/geo-per-library-service` and pushed. It holds:
+- C/D4 with the staging guard;
+- Tracks A, B1, B3 (with its installed seam), E and F;
+- the consolidation remediation, and the reconciliation fix (`932f936`).
+
+Geo-Grapher's `codex/g5-b3-finish` (G4, G5 and B3, `96a3fd8`) was fast-forwarded onto `feat/per-library-service` and pushed; its hosted CI passed. Public `master` is untouched, for the product review.
+
+The Librarian's first hosted run failed one test on both Python versions: `test_code_change_ticket_builds_admission_and_stub_worker_finishes_in_worktree` hard-coded `"python": "3.11.3"`, this machine's interpreter, which the controller checks against the environment. It now reads the running version, as the file's other tests do. Full suite in a clean clone: 3,081 passed, 2 skipped.
+
+The finisher's uncommitted draft of `reports/2026-11-28-finisher-handover.md` in the checkout was moved to `G:\Librarian-workackups\` (the committed version is the corrected one).

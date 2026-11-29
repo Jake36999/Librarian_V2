@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -193,7 +194,7 @@ def test_code_change_ticket_builds_admission_and_stub_worker_finishes_in_worktre
                 {"id": "P1", "kind": "behaviour", "text": "triple(3) == 9"},
                 {"id": "P2", "kind": "integrates", "text": "the existing double test still passes"},
             ],
-            "python": "3.11.3", "venv": ".venv", "owner_host_gate": False,
+            "python": platform.python_version(), "venv": ".venv", "owner_host_gate": False,
             "roles": {"drafter_model": "deepseek-ai/DeepSeek-V4-Pro",
                       "reviewer_model": "anthropic/claude", "merge_owner": "tier-0"},
             "budget": {"pool": "2026-11-28-tracks", "task_usd": 0.05,
