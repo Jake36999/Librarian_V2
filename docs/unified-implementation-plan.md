@@ -8497,3 +8497,12 @@ This replaces the same-day rule that published an unclassified PDF only with a v
 - **The Web UI:** the folder card's draft notice no longer says drafting is disabled when `[folders] production_drafting` is on.
 
 Tests: `test_phase8_paper_publication.py` (the held-for-unknown test now asserts publication; one test for the default label).
+
+### Switch-over: `E:\Librarian ACCEPT-02 Vault` (2026-11-29)
+
+The first library moved to the release (`3242876`) on the Owner's word. Record and rollback: `reports/2026-11-29-release-and-handoff/switch-over-accept-02.md`.
+- Backed up first (1,053 files and 75,679,903 bytes, matched exactly).
+- A new versioned Core install, `G:\Libraries\_core-runtimeÔ2876env`, and a new isolated Geo-Grapher runtime, `G:\Libraries\_geo-runtime-96a3fd8` (`mcp 1.30.0`). The old ones are untouched.
+- The vault's `geographer.json` and the plugin's `corePath` and files now point at them.
+- Verified: the Core starts on the vault, Geo-Grapher runs, the existing library loads intact, and its old paper databases open under the G5 code with their data. Nothing in the vault was changed beyond a takeover of an already-stale lease.
+- Left to the Owner: reload the plugin in Obsidian. Resource-Library, a Host-managed library, is the next decision.
