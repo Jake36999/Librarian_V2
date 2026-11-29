@@ -43,21 +43,18 @@
 
 **Done when:** the smoke asserts the continue text is absent and a blocking ask appears under Checkpoints.
 
-## Sprint G4: authorship of Inbox files
+## Sprint G4: authorship is a label, never a gate (revised by the Owner, 29 November)
 
-**Decided (the Owner):** a file in Inbox with no folder decision counts as **third-party by default**, **unless the person claims ownership**, and then it is **promoted from third-party to the Owner's own content**.
+**Decided:** ingestion and publication are the same for every approved source, whatever its origin. The raw file, a PDF or anything else, is always gold data; everything else is inference and decomposition into the searchable tables of the Librarian and Geo-Grapher. Withholding a source from them because its origin is unclassified would make the search surfaces redundant.
 
-**Build:**
-- **The default:** where `access._native_authorship` finds no decision, root or note for a file under `Inbox/`, it resolves `third_party`. The verified-identifier basis added on 29 November (`paper_graph.export_document`) stays, as the stronger evidence.
-- **Claiming ownership:** a person-only action on a staged or accepted source (a button in Staging and a tool, `curate` tier, refused for an agent as `PERSON_CONFIRMS`). It records who claimed it and when, and changes the source's authorship to `owner_created`.
-- **Promotion follows the label:**
-  - the note's `authorship` and the conversion's `source_authorship` are updated;
-  - a paper already published to the library's `-papers-third_party` graph is republished into `-papers-owner_created` through Geo-Grapher's library-papers path, and the old entry is not left behind as a duplicate;
-  - the `graph_paper` link is updated to the new `cite_as`.
-- **Nothing is lost:** the previous label stays in the item's history, and the originals are never edited.
-- Audit what else reads authorship (`access.py`, `taint`/`unverified_sources`, `catalogue_navigation`) so the change moves nothing but the label.
+**Done (29 November):** a file with no folder decision, root or note is labelled `third_party`, the standard default, and published like any other. Nothing is held for authorship.
 
-**Done when:** an Inbox PDF with no identifier publishes as third-party; claiming it moves the label, the graph and the link; an agent cannot claim; both suites pass.
+**Left to build:**
+- a person-only action to **change the label** (for example claim a file as the Owner's own), which moves the note's `authorship`, the conversion's `source_authorship`, and republishes into the matching `-papers-<label>` graph with the `graph_paper` link updated, with no duplicate left behind;
+- the label change is recorded in the item's history, and originals are never edited;
+- audit what else reads authorship (`access.py`, `unverified_sources`, `catalogue_navigation`) so a change moves nothing but the label.
+
+**Done when:** claiming moves the label, the graph and the link; an agent cannot claim; both suites pass.
 
 ## For the Owner afterwards
 

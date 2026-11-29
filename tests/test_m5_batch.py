@@ -173,3 +173,16 @@ def test_a_published_paper_with_no_stored_link_opens_a_ticket_and_a_linked_one_c
     assert len(TicketStore(vault).all(open_only=True)) == 1            # still open: content incomplete
     batch._paper_link_ticket(ctx, item, {"published": True, "cite_as": "Lib-papers/doc:2", "status": "complete"})
     assert TicketStore(vault).all(open_only=True) == []              # closed by the Core's recheck
+
+
+def test_a_library_without_geo_grapher_reads_a_pdf_as_enriched_not_partial(vault, monkeypatch):
+    # Authorship no longer gates publication (29 November), so a PDF now reaches the publish stage; with no
+    # Geo-Grapher there is nothing to publish to, and that is not a gap in what was read.
+    from resource_librarian import batch, paper_graph
+    from resource_librarian.registry import Context
+    monkeypatch.setattr(paper_graph, "write_artifact", lambda vault, item, text_layer=False: {
+        "path": "x", "coverage": {"status": "full_conversion", "limitations": []}})
+    monkeypatch.setattr(paper_graph, "publish_artifact", lambda vault, item, artifact: {"status": "disabled"})
+    monkeypatch.setattr(batch.reading, "progress", lambda item: {"chunks": 1, "read": 1})
+    out = batch._publish(Context(tier="curate", vault=vault, extras={}), {"id": "p", "name": "P", "file": "Inbox/p.pdf"})
+    assert out["status"] == "not_applicable" and "not enabled" in out["reason"]

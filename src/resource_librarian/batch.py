@@ -737,6 +737,12 @@ def _publish(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
         publication = publish_artifact(ctx.vault, item, artifact)
     except (ValueError, OSError) as exc:
         return {"status": "partial", "paper_graph": artifact, "reason": f"not published: {str(exc)[:300]}"}
+    if publication.get('status') == 'disabled':
+        # No Geo-Grapher for this library: there is nothing to publish to, which is not a gap in what
+        # was read. (Before authorship stopped gating publication, an unclassified PDF never reached
+        # this point, so every library without Geo-Grapher read such a PDF as `enriched`.)
+        return {"status": "not_applicable", "paper_graph": artifact,
+                "reason": "Geo-Grapher is not enabled for this library"}
     if not publication.get('published'):
         return {"status": "partial", "paper_graph": artifact, "publication": publication,
                 "reason": f"not published: {publication.get('status', 'refused')}"}

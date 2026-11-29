@@ -8485,3 +8485,15 @@ All recommended options were taken, with one change to the Inbox rule. Recorded 
 - **G2:** an Oracle and Repair slot in Settings, showing qualification and independence from the Lead.
 - **G3:** a server-side Continue action, blocking asks and permissions listed under Checkpoints, and cheap layout polish.
 - **G4, the Owner's rule:** a file in Inbox with no folder decision is third-party by default, and when the person claims ownership it is promoted to the Owner's own content (label, graph and link). The verified-identifier rule added today stays as the stronger evidence.
+
+### Authorship is a label, never a gate (2026-11-29)
+
+The Owner: ingestion is the same for every approved source whatever its origin. The raw source file, a PDF or anything else, is always gold data. Everything else is layers of inference and decomposition into the searchable tables of the Librarian and Geo-Grapher. Withholding a source from them because its origin is unclassified would make the search surfaces redundant.
+
+This replaces the same-day rule that published an unclassified PDF only with a verified identifier.
+- **`paper_graph.export_document` and `publish_artifact`:** a file with no folder decision, root or note is labelled `third_party`, the standard default, and published to the library papers graph like any other. Nothing is held for authorship, and `authorship_unknown` no longer exists.
+- **The folder card route is unchanged:** a source under a folder card still needs the person's accepted decision.
+- **Track G4** is revised to what is left: a person-only action to change the label and republish it into the matching graph.
+- **The Web UI:** the folder card's draft notice no longer says drafting is disabled when `[folders] production_drafting` is on.
+
+Tests: `test_phase8_paper_publication.py` (the held-for-unknown test now asserts publication; one test for the default label).

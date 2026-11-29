@@ -6318,7 +6318,7 @@ async function folderReview(api, container, notice = "", onDecided = () => {
         "details",
         {},
         h("summary", {}, "Optional model draft"),
-        h("p", {}, "Production drafting is disabled pending owner approval of a qualified Clerk. Drafting checks inventory arithmetic and sensitivity; source text is never sent."),
+        h("p", {}, out.drafting_available ? "Drafting is approved for this library ([folders] production_drafting). It checks inventory arithmetic and sensitivity; source text is never sent, and each draft is a paid Clerk call you approve below." : "Production drafting is disabled pending owner approval of a qualified Clerk. Drafting checks inventory arithmetic and sensitivity; source text is never sent."),
         h("label", {}, approval, " Approve one paid folder draft"),
         draft
       ),

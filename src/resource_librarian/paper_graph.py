@@ -121,17 +121,13 @@ def export_document(vault, item, *, text_layer=False):
     resolved = store.find(request)
     if not resolved or resolved['path'] != rel:
         return unavailable('Conversion cache binding is inconsistent')
-    authorship = resolved['source_authorship']
-    if authorship is None and (item.get('paper_check') or {}).get('verified'):
-        # A PDF whose own arXiv id or DOI was looked up and matched its text (intake.paper_from_file) is
-        # a paper someone else published: authorship is a provenance label, and the verified identifier
-        # is the evidence for it (release test run, 29 November: an Inbox arXiv PDF was read in full and
-        # never published, with its authorship "unclassified"). A file with no such evidence stays
-        # unclassified, and is not published.
-        authorship = 'third_party'
-        data['coverage'].setdefault('notes', []).append('authorship third_party: verified external identifier')
-    if authorship is None:
-        return unavailable('Original authorship is unclassified')
+    # Authorship is a provenance label, never a gate (the Owner, 29 November: ingestion is the same for
+    # every approved source whatever its origin, and the raw file is always gold data). A file with no
+    # folder decision, root or note is labelled third_party, the standard default; a person can change
+    # the label later. It is always published, so its content is reachable by search and by agents.
+    authorship = resolved['source_authorship'] or 'third_party'
+    if resolved['source_authorship'] is None:
+        data['coverage'].setdefault('notes', []).append('authorship defaulted to third_party (no decision on file)')
     pages = [text for _, text in units]
     data.update(page_count=len(pages), source_sha256=entry['original_sha256'],
                 original={'path': original.resolve().as_posix(), 'sha256': entry['original_sha256'],
@@ -220,8 +216,8 @@ def publish_artifact(vault, item, artifact):
             return dict(status='awaiting_accepted_folder', published=False)
         authorship = artifact.get('authorship')
         if authorship not in {'owner_created', 'third_party', 'generated'}:
-            return dict(status='authorship_unknown', published=False,
-                        reason='PAPER_AUTHORSHIP_UNKNOWN: the original source has no classified authorship')
+            authorship = 'third_party'
+        artifact = {**artifact, 'authorship': authorship}
         library_papers = True
         graph_label = f'{vault.root.name}-papers-{authorship}'
     path = vault.root / artifact['path']
