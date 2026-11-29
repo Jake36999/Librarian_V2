@@ -2644,7 +2644,7 @@ class App:
                     if any(e.get('type') == 'taint_clear' and e.get('checkpoint') == checkpoint_id
                            for e in store.events(session_id)):
                         return checkpoint
-                    current = sorted(store.load(session_id).taint_sources)
+                    current = store.load(session_id).review_sources
                     if checkpoint['scope'] != session_id or current != sorted(checkpoint['evidence'].get('sources', [])):
                         raise ValueError('Sources changed; review a fresh scoped provenance checkpoint')
                     row = self.checkpoints.resolve(checkpoint_id, choice)

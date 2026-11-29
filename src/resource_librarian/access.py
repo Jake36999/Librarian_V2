@@ -21,7 +21,7 @@ def session_sources(ctx):
     if not ctx.session or ctx.vault is None or person(ctx):
         return []
     from .session import SessionStore
-    return sorted(SessionStore(ctx.vault).load(ctx.session).taint_sources)
+    return SessionStore(ctx.vault).load(ctx.session).review_sources
 
 
 def canonical(spec):
@@ -33,7 +33,7 @@ def canonical(spec):
 
 def source_ingestion_decision(spec, arguments, ctx):
     """Core-resolved source decisions, never a caller-supplied bypass flag."""
-    if spec.name in {'process_approved', 'ingestion_begin', 'folder_accept', 'folder_accept_by_policy'}:
+    if spec.name in {'process_approved', 'ingestion_begin', 'folder_accept', 'folder_accept_policy'}:
         return True
     if spec.name != 'staging_decide' or arguments.get('decision') not in {'approve','accept','reject','defer'}:
         return False
@@ -336,7 +336,7 @@ def clear_taint(ctx, checkpoint_id):
     if not person(ctx) or ctx.tier != 'curate' or not ctx.session:
         raise Refusal('PERMISSION_DENIED', 'Only a person can clear session provenance through a scoped checkpoint')
     store = SessionStore(ctx.vault)
-    sources = sorted(store.load(ctx.session).taint_sources)
+    sources = store.load(ctx.session).review_sources
     cp = CheckpointStore(ctx.vault).get(checkpoint_id)
     used = any(e.get('type') == 'taint_clear' and e.get('checkpoint') == checkpoint_id
                for e in store.events(ctx.session))

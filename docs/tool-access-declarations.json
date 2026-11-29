@@ -5660,11 +5660,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 2566,
+        "line": 2737,
         "symbol": "clear_session_taint"
       },
       "fingerprint": {
-        "source_sha256": "6605f30ddac6624bc4d445e0de33c6d16e1a3db7cbce5ea552f0af7982247225",
+        "source_sha256": "ba9743e50ca890377a68c4aadd13d3ec33aa94edef47cfce1fa2abc43f41d737",
         "schema_sha256": "ce3840e908efde03b96fe8f008e3c4476894a4144a29afea0db00ff7077a005b",
         "effect": "write",
         "open_world": false,

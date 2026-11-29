@@ -2743,7 +2743,7 @@ def clear_session_taint(ctx: Context, checkpoint_id: str = '') -> dict:
         raise Refusal('PERMISSION_DENIED', 'Only a person may review/clear publication provenance')
     if checkpoint_id:
         return clear_taint(ctx, checkpoint_id)
-    sources = sorted(_store(ctx).load(ctx.session).taint_sources)
+    sources = _store(ctx).load(ctx.session).review_sources
     checkpoint = CheckpointStore(ctx.vault).create('publication_taint', ctx.session,
         evidence={'session': ctx.session, 'sources': sources},
         choices=['decline', 'approve'], default='decline', requester='person')

@@ -589,6 +589,10 @@ class Session:
     contract_calls: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     taint_sources: list[str] = field(default_factory=list)
     provenance_sources: list[str] = field(default_factory=list)
+    # Sources read whose authorship is neither owner-created nor generated (third-party, unclassified):
+    # provenance, never a trust level for ingestion or verified analysis, but other canonical writes
+    # after reading them still need the person's review (reconciliation, 29 November).
+    unverified_sources: list[str] = field(default_factory=list)
     # REMED-06: the Lead's questions (answered or not) and refused calls since
     # the last audit progress, folded from the log.
     stall: dict[str, int] = field(default_factory=lambda: {"questions": 0, "refusals": 0})
@@ -599,6 +603,12 @@ class Session:
     budget_reports: list[dict[str, Any]] = field(default_factory=list)
 
     # -- identity -------------------------------------------------------------
+    @property
+    def review_sources(self) -> list[str]:
+        """What a canonical write outside ingestion and verified offerings needs the person to review:
+        instruction-risk taint and unverified provenance together."""
+        return sorted(set(self.taint_sources) | set(self.unverified_sources))
+
     @property
     def mode(self) -> str:
         return MODE[self.purpose]
@@ -700,10 +710,16 @@ class Session:
                 self.model_events.append(safe)
         elif kind == "source_read":
             self.provenance_sources = sorted(set(self.provenance_sources) | set(event.get("sources", [])))
+            unverified = {str(r.get("handle")) for r in event.get("provenance") or []
+                          if isinstance(r, dict) and r.get("handle")
+                          and r.get("authorship") not in ("owner_created", "generated")}
+            unverified |= set(event.get("unverified") or [])
+            self.unverified_sources = sorted(set(self.unverified_sources) | unverified)
         elif kind == "taint":
             self.taint_sources = sorted(set(self.taint_sources) | set(event.get('sources', [])))
         elif kind == "taint_clear" and event.get('by') == 'person':
             self.taint_sources = sorted(set(self.taint_sources) - set(event.get('sources', [])))
+            self.unverified_sources = sorted(set(self.unverified_sources) - set(event.get('sources', [])))
         elif kind == "call":
             described = event.get("contract_call")
             if (not event.get('provenance_boundary') and event.get('ok', True)
@@ -1558,6 +1574,7 @@ class SessionStore:
         new_path = self.path(new_id)
         inherited_sources = self.load(session_id).taint_sources
         inherited_provenance = self.load(session_id).provenance_sources
+        inherited_unverified = self.load(session_id).unverified_sources
 
         def write() -> None:
             new_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1565,6 +1582,7 @@ class SessionStore:
             if inherited_provenance:
                 with _append_lock(new_path):
                     _write_event_locked(new_path, {"type":"source_read", "sources":inherited_provenance,
+                                                  "unverified":inherited_unverified,
                                                   "branched_from":session_id})
             if inherited_sources:
                 with _append_lock(new_path):

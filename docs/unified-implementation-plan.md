@@ -8426,3 +8426,21 @@ Final consolidation remediation suite: 3045 passed,1 skipped,5 deselected (883.1
 Implemented the Owner-authorized source-trust clarification after written design review: source labels are provenance, acquisition and source ingestion retain their independent gates, explicit source uncertainty belongs to the user, and generated offering verification is bound to actual draft/source/reviewer state. Commission scope remains independently enforced. Human Staging promotion is preserved; declared agents cannot impersonate reserved answers. Optional Scribe claim rewrites receive review or retain the original reviewed sentence. Report: reports/2026-11-29-track-f/README.md. Local remediation branch only; no merge, push, paid calls or live-library changes. Complete-suite closeout is recorded in that report after validation.
 
 Track F closeout: 3,074 passed, 1 skipped, 5 deselected in 901.47s; three consecutive 56-step browser smokes; installed-wheel seam and source/authority checks passed. The legacy provenance expectations were updated under the Owner's superseding policy, and receipt identity normalization retains transport artifact/evidence comparisons. Public audit: 212 tools, 178 modules, 98 routes, 118 rules; five intentional differences documented, no removals.
+
+### Reconciliation: Track F's exemptions, without weakening the injection defence (2026-11-29)
+
+Review of `c07537d`: Track F did what the Owner asked for ingestion and analysis.
+- A source's provenance no longer gates ingestion decisions or Core-verified offerings.
+- Reads before acceptance are allowed.
+- An uncertain source is the Owner's decision.
+
+But for every other canonical write (`write_note`, `edit_note`, `archive_note`, `project_edit`), it kept the person's review only when one of six instruction phrases appeared in what was read. Its own note says a detector's silence is never a safety verdict.
+
+**The fix, on the Owner's instruction to fix it as part of reconciliation:**
+- `Session.unverified_sources` records the sources read whose authorship is neither owner-created nor generated, from each `source_read` event's provenance rows.
+- `Session.review_sources`, the union of instruction-risk taint and unverified provenance, is what `publication_guard` asks the person about. The person's approval (`app` checkpoint resolve), `clear_taint` and `clear_session_taint` use the same set, so asking and clearing agree.
+- A branch keeps the set.
+- The ingestion and verified-offering exemptions are unchanged.
+- The exemption's `folder_accept_by_policy` is corrected to the real tool name, `folder_accept_policy`.
+
+Tests: `test_reconciliation_review_gate.py` (8). Five of them fail on `c07537d`.
