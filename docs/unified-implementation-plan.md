@@ -8477,3 +8477,11 @@ Antigravity ran the release candidate (`8e29a53`) through the Web UI, a browser 
 - layout polish.
 
 The bundles (`src/resource_librarian/ui/app.js`, `obsidian/dist`) were rebuilt.
+
+### Track G: the Owner's decisions on the test run's open points (2026-11-29)
+
+All recommended options were taken, with one change to the Inbox rule. Recorded as sprints in `reports/2026-11-28-tracks/track-g-release-polish.md`:
+- **G1:** a fast, read-only path for plain questions in the chat.
+- **G2:** an Oracle and Repair slot in Settings, showing qualification and independence from the Lead.
+- **G3:** a server-side Continue action, blocking asks and permissions listed under Checkpoints, and cheap layout polish.
+- **G4, the Owner's rule:** a file in Inbox with no folder decision is third-party by default, and when the person claims ownership it is promoted to the Owner's own content (label, graph and link). The verified-identifier rule added today stays as the stronger evidence.
