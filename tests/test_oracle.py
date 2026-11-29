@@ -1,9 +1,8 @@
 """Review kept apart from the work (implementation plan M4; policy, review).
 
-The oracle has a role slot of its own. Assigned, and resolving to a model other than the Lead's (who
-drafted the claims), it reviews an offering's claims; unassigned, the Clerk's route reviews them as
-before; assigned but resolving to the Lead's own model, it is not used and a ticket says so. A claim
-no review completed is still staged, as before, and held as a ticket for the Lead (as-is W-VER-02).
+The Oracle must resolve independently of the Lead for generated research offerings.
+Missing, colliding or incomplete reviewers hold those offerings without Clerk fallback.
+Source ingestion and Source-note acceptance do not require an assigned Oracle.
 """
 from __future__ import annotations
 
@@ -44,6 +43,7 @@ def test_without_an_oracle_fails_closed_with_no_clerk_fallback(library):
     to_synthesise(m)
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     assert out["refused"] == "ORACLE_UNAVAILABLE"
+    assert "Assign an available Oracle model different from the Lead" in out["detail"]
     assert not [p for p in worker_clerk.payloads if p["task"] == "review"]
     assert not list((library.librarian / "staging" / "offerings").glob("*.md"))
     assert (library.root / out["held_path"]).is_file()
@@ -76,6 +76,7 @@ def test_an_oracle_on_the_leads_own_model_fails_closed_with_no_clerk_fallback(li
     to_synthesise(m)
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     assert out["refused"] == "ORACLE_UNAVAILABLE"
+    assert "Assign an available Oracle model different from the Lead" in out["detail"]
     assert not [p for p in oracle.payloads if p["task"] == "review"]
     assert not [p for p in worker_clerk.payloads if p["task"] == "review"]
     assert not list((library.librarian / "staging" / "offerings").glob("*.md"))

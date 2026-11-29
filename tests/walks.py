@@ -10,7 +10,7 @@ from conftest import add_source
 from test_sessions import OSQUERY_LINE, enable_oracle
 
 
-def library(root):
+def library(root, *, review_roles=True):
     init(root, name="Test Vault")
     add_source(root, "osquery", OSQUERY_LINE,
                "Query operating system state such as processes and open sockets.")
@@ -18,7 +18,8 @@ def library(root):
                "Analytical queries over local files.")
     add_source(root, "painter", "Draws pictures of cats.", "Illustration.")
     vault = Vault(root)
-    enable_oracle(vault)
+    if review_roles:
+        enable_oracle(vault)
     return vault
 
 

@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Locked Owner Decisions (Enforced for M7)
+## 1. Owner decisions and specification requirements (Enforced for M7)
 
 ### Decision D6 — Claim Review Always On, No Clerk Fallback
 - **Prior runtime (`c22781f`):**
@@ -28,10 +28,10 @@
   - The offering must carry each cited source's **classification** (e.g., `purpose`, `stratum` / `authorship`, `source_kind`), **acceptance state** (`unaccepted/read` vs `accepted`), and **source locator** (`clean_file` / `file` / page or part / `evidence:<id>` / `cite_as`) through frontmatter and claim citations so an unaccepted paper remains unmistakably distinguishable from an accepted vault note.
   - **B3 Integration Seam:** `paper_graph.py:publish_artifact` (`167-201`) remains unchanged in Track E so Track B3 (library-level default papers group publication) can merge cleanly; `graph_evidence.resolve` resolves both accepted notes and read-but-unaccepted staged papers by `cite_as` handle regardless of which graph label B3 publishes under.
 
-### Decision W-RES-06 — Reject Unsupported Card-Only Quotes
+### Specification W-RES-06 — Reject Unsupported Card-Only Quotes
 - **Prior runtime (`c22781f`):**
   - `tools/sessions.py:_quote_source` (`1467-1489`) checks the whole note markdown file (`note:{row['name']}`) *before* `evidence` records, `document` chunks, and `_original_text` (`file_markdown` / `file`), allowing quotes drawn solely from generated summary card sections (`Bottom Line`, `What It Solves`, `Summary`) to pass even when source text exists.
-- **Locked Owner Decision (W-RES-06):**
+- **Existing M7 specification requirement, not a separately quoted Owner decision:**
   - Evidence quotes must resolve to a real source passage (`evidence` prose, `document` chunks, `clean_file` conversion, or `file` original text), never to an ungrounded summary card paraphrase (`sections`, `review.draft`, or card-only summary sections when source backing exists). Unsupported card-only quotes are rejected (`EVIDENCE_QUOTE_VERIFIED`).
 
 ---
@@ -57,3 +57,17 @@
 - Track E2 does **not** modify `src/resource_librarian/paper_graph.py` (`publish_artifact` remains `awaiting_accepted_folder` until B3 adds the library-level papers group).
 - `graph_evidence.resolve(ctx, handle)` checks accepted notes (`_linked_note` via `frontmatter.graph_paper`, then `note_row(title)`) and falls back to read-but-unaccepted staged items in `StagingStore` matching `processing.publication.cite_as == handle` (or `graph_paper` / `name == title` when read).
 - When B3 merges, any Inbox PDF published into the default library papers group with a v1.2 `cite_as` receipt and classification/stratum will resolve automatically through `graph_evidence.resolve` and `tools/sessions.py` with no conflict.
+
+## Decision provenance and source-ingestion boundary
+
+D6 was explicitly confirmed in the Owner's response to the 28 November track plan: "keep this feature, we tried a re-roll but it degraded the result, plus it allows for user clarification rather than a guess on unsure material." That response quoted the always-on/no-Clerk-fallback question. Read-but-unaccepted citation was confirmed in the same response: "confirmed ... the goal isnt to restrict access, its to avoid semantic drift." Classification and acceptance separation remain required.
+
+W-RES-06 comes from supplied Track E sprint E3 ("A quote taken from a paper's card alone is caught") and authorization to implement those tracks. This record does not invent a separate explicit Owner quote. Summary cards remain useful navigation; a generated offering's claims citing original material require source passages.
+
+The Owner clarified during consolidation remediation that these rules must not block papers from being fully ingested. Capture, conversion, reading, enrichment, publication and Source-note acceptance do not require Oracle assignment. Existing sensitivity, provenance and incomplete-reading signals remain explicit; a genuinely unreadable source must not be falsely marked fully read. Oracle availability gates generated research offering claims, not the Source ingestion pipeline.
+
+The four changed historical test expectations are intentional D6 replacements: no-Oracle fallback, same-model fallback, incomplete-review staging and review-off opt-out. Their replacement tests preserve independent review, missing/incomplete claim holds, clarification and rebuttal, and always-on offering review. They do not claim old behavior was preserved.
+
+Live libraries without an Oracle can continue ingesting papers. Generated offering review requires an assigned available Oracle distinct from the Lead. Remediation preserves held proposals and actionable tickets; no live configuration is silently assigned or rewritten.
+
+Authorized input access also precedes catalogue/graph/Source acceptance. `verify_source_pages` accepts an original path inside Inbox or a configured connected read-only root without an accepted note or graph. Regression coverage asserts the agent can read that original with zero staged sources, no graph catalogue and no Oracle, while leaving its bytes untouched. The existing approved batch reads external connected sources before accepting their Source notes. Input-root authorization is separate from source acceptance and must never be implemented as "already accepted before readable".

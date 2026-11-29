@@ -241,8 +241,11 @@ def test_cancel_and_resume_repeats_no_finished_stage(planted, monkeypatch):
 
 
 def test_the_paper_link_is_kept_through_acceptance(planted):
+    """No Oracle assignment may block capture, full reading, publication or Source acceptance."""
     from resource_librarian import notes
+    from resource_librarian.oracle import resolved_model
     core, root, _, published = planted
+    assert resolved_model(core.vault, "oracle") == ""
     to_the_persons_decisions(core, root)
     staged = items(core, "staged")
     core.person_call("staging_decide", {"item_ids": staged, "decision": "approve"})
@@ -259,6 +262,13 @@ def test_the_paper_link_is_kept_through_acceptance(planted):
         assert note.frontmatter["graph_paper"] == cite
         links[cite] = note.name
     assert len(links) == 3                                  # one paper per note, none shared
+    assert resolved_model(core.vault, "oracle") == ""
+    assert not [t for t in TicketStore(core.vault).all(open_only=True)
+                if t["class"] in {"oracle_unavailable", "held_claim"}]
+    for item_id in enriched:
+        accepted_item = store.load(item_id)
+        assert accepted_item["status"] == "accepted"
+        assert accepted_item["processing"]["publication"]["cite_as"] in links
     # The ledger reconciles: every captured document accounted for.
     books = ledger(core.vault, str(root))
     assert books["unaccounted_count"] == 0 and books["sources"].get("accepted") == 3

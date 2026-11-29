@@ -2216,7 +2216,8 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         oracle_unavail = rev_info.get("status") in ("unavailable", "unassigned", "same_model")
         rule_code = "ORACLE_UNAVAILABLE" if oracle_unavail else "CLAIM_REVIEW_HELD"
         detail = (f"claim review could not run on an independent Oracle ({rev_info.get('status')}): "
-                  f"offering held at {held_rel} with no Clerk fallback"
+                  f"offering held at {held_rel} with no Clerk fallback. "
+                  "Assign an available Oracle model different from the Lead, then retry the held offering"
                   if oracle_unavail else
                   f"claim(s) {held_indices} did not complete Oracle review and are held at "
                   f"{held_rel} (tickets: {', '.join(ticket_ids)})")

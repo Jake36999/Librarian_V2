@@ -8413,3 +8413,9 @@ E2 verification also fixed Registry coercion of multi-type union arguments so `o
 Five scoped synthetic-corpus questions completed through the Registry using Qwen3-235 research writing and independent Gemma Oracle review: 15 provider calls, 5,129 input + 1,090 output tokens, provider-estimated $0.00085697, no budget extension, five distinct syntheses and staged offerings retaining unaccepted/read classification and conversion/page locators. See reports/2026-11-28-track-e-measured-research/README.md. Deterministic orchestration, fixture preparation, no real-world corpus or Tier-0 turn measurement, no live queue mutation, no push/merge.
 
 Measurement verification: 11 focused tests passed; full suite 2,968 passed, 2 skipped, 5 deselected in 997.58s. Inventory versus verified E head: 0 differences and 0 added tools. No production code changed.
+
+### 29 November 2026 - consolidation remediation
+
+Separated UI demo role setup from research fixtures; three 56-step smoke runs pass. Restored failed/unreviewed-folder publication coverage. Clarified Owner decision provenance and source-ingestion independence from Oracle review. Verified authorized new input reads before staging, graph or Source acceptance. Focused checks 44 and 47 pass; installed wheel seam passes; interface audit zero differences. Full-suite closeout: reports/2026-11-29-consolidation-remediation/README.md. No merge, push or live-library changes.
+
+Final consolidation remediation suite: 3045 passed,1 skipped,5 deselected (883.18s), three56-step browser smokes and installed-wheel seam passed. No interface changes. TrackF broad trust-policy implementation separately authorized after written design and review; not included in this initial closeout.

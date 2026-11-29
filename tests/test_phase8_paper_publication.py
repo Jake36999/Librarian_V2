@@ -227,3 +227,25 @@ def test_an_unread_paper_is_not_published_and_terms_become_concepts(paper, monke
     artifact = json.loads((vault.root / done['paper_graph']['path']).read_text(encoding='utf-8'))
     assert artifact['metadata']['authors'] == ['A. Author'] and artifact['metadata']['year'] == 2024
     assert {'name': 'evidence', 'concept_type': 'term'} in [c for s in artifact['sections'] for c in s['concepts']]
+
+
+import pytest
+
+
+@pytest.mark.parametrize("status", ["failed", "staged"])
+def test_publication_never_uses_failed_or_unreviewed_folder(paper, monkeypatch, status):
+    from resource_librarian import folder_review, paper_graph
+    vault, pdf, converted = paper
+    monkeypatch.setattr(folder_review, "configuration", lambda _: {"enabled": True})
+    card = {"id": "covered", "status": status, "source_root": str(pdf.parent),
+            "path": ".", "decision": {"purpose": "research-docs", "authorship": "third_party",
+                                       "graph": "papers", "accepted_by": "person"}}
+    monkeypatch.setattr(folder_review.FolderReview, "list", lambda _: [card])
+    def unexpected(*args, **kwargs):
+        raise AssertionError("covered failed/unreviewed folder must never publish or fall back")
+    monkeypatch.setattr(folder_review, "cli", unexpected)
+    item = {"name": "Study", "file": "Inbox/original.pdf", "clean_file": converted["path"]}
+    artifact = paper_graph.write_artifact(vault, item)
+    result = paper_graph.publish_artifact(vault, item, artifact)
+    assert result["status"] == "awaiting_accepted_folder"
+    assert result["published"] is False

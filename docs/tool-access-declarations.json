@@ -1400,7 +1400,7 @@
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "621d8b45278817e06bb2705200c2d0aab0cd147d6515085c473fc85c46c8fdbe",
+        "source_sha256": "370083fd6e41c6f337cd72a4555c5c4ba4687285b416911868ae67cc60e45c18",
         "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,

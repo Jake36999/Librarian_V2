@@ -2726,7 +2726,7 @@ class App:
             extras["scribe"] = ProviderEndpoint(scribe, invocation_runtime=self.invocation_runtime,
                                                  role="scribe")
         # The oracle (M4): present only when a person assigned one, so review can run apart from
-        # the workers; unassigned, claim review stays on the Clerk's route as before.
+        # the workers; unassigned, generated offering claims stay held (D6). Source ingestion is independent.
         try:
             oracle = self._provider_for_profile("oracle")
         except (ApiError, ProviderError, KeyError, ValueError) as exc:

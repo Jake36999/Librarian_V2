@@ -379,3 +379,37 @@ def test_a_person_started_shipped_read_workflow_may_deep_read(vault, monkeypatch
     with pytest.raises(Refusal, match='THIRD_PARTY_ROUTE_REQUIRED'):
         guard(REGISTRY.get('deep_read'), {'item_id': 'staged-study'},
               Context(tier='contribute', vault=vault))
+
+
+@pytest.mark.parametrize("connected_external", [False, True])
+def test_agent_can_read_new_ingestion_input_before_catalogue_graph_or_acceptance(vault, tmp_path, connected_external):
+    import hashlib
+    from conftest import pdf_bytes
+    from resource_librarian import content_roots
+    from resource_librarian.staging import StagingStore
+    from resource_librarian.oracle import resolved_model
+    folder = tmp_path / "connected-input" if connected_external else vault.root / "Inbox"
+    folder.mkdir(exist_ok=True)
+    original = folder / "not-yet-ingested.pdf"
+    original.write_bytes(pdf_bytes([["Read me before deciding what to catalogue."]]))
+    if connected_external:
+        content_roots._write_json(content_roots.manifest_path(vault.root), {
+            "version": 1, "mode": "create", "roots": [
+                {"path": ".", "access": "read_write"},
+                {"path": str(folder), "access": "read_only", "attached": True,
+                 "authorship": "third_party", "purpose": "research-docs"}], "excludes": []})
+    assert not list(StagingStore(vault).items("source"))
+    assert not (vault.librarian / "geographer/catalog.sqlite").exists()
+    assert resolved_model(vault, "oracle") == ""
+    before = hashlib.sha256(original.read_bytes()).hexdigest()
+    ctx = Context(vault=vault, extras={"read_route": {"model": "fixture-route",
+        "context_tokens": 8192, "prompt_tokens": 1000, "visible_output_tokens": 1800,
+        "reasoning_reserve_tokens": 1024}})
+    out = REGISTRY.call("verify_source_pages", {"source": str(original), "pages": [1],
+        "claim": "Read me before deciding what to catalogue."}, ctx)
+    assert not out.get("error") and not out.get("refused"), out
+    assert "Read me before deciding what to catalogue." in out["pages"][0]["text"]
+    assert out["original_pages_read"] is True
+    assert not list(StagingStore(vault).items("source"))
+    assert not (vault.librarian / "geographer/catalog.sqlite").exists()
+    assert hashlib.sha256(original.read_bytes()).hexdigest() == before

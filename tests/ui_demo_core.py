@@ -23,7 +23,9 @@ root = Path(tempfile.mkdtemp()) / "Demo Vault"
 # demo (the settings smoke steps do save one) lands in the real, persistent
 # ~/.config/resource-librarian/.env and contaminates every run after it.
 os.environ["LIBRARIAN_CONFIG_DIR"] = str(root.parent / "config")
-vault = library(root)
+# Browser smoke begins with no chat model. Research walk fixtures may explicitly
+# seed reviewer roles, but that must not implicitly preselect this demo's Lead.
+vault = library(root, review_roles=False)
 # The demo walks a model from unprofiled to profiled: the catalogue shipped with the package
 # (which already profiles openai/gpt-oss-20b) is left out here; test_shared_models covers it.
 import resource_librarian.app as _app_module

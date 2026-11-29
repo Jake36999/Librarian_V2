@@ -63,6 +63,10 @@ def isolated(tmp_path, monkeypatch):
     repository.mkdir()
     monkeypatch.setattr(delegate, "REPOSITORY", repository)
     monkeypatch.setenv("DEEPINFRA_API_KEY", "fake-key")
+    # Provider-mechanics tests need a fresh fixture rate card, not a real calendar expiry.
+    # The explicit stale-card test overrides this date and still proves fail-closed behavior.
+    monkeypatch.setitem(delegate.RATE_CARDS, MODEL,
+                        {**delegate.RATE_CARDS[MODEL], "as_of": date.today().isoformat()})
     return tmp_path
 
 
