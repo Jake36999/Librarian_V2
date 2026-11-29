@@ -1159,7 +1159,10 @@ export function summarise(tool: string, r: Record<string, any>, openNote: (name:
       r.verdict ? ` · ${r.verdict}` : "", found.length ? " · " : "");
     found.forEach((x: any, i: number) => {
       if (i) frag.append(", ");
-      frag.append(link(x.fields?.path ?? x.name, x.name, openNote));
+      // A topic is a catalogue heading, not a note: linking "Unfiled" asked for /api/file?path=Unfiled
+      // and got a 404 (release test run, 29 November).
+      if (x.kind === "topic") frag.append(h("span", { class: "dim" }, `${x.name} (topic)`));
+      else frag.append(link(x.fields?.path ?? x.name, x.name, openNote));
     });
     return frag;
   }

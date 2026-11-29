@@ -56,6 +56,10 @@ EvidenceStore(vault).put("term_usage", "duckdb",
 # the fix for the flow-style collapse this once triggered (notes.render).
 from datetime import date, timedelta
 _agenda_ctx = Context(tier="contribute", vault=vault)
+# One open ticket, so the smoke can check that the agenda shows the tickets it holds (M3).
+from resource_librarian.tickets import TicketStore as _Tickets
+_Tickets(vault).ensure("held_claim", "smoke:held-claim", opened_by="smoke",
+                       summary="A claim no independent review completed is held for a decision")
 REGISTRY.call("task_add", {"note": "osquery", "text": "check for a new stable release",
                           "due": (date.today() + timedelta(days=2)).isoformat()}, _agenda_ctx)
 REGISTRY.call("task_add", {"note": "duckdb", "text": "review the changelog"}, _agenda_ctx)

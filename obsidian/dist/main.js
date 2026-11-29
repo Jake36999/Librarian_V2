@@ -2129,7 +2129,8 @@ function summarise(tool, r, openNote) {
     );
     found.forEach((x, i) => {
       if (i) frag.append(", ");
-      frag.append(link(x.fields?.path ?? x.name, x.name, openNote));
+      if (x.kind === "topic") frag.append(h("span", { class: "dim" }, `${x.name} (topic)`));
+      else frag.append(link(x.fields?.path ?? x.name, x.name, openNote));
     });
     return frag;
   }
@@ -5646,11 +5647,55 @@ var DocPane = class {
         const tasks = out[key] ?? [];
         return tasks.length ? h("section", {}, h("h4", {}, `${label} (${tasks.length})`), rows(tasks)) : null;
       });
-      const empty = groups.every(([key]) => !(out[key] ?? []).length);
+      const decisions = out.decisions ?? [];
+      const tickets = out.tickets ?? [];
+      const waiting = out.awaiting_acceptance;
+      const queued = out.queued_for_capture;
+      const attention = [
+        decisions.length ? h(
+          "section",
+          {},
+          h("h4", {}, `Decisions waiting for you (${decisions.length})`),
+          h("ul", {}, decisions.map((d) => h(
+            "li",
+            {},
+            d.type.replace(/_/g, " "),
+            ": ",
+            d.scope,
+            d.requester ? h("small", {}, ` \xB7 asked by ${d.requester}`) : null
+          )))
+        ) : null,
+        tickets.length ? h(
+          "section",
+          {},
+          h("h4", {}, `Open tickets (${tickets.length})`),
+          h("ul", {}, tickets.map((t) => h(
+            "li",
+            {},
+            h("strong", {}, t.title),
+            ": ",
+            t.summary,
+            h("small", {}, ` \xB7 owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " \xB7 overdue" : ""}`)
+          )))
+        ) : null,
+        waiting?.count ? h(
+          "section",
+          {},
+          h("h4", {}, `Read, awaiting acceptance (${waiting.count})`),
+          h("p", { class: "dim" }, `Open Staging to accept them. Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " \xB7 past its review date" : ""}.`)
+        ) : null,
+        queued?.count ? h(
+          "section",
+          {},
+          h("h4", {}, `Queued for capture (${queued.count})`),
+          h("p", { class: "dim" }, queued.next ?? "Nothing has captured these yet.")
+        ) : null
+      ];
+      const empty = groups.every(([key]) => !(out[key] ?? []).length) && attention.every((x) => !x);
       clear(this.body, h(
         "div",
         { class: "pad agenda" },
-        empty ? h("p", { class: "dim" }, "Nothing open with a checkbox anywhere in the vault.") : sections
+        empty ? h("p", { class: "dim" }, "Nothing open: no checkbox tasks, decisions, tickets or waiting work.") : [...attention, ...sections]
       ));
     } catch (e) {
       if (version === this.version) clear(this.body, h("div", { class: "pad" }, h("p", { class: "error" }, e.message)));

@@ -121,12 +121,21 @@ def export_document(vault, item, *, text_layer=False):
     resolved = store.find(request)
     if not resolved or resolved['path'] != rel:
         return unavailable('Conversion cache binding is inconsistent')
-    if resolved['source_authorship'] is None:
+    authorship = resolved['source_authorship']
+    if authorship is None and (item.get('paper_check') or {}).get('verified'):
+        # A PDF whose own arXiv id or DOI was looked up and matched its text (intake.paper_from_file) is
+        # a paper someone else published: authorship is a provenance label, and the verified identifier
+        # is the evidence for it (release test run, 29 November: an Inbox arXiv PDF was read in full and
+        # never published, with its authorship "unclassified"). A file with no such evidence stays
+        # unclassified, and is not published.
+        authorship = 'third_party'
+        data['coverage'].setdefault('notes', []).append('authorship third_party: verified external identifier')
+    if authorship is None:
         return unavailable('Original authorship is unclassified')
     pages = [text for _, text in units]
     data.update(page_count=len(pages), source_sha256=entry['original_sha256'],
                 original={'path': original.resolve().as_posix(), 'sha256': entry['original_sha256'],
-                          'authorship': resolved['source_authorship'],
+                          'authorship': authorship,
                           'evidence_id': resolved['original_evidence_id']},
                 conversion={'path': str((vault.root / rel).resolve()), 'sha256': entry['sha256'],
                             'authorship': 'generated', 'evidence_id': entry['evidence_id']})

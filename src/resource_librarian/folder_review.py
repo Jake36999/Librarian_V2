@@ -374,7 +374,10 @@ class FolderReview:
         surveys = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
         paths = sorted({name for report in surveys.values() for name in report['credential_refusals']['paths']})
         return dict(authorship='generated', enabled=self.config.get('enabled', False),
-                    drafting_available=False, cards=self.list(), purposes=PURPOSES,
+                    # The owner's recorded approval of Clerk folder drafts (`[folders] production_drafting`):
+                    # it was hard-coded False, so the Web UI's draft button could never enable (release
+                    # test run, 29 November). The draft itself still needs a Clerk route and its own gates.
+                    drafting_available=production_drafting(self.vault), cards=self.list(), purposes=PURPOSES,
                     credential_refusals=dict(count=len(paths), paths=paths))
 
     def survey(self, root, *, surveyed=None):

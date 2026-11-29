@@ -249,3 +249,25 @@ def test_publication_never_uses_failed_or_unreviewed_folder(paper, monkeypatch, 
     result = paper_graph.publish_artifact(vault, item, artifact)
     assert result["status"] == "awaiting_accepted_folder"
     assert result["published"] is False
+
+
+def test_an_unclassified_inbox_pdf_with_a_verified_identifier_publishes_as_third_party(paper, monkeypatch):
+    # Release test run (29 November): an arXiv PDF dropped into Inbox was read in full and not published,
+    # its authorship "unclassified". Its verified identifier is the evidence that it is someone else's.
+    from resource_librarian import access, folder_review, paper_graph
+    vault, _, converted = paper
+    monkeypatch.setattr(access, '_native_authorship', lambda ctx, value: None)
+    monkeypatch.setattr(folder_review, 'configuration', lambda _: {'enabled': True})
+    monkeypatch.setattr(folder_review.FolderReview, 'list', lambda _: [])
+    calls = []
+    monkeypatch.setattr(folder_review, 'cli', lambda config, operation, payload:
+                        calls.append(payload) or {'geographer_version': '0.2.0', 'published': True})
+    plain = {'name': 'Study', 'file': 'Inbox/original.pdf', 'clean_file': converted['path']}
+    assert paper_graph.write_artifact(vault, plain)['authorship'] is None        # no evidence: unclassified
+    identified = {**plain, 'paper_check': {'identifier_kind': 'arxiv', 'identifier': '2404.16130',
+                                           'verified': "the record's title appears in the PDF"}}
+    artifact = paper_graph.write_artifact(vault, identified)
+    assert artifact['authorship'] == 'third_party'
+    result = paper_graph.publish_artifact(vault, identified, artifact)
+    assert result['published'] and calls[0]['authorship'] == 'third_party'
+    assert calls[0]['graph_label'] == f'{vault.root.name}-papers-third_party'

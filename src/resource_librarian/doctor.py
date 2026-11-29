@@ -107,8 +107,8 @@ def _mcp_server_checks(mcp: Any, vault: Vault | None = None) -> list[Check]:
             out.append(Check(f"mcp: {name}", True,
                              f"this library's own service, {state.get('tools', 0)} tool(s), "
                              f"connected" if state.get("connected") else
-                             "this library's own service, not running (Settings → Geo-Grapher "
-                             "starts it)"))
+                             "this library's own service, not running (Settings → Tools & "
+                             "integrations starts it, or the Geo-Grapher button at the top)"))
             continue
         if not definition.get("enabled", True):
             out.append(Check(f"mcp: {name}", True, "disabled"))

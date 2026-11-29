@@ -147,3 +147,15 @@ def test_selected_for_the_batch_never_reads_as_decided():
     assert state_label({"status": "accepted", "decision": {"accepted_by": "agent-policy"}}) == \
         "Decided and applied by the agent policy"
     assert state_label({"status": "staged"}) == "Waiting for a decision"
+
+
+def test_the_overview_offers_drafting_only_when_the_owner_approved_it(library):
+    # Release test run (29 November): drafting_available was hard-coded False, so the Web UI's draft
+    # button never enabled, whatever [folders] production_drafting said.
+    from resource_librarian.vault import render_config
+    vault, source, service, _ = library
+    assert service.overview()["drafting_available"] is False
+    config = vault.config()
+    config.setdefault("folders", {})["production_drafting"] = True
+    vault.config_path.write_text(render_config(config))
+    assert service.overview()["drafting_available"] is True

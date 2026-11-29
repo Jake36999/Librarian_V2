@@ -210,6 +210,8 @@ await page.waitForSelector(".lib-pane .lib-agenda >> text=osquery");
 await expect(page.isVisible(".lib-pane .lib-agenda >> text=check for a new stable release"), "a dated task shows under its bucket");
 await expect(page.isVisible(".lib-pane .lib-agenda h4:has-text('No date')"), "an undated task gets its own bucket");
 await expect(page.isVisible(".lib-pane .lib-agenda >> text=review the changelog"), "the undated task itself is shown");
+await expect(page.isVisible(".lib-pane .lib-agenda h4:has-text('Open tickets (1)')"), "the agenda lists the open tickets it holds");
+await expect(page.isVisible(".lib-pane .lib-agenda >> text=held for a decision"), "a ticket shows its summary");
 step("This week scans every note's checkboxes and buckets them by due date");
 
 await paneView("Plan");

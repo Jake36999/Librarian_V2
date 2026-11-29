@@ -171,9 +171,29 @@ export class DocPane {
         const tasks = (out[key] ?? []) as { note: string; path: string; text: string; due: string | null }[];
         return tasks.length ? h("section", {}, h("h4", {}, `${label} (${tasks.length})`), rows(tasks)) : null;
       });
-      const empty = groups.every(([key]) => !(out[key] ?? []).length);
+      // What the one agenda also holds (M3): decisions waiting on a person, open tickets, read work awaiting
+      // acceptance and a capture queue nobody has run. The tool returned them; this view showed none of
+      // them, so a held claim's ticket was invisible (release test run, 29 November).
+      const decisions = (out.decisions ?? []) as { type: string; scope: string; requester?: string; since?: string }[];
+      const tickets = (out.tickets ?? []) as { title: string; scope: string; summary: string; owner: string;
+        overdue?: boolean; review_by?: string }[];
+      const waiting = out.awaiting_acceptance as { count: number; oldest_days?: number; owner?: string; overdue?: boolean } | undefined;
+      const queued = out.queued_for_capture as { count: number; oldest_days?: number; owner?: string; next?: string } | undefined;
+      const attention = [
+        decisions.length ? h("section", {}, h("h4", {}, `Decisions waiting for you (${decisions.length})`),
+          h("ul", {}, decisions.map((d) => h("li", {}, d.type.replace(/_/g, " "), ": ", d.scope,
+            d.requester ? h("small", {}, ` · asked by ${d.requester}`) : null)))) : null,
+        tickets.length ? h("section", {}, h("h4", {}, `Open tickets (${tickets.length})`),
+          h("ul", {}, tickets.map((t) => h("li", {}, h("strong", {}, t.title), ": ", t.summary,
+            h("small", {}, ` · owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " · overdue" : ""}`))))) : null,
+        waiting?.count ? h("section", {}, h("h4", {}, `Read, awaiting acceptance (${waiting.count})`),
+          h("p", { class: "dim" }, `Open Staging to accept them. Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " · past its review date" : ""}.`)) : null,
+        queued?.count ? h("section", {}, h("h4", {}, `Queued for capture (${queued.count})`),
+          h("p", { class: "dim" }, queued.next ?? "Nothing has captured these yet.")) : null,
+      ];
+      const empty = groups.every(([key]) => !(out[key] ?? []).length) && attention.every((x) => !x);
       clear(this.body, h("div", { class: "pad agenda" },
-        empty ? h("p", { class: "dim" }, "Nothing open with a checkbox anywhere in the vault.") : sections));
+        empty ? h("p", { class: "dim" }, "Nothing open: no checkbox tasks, decisions, tickets or waiting work.") : [...attention, ...sections]));
     } catch (e) {
       if (version === this.version) clear(this.body, h("div", { class: "pad" }, h("p", { class: "error" }, (e as Error).message)));
     }

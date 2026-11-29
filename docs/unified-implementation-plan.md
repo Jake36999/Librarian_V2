@@ -8457,3 +8457,23 @@ Geo-Grapher's `codex/g5-b3-finish` (G4, G5 and B3, `96a3fd8`) was fast-forwarded
 The Librarian's first hosted run failed one test on both Python versions: `test_code_change_ticket_builds_admission_and_stub_worker_finishes_in_worktree` hard-coded `"python": "3.11.3"`, this machine's interpreter, which the controller checks against the environment. It now reads the running version, as the file's other tests do. Full suite in a clean clone: 3,081 passed, 2 skipped.
 
 The finisher's uncommitted draft of `reports/2026-11-28-finisher-handover.md` in the checkout was moved to `G:\Librarian-workackups\` (the committed version is the corrected one).
+
+### Fixes from the release test run (2026-11-29)
+
+Antigravity ran the release candidate (`8e29a53`) through the Web UI, a browser walkthrough and desktop Obsidian, in a new library, for $0.196 of its $0.50. The folder, staging, notes and search journeys passed, the plugin opened, listed folders and staging, and survived a close and reopen. It held the switch-over for these, now fixed:
+
+- **Blocker, the Geo-Grapher runtime:** `sprint-closeout-geo-runtime-final` was built with `--system-site-packages`, so it used the system's `mcp 2.2.0` and Geo-Grapher refused to start. A new isolated runtime, `G:\Librarian-work\geo-runtime-release` (the release wheel plus `runtime-requirements.txt`, `mcp 1.30.0`), starts `serve-graphs` as the Core does. Reproduced on the old one, verified on the new.
+- **An Inbox arXiv PDF was not published** (its authorship "unclassified"): a PDF whose own identifier was verified against its text (`paper_check.verified`) is published as `third_party`. Without that evidence it stays unclassified. `test_phase8_paper_publication.py` (+1).
+- **The folder draft button never enabled:** `FolderReview.overview` hard-coded `drafting_available=False`. It now follows `[folders] production_drafting`. `test_folder_tools.py` (+1).
+- **"This week" showed no tickets:** it rendered only the five dated groups. It now also shows open tickets, pending decisions, work awaiting acceptance and the capture queue. The smoke seeds a ticket and asserts it (56/56 steps).
+- **A topic hit linked as a note** (404 for "Unfiled"), and **the Doctor named a Settings tab that does not exist:** both corrected.
+
+**Open, for the Owner's decision (not changed):**
+- the chat opens the full seven-phase research session for a simple question;
+- "Continue from next step" puts its instruction text into the transcript;
+- an oracle has no Settings control (API only);
+- the Checkpoints menu does not list a permission or an ask that is blocking a turn;
+- `ingest-folder` is not in the Attach menu (a pipeline needs a path input);
+- layout polish.
+
+The bundles (`src/resource_librarian/ui/app.js`, `obsidian/dist`) were rebuilt.
