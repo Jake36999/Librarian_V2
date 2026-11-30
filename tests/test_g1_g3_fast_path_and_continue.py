@@ -37,3 +37,17 @@ def test_a_continue_shows_one_short_line_while_the_model_gets_the_instruction(va
     sent = provider.calls[0]["messages"]
     assert any(instruction in json.dumps(m) for m in sent)      # the model still sees it
     assert not any("Continued the session" in json.dumps(m) for m in sent)
+
+
+def test_a_none_answer_is_not_asked_again_for_the_next_brief(vault):
+    from resource_librarian.registry import REGISTRY
+    from resource_librarian.session import SessionStore  # noqa: F401
+    loop = Loop(vault, providers.Scripted(lambda s, m, t: Reply(text="x")), on_event=lambda e: None)
+    ctx = loop.ctx
+    assert not REGISTRY.call("open_session", {"purpose": "explore"}, ctx).get("error")
+    session = None
+    from resource_librarian.tools.sessions import _session, _thread_said_none
+    session = _session(ctx)
+    assert not _thread_said_none(session)
+    session.questions.append({"id": "q1", "question": "x", "kind": "disqualifier", "answer": "none"})
+    assert _thread_said_none(session)

@@ -503,6 +503,12 @@ def _thread_disqualifiers(session) -> list[str]:
     return out
 
 
+def _thread_said_none(session) -> bool:
+    """The person already answered the disqualifier question in this thread, with nothing to rule out."""
+    return any((q.get("kind") == "disqualifier" or "must a candidate not assume" in q["question"])
+               and str(q.get("answer") or "").strip() for q in session.questions)
+
+
 @tool("answer", tier="curate", effect="write", scope="session",
       card=Card("Record the person's answer to a question the session asked",
                 "the person has answered",
@@ -1190,6 +1196,10 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
         earlier = _thread_disqualifiers(session)
         if earlier:
             stated, applied = earlier, "the person's earlier answer in this thread"
+        elif _thread_said_none(session):
+            # "none" is an answer: asking again for every brief (three briefs, three identical cards,
+            # Owner 2026-11-30) made the gate noise. A brief with no disqualifier proceeds.
+            applied = "the person's earlier answer in this thread: none"
         else:
             short = need if len(need) <= 140 else need[:137].rstrip() + "..."
             return {**_ask(ctx, f"Before the librarian searches for: {short!r}. Is there anything a result "
