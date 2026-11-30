@@ -1219,3 +1219,20 @@ def test_a_persons_message_resumes_a_parked_thread(served):
     # The Lead is told, so it does not try to resume the thread itself.
     told = [e for e in app.hub.since(done["seq"]) if e["type"] == "user"]
     assert told and "resumed the parked thread" in told[-1].get("text", ""), told
+
+
+def test_the_ingest_continue_and_label_routes_exist_and_the_ingest_turn_shows_one_line(served):
+    app, client, model = served
+    assert client.post("/api/tiers", {"tiers": [{"provider": "deepinfra", "model": "m1"}],
+                                      "override": "trying it out"})[0] == 200
+    # An ingest needs a folder; with one, the Lead gets the brief and the transcript shows one short line.
+    assert client.post("/api/chat/ingest", {"path": ""})[0] == 400
+    model.replies = [Reply(text="That folder holds coursework; anything I should know?")]
+    assert client.post("/api/chat/ingest", {"path": "D:/Techno", "notes": "Design Theory is external"})[1] == {"accepted": True}
+    done = wait_for(app, "turn_done")
+    shown = [e for e in app.hub.since(0) if e["type"] == "user"][0]["text"]
+    assert shown.startswith("Ingest D:/Techno") and "run_pipeline" not in shown
+    assert "anything I should know" in done["reply"]
+    # The other new routes answer (they are not 404): a refused or empty request is a 4xx, not "no route".
+    assert client.post("/api/sources/label", {"id": "none", "label": "owner_created"})[0] != 404
+    assert client.get("/api/role-slots")[0] == 200
