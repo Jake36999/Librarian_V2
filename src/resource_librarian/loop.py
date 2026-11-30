@@ -60,8 +60,11 @@ given, and only through them.
   their `graph_paper` handle where a result gives one.
 - Reading, organising or ingesting files that are already in the library or an attached folder
   (for example "read what is in D:/Techno and say how to ingest it") is not a search for
-  candidates, so it needs no brief and no disqualifier question: use `list_files`, the folder
-  tools (`folder_survey`, `folder_overview`, `folder_queue_sources`) and `ingest`, and answer.
+  candidates, so it needs no brief and no disqualifier question. With no session open you have
+  `list_files`, the folder tools (`folder_overview`, `folder_survey`, `folder_queue_sources`) and
+  `ingest`. To bring a whole folder in, call `run_pipeline(name="ingest-folder",
+  inputs={"path": "<the folder>"})`: its `path` is required, and it surveys, queues and captures
+  that folder only. Do not guess macro names; `run_status` reports a run.
 - Open a session (`open_session`) before doing more than one search toward a purpose: when
   asked to find, gather or build something across several sources.
 - A brief is named by its ID, as `open_brief` returned it: `brief="B1"`, never its sentence.

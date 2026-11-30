@@ -487,6 +487,12 @@ GRAPH_READ = _PHASE_DECLARATION.tool_groups["graph_read"]
 GRAPH_CHECK = _PHASE_DECLARATION.tool_groups["graph_check"]
 GRAPH_CODE = _PHASE_DECLARATION.tool_groups["graph_code"]
 
+# With no session open, bringing a folder in is the pipeline `ingest-folder` (run_pipeline with
+# inputs={'path': <folder>}) or its steps. Offered beside the session tools, because none of the
+# phase bundles holds them: a Lead asked to "read what is in D:/Techno" opened a research session
+# instead, guessed macro names, and called the pipeline with no path (Owner, 30 November).
+FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "run_pipeline", "run_status", "ingest")
+
 BUNDLES = {
     **{name: ToolBundle(name, purpose, tools)
        for name, (purpose, tools) in _PHASE_DECLARATION.bundles.items()},
@@ -573,7 +579,7 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
         # one turn, with no brief and no write approval. A request that needs a brief still opens a
         # session with `open_session`, as before. Nothing is widened: these are reads, and the
         # registry and the profile ceiling still decide each call.
-        names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names]))
+        names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names, *FOLDER_INTAKE]))
     bundle_allowed = not (profile and profile.allowed_bundles and
                           bundle_id not in profile.allowed_bundles and
                           "research" not in profile.allowed_bundles)

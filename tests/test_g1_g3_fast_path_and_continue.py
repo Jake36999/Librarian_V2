@@ -13,7 +13,9 @@ def test_with_no_session_a_plain_question_has_the_read_tools_and_no_write_approv
     assert {"search", "get_note", "read_source_section", "verify_source_pages"} <= offered
     assert "open_session" in offered
     # No brief, no decision and no write: those need a session and a phase.
-    assert not offered & {"open_brief", "decide", "write_note", "edit_note", "ingest"}
+    assert not offered & {"open_brief", "decide", "write_note", "edit_note"}
+    # Bringing a folder in is the `ingest-folder` pipeline: no session, and so no brief, is needed.
+    assert {"run_pipeline", "folder_survey", "folder_overview", "ingest"} <= offered
 
 
 def test_a_plain_question_is_answered_in_one_turn_from_a_search(vault):

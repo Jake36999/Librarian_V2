@@ -2755,11 +2755,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1155,
+        "line": 1163,
         "symbol": "open_brief"
       },
       "fingerprint": {
-        "source_sha256": "6f59ba92b69ab9885e826eba48a0bfb53f922547e8ccf5100eb5aabc23852188",
+        "source_sha256": "61b4cb5f4aa69686c26e47d69e3fdeee519d66248747e2968ac482561fa831cf",
         "schema_sha256": "493f5c6e7b16a7559287b0dd0ecc998fe35c99f525f3138a9acdc7b1ae3c485d",
         "effect": "write",
         "open_world": false,

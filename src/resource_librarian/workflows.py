@@ -977,7 +977,11 @@ class Runner:
             elif "default" in spec:
                 value = spec["default"]
             else:
-                raise DefinitionError(f"{d.name!r} needs input {name!r}")
+                what = str(d.data.get("purpose") or "").split(".")[0][:160]
+                raise DefinitionError(
+                    f"{d.name!r} needs input {name!r} ({spec.get('type', 'value')}). Pass it as inputs, "
+                    f"for example run_pipeline(name={d.name!r}, inputs={{{name!r}: <{spec.get('type', 'value')}>}}); "
+                    f"all inputs: {sorted(declared)}." + (f" It: {what}." if what else ""))
             if not isinstance(value, INPUT_TYPES[spec["type"]]):
                 raise DefinitionError(f"input {name!r} should be {spec['type']}")
             out[name] = value
