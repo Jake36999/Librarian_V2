@@ -56,13 +56,19 @@ def test_a_none_answer_is_not_asked_again_for_the_next_brief(vault):
 
 
 def test_the_folder_dialog_returns_a_chosen_path_a_cancel_or_why_it_cannot(monkeypatch):
-    import subprocess
     from types import SimpleNamespace
     from resource_librarian import folder_picker
-    run = lambda out, code=0: (lambda *a, **k: SimpleNamespace(stdout=out, returncode=code))
-    monkeypatch.setattr(subprocess, "run", run("D:\Techno\n"))
+    answer = {}
+    monkeypatch.setattr(folder_picker, "_run", lambda command, env, timeout: SimpleNamespace(**answer))
+    answer.update(stdout="D:\Techno
+", returncode=0)
     assert folder_picker.pick_folder() == {"path": "D:/Techno"}
-    monkeypatch.setattr(subprocess, "run", run(""))
+    answer.update(stdout="", returncode=0)
     assert folder_picker.pick_folder() == {"cancelled": True}
-    monkeypatch.setattr(subprocess, "run", run("", 1))
+    answer.update(stdout="", returncode=1)                       # every dialog failed
     assert "unavailable" in folder_picker.pick_folder()
+
+
+def test_the_windows_picker_is_the_explorer_folder_dialog():
+    from resource_librarian import folder_picker
+    assert "IFileOpenDialog" in folder_picker._WINDOWS_PICKER and "0x20" in folder_picker._WINDOWS_PICKER
