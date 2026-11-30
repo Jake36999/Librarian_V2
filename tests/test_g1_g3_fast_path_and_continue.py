@@ -60,8 +60,7 @@ def test_the_folder_dialog_returns_a_chosen_path_a_cancel_or_why_it_cannot(monke
     from resource_librarian import folder_picker
     answer = {}
     monkeypatch.setattr(folder_picker, "_run", lambda command, env, timeout: SimpleNamespace(**answer))
-    answer.update(stdout="D:\Techno
-", returncode=0)
+    answer.update(stdout="D:\\Techno\n", returncode=0)
     assert folder_picker.pick_folder() == {"path": "D:/Techno"}
     answer.update(stdout="", returncode=0)
     assert folder_picker.pick_folder() == {"cancelled": True}
