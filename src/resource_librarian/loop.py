@@ -58,6 +58,10 @@ given, and only through them.
   session: with none open you have the read tools (`search`, `get_note`, `read_source_section`,
   `verify_source_pages`). Search, read, and answer in this turn, citing the notes by name and
   their `graph_paper` handle where a result gives one.
+- Reading, organising or ingesting files that are already in the library or an attached folder
+  (for example "read what is in D:/Techno and say how to ingest it") is not a search for
+  candidates, so it needs no brief and no disqualifier question: use `list_files`, the folder
+  tools (`folder_survey`, `folder_overview`, `folder_queue_sources`) and `ingest`, and answer.
 - Open a session (`open_session`) before doing more than one search toward a purpose: when
   asked to find, gather or build something across several sources.
 - A brief is named by its ID, as `open_brief` returned it: `brief="B1"`, never its sentence.

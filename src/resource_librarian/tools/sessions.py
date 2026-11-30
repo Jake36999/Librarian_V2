@@ -1191,8 +1191,11 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
         if earlier:
             stated, applied = earlier, "the person's earlier answer in this thread"
         else:
-            return {**_ask(ctx, f"For the need {need!r}: what must a candidate not assume, "
-                                f"require or depend on? (BRIEF_REQUIRED)", "disqualifier"),
+            short = need if len(need) <= 140 else need[:137].rstrip() + "..."
+            return {**_ask(ctx, f"Before the librarian searches for: {short!r}. Is there anything a result "
+                                f"should rule out: something it must not assume, require or depend on (a paid "
+                                f"account, prior knowledge you lack, a particular tool)? Answer \"none\" if "
+                                f"there is nothing. (BRIEF_REQUIRED)", "disqualifier"),
                     "brief_opened": False}
     search_limit = 25 if corpus_spec else 5
     verdict = gateway.run(lambda engine: {
