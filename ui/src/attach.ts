@@ -18,6 +18,22 @@ export function cleanPath(raw: string): string {
   return raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim().replace(/[\\/]+$/, "");
 }
 
+/** A "Browse…" button: the Core shows this computer's own folder dialog and returns the path chosen
+ *  (a browser cannot). It fills `input`; when no dialog can be shown, `status` says to paste a path. */
+export function browseButton(api: Api, input: HTMLInputElement, status: HTMLElement,
+                             title = "Choose a folder"): HTMLButtonElement {
+  const button = h("button", { type: "button", class: "ghost", onclick: async () => {
+    button.disabled = true; status.textContent = "Waiting for the folder dialog…";
+    try {
+      const out = await api.post("/api/pick-folder", { title });
+      if (out.path) { input.value = String(out.path); status.textContent = ""; input.dispatchEvent(new Event("change")); }
+      else status.textContent = out.unavailable ? String(out.unavailable) : "";
+    } catch (e) { status.textContent = (e as Error).message; }
+    finally { button.disabled = false; }
+  } }, "Browse…") as HTMLButtonElement;
+  return button;
+}
+
 export interface AttachHooks {
   /** Open the library in the pane to pick one file for the chat. */
   pickFile(): void;
@@ -84,8 +100,9 @@ export class AttachPanel {
     };
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
     clear(this.pop.el, h("h4", {}, "Add a folder"),
-      h("p", { class: "note" }, "In Explorer, select the folder, press Shift+right-click, Copy as path, and paste it here."),
-      input, list,
+      h("p", { class: "note" }, "Browse opens this computer's folder dialog. Or paste a path from Explorer (Shift+right-click, Copy as path)."),
+      this.status,
+      input, list, browseButton(this.api, input, this.status, "Choose a folder to add to the message"),
       h("div", { class: "row2" }, h("button", { class: "primary", onclick: add }, "Add to message"),
         h("button", { class: "ghost", onclick: () => this.paint() }, "Back")));
     input.focus();

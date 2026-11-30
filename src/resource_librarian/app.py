@@ -4917,6 +4917,10 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return app.person_call("source_label", {"id": str(body.get("id") or ""),
                                                         "label": str(body.get("label") or ""),
                                                         "reason": str(body.get("reason") or "")})
+            if path == "/api/pick-folder":
+                # The system's own folder dialog, on this computer (a browser cannot return a full path).
+                from .folder_picker import pick_folder
+                return pick_folder(str(body.get("title") or "Choose a folder"))
             if path == "/api/chat/continue":
                 # The instruction stays on the server; the transcript shows one short line.
                 return app.chat(app.CONTINUE_TEXT, display="Continued the session")

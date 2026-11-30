@@ -6,7 +6,7 @@ import { WORKFLOWS, workflowHint } from "./workflows";
 import { COMMANDS, preference, remember } from "./commands";
 import { clear, h, when } from "./dom";
 import { orderModels } from "./model_order";
-import { cleanPath } from "./attach";
+import { browseButton, cleanPath } from "./attach";
 
 export const MODES = [
   ["plan", "Plan", "Reads and searches. Writes are refused: the librarian proposes instead."],
@@ -187,7 +187,9 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
         const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
         el.id = `${radioName}-queue-${name}-${key}`;
         fields[key] = el;
-        return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options);
+        const note = h("p", { class: "note", role: "status" });
+        return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options,
+          browseButton(api, el as HTMLInputElement, note, "Choose the folder to ingest"), note);
       } else {
         el = h("input", { type: "text", class: "f", placeholder: key }) as HTMLInputElement;
       }

@@ -474,6 +474,25 @@ Result: ${info.result}` : info.does : "";
   function cleanPath(raw) {
     return raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim().replace(/[\\/]+$/, "");
   }
+  function browseButton(api, input, status, title = "Choose a folder") {
+    const button = h("button", { type: "button", class: "ghost", onclick: async () => {
+      button.disabled = true;
+      status.textContent = "Waiting for the folder dialog\u2026";
+      try {
+        const out = await api.post("/api/pick-folder", { title });
+        if (out.path) {
+          input.value = String(out.path);
+          status.textContent = "";
+          input.dispatchEvent(new Event("change"));
+        } else status.textContent = out.unavailable ? String(out.unavailable) : "";
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        button.disabled = false;
+      }
+    } }, "Browse\u2026");
+    return button;
+  }
   var AttachPanel = class {
     constructor(pop, api, insert, onFileAttached = () => {
     }, hooks = { pickFile() {
@@ -550,9 +569,11 @@ Result: ${info.result}` : info.does : "";
       clear(
         this.pop.el,
         h("h4", {}, "Add a folder"),
-        h("p", { class: "note" }, "In Explorer, select the folder, press Shift+right-click, Copy as path, and paste it here."),
+        h("p", { class: "note" }, "Browse opens this computer's folder dialog. Or paste a path from Explorer (Shift+right-click, Copy as path)."),
+        this.status,
         input,
         list2,
+        browseButton(this.api, input, this.status, "Choose a folder to add to the message"),
         h(
           "div",
           { class: "row2" },
@@ -2361,7 +2382,16 @@ Result: ${info.result}` : info.does : "";
           const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
           el.id = `${radioName}-queue-${name}-${key}`;
           fields[key] = el;
-          return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options);
+          const note = h("p", { class: "note", role: "status" });
+          return h(
+            "div",
+            {},
+            h("label", { class: "f", for: el.id }, "Folder"),
+            el,
+            options,
+            browseButton(api, el, note, "Choose the folder to ingest"),
+            note
+          );
         } else {
           el = h("input", { type: "text", class: "f", placeholder: key });
         }

@@ -53,3 +53,16 @@ def test_a_none_answer_is_not_asked_again_for_the_next_brief(vault):
     assert not _thread_said_none(session)
     session.questions.append({"id": "q1", "question": "x", "kind": "disqualifier", "answer": "none"})
     assert _thread_said_none(session)
+
+
+def test_the_folder_dialog_returns_a_chosen_path_a_cancel_or_why_it_cannot(monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+    from resource_librarian import folder_picker
+    run = lambda out, code=0: (lambda *a, **k: SimpleNamespace(stdout=out, returncode=code))
+    monkeypatch.setattr(subprocess, "run", run("D:\Techno\n"))
+    assert folder_picker.pick_folder() == {"path": "D:/Techno"}
+    monkeypatch.setattr(subprocess, "run", run(""))
+    assert folder_picker.pick_folder() == {"cancelled": True}
+    monkeypatch.setattr(subprocess, "run", run("", 1))
+    assert "unavailable" in folder_picker.pick_folder()
