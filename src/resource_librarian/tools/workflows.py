@@ -118,6 +118,13 @@ def _run(ctx: Context, name: str, inputs: dict | None, kind: str) -> dict:
             ctx, tool=tool_name, process=name, inputs_digest=inputs_digest(inputs or {}))
         ctx = replace(ctx, extras={**ctx.extras, "commission_process": name,
                                    "commission_inputs_digest": authorized["inputs_digest"]})
+    # A pipeline or workflow is an audited definition (a shipped one, or one a person accepted): its steps
+    # are the sanctioned expansion of this one call, so the turn's task-sized tool bundle does not apply to
+    # them, as it does not to a macro's inner calls. Each step still passes the registry: tier, permissions,
+    # taint and the session's gates. Without this, `ingest-folder` was refused at its first step
+    # (TOOL_BUNDLE_REFUSED on folder_accept_policy and folder_queue_accepted; Owner, 30 November).
+    ctx = replace(ctx, extras={**ctx.extras,
+                               "macro_expansion_depth": int(ctx.extras.get("macro_expansion_depth") or 0) + 1})
     runner = workflows.Runner(library, ctx, _router(ctx),
                               require_accepted=ctx.tier != "curate")
     return runner.start(name, inputs or {})
@@ -165,6 +172,12 @@ def run_status(ctx: Context, run_id: str) -> dict:
 def run_resume(ctx: Context, run_id: str, choices: dict | None = None) -> dict:
     if choices and ctx.tier != "curate":
         raise Refusal("PERSON_CONFIRMS", "choosing a route by hand is a person's decision")
+    # A resumed run is an audited continuation of a previously accepted definition: its steps
+    # are the sanctioned expansion of this one call, so the turn's task-sized tool bundle does not apply to
+    # them, as it does not to a macro's inner calls. Each step still passes the registry: tier, permissions,
+    # taint and the session's gates.
+    ctx = replace(ctx, extras={**ctx.extras,
+                               "macro_expansion_depth": int(ctx.extras.get("macro_expansion_depth") or 0) + 1})
     runner = workflows.Runner(_library(ctx), ctx, _router(ctx),
                               require_accepted=ctx.tier != "curate")
     return runner.resume(run_id, choices)

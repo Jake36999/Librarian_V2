@@ -96,3 +96,70 @@ def test_a_conversation_with_no_session_survives_a_restart(vault):
     assert [r["role"] for r in again.load_conversation()] == ["user", "assistant"]
     again.clear_conversation()
     assert again.load_conversation() == []
+
+
+def test_a_pipelines_steps_are_not_held_to_the_turns_tool_bundle(vault, monkeypatch):
+    """ingest-folder was refused at its first step: its inner tools were not in the turn's bundle."""
+    from resource_librarian import workflows
+    from resource_librarian.registry import Context
+    from resource_librarian.tools import workflows as tool_workflows
+    seen = {}
+
+    class Runner:
+        def __init__(self, library, ctx, router, require_accepted=True):
+            seen["depth"] = ctx.extras.get("macro_expansion_depth")
+
+        def start(self, name, inputs):
+            return {"status": "finished"}
+    monkeypatch.setattr(workflows, "Runner", Runner)
+    ctx = Context(tier="contribute", vault=vault, extras={"enforce_active_bundle": True, "active_bundle": ["run_pipeline"]})
+    tool_workflows._run(ctx, "ingest-folder", {"path": "D:/Techno"}, "pipeline")
+    assert seen["depth"] == 1
+
+def test_a_resumed_runs_steps_are_not_held_to_the_turns_tool_bundle(vault, monkeypatch):
+    """run_resume was refused at its first step: its inner tools were not in the turn's bundle."""
+    from resource_librarian import workflows
+    from resource_librarian.registry import Context
+    from resource_librarian.tools import workflows as tool_workflows
+    seen = {}
+
+    class Runner:
+        def __init__(self, library, ctx, router, require_accepted=True):
+            seen["depth"] = ctx.extras.get("macro_expansion_depth")
+
+        def resume(self, run_id, choices):
+            return {"status": "finished"}
+    monkeypatch.setattr(workflows, "Runner", Runner)
+    ctx = Context(tier="contribute", vault=vault, extras={"enforce_active_bundle": True, "active_bundle": ["run_resume"]})
+    tool_workflows.run_resume(ctx, "test-run-id", {})
+    assert seen["depth"] == 1
+
+def test_folder_intake_tools_are_offered_in_no_session_context():
+    """All folder intake tools should be offered when no session is open."""
+    from resource_librarian.agent_runtime import bundle_selection
+    offered = {s.name for s in bundle_selection("contribute", "").offered}
+    # These are the essential folder intake tools
+    assert {"run_pipeline", "folder_survey", "folder_overview", "ingest", "run_status"} <= offered
+    # These are the additional tools we added
+    assert {"folder_queue_accepted", "folder_accept_policy", "folder_draft_pending", 
+            "folder_approve_batch", "intake_run", "ingestion_begin", "ingestion_ledger", 
+            "run_resume", "run_workflow", "set_effort", "read_project", "project_map", 
+            "project_scan"} <= offered
+
+def test_folder_intake_tools_are_offered_for_ingestion_sessions():
+    """Folder intake tools should be offered for add_project and start_pursuit sessions."""
+    from resource_librarian.agent_runtime import bundle_selection
+    # Test add_project purpose
+    offered_add_project = {s.name for s in bundle_selection("contribute", "frame", 
+                                                           purpose="add_project", project="TestProject").offered}
+    # Test start_pursuit purpose  
+    offered_start_pursuit = {s.name for s in bundle_selection("contribute", "frame", 
+                                                              purpose="start_pursuit", project="TestProject").offered}
+    
+    # Both should include folder intake tools
+    for offered in [offered_add_project, offered_start_pursuit]:
+        assert {"run_pipeline", "folder_survey", "folder_overview", "ingest", "run_status",
+                "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending",
+                "folder_approve_batch", "intake_run", "ingestion_begin", "ingestion_ledger",
+                "run_resume", "run_workflow", "set_effort", "read_project", "project_map",
+                "project_scan"} <= offered

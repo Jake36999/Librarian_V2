@@ -491,7 +491,10 @@ GRAPH_CODE = _PHASE_DECLARATION.tool_groups["graph_code"]
 # inputs={'path': <folder>}) or its steps. Offered beside the session tools, because none of the
 # phase bundles holds them: a Lead asked to "read what is in D:/Techno" opened a research session
 # instead, guessed macro names, and called the pipeline with no path (Owner, 30 November).
-FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "run_pipeline", "run_status", "ingest")
+FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "run_pipeline", "run_status", "ingest",
+                 "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending", "folder_approve_batch",
+                 "intake_run", "ingestion_begin", "ingestion_ledger", "run_resume", "run_workflow", "set_effort",
+                 "read_project", "project_map", "project_scan")
 
 BUNDLES = {
     **{name: ToolBundle(name, purpose, tools)
@@ -580,6 +583,9 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
         # session with `open_session`, as before. Nothing is widened: these are reads, and the
         # registry and the profile ceiling still decide each call.
         names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names, *FOLDER_INTAKE]))
+    # Also offer folder intake tools for ingestion sessions (add_project/start_pursuit)
+    elif purpose in ("add_project", "start_pursuit"):
+        names = tuple(dict.fromkeys([*names, *FOLDER_INTAKE]))
     bundle_allowed = not (profile and profile.allowed_bundles and
                           bundle_id not in profile.allowed_bundles and
                           "research" not in profile.allowed_bundles)

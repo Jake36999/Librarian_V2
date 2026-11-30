@@ -489,7 +489,7 @@ class Registry:
                     offered = ", ".join(sorted(allowed)) or "no tools"
                     raise Refusal("TOOL_BUNDLE_REFUSED",
                                   f"{name!r} is not in this turn's task-sized tool bundle "
-                                  f"({offered}); use macro_plan/macro_run for an audited expansion")
+                                  f"({offered}); use macro_plan/macro_run or run_pipeline/run_resume for an audited expansion")
             if spec.needs_vault and ctx.vault is None:
                 raise Refusal("VAULT_REQUIRED", f"{name!r} needs a vault")
             if spec.needs_projects:
