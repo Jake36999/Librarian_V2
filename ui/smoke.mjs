@@ -321,6 +321,21 @@ await page.unroute("**/api/files?dir=");
 await page.setViewportSize(originalSize);
 step("the paperclip fits and scrolls in a short narrow view, and a 120-note listing can be picked from to its end");
 
+// A folder by its path (the Owner, 30 November): pasted from Explorer ("Copy as path", with quotes), it goes
+// into the message; and a pipeline that needs a folder asks for one instead of failing with "needs input".
+await page.getByRole("button", {name:"Attach", exact:true}).click();
+await page.getByRole("dialog", {name:"Attach", exact:true}).getByRole("menuitem", {name:/Add a folder by its path/}).click();
+await page.fill("input[aria-label='Folder path']", '"D:\Techno\\"');
+await page.keyboard.press("Enter");
+await expect((await page.inputValue("#lib-msg")).includes("`D:\Techno`"), "a pasted, quoted folder path is cleaned and added to the message");
+await page.fill("#lib-msg", "");
+await page.getByRole("button", {name:"Attach", exact:true}).click();
+await page.getByRole("dialog", {name:"Attach", exact:true}).locator("[data-command='ingest-folder']").click();
+await page.locator("input[id*='ingest-folder-path']").waitFor();
+await expect(await page.locator("button:has-text('Start')").first().isVisible(), "ingest-folder asks for its folder first");
+await page.keyboard.press("Escape");
+step("a folder is added by its path, and ingest-folder asks for its folder before it starts");
+
 // Settings: save a key, then overwriting asks first; the key never shows.
 // OpenAI, not the default DeepInfra tab: the demo core profiles a DeepInfra
 // model with its own key, so DeepInfra already has one saved here.

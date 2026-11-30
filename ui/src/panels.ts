@@ -6,6 +6,7 @@ import { WORKFLOWS, workflowHint } from "./workflows";
 import { COMMANDS, preference, remember } from "./commands";
 import { clear, h, when } from "./dom";
 import { orderModels } from "./model_order";
+import { cleanPath } from "./attach";
 
 export const MODES = [
   ["plan", "Plan", "Reads and searches. Writes are refused: the librarian proposes instead."],
@@ -172,6 +173,21 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
         el = names.length
           ? h("select", { class: "f" }, names.map((n) => h("option", { value: n }, n))) as HTMLSelectElement
           : h("input", { type: "text", class: "f", placeholder: "the pursuit's name" }) as HTMLInputElement;
+      } else if (key === "path" || key === "folder" || key === "root") {
+        // A folder: pasted from Explorer ("Copy as path"), or one the library already has attached.
+        let known: string[] = [];
+        try {
+          const out = await api.get("/api/folders");
+          known = [...new Set(((out.cards ?? []) as any[]).filter((c) => c.source_root)
+            .map((c) => String(c.source_root).split("\\").join("/")))].sort();
+        } catch { /* typing it is enough */ }
+        const listId = `${radioName}-folders-${name}`;
+        el = h("input", { type: "text", class: "f", list: listId,
+          placeholder: "Full folder path, e.g. D:/Techno (Explorer: Copy as path)" }) as HTMLInputElement;
+        const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
+        el.id = `${radioName}-queue-${name}-${key}`;
+        fields[key] = el;
+        return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options);
       } else {
         el = h("input", { type: "text", class: "f", placeholder: key }) as HTMLInputElement;
       }
@@ -185,7 +201,8 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
       rows,
       h("div", { class: "row2" },
         h("button", { class: "primary", onclick: () => {
-          const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value.trim()]));
+          const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k,
+            ["path", "folder", "root"].includes(k) ? cleanPath(el.value) : el.value.trim()]));
           if (Object.values(inputs).some((v) => !v)) { report("Fill in every field first."); return; }
           void run(name, inputs);
         } }, "Start"),

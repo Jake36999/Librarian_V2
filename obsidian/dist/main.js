@@ -481,6 +481,9 @@ var EVENT_TYPES = [
 ];
 
 // ../ui/src/attach.ts
+function cleanPath(raw) {
+  return raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim().replace(/[\\/]+$/, "");
+}
 var AttachPanel = class {
   constructor(pop, api, insert, onFileAttached = () => {
   }, hooks = { pickFile() {
@@ -531,6 +534,44 @@ var AttachPanel = class {
       hint ? h("small", {}, hint) : null
     );
   }
+  /** A path field: paste from Explorer, or choose a folder the library already has attached. */
+  async folderForm() {
+    const known = this.hooks.folderChoices ? await this.hooks.folderChoices() : [];
+    const list2 = h("datalist", { id: "lib-folder-choices" }, known.map((p) => h("option", { value: p })));
+    const input = h("input", {
+      type: "text",
+      list: "lib-folder-choices",
+      class: "f",
+      "aria-label": "Folder path",
+      placeholder: "D:/Techno"
+    });
+    const add = () => {
+      const path2 = cleanPath(input.value);
+      if (!path2) return;
+      this.hooks.addFolder?.(path2);
+      this.pop.show(false);
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        add();
+      }
+    });
+    clear(
+      this.pop.el,
+      h("h4", {}, "Add a folder"),
+      h("p", { class: "note" }, "In Explorer, select the folder, press Shift+right-click, Copy as path, and paste it here."),
+      input,
+      list2,
+      h(
+        "div",
+        { class: "row2" },
+        h("button", { class: "primary", onclick: add }, "Add to message"),
+        h("button", { class: "ghost", onclick: () => this.paint() }, "Back")
+      )
+    );
+    input.focus();
+  }
   paint() {
     clear(
       this.pop.el,
@@ -549,6 +590,11 @@ var AttachPanel = class {
           this.pop.show(false);
           this.hooks.pickFile();
         }
+      ),
+      this.item(
+        "\u{1F4C1} Add a folder by its path",
+        "Paste a path from Explorer (Copy as path) or pick one the library knows.",
+        () => this.folderForm()
       ),
       this.status,
       this.item(
@@ -2308,6 +2354,24 @@ function renderWorkflows(pop, api, queued, pipelines, report, needs = {}, radioN
         } catch {
         }
         el = names.length ? h("select", { class: "f" }, names.map((n) => h("option", { value: n }, n))) : h("input", { type: "text", class: "f", placeholder: "the pursuit's name" });
+      } else if (key === "path" || key === "folder" || key === "root") {
+        let known = [];
+        try {
+          const out = await api.get("/api/folders");
+          known = [...new Set((out.cards ?? []).filter((c) => c.source_root).map((c) => String(c.source_root).split("\\").join("/")))].sort();
+        } catch {
+        }
+        const listId = `${radioName}-folders-${name}`;
+        el = h("input", {
+          type: "text",
+          class: "f",
+          list: listId,
+          placeholder: "Full folder path, e.g. D:/Techno (Explorer: Copy as path)"
+        });
+        const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
+        el.id = `${radioName}-queue-${name}-${key}`;
+        fields[key] = el;
+        return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options);
       } else {
         el = h("input", { type: "text", class: "f", placeholder: key });
       }
@@ -2325,7 +2389,10 @@ function renderWorkflows(pop, api, queued, pipelines, report, needs = {}, radioN
         "div",
         { class: "row2" },
         h("button", { class: "primary", onclick: () => {
-          const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value.trim()]));
+          const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [
+            k,
+            ["path", "folder", "root"].includes(k) ? cleanPath(el.value) : el.value.trim()
+          ]));
           if (Object.values(inputs).some((v) => !v)) {
             report("Fill in every field first.");
             return;
@@ -8122,6 +8189,8 @@ var App = class {
     this.tiersEpoch = 0;
     this.effects = /* @__PURE__ */ new Map();
     this.pipelines = [];
+    /** Required inputs (no default) of this vault's pipelines: `path` for ingest-folder. */
+    this.pipelineNeeds = {};
     this.session = null;
     this.view = "chat";
     this.libraryButton = h("button", { class: "ghost lib-switch", title: "Switch library" }, "Library \u25BE");
@@ -8338,13 +8407,28 @@ var App = class {
           );
         },
         openRegistry: () => void this.openSkillRegistry(),
+        folderChoices: async () => {
+          try {
+            const out = await this.api.get("/api/folders");
+            const roots = /* @__PURE__ */ new Set();
+            for (const c of out.cards ?? []) {
+              const root2 = String(c.source_root ?? "").split("\\").join("/");
+              if (root2) roots.add(root2);
+              if (root2 && c.path && c.path !== ".") roots.add(`${root2}/${c.path}`);
+            }
+            return [...roots].sort();
+          } catch {
+            return [];
+          }
+        },
+        addFolder: (path2) => this.insertIntoComposer("`" + path2 + "`"),
         workflows: (rerender) => renderWorkflows(
           this.attachPop,
           this.api,
           this.state.queued_actions ?? [],
           this.pipelines,
           (msg) => this.warn(msg),
-          this.state.queued_inputs ?? {},
+          { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
           this.ids.id("librarian-workflow"),
           this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
           rerender
@@ -8597,7 +8681,11 @@ var App = class {
       const tools = await this.api.get("/api/tools");
       for (const t of tools.tools ?? []) this.effects.set(t.name, t.effect);
       const listed = await this.api.tool("list_workflows").catch(() => ({ definitions: [] }));
-      this.pipelines = (listed.definitions ?? []).filter((d) => d.kind === "pipeline").map((d) => d.name);
+      const pipes = (listed.definitions ?? []).filter((d) => d.kind === "pipeline");
+      this.pipelines = pipes.map((d) => d.name);
+      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
+        Object.entries(d.inputs ?? {}).filter(([, spec]) => !spec || !("default" in spec)).map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }])
+      )]));
       await this.refresh();
     } catch (e) {
       this.warn(`The core did not answer: ${e.message}. Is \`resource-librarian app\` running?`);

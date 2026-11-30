@@ -13,11 +13,20 @@ import type { Api } from "./api";
 import type { Popover } from "./panels";
 import { clear, h } from "./dom";
 
+/** A path as Explorer gives it: "Copy as path" wraps it in quotes; a trailing slash means nothing. */
+export function cleanPath(raw: string): string {
+  return raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim().replace(/[\\/]+$/, "");
+}
+
 export interface AttachHooks {
   /** Open the library in the pane to pick one file for the chat. */
   pickFile(): void;
   /** Open the skill registry in the pane. */
   openRegistry(): void;
+  /** Folders the library already knows (attached roots and their subfolders), to suggest. */
+  folderChoices?(): Promise<string[]>;
+  /** Put a folder's full path into the message. */
+  addFolder?(path: string): void;
   /** The workflow section, built from the Core's current list; `rerender` returns to this menu. */
   workflows(rerender: () => void): HTMLElement[];
 }
@@ -61,12 +70,35 @@ export class AttachPanel {
       label, hint ? h("small", {}, hint) : null);
   }
 
+  /** A path field: paste from Explorer, or choose a folder the library already has attached. */
+  private async folderForm(): Promise<void> {
+    const known = this.hooks.folderChoices ? await this.hooks.folderChoices() : [];
+    const list = h("datalist", { id: "lib-folder-choices" }, known.map((p) => h("option", { value: p })));
+    const input = h("input", { type: "text", list: "lib-folder-choices", class: "f",
+      "aria-label": "Folder path", placeholder: "D:/Techno" }) as HTMLInputElement;
+    const add = () => {
+      const path = cleanPath(input.value);
+      if (!path) return;
+      this.hooks.addFolder?.(path);
+      this.pop.show(false);
+    };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+    clear(this.pop.el, h("h4", {}, "Add a folder"),
+      h("p", { class: "note" }, "In Explorer, select the folder, press Shift+right-click, Copy as path, and paste it here."),
+      input, list,
+      h("div", { class: "row2" }, h("button", { class: "primary", onclick: add }, "Add to message"),
+        h("button", { class: "ghost", onclick: () => this.paint() }, "Back")));
+    input.focus();
+  }
+
   private paint(): void {
     clear(this.pop.el,
       this.item("📎 Attach a file from this computer", "Copies it into this library's Inbox and adds its path to your message.",
         () => { this.pop.show(false); this.fileInput.click(); }),
       this.item("🔗 Link a note or folder from the library", "Opens the library beside the chat: pick a file to add to the chat.",
         () => { this.pop.show(false); this.hooks.pickFile(); }),
+      this.item("📁 Add a folder by its path", "Paste a path from Explorer (Copy as path) or pick one the library knows.",
+        () => this.folderForm()),
       this.status,
       this.item("Open skill registry", "Skills, “/” commands and where to read about installed plugins.",
         () => { this.pop.show(false); this.hooks.openRegistry(); }),

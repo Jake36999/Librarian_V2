@@ -53,6 +53,8 @@ class App {
   private tiersEpoch = 0;
   private effects = new Map<string, string>();
   private pipelines: string[] = [];
+  /** Required inputs (no default) of this vault's pipelines: `path` for ingest-folder. */
+  private pipelineNeeds: Record<string, Record<string, { type: string }>> = {};
   private session: Session = null;
   private view: View = "chat";
 
@@ -186,8 +188,21 @@ class App {
         pickFile: () => { this.showPane(true); this.pane.pickFile("Pick a file to add to the chat",
           (reference) => this.insertIntoComposer(reference)); },
         openRegistry: () => void this.openSkillRegistry(),
+        folderChoices: async () => {
+          try {
+            const out = await this.api.get("/api/folders");
+            const roots = new Set<string>();
+            for (const c of (out.cards ?? []) as any[]) {
+              const root = String(c.source_root ?? "").split("\\").join("/");
+              if (root) roots.add(root);
+              if (root && c.path && c.path !== ".") roots.add(`${root}/${c.path}`);
+            }
+            return [...roots].sort();
+          } catch { return []; }
+        },
+        addFolder: (path) => this.insertIntoComposer("`" + path + "`"),
         workflows: (rerender) => renderWorkflows(this.attachPop, this.api, this.state.queued_actions ?? [],
-          this.pipelines, (msg) => this.warn(msg), this.state.queued_inputs ?? {},
+          this.pipelines, (msg) => this.warn(msg), { ...this.pipelineNeeds, ...(this.state.queued_inputs ?? {}) },
           this.ids.id("librarian-workflow"),
           this.libraryName() + " · " + (this.session?.session ?? "no active conversation"), rerender),
       });
@@ -420,7 +435,11 @@ class App {
       const tools = await this.api.get("/api/tools");
       for (const t of tools.tools ?? []) this.effects.set(t.name, t.effect);
       const listed = await this.api.tool("list_workflows").catch(() => ({ definitions: [] }));
-      this.pipelines = ((listed.definitions ?? []) as any[]).filter((d) => d.kind === "pipeline").map((d) => d.name);
+      const pipes = ((listed.definitions ?? []) as any[]).filter((d) => d.kind === "pipeline");
+      this.pipelines = pipes.map((d) => d.name);
+      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
+        Object.entries((d.inputs ?? {}) as Record<string, any>).filter(([, spec]) => !spec || !("default" in spec))
+          .map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }]))]));
       await this.refresh();
     } catch (e) {
       this.warn(`The core did not answer: ${(e as Error).message}. Is \`resource-librarian app\` running?`);
