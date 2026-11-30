@@ -33,7 +33,7 @@ tool_groups:
 # Offered in every phase, after the phase's own tools. park_session and request_budget are what a
 # spent budget tells the model to use (Session.next_step): 2026-11-20, a Lead in Judge was told to
 # request_budget, found no such tool, and asked with ask_user, which extends nothing.
-tail: [read_result, macro_run, macro_plan, park_session, request_budget]
+tail: [read_result, macro_run, macro_plan, park_session, request_budget, lens_drop, lens_list, macro_status, ranking_status, evaluate, list_claim_runs, doctor]
 
 # What a refusal or `next` tells a model to use, in any phase. Checked against every phase's offer.
 refusal_remedies: [park_session, request_budget, advance]

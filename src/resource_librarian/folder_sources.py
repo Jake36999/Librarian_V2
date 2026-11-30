@@ -75,7 +75,9 @@ def documents(vault: Any, folder: str, scope: Any = None, *, _all: bool = False)
     decision = attached_root(vault, base)
     if decision is None or Path(decision["path"]).resolve() != base or decision.get("purpose") not in SOURCE_PURPOSES:
         raise ValueError("FOLDER_SOURCES: only an accepted third-party, research-docs or own-docs folder "
-                         "becomes Sources; other own content is indexed whole")
+                         "becomes Sources; other own content is indexed whole. "
+                         "Decide the folder first: folder_draft then folder_accept_policy "
+                         "(under promotion mode agent) or the person decides it in Folders")
     import os
     from .workspace_documents import _inside
     blocked = blocked_folders(vault)

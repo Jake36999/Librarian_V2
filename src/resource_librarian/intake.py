@@ -118,7 +118,8 @@ def capture(ref: str, vault: Vault | None = None) -> Reference:
     if raw.startswith(("http://", "https://")):
         return Reference("page", raw, raw)
     raise ValueError(f"cannot tell what {ref!r} is: give a URL, owner/repo, an arXiv id, a "
-                     f"DOI, or a file in Inbox/")
+                     f"DOI, or a file in Inbox/, or a file inside an accepted connected folder "
+                     f"(survey it with folder_survey, then folder_draft/folder_accept_policy)")
 
 
 # -------------------------------------------------------------------- fetching

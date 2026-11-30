@@ -103,4 +103,7 @@ def _next(folders: dict[str, int], documents: int, not_queued: int, statuses: di
         return f"{statuses['approved']} approved source(s) wait for the batch to start (a person's)"
     if statuses.get("enriched") or statuses.get("partial"):
         return f"{statuses.get('enriched', 0) + statuses.get('partial', 0)} read source(s) wait for acceptance"
+    # Check if we have documents but none were queued (e.g., all excluded or no accepted folders)
+    if documents > 0:
+        return f"no documents were queued for ingestion (all may be excluded or folders not accepted); check folder decisions"
     return "nothing waits" if documents or folders["surveyed"] else "survey the folder first"

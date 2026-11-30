@@ -163,3 +163,56 @@ def test_folder_intake_tools_are_offered_for_ingestion_sessions():
                 "folder_approve_batch", "intake_run", "ingestion_begin", "ingestion_ledger",
                 "run_resume", "run_workflow", "set_effort", "read_project", "project_map",
                 "project_scan"} <= offered
+
+def test_improved_ingest_error_messages():
+    """Test that the improved error messages guide users to the correct solution."""
+    # Test 1: intake.py error message includes folder guidance
+    from resource_librarian.intake import capture
+    try:
+        capture("some_random_file.txt")
+        assert False, "Should have raised ValueError"
+    except ValueError as e:
+        error_msg = str(e)
+        assert "Inbox/" in error_msg
+        assert "accepted connected folder" in error_msg
+        assert "folder_survey" in error_msg
+        assert "folder_draft" in error_msg
+        assert "folder_accept_policy" in error_msg
+
+def test_folder_sources_error_message_includes_remedy():
+    """Test that FOLDER_SOURCES error message includes remedy guidance."""
+    from resource_librarian.folder_sources import documents
+    from resource_librarian.vault import Vault
+    from unittest.mock import Mock
+    import tempfile
+    import os
+    
+    # Create a mock vault
+    with tempfile.TemporaryDirectory() as temp_dir:
+        vault_dir = os.path.join(temp_dir, "vault")
+        os.makedirs(vault_dir)
+        vault = Mock()
+        vault.root = vault_dir
+        
+        # Try to get documents from a non-accepted folder
+        try:
+            documents(vault, temp_dir)
+            assert False, "Should have raised ValueError"
+        except ValueError as e:
+            error_msg = str(e)
+            assert "Decide the folder first" in error_msg
+            assert "folder_draft" in error_msg
+            assert "folder_accept_policy" in error_msg
+            assert "Folders" in error_msg
+
+def test_bundle_tail_includes_additional_tools():
+    """Test that BUNDLE_TAIL now includes the additional tools."""
+    from resource_librarian.agent_runtime import BUNDLE_TAIL
+    # Check that some of the tools we added are in BUNDLE_TAIL
+    assert "lens_drop" in BUNDLE_TAIL
+    assert "lens_list" in BUNDLE_TAIL
+    assert "macro_status" in BUNDLE_TAIL
+    assert "ranking_status" in BUNDLE_TAIL
+    assert "evaluate" in BUNDLE_TAIL
+    assert "list_claim_runs" in BUNDLE_TAIL
+    assert "doctor" in BUNDLE_TAIL
