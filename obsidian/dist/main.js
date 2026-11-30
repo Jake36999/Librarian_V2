@@ -1070,6 +1070,12 @@ var Chat = class {
   questionKey(sessionId, id) {
     return `q:${sessionId}:${id}`;
   }
+  /** A chat with no session (a plain question, an ingest talk) comes back after a reload: shown only when
+   *  the log is still empty, so a live conversation is never overwritten. */
+  restoreConversation(messages) {
+    if (!messages.length || this.log.querySelector(".lib-msg-wrap, .lib-msg")) return;
+    this.replay(messages);
+  }
   setWorking(on) {
     if (on && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working\u2026");
@@ -8809,6 +8815,7 @@ var App = class {
     this.libraryButton.title = `Switch library - this is ${this.libraryName()} (${String(this.state.vault_path ?? "")})`;
     document.title = `${this.libraryName()} - Librarian`;
     this.setSession(this.state.session ?? null);
+    if (!this.state.session) this.chat.restoreConversation(this.state.conversation ?? []);
     this.paintToolbar();
     this.paintChips();
     if (this.state.busy) this.chat.setWorking(true);

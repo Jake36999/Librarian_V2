@@ -101,6 +101,8 @@ def artefacts(vault, session):
         if not path.is_file() or "/derived/" in f"/{rel}" or rel.endswith((".sqlite",
                                                                            "-wal", "-shm")):
             continue
+        if rel == ".librarian/conversation.json":
+            continue            # the chat's own transcript when no session is open: not an artefact of the walk
         text = path.read_text(encoding="utf-8", errors="replace")
         if rel == ".librarian/verification/offering-receipts.json":
             # Scope keys and draft digests include the deliberately masked

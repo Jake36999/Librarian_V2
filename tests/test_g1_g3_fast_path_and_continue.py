@@ -83,3 +83,16 @@ def test_an_ingest_starts_as_a_conversation_not_a_gate():
     assert display.startswith("Ingest D:/Techno") and "run_pipeline" not in display
     with pytest.raises(ValueError):
         ingest_request("  ")
+
+
+def test_a_conversation_with_no_session_survives_a_restart(vault):
+    events = []
+    provider = providers.Scripted(lambda system, messages, tools: Reply(text="Anything I should know about it?"))
+    loop = Loop(vault, provider, on_event=events.append)
+    loop.send("ingest D:/Techno", display="Ingest D:/Techno")
+    assert loop.load_conversation() == [{"role": "user", "text": "Ingest D:/Techno"},
+                                        {"role": "assistant", "text": "Anything I should know about it?"}]
+    again = Loop(vault, provider, on_event=events.append)        # a restarted Core reads the same file
+    assert [r["role"] for r in again.load_conversation()] == ["user", "assistant"]
+    again.clear_conversation()
+    assert again.load_conversation() == []

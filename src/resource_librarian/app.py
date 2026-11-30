@@ -35,6 +35,7 @@ import json
 import re
 import secrets
 import threading
+import types
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -615,6 +616,7 @@ class App:
         if self.loop is not None:
             self.loop.messages.clear()
             self.loop.ctx.session = None
+            self.loop.clear_conversation()
         self.close_runtime()
 
     #: How long shutdown waits for a cancelled chat turn or action to stop.
@@ -2764,6 +2766,9 @@ class App:
             self.loop = Loop(self.vault, provider, working_context=data["working_context"],
                              reply_length=data["reply_length"], stance=data["stance"],
                              extras=self._extras(), on_event=self.hub.publish)
+            # A conversation with no session survives a restart: the model sees it again, so it can carry on.
+            for row in self.loop.load_conversation():
+                self.loop.messages.append({"role": row["role"], "content": row["text"]})
         else:
             self.loop.provider = provider
             self.loop.working_context = data["working_context"]
@@ -3059,6 +3064,16 @@ class App:
                f"{session.phase}" if session.phase not in SKELETON_PHASES else
                "no open requirement needs a contract")
         return {"session": session_id, "skeleton": None, "reason": why}
+
+    def _conversation_view(self) -> list[dict[str, str]]:
+        """The saved conversation of a chat with no session, for the page to show after a reload."""
+        if self.loop is not None:
+            return self.loop.load_conversation() if not self.loop.ctx.session else []
+        try:
+            return Loop.load_conversation(types.SimpleNamespace(
+                conversation_path=lambda: self.vault.librarian / "conversation.json"))
+        except Exception:                                   # noqa: BLE001
+            return []
 
     def session_view(self) -> dict[str, Any] | None:
         session = self.loop.ctx.session if self.loop is not None else None
@@ -4587,6 +4602,7 @@ class App:
                 "active_profile_runs": self.profile_gate.status(),
                 "pending_checkpoints": self.checkpoints.all(pending_only=True),
                 "session": self.session_view(),
+                "conversation": self._conversation_view(),
                 "actions": self.actions_view(),
                 "lead_route_health": self._lead_route_health(),
                 "queued_actions": list(QUEUED), "queued_inputs": self.queued_inputs(),

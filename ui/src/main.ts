@@ -477,6 +477,7 @@ class App {
     this.libraryButton.title = `Switch library - this is ${this.libraryName()} (${String(this.state.vault_path ?? "")})`;
     document.title = `${this.libraryName()} - Librarian`;
     this.setSession(this.state.session ?? null);
+    if (!this.state.session) this.chat.restoreConversation((this.state.conversation ?? []) as { role: string; text: string }[]);
     this.paintToolbar();
     this.paintChips();
     if (this.state.busy) this.chat.setWorking(true);

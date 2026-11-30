@@ -217,6 +217,13 @@ export class Chat {
     return `q:${sessionId}:${id}`;
   }
 
+  /** A chat with no session (a plain question, an ingest talk) comes back after a reload: shown only when
+   *  the log is still empty, so a live conversation is never overwritten. */
+  restoreConversation(messages: { role: string; text: string }[]): void {
+    if (!messages.length || this.log.querySelector(".lib-msg-wrap, .lib-msg")) return;
+    this.replay(messages);
+  }
+
   setWorking(on: boolean): void {
     if (on && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working…");

@@ -1004,6 +1004,42 @@ class Loop:
         self._pending_messages.append({"role": role, "text": text, "boundary": len(self.messages),
                                        **({"reply_id": reply_id} if reply_id else {})})
         self._flush_pending()
+        if not self.ctx.session:
+            self._save_conversation(role, text)
+
+    # -- a conversation with no session (a plain question, an ingest talk) --------------------------
+    # It used to live only in memory, so a reload or a Core restart lost it (Owner, 30 November: a
+    # thread about an ingest disappeared). It is kept in one file until a session opens, when its
+    # messages move into that session's own log (`_flush_pending`) and the file is cleared.
+    def conversation_path(self):
+        return self.ctx.vault.librarian / "conversation.json" if self.ctx.vault is not None else None
+
+    def load_conversation(self) -> list[dict[str, str]]:
+        path = self.conversation_path()
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else []
+        except (OSError, ValueError):
+            return []
+        return [r for r in rows if isinstance(r, dict) and r.get("role") in ("user", "assistant") and r.get("text")]
+
+    def _save_conversation(self, role: str, text: str) -> None:
+        path = self.conversation_path()
+        if path is None:
+            return
+        try:
+            from .coordination import atomic_write_text
+            rows = self.load_conversation() + [{"role": role, "text": text}]
+            atomic_write_text(path, json.dumps(rows[-200:], ensure_ascii=False))
+        except Exception:                                       # noqa: BLE001 - a logging fault never breaks a turn
+            pass
+
+    def clear_conversation(self) -> None:
+        path = self.conversation_path()
+        try:
+            if path is not None and path.is_file():
+                path.unlink()
+        except OSError:
+            pass
 
     def _flush_pending(self) -> None:
         if not self._pending_messages or not self.ctx.session or self.ctx.vault is None:
@@ -1018,6 +1054,7 @@ class Loop:
             else:
                 self._message_boundaries.append(boundary)
         self._pending_messages = []
+        self.clear_conversation()                    # its messages now live in the session's own log
 
     def _flush_pending_model_events(self) -> None:
         """Append pre-session, already-redacted invocation evidence once a
