@@ -4907,8 +4907,12 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 # Send the confirmation before stopping the serving thread;
                 # HostManager then waits for the process to disappear instead
                 # of relying on client reference counts or a console window.
-                threading.Thread(target=self.server.shutdown, daemon=True,
-                                 name="librarian-host-stop").start()
+                # A moment's delay: stopping at once let the process exit before the reply was written, so
+                # the page saw "Failed to fetch" for a library that had in fact stopped (Owner, 30 Nov).
+                def stop_after_reply() -> None:
+                    time.sleep(0.6)
+                    self.server.shutdown()
+                threading.Thread(target=stop_after_reply, daemon=True, name="librarian-host-stop").start()
                 return out
             if path == "/api/chat":
                 return app.chat(str(body.get("text") or ""))

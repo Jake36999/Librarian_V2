@@ -939,6 +939,13 @@ class App {
               void this.closeLibrary(true, status, body);
           } }, "Stop anyway"),
           h("button", { class: "ghost", onclick: () => { clear(body); this.closeMenu.show(false); } }, "Keep it running"));
+      } else if (!err.status) {
+        // No answer at all: the Core is gone (it stopped, or was stopped), not "failed to stop".
+        this.stopping = true;
+        clear(this.root, h("div", { class: "lib-closed", role: "status" },
+          h("h2", {}, `${this.libraryName()} is not running`),
+          h("p", {}, "This page cannot reach its Core any more, so it has stopped. Start the library again from the "
+            + "Librarian Host or Obsidian, then open its new address.")));
       } else if (err.status === 404) {
         status.textContent = "This Core was not started by the Librarian Host; stop it where it was started.";
       } else {
