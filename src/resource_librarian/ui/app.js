@@ -2348,7 +2348,67 @@ Result: ${info.result}` : info.does : "";
         report(e.message);
       }
     };
+    const agentIngest = async () => {
+      let known = [];
+      try {
+        const out = await api.get("/api/folders");
+        known = [...new Set((out.cards ?? []).filter((c) => c.source_root).map((c) => String(c.source_root).split("\\").join("/")))].sort();
+      } catch {
+      }
+      const listId = `${radioName}-ingest-folders`;
+      const folder = h("input", {
+        type: "text",
+        class: "f",
+        list: listId,
+        id: `${radioName}-ingest-path`,
+        "aria-label": "Folder to ingest",
+        placeholder: "Full folder path, e.g. D:/Techno"
+      });
+      const notes = h("textarea", {
+        class: "f",
+        rows: 4,
+        id: `${radioName}-ingest-notes`,
+        "aria-label": "Anything the librarian should consider",
+        placeholder: "Optional: what this work is, what to prioritise or leave out, which subfolders are external research\u2026"
+      });
+      const note = h("p", { class: "note", role: "status" });
+      clear(
+        pop.el,
+        h("h4", {}, "Ingest a folder with the librarian"),
+        h("p", { class: "note" }, "The librarian looks at the folder, asks what to pay attention to, proposes an order, and runs the ingest once you agree. Approving the sources and starting the batch stay yours."),
+        h("label", { class: "f", for: folder.id }, "Folder"),
+        folder,
+        h("datalist", { id: listId }, known.map((p) => h("option", { value: p }))),
+        browseButton(api, folder, note, "Choose the folder to ingest"),
+        h("label", { class: "f", for: notes.id }, "Anything it should know first"),
+        notes,
+        note,
+        h(
+          "div",
+          { class: "row2" },
+          h("button", { class: "primary", onclick: async () => {
+            const path = cleanPath(folder.value);
+            if (!path) {
+              note.textContent = "Choose the folder first.";
+              return;
+            }
+            try {
+              await api.post("/api/chat/ingest", { path, notes: notes.value });
+              pop.show(false);
+            } catch (e) {
+              note.textContent = e.message;
+            }
+          } }, "Talk it through with the librarian"),
+          h("button", { class: "ghost", onclick: () => back() }, "Back")
+        )
+      );
+      folder.focus();
+    };
     const start = (name) => async () => {
+      if (name === "ingest-folder") {
+        await agentIngest();
+        return;
+      }
       const wanted = needs[name];
       if (!wanted || !Object.keys(wanted).length) {
         await run(name);

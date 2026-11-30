@@ -8517,3 +8517,10 @@ All four sprints of `reports/2026-11-28-tracks/track-g-release-polish.md`, on th
 - **Not done, and why:** the earlier copy of a relabelled paper stays in its old graph's history. Retiring a paper from a graph is a Geo-Grapher operation that does not exist yet, so it is recorded in the result (`earlier_copy`), not removed.
 
 Tests: `test_g4_source_label.py`, `test_g1_g3_fast_path_and_continue.py`; the UI smoke gains two oracle steps (58 steps).
+
+### Landed: folders by path, and ingest as a conversation (2026-11-30)
+
+- **Ingest starts with the Lead, not the pipeline:** the paperclip's `ingest-folder` item now opens "Ingest a folder with the librarian": a folder (Browse opens the Windows File Explorer folder dialog through the Core, `folder_picker.py`; or paste a path), and an optional box for anything it should know. It posts `POST /api/chat/ingest` (`ingest_start.py`), which gives the Lead a plain-language brief: look at the folder (`folder_overview`/`folder_survey`, no file contents), say what it found and ask what to pay attention to, propose an ordered ingest, then run `run_pipeline("ingest-folder", {path})` once the person agrees. It is guidance, not a gate: "nothing to add" goes ahead. Approving sources into the batch and starting it stay the person's. This was the only way to ingest a project folder from the UI.
+- **Folder tools offered with no session open** (`agent_runtime.FOLDER_INTAKE`), so the Lead can do the above without opening a research brief.
+- **A "none" answer to the disqualifier question holds for the whole thread** (it was re-asked for every brief); the question reads in plain words.
+- **"Add a folder by its path"** in the paperclip menu (paste from Explorer's Copy as path; quotes and a trailing slash are cleaned).

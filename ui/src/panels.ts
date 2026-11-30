@@ -155,9 +155,45 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
     pop.show(false);
     try { await api.post("/api/actions", { name, inputs }); } catch (e) { report((e as Error).message); }
   };
+  // Ingesting a folder is a conversation with the Lead first (Owner, 30 November): pick the folder, add
+  // anything it should know (all optional), and the Lead asks what to pay attention to, proposes an
+  // ordered ingest, and runs the pipeline once the person agrees. Not a gate: nothing here is required
+  // but the folder.
+  const agentIngest = async () => {
+    let known: string[] = [];
+    try {
+      const out = await api.get("/api/folders");
+      known = [...new Set(((out.cards ?? []) as any[]).filter((c) => c.source_root)
+        .map((c) => String(c.source_root).split("\\").join("/")))].sort();
+    } catch { /* typing or browsing is enough */ }
+    const listId = `${radioName}-ingest-folders`;
+    const folder = h("input", { type: "text", class: "f", list: listId, id: `${radioName}-ingest-path`,
+      "aria-label": "Folder to ingest", placeholder: "Full folder path, e.g. D:/Techno" }) as HTMLInputElement;
+    const notes = h("textarea", { class: "f", rows: 4, id: `${radioName}-ingest-notes`,
+      "aria-label": "Anything the librarian should consider",
+      placeholder: "Optional: what this work is, what to prioritise or leave out, which subfolders are external research…" }) as HTMLTextAreaElement;
+    const note = h("p", { class: "note", role: "status" });
+    clear(pop.el, h("h4", {}, "Ingest a folder with the librarian"),
+      h("p", { class: "note" }, "The librarian looks at the folder, asks what to pay attention to, proposes an order, "
+        + "and runs the ingest once you agree. Approving the sources and starting the batch stay yours."),
+      h("label", { class: "f", for: folder.id }, "Folder"), folder,
+      h("datalist", { id: listId }, known.map((p) => h("option", { value: p }))),
+      browseButton(api, folder, note, "Choose the folder to ingest"),
+      h("label", { class: "f", for: notes.id }, "Anything it should know first"), notes, note,
+      h("div", { class: "row2" },
+        h("button", { class: "primary", onclick: async () => {
+          const path = cleanPath(folder.value);
+          if (!path) { note.textContent = "Choose the folder first."; return; }
+          try { await api.post("/api/chat/ingest", { path, notes: notes.value }); pop.show(false); }
+          catch (e) { note.textContent = (e as Error).message; }
+        } }, "Talk it through with the librarian"),
+        h("button", { class: "ghost", onclick: () => back() }, "Back")));
+    folder.focus();
+  };
   // D1: an action with required inputs (weekly-review's pursuit) asks for
   // them here first; a `project` input is chosen from the library's pursuits.
   const start = (name: string) => async () => {
+    if (name === "ingest-folder") { await agentIngest(); return; }
     const wanted = needs[name];
     if (!wanted || !Object.keys(wanted).length) { await run(name); return; }
     const fields: Record<string, HTMLInputElement | HTMLSelectElement> = {};

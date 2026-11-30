@@ -331,10 +331,18 @@ await expect((await page.inputValue("#lib-msg")).includes("`D:\Techno`"), "a pas
 await page.fill("#lib-msg", "");
 await page.getByRole("button", {name:"Attach", exact:true}).click();
 await page.getByRole("dialog", {name:"Attach", exact:true}).locator("[data-command='ingest-folder']").click();
-await page.locator("input[id*='ingest-folder-path']").waitFor();
-await expect(await page.locator("button:has-text('Start')").first().isVisible(), "ingest-folder asks for its folder first");
-await page.keyboard.press("Escape");
-step("a folder is added by its path, and ingest-folder asks for its folder before it starts");
+const ingestBodies = [];
+await page.route("**/api/chat/ingest", route => { ingestBodies.push(route.request().postDataJSON()); route.fulfill({json:{accepted:true}}); });
+await page.locator("input[aria-label='Folder to ingest']").waitFor();
+await expect(await page.locator("textarea[aria-label='Anything the librarian should consider']").isVisible(), "the notes box is there, and optional");
+await page.fill("input[aria-label='Folder to ingest']", '"D:/Techno/"');
+await page.fill("textarea[aria-label='Anything the librarian should consider']", "Design Theory is external research");
+await page.click("button:has-text('Talk it through with the librarian')");
+await page.waitForFunction(() => true);
+await expect(ingestBodies.length === 1 && ingestBodies[0].path === "D:/Techno" && ingestBodies[0].notes.includes("external research"),
+  "ingest-folder starts a conversation with the folder and the person's notes, not the pipeline");
+await page.unroute("**/api/chat/ingest");
+step("a folder is added by its path, and ingest-folder starts a conversation with the librarian about it");
 
 // Settings: save a key, then overwriting asks first; the key never shows.
 // OpenAI, not the default DeepInfra tab: the demo core profiles a DeepInfra

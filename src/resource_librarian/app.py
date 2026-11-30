@@ -4917,6 +4917,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return app.person_call("source_label", {"id": str(body.get("id") or ""),
                                                         "label": str(body.get("label") or ""),
                                                         "reason": str(body.get("reason") or "")})
+            if path == "/api/chat/ingest":
+                # Start an ingest as a conversation with the Lead: it asks what to pay attention to first.
+                from .ingest_start import ingest_request
+                try:
+                    text, display = ingest_request(str(body.get("path") or ""), str(body.get("notes") or ""))
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
+                return app.chat(text, display=display)
             if path == "/api/pick-folder":
                 # The system's own folder dialog, on this computer (a browser cannot return a full path).
                 from .folder_picker import pick_folder

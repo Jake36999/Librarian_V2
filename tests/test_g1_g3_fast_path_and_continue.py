@@ -71,3 +71,15 @@ def test_the_folder_dialog_returns_a_chosen_path_a_cancel_or_why_it_cannot(monke
 def test_the_windows_picker_is_the_explorer_folder_dialog():
     from resource_librarian import folder_picker
     assert "IFileOpenDialog" in folder_picker._WINDOWS_PICKER and "0x20" in folder_picker._WINDOWS_PICKER
+
+
+def test_an_ingest_starts_as_a_conversation_not_a_gate():
+    import pytest
+    from resource_librarian.ingest_start import ingest_request
+    text, display = ingest_request("D:\Techno\\", "my recent uni work; Design Theory is external research")
+    assert "`D:/Techno`" in text and 'inputs={"path": "D:/Techno"}' in text
+    assert "not a gate" in text and "nothing to add, go ahead" in text
+    assert "Design Theory is external research" in text                 # the person's words reach the Lead
+    assert display.startswith("Ingest D:/Techno") and "run_pipeline" not in display
+    with pytest.raises(ValueError):
+        ingest_request("  ")
