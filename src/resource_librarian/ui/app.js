@@ -18,14 +18,14 @@ var Librarian = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/main.ts
+  // ui/src/main.ts
   var main_exports = {};
   __export(main_exports, {
     actionOutputs: () => actionOutputs,
     mount: () => mount
   });
 
-  // src/dom.ts
+  // ui/src/dom.ts
   var OWNED_PREFIX = "lib-";
   function own(token2) {
     return token2.startsWith(OWNED_PREFIX) || token2.startsWith("librarian-") ? token2 : OWNED_PREFIX + token2;
@@ -77,7 +77,7 @@ var Librarian = (() => {
     return text.slice(0, 16).replace("T", " ");
   }
 
-  // src/workflows.ts
+  // ui/src/workflows.ts
   var WORKFLOWS = {
     settings: { does: "Opens Settings: models, providers, permissions, review options and health.", result: "" },
     search: { does: "Moves to Search and puts the cursor in the search box.", result: "" },
@@ -131,7 +131,7 @@ var Librarian = (() => {
 Result: ${info.result}` : info.does : "";
   }
 
-  // src/commands.ts
+  // ui/src/commands.ts
   var COMMANDS = {
     settings: "Open Settings",
     search: "Focus Search",
@@ -235,7 +235,7 @@ Result: ${info.result}` : info.does : "";
     return panel;
   }
 
-  // src/speech.ts
+  // ui/src/speech.ts
   var NS = "http://www.w3.org/2000/svg";
   function icon(paths, size = 13) {
     const svg = document.createElementNS(NS, "svg");
@@ -342,7 +342,7 @@ Result: ${info.result}` : info.does : "";
   };
   var reader = new Reader();
 
-  // src/api.ts
+  // ui/src/api.ts
   var ApiError = class extends Error {
     constructor(status, body) {
       super(String(body.error ?? `HTTP ${status}`));
@@ -418,7 +418,13 @@ Result: ${info.result}` : info.does : "";
           if (!closed) reconnect = window.setTimeout(open, 1500);
         };
         const handle = (message) => {
-          const event = JSON.parse(message.data);
+          if (typeof message.data !== "string" || !message.data) return;
+          let event;
+          try {
+            event = JSON.parse(message.data);
+          } catch {
+            return;
+          }
           if (event.type === "resync_required") {
             if (typeof event.epoch === "string") epoch = event.epoch;
             if (Number.isInteger(event.seq) && event.seq >= 0) last = event.seq;
@@ -470,7 +476,7 @@ Result: ${info.result}` : info.does : "";
     "resync_required"
   ];
 
-  // src/attach.ts
+  // ui/src/attach.ts
   function cleanPath(raw) {
     return raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim().replace(/[\\/]+$/, "");
   }
@@ -552,33 +558,77 @@ Result: ${info.result}` : info.does : "";
         list: "lib-folder-choices",
         class: "f",
         "aria-label": "Folder path",
-        placeholder: "D:/Techno"
+        placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research"
       });
-      const add = () => {
-        const path = cleanPath(input.value);
-        if (!path) return;
+      const warnRow = h("div", { class: "row2", hidden: true });
+      let warnedPath = "";
+      clear(this.status);
+      const insertAndClose = (path) => {
+        clear(this.status);
+        warnRow.hidden = true;
         this.hooks.addFolder?.(path);
         this.pop.show(false);
       };
+      const add = async () => {
+        const path = cleanPath(input.value);
+        if (!path) {
+          warnRow.hidden = true;
+          clear(this.status, h("span", { class: "error" }, "Enter or browse for a folder path first."));
+          input.focus();
+          return;
+        }
+        if (path !== warnedPath) {
+          try {
+            const check = await this.api.post("/api/folders/check", { path });
+            if (check && check.exists === false) {
+              warnedPath = path;
+              clear(this.status, h(
+                "span",
+                { class: "warn" },
+                `Folder not found on this computer: ${path}. Check for typos, or add it anyway.`
+              ));
+              warnRow.hidden = false;
+              clear(warnRow, h("button", {
+                class: "ghost",
+                type: "button",
+                onclick: () => insertAndClose(path)
+              }, "Add anyway"));
+              input.focus();
+              return;
+            }
+          } catch {
+          }
+        }
+        insertAndClose(path);
+      };
+      input.addEventListener("input", () => {
+        warnedPath = "";
+        warnRow.hidden = true;
+        clear(this.status);
+      });
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          add();
+          void add();
         }
       });
       clear(
         this.pop.el,
         h("h4", {}, "Add a folder"),
         h("p", { class: "note" }, "Browse opens this computer's folder dialog. Or paste a path from Explorer (Shift+right-click, Copy as path)."),
-        this.status,
         input,
         list2,
         browseButton(this.api, input, this.status, "Choose a folder to add to the message"),
+        this.status,
+        warnRow,
         h(
           "div",
           { class: "row2" },
-          h("button", { class: "primary", onclick: add }, "Add to message"),
-          h("button", { class: "ghost", onclick: () => this.paint() }, "Back")
+          h("button", { class: "primary", onclick: () => void add() }, "Add to message"),
+          h("button", { class: "ghost", onclick: () => {
+            clear(this.status);
+            this.paint();
+          } }, "Back")
         )
       );
       input.focus();
@@ -621,7 +671,7 @@ Result: ${info.result}` : info.does : "";
     }
   };
 
-  // src/markdown.ts
+  // ui/src/markdown.ts
   function wikiTarget(inner) {
     const [ref, alias] = inner.split("|");
     const target = ref.split("#")[0].trim();
@@ -646,8 +696,16 @@ Result: ${info.result}` : info.does : "";
     for (const match of text.matchAll(INLINE)) {
       const index = match.index ?? 0;
       if (index > at) out.append(text.slice(at, index));
-      out.append(token(match[0], open));
-      at = index + match[0].length;
+      const raw = match[0];
+      if (/^https?:\/\//i.test(raw)) {
+        const clean = raw.replace(/[.,;:!?]+$/, "");
+        const trail = raw.slice(clean.length);
+        out.append(h("a", { href: clean, target: "_blank", rel: "noreferrer noopener" }, clean));
+        if (trail) out.append(trail);
+      } else {
+        out.append(token(raw, open));
+      }
+      at = index + raw.length;
     }
     if (at < text.length) out.append(text.slice(at));
     return out;
@@ -707,8 +765,12 @@ Result: ${info.result}` : info.does : "";
     if (opts.frontmatter) {
       const split = splitFrontmatter(body);
       body = split.body;
-      if (split.props.length) {
-        out.append(h("table", { class: "props" }, h("tbody", {}, split.props.map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, inline(v, open)))))));
+      const nonEmpty = split.props.filter(([, v]) => v.trim() !== "");
+      if (nonEmpty.length) {
+        out.append(h("table", { class: "props" }, h("tbody", {}, nonEmpty.map(([k, v]) => {
+          const isDate = /^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(v.trim());
+          return h("tr", {}, h("th", {}, k), h("td", { class: isDate ? "prop-date" : void 0 }, inline(v, open)));
+        }))));
       }
     }
     const lines = body.split("\n");
@@ -827,14 +889,14 @@ Result: ${info.result}` : info.does : "";
         top = nested;
       }
       const task = /^\[([ xX])\]\s+(.*)$/.exec(m[3]);
-      const li = task ? h("li", { class: "task" }, h("input", { type: "checkbox", disabled: true, checked: task[1] !== " " }), " ", inline(task[2], open)) : h("li", {}, inline(m[3], open));
+      const li = task ? h("li", { class: "task" }, h("input", { type: "checkbox", disabled: true, checked: task[1] !== " ", "aria-label": task[1] !== " " ? "Completed task" : "Open task" }), " ", inline(task[2], open)) : h("li", {}, inline(m[3], open));
       top.el.append(li);
       top.last = li;
     }
     return stack[0].el;
   }
 
-  // src/chat.ts
+  // ui/src/chat.ts
   function offeringAsked(q) {
     if (q.kind !== "confirm") return "";
     const named = /staging\/offerings\/([^\s()]+)\.md/.exec(String(q.question ?? ""));
@@ -844,8 +906,8 @@ Result: ${info.result}` : info.does : "";
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("width", "13");
-    svg.setAttribute("height", "13");
+    svg.setAttribute("width", "15");
+    svg.setAttribute("height", "15");
     svg.setAttribute("aria-hidden", "true");
     for (const [tag, attrs] of paths) {
       const el = document.createElementNS(ns, tag);
@@ -884,10 +946,19 @@ Result: ${info.result}` : info.does : "";
     search: "Search",
     judge: "Judge",
     synthesise: "Synthesise",
-    check_out: "Check out",
+    check_out: "Wrap up",
     check_in: "Check in",
-    find: "Find"
+    find: "Find sources",
+    plan: "Plan",
+    draft: "Draft",
+    consolidate: "Consolidate",
+    next: "Next steps"
   };
+  function humanizePlanText(raw) {
+    const text = raw.trim();
+    if (!text) return "";
+    return text.replace(/update_plan\(\s*fields\s*=\s*\{[^}]*\}\s*\)/gi, "Update the session plan").replace(/update_plan\(\s*\.\.\.\s*\)/gi, "Update the session plan").replace(/\badvance to ([a-z_]+)/gi, (_, p) => `Move to ${PHASE_LABEL[p] ?? p.replace(/_/g, " ")}`).replace(/\b([a-z_]+) is complete:/gi, (_, p) => `${PHASE_LABEL[p] ?? p.replace(/_/g, " ")} is complete:`).replace(/\boffering:[^/\s]+\/claim:(\d+)/gi, "Offering claim $1");
+  }
   function providerFailureCopy(event) {
     const category = String(event.failure_category ?? "");
     switch (category) {
@@ -981,14 +1052,24 @@ Result: ${info.result}` : info.does : "";
      *  after it has written to the vault. */
     bubble(role, text, opts = {}) {
       const body = role === "user" ? h("div", { class: "msg user" }, text) : h("div", { class: "msg" }, render(text, this.hooks.openNote, { breaks: true }));
-      const actions = [h("button", {
+      const copyBtn = h("button", {
         class: "icon-btn",
         title: "Copy",
         "aria-label": "Copy message",
         onclick: () => {
-          void navigator.clipboard.writeText(text).catch(() => void 0);
+          void navigator.clipboard.writeText(text).then(() => {
+            copyBtn.setAttribute("title", "Copied");
+            copyBtn.setAttribute("aria-label", "Copied");
+            copyBtn.classList.add(cls("copied"));
+            window.setTimeout(() => {
+              copyBtn.setAttribute("title", "Copy");
+              copyBtn.setAttribute("aria-label", "Copy message");
+              copyBtn.classList.remove(cls("copied"));
+            }, 1500);
+          }).catch(() => void 0);
         }
-      }, copyIcon())];
+      }, copyIcon());
+      const actions = [copyBtn];
       if (role === "assistant") {
         const speak = h("button", {
           class: "icon-btn speak",
@@ -1017,12 +1098,14 @@ Result: ${info.result}` : info.does : "";
             if (canRewind && confirm("Remove this message and everything after it? This can't be undone.")) this.hooks.rewind(opts.index);
           }
         }, rewindIcon()));
-        actions.push(h("button", {
-          class: "icon-btn",
-          title: "Branch: start a new thread from here",
-          "aria-label": "Branch from here",
-          onclick: () => this.hooks.branch(opts.index)
-        }, branchIcon()));
+        if (opts.canBranch) {
+          actions.push(h("button", {
+            class: "icon-btn",
+            title: "Branch: start a new thread from here",
+            "aria-label": "Branch from here",
+            onclick: () => this.hooks.branch(opts.index)
+          }, branchIcon()));
+        }
       }
       return h(
         "div",
@@ -1031,14 +1114,36 @@ Result: ${info.result}` : info.does : "";
         h("div", { class: "msg-actions" }, actions)
       );
     }
+    /** Clear the chat pane in place when switching libraries without reloading the host window. */
+    clearLog() {
+      this.rail.clear();
+      this.setWorking(false);
+      this.cards.clear();
+      this.outcomeCard = null;
+      this.lastUserText = "";
+      this.empty();
+    }
+    /** Append a short status line into the chat log (e.g. after branching a thread). */
+    notice(text) {
+      this.append(h("div", { class: "tool", role: "status" }, text));
+    }
+    /** Bounded plain-text snapshot of recent conversation messages for review-conversation. */
+    recentSnapshot(maxChars = 1200) {
+      const parts = Array.from(this.log.querySelectorAll(sel(".msg"))).slice(-6).map((el) => (el.textContent ?? "").trim()).filter(Boolean);
+      const joined = parts.join("\n\n");
+      if (joined.length <= maxChars) return joined;
+      const slice = joined.slice(-maxChars);
+      const boundary = slice.replace(/^\S+\s+/, "").trim();
+      return boundary ? `\u2026 ${boundary}` : slice.trim();
+    }
     /** After a successful rewind: the thread stays the same one, just shorter. */
-    applyRewind(messages, minRewind) {
-      this.replay(messages, minRewind);
+    applyRewind(messages, minRewind, canBranch = true) {
+      this.replay(messages, minRewind, canBranch);
     }
     /** Reopening a thread: render what was actually said, in order, before the
      *  live stream picks up - the log itself, not the `handle()` event path
      *  (that path also flips `working`/rail state meant for a turn in progress). */
-    replay(messages, minRewind = 0) {
+    replay(messages, minRewind = 0, canBranch = true) {
       const wasWorking = this.working !== null;
       this.working = null;
       this.cards.clear();
@@ -1048,7 +1153,7 @@ Result: ${info.result}` : info.does : "";
         this.log.append(this.bubble(
           m.role === "user" ? "user" : "assistant",
           String(m.text ?? ""),
-          { canRetry: dangling, index: i, minRewind }
+          { canRetry: dangling, index: i, minRewind, canBranch }
         ));
         if (dangling) this.lastUserText = String(m.text ?? "");
       });
@@ -1064,7 +1169,7 @@ Result: ${info.result}` : info.does : "";
      *  the log is still empty, so a live conversation is never overwritten. */
     restoreConversation(messages) {
       if (!messages.length || this.log.querySelector(".lib-msg-wrap, .lib-msg")) return;
-      this.replay(messages);
+      this.replay(messages, 0, false);
     }
     setWorking(on) {
       if (on && !this.working) {
@@ -1360,11 +1465,11 @@ Result: ${info.result}` : info.does : "";
             session?.messages ?? [],
             Number(session?.min_rewind_index ?? 0)
           );
+          const label = String(session?.project || session?.question || "previous conversation");
           this.append(h(
             "div",
-            { class: "tool" },
-            "continuing the thread ",
-            h("code", {}, String(session?.session ?? ""))
+            { class: "tool", title: String(session?.session ?? "") },
+            `continuing the thread \xB7 ${label}`
           ));
           for (const q of session?.questions ?? []) {
             if (q.answer === null || q.answer === void 0) {
@@ -1860,13 +1965,14 @@ Result: ${info.result}` : info.does : "";
           this.append(h("div", { class: "error" }, `Could not answer: ${e.message}`));
         }
       };
+      const actionLabel = String(event.action_label || (event.effect === "read" ? "run" : "write"));
       const card = h(
         "div",
         { class: "perm", role: "group", "aria-label": "Permission needed" },
         h("strong", {}, "Permission needed"),
         " \xB7 ",
         h("code", {}, String(event.tool)),
-        ` wants to ${event.effect === "read" ? "run" : "write"}`,
+        ` wants to ${actionLabel}`,
         event.tool === "sandbox_output" ? h(
           "div",
           {},
@@ -1982,10 +2088,23 @@ Result: ${info.result}` : info.does : "";
         this.extendBudget(session),
         questions.length ? h("h3", {}, "Waiting for you") : null,
         questions.map((q) => this.question(session, q)),
-        h("h3", {}, "Next"),
-        h("p", {}, String(session.next ?? "")),
-        (session.open_items ?? []).length ? h("h3", {}, "Open") : null,
-        (session.open_items ?? []).length ? h("ul", {}, session.open_items.map((t) => h("li", {}, t))) : null,
+        (() => {
+          const nextRaw = String(session.next ?? "");
+          const nextText = humanizePlanText(nextRaw);
+          const openItems = (session.open_items ?? []).filter((t) => {
+            const norm = humanizePlanText(t).trim().toLowerCase();
+            return norm && norm !== nextText.trim().toLowerCase() && t.trim().toLowerCase() !== nextRaw.trim().toLowerCase();
+          });
+          return [
+            nextText ? h("h3", {}, "Next") : null,
+            nextText ? h("p", { title: nextRaw !== nextText ? nextRaw : void 0 }, nextText) : null,
+            openItems.length ? h("h3", {}, "Open") : null,
+            openItems.length ? h("ul", {}, openItems.map((t) => {
+              const ht = humanizePlanText(t);
+              return h("li", { title: ht !== t ? t : void 0 }, ht);
+            })) : null
+          ];
+        })(),
         this.predicateInspector(session),
         this.coverage(session),
         Object.keys(session.briefs ?? {}).length ? h("h3", {}, "Briefs") : null,
@@ -2157,8 +2276,8 @@ Result: ${info.result}` : info.does : "";
     const known = /* @__PURE__ */ new Set(["error", "refused", "rule", "detail", "tool"]);
     const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !known.has(k)));
     return h(
-      "span",
-      { class: "error" },
+      "div",
+      { class: "refusal" },
       `refused (${String(r.refused ?? r.error)}): ${String(r.detail ?? "")}`,
       Object.keys(extra).length ? h(
         "details",
@@ -2209,7 +2328,7 @@ Result: ${info.result}` : info.does : "";
     return h("span", {}, "done");
   }
 
-  // src/model_order.ts
+  // ui/src/model_order.ts
   function orderModels(models, slot) {
     const recommended = (m) => slot > 0 && String(m.profile?.suggested_tier ?? "") === `Tier_${slot}`;
     const rank = (m) => {
@@ -2219,7 +2338,7 @@ Result: ${info.result}` : info.does : "";
     return models.map((m, i) => ({ m, i })).sort((a, b) => Number(recommended(b.m)) - Number(recommended(a.m)) || rank(a.m) - rank(b.m) || a.i - b.i).map(({ m }) => m);
   }
 
-  // src/panels.ts
+  // ui/src/panels.ts
   var MODES = [
     ["plan", "Plan", "Reads and searches. Writes are refused: the librarian proposes instead."],
     ["ask", "Ask permission", "Every write pauses for you, with Allow once, Allow for this session, or Deny."],
@@ -2236,6 +2355,12 @@ Result: ${info.result}` : info.does : "";
     anthropic: "Anthropic",
     local: "Local server"
   };
+  var SEEDED = /* @__PURE__ */ new Set(["deepinfra", "openai", "anthropic", "local"]);
+  function providerLabel(id) {
+    const s = String(id ?? "");
+    const norm = s.startsWith("preset-") && SEEDED.has(s.slice("preset-".length)) ? s.slice("preset-".length) : s;
+    return PROVIDERS[norm] ?? s;
+  }
   var ROLES = ["leads the session", "writes notes", "small tasks"];
   function profileMeta(m) {
     if (m.profiling === "queued") return "profiling: awaiting your review in Staging";
@@ -2253,7 +2378,6 @@ Result: ${info.result}` : info.does : "";
     parts.push(p.tool_calling === true ? "tool calling" : p.tool_calling === false ? "no tool calling" : "tool calling unknown");
     return parts.filter(Boolean).join(" \xB7 ");
   }
-  var SEEDED = /* @__PURE__ */ new Set(["deepinfra", "openai", "anthropic", "local"]);
   function sameHost(a, b) {
     const norm = (v) => {
       const s = String(v ?? "");
@@ -2273,6 +2397,14 @@ Result: ${info.result}` : info.does : "";
     else parts.push(`expectation: ${String(expectation.status ?? "reviewed")}`);
     return parts.join(" \xB7 ");
   }
+  function adapterNote(m) {
+    const adapter = m.adapter;
+    if (!adapter || typeof adapter !== "object") return "";
+    const capabilities = adapter.capabilities && typeof adapter.capabilities === "object" ? adapter.capabilities : {};
+    if (capabilities.tool_use === "false") return "Tool use unsupported";
+    if (capabilities.tool_use === "unknown") return "Tool support unverified";
+    return "";
+  }
   var Popover = class {
     /** `id` is mount-unique; `kind` is the stable class the stylesheet targets. */
     constructor(id, label, button, kind = "") {
@@ -2284,13 +2416,36 @@ Result: ${info.result}` : info.does : "";
       button.setAttribute("aria-controls", id);
       if (typeof MutationObserver !== "undefined") {
         this.observer = new MutationObserver(() => {
-          if (this.open && !this.el.contains(document.activeElement)) this.focusFirst();
+          if (this.open) {
+            this.clampPosition();
+            if (!this.el.contains(document.activeElement)) this.focusFirst();
+          }
         });
         this.observer.observe(this.el, { childList: true });
       }
     }
     get open() {
       return !this.el.hidden;
+    }
+    clampPosition() {
+      if (!this.open || !this.el.closest("header")) return;
+      this.el.style.left = "";
+      this.el.style.right = "";
+      const container = this.el.closest(".lib-app") ?? document.documentElement;
+      const rootRect = container.getBoundingClientRect();
+      const popRect = this.el.getBoundingClientRect();
+      const anchorRect = this.el.parentElement?.getBoundingClientRect();
+      if (!anchorRect || !popRect.width) return;
+      const margin = 8;
+      if (popRect.left < rootRect.left + margin) {
+        const targetLeft = Math.min(rootRect.left + margin, rootRect.right - margin - popRect.width);
+        this.el.style.left = `${Math.round(targetLeft - anchorRect.left)}px`;
+        this.el.style.right = "auto";
+      } else if (popRect.right > rootRect.right - margin) {
+        const targetLeft = Math.max(rootRect.left + margin, rootRect.right - margin - popRect.width);
+        this.el.style.left = `${Math.round(targetLeft - anchorRect.left)}px`;
+        this.el.style.right = "auto";
+      }
     }
     focusFirst() {
       this.el.querySelector("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])")?.focus();
@@ -2300,8 +2455,10 @@ Result: ${info.result}` : info.does : "";
       const focusInside = this.el.contains(document.activeElement);
       this.el.hidden = !on;
       this.button.setAttribute("aria-expanded", String(on));
-      if (on) this.focusFirst();
-      else if (wasOpen && focusInside) this.button.focus();
+      if (on) {
+        this.clampPosition();
+        this.focusFirst();
+      } else if (wasOpen && focusInside) this.button.focus();
     }
     dispose() {
       this.observer?.disconnect();
@@ -2344,7 +2501,7 @@ Result: ${info.result}` : info.does : "";
       h("p", { class: "note" }, "Starting a workflow from the paperclip menu is the permission for its steps: they are not asked about again. Everything else follows this mode.")
     );
   }
-  function renderWorkflows(pop, api, queued, pipelines, report, needs = {}, radioName = "librarian-workflow", scope = "", back = () => void 0) {
+  function renderWorkflows(pop, api, queued, pipelines, report, needs = {}, radioName = "librarian-workflow", scope = "", back = () => void 0, conversationSnapshot = () => "") {
     const extra = pipelines.filter((p) => !queued.includes(p) && !p.startsWith("review-item"));
     const run = async (name, inputs = {}) => {
       pop.show(false);
@@ -2368,7 +2525,7 @@ Result: ${info.result}` : info.does : "";
         list: listId,
         id: `${radioName}-ingest-path`,
         "aria-label": "Folder to ingest",
-        placeholder: "Full folder path, e.g. D:/Techno"
+        placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research"
       });
       const notes = h("textarea", {
         class: "f",
@@ -2378,6 +2535,9 @@ Result: ${info.result}` : info.does : "";
         placeholder: "Optional: what this work is, what to prioritise or leave out, which subfolders are external research\u2026"
       });
       const note = h("p", { class: "note", role: "status" });
+      folder.addEventListener("input", () => {
+        note.textContent = "";
+      });
       clear(
         pop.el,
         h("h4", {}, "Ingest a folder with the librarian"),
@@ -2386,9 +2546,9 @@ Result: ${info.result}` : info.does : "";
         folder,
         h("datalist", { id: listId }, known.map((p) => h("option", { value: p }))),
         browseButton(api, folder, note, "Choose the folder to ingest"),
+        note,
         h("label", { class: "f", for: notes.id }, "Anything it should know first"),
         notes,
-        note,
         h(
           "div",
           { class: "row2" },
@@ -2396,6 +2556,7 @@ Result: ${info.result}` : info.does : "";
             const path = cleanPath(folder.value);
             if (!path) {
               note.textContent = "Choose the folder first.";
+              folder.focus();
               return;
             }
             try {
@@ -2421,9 +2582,17 @@ Result: ${info.result}` : info.does : "";
         return;
       }
       const fields = {};
+      const formError = h("p", { class: "error", role: "alert", hidden: true });
+      const clearErr = () => {
+        formError.hidden = true;
+        formError.textContent = "";
+      };
       const rows = await Promise.all(Object.keys(wanted).map(async (key) => {
         let el;
+        let extraNote = null;
+        let labelText = key;
         if (key === "project") {
+          labelText = "Pursuit";
           let names = [];
           try {
             const listing = await api.get("/api/files?dir=Projects");
@@ -2431,6 +2600,13 @@ Result: ${info.result}` : info.does : "";
           } catch {
           }
           el = names.length ? h("select", { class: "f" }, names.map((n) => h("option", { value: n }, n))) : h("input", { type: "text", class: "f", placeholder: "the pursuit's name" });
+          if (!names.length) {
+            extraNote = h(
+              "p",
+              { class: "note" },
+              "No pursuits exist in this library yet. Ask the librarian to create a project first, or enter an existing pursuit name."
+            );
+          }
         } else if (key === "path" || key === "folder" || key === "root") {
           let known = [];
           try {
@@ -2443,10 +2619,11 @@ Result: ${info.result}` : info.does : "";
             type: "text",
             class: "f",
             list: listId,
-            placeholder: "Full folder path, e.g. D:/Techno (Explorer: Copy as path)"
+            placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research (Explorer: Copy as path)"
           });
           const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
           el.id = `${radioName}-queue-${name}-${key}`;
+          el.addEventListener("input", clearErr);
           fields[key] = el;
           const note = h("p", { class: "note", role: "status" });
           return h(
@@ -2458,12 +2635,25 @@ Result: ${info.result}` : info.does : "";
             browseButton(api, el, note, "Choose the folder to ingest"),
             note
           );
+        } else if (name === "review-conversation" && key === "text") {
+          labelText = "Conversation excerpt or topic";
+          const snapshot = conversationSnapshot();
+          el = h("textarea", {
+            class: "f",
+            rows: 4,
+            placeholder: "Paste conversation text or describe the topic to find relevant sources\u2026"
+          });
+          el.value = snapshot;
+          extraNote = h("p", { class: "note" }, snapshot ? "Pre-filled from your recent conversation. Edit or narrow it before starting." : "No messages in this conversation yet \u2014 enter a topic or paste text to match against library sources.");
         } else {
-          el = h("input", { type: "text", class: "f", placeholder: key });
+          labelText = key.replace(/_/g, " ");
+          el = h("input", { type: "text", class: "f", placeholder: labelText });
         }
         el.id = `${radioName}-queue-${name}-${key}`;
+        el.addEventListener("input", clearErr);
+        el.addEventListener("change", clearErr);
         fields[key] = el;
-        return h("div", {}, h("label", { class: "f", for: el.id }, key === "project" ? "Pursuit" : key), el);
+        return h("div", {}, h("label", { class: "f", for: el.id }, labelText), el, extraNote);
       }));
       clear(
         pop.el,
@@ -2471,16 +2661,21 @@ Result: ${info.result}` : info.does : "";
         WORKFLOWS[name] ? h("p", { class: "note" }, WORKFLOWS[name].does) : null,
         WORKFLOWS[name]?.result ? h("p", { class: "note" }, h("strong", {}, "Result: "), WORKFLOWS[name].result) : null,
         rows,
+        formError,
         h(
           "div",
           { class: "row2" },
           h("button", { class: "primary", onclick: () => {
+            clearErr();
             const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [
               k,
               ["path", "folder", "root"].includes(k) ? cleanPath(el.value) : el.value.trim()
             ]));
-            if (Object.values(inputs).some((v) => !v)) {
-              report("Fill in every field first.");
+            const emptyKey = Object.keys(inputs).find((k) => !inputs[k]);
+            if (emptyKey) {
+              formError.hidden = false;
+              formError.textContent = "Fill in every required field first.";
+              fields[emptyKey]?.focus();
               return;
             }
             void run(name, inputs);
@@ -2551,6 +2746,8 @@ Result: ${info.result}` : info.does : "";
       this.readinessAvailable = false;
       this.coreReadiness = null;
       this.readinessEpoch = 0;
+      this.refreshEpoch = 0;
+      this.loading = false;
       this.filter = "";
       this.toast = "";
       // R10: a lead the completion suite (M0) has not qualified waits here for the person's
@@ -2559,6 +2756,7 @@ Result: ${info.result}` : info.does : "";
       // R17: the same tile, choosing one service model (slot 4 OCR, ...) instead of the tiers.
       this.slot = null;
       this.showAll = false;
+      this.expandedProviders = /* @__PURE__ */ new Set();
     }
     recentKey() {
       return "recent." + (this.slot?.role ?? this.slot?.name ?? "chat");
@@ -2576,6 +2774,8 @@ Result: ${info.result}` : info.does : "";
       this.showAll = false;
       this.filter = "";
       this.toast = "";
+      this.loading = true;
+      this.render();
     }
     cancelSlot() {
       if (!this.slot) return false;
@@ -2591,6 +2791,7 @@ Result: ${info.result}` : info.does : "";
     endSlot() {
       this.slot = null;
       this.pendingLead = null;
+      this.filter = "";
     }
     /** Right-click on the slot's own model: the slot is emptied (never filled by a chat
      *  model - R17). */
@@ -2637,6 +2838,9 @@ Result: ${info.result}` : info.does : "";
       }
     }
     async refresh() {
+      const refreshId = ++this.refreshEpoch;
+      this.loading = true;
+      this.render();
       const saved = this.keysSaved();
       await Promise.all(Object.keys(PROVIDERS).map(async (p) => {
         if (p !== "local" && !saved[p]) {
@@ -2649,6 +2853,8 @@ Result: ${info.result}` : info.does : "";
           this.listings.set(p, { status: "error", error: e.message, models: [] });
         }
       }));
+      if (refreshId !== this.refreshEpoch) return;
+      this.loading = false;
       this.render();
       const epoch = ++this.readinessEpoch;
       void this.refreshReadiness(epoch);
@@ -2689,19 +2895,22 @@ Result: ${info.result}` : info.does : "";
       const workflow = row.core_workflow ?? row.workflow_ready ?? row.workflow;
       const fixture = row.fixture_preflight ?? row.fixture_ready;
       const health = row.host_health && typeof row.host_health === "object" ? row.host_health.status : row.host_health ?? row.health;
+      const workflowLabel = this.readinessText(workflow, "walk ready", "walk blocked", "walk unchecked");
+      const fixtureLabel = this.readinessText(fixture, "fixtures ready", "fixture issue", "fixtures unchecked");
+      const healthLabel = this.readinessText(health, "host ready", "host issue", "host unchecked");
       const labels = [
         `${role}: ${String(qualification).replace(/_/g, " ")}`,
         evidence?.freshness && !["current", "missing"].includes(evidence.freshness) ? `${role}: ${String(evidence.freshness).replace(/_/g, " ")}` : "",
         row.active_task && row.role !== role ? `${row.task_profile} task: ${String(row.qualification?.status ?? "evidence pending").replace(/_/g, " ")}` : "",
         row.binding_errors?.[role] ? `${role}: route unavailable` : "",
-        this.readinessText(workflow, "walk ready", "walk blocked", "walk unchecked"),
-        this.readinessText(fixture, "fixtures ready", "fixture issue", "fixtures unchecked"),
-        this.readinessText(health, "host ready", "host issue", "host unchecked")
+        workflowLabel === "walk blocked" ? workflowLabel : "",
+        fixtureLabel === "fixture issue" ? fixtureLabel : "",
+        healthLabel === "host issue" ? healthLabel : ""
       ];
-      const detail = String(row.detail ?? row.reason ?? row.advisory ?? "");
+      const fullBreakdown = [String(row.detail ?? row.reason ?? row.advisory ?? ""), workflowLabel, fixtureLabel, healthLabel].filter(Boolean).join(" \xB7 ");
       return h(
         "div",
-        { class: "readiness", title: detail },
+        { class: "readiness", title: fullBreakdown },
         labels.filter((value, index, all) => value && all.indexOf(value) === index).map((value) => h("span", { class: `readiness-chip ${/blocked|issue|experimental|unavailable|stale/i.test(value) ? "warn" : ""}` }, value))
       );
     }
@@ -2714,9 +2923,9 @@ Result: ${info.result}` : info.does : "";
       const detail = value && typeof value === "object" ? String(value.detail ?? value.reason ?? "") : "";
       return h(
         "p",
-        { class: `route-summary${good ? "" : " warn"}`, title: detail },
+        { class: `route-summary${good ? "" : " warn"}`, title: detail || void 0 },
         label,
-        detail ? h("span", { class: "dim" }, ` \xB7 ${detail}`) : null
+        !good && detail ? h("span", { class: "dim" }, ` \xB7 ${detail}`) : null
       );
     }
     async save(tiers, override = "") {
@@ -2862,7 +3071,7 @@ Result: ${info.result}` : info.does : "";
             h("button", { class: "ghost", onclick: () => {
               this.endSlot();
               slot.done();
-            } }, "Cancel")
+            } }, "Back to Settings")
           ),
           h("button", { class: "ghost", onclick: () => {
             remember("model-view", quick ? "detailed" : "quick");
@@ -2904,6 +3113,10 @@ Result: ${info.result}` : info.does : "";
       this.renderGrids(grids);
     }
     renderGrids(host) {
+      if (this.loading && this.listings.size === 0) {
+        clear(host, h("p", { class: "dim" }, "Loading models\u2026"));
+        return;
+      }
       const tiers = this.tiers();
       const words = this.filter.toLowerCase().split(/\s+/).filter(Boolean);
       const matches = (m) => {
@@ -2915,24 +3128,34 @@ Result: ${info.result}` : info.does : "";
       clear(host, Object.entries(PROVIDERS).map(([p, label]) => {
         const listing = this.listings.get(p) ?? { status: "\u2026", models: [] };
         const models = orderModels(listing.models.filter(matches).filter((m) => this.showAll || (this.slot && SLOT_KIND[this.slot.name] ? SLOT_KIND[this.slot.name].fits(m) : isChatModel(m))), next);
+        const isChosen = (m) => this.slot ? sameHost(this.slot.current?.provider, p) && this.slot.current?.model === m.id : tiers.some((t) => sameHost(t.provider, p) && t.model === m.id);
+        const isFeatured = (m) => isChosen(m) || recommended(m) || !!m.profile || m.profiling === "queued";
+        const expanded = !!this.filter.trim() || this.expandedProviders.has(p);
+        const featured = models.filter(isFeatured);
+        const unprofiled = models.filter((m) => !isFeatured(m));
+        const folded = !expanded && unprofiled.length > 15;
+        const shown = folded ? [...featured, ...unprofiled.slice(0, 12)] : models.slice(0, 60);
+        const hiddenCount = folded ? unprofiled.length - 12 : Math.max(0, models.length - 60);
         const status = listing.status === "ready" ? `${listing.models.length} model${listing.models.length === 1 ? "" : "s"}` : listing.status === "no key" ? "no key saved (Settings \u2192 Providers & keys)" : listing.status === "offline" ? "offline: the local server is not running" : listing.error ? `error: ${listing.error}` : listing.status;
         return h(
           "section",
           { class: "model-provider" },
           h("h4", {}, h("span", { class: `dot ${listing.status === "ready" ? "" : listing.status === "no key" ? "nokey" : "off"}` }), `${label} \xB7 ${status}`),
-          models.length ? h("div", { class: "model-grid" }, models.slice(0, 60).map((m) => {
+          shown.length ? h("div", { class: "model-grid" }, shown.map((m) => {
             const inSlot = sameHost(this.slot?.current?.provider, p) && this.slot?.current?.model === m.id;
             const at = this.slot ? inSlot ? 0 : -1 : tiers.findIndex((t) => sameHost(t.provider, p) && t.model === m.id);
             const clear2 = () => this.slot?.role !== void 0 ? void 0 : this.slot ? this.clearSlot() : this.clearAll();
             const rec = at < 0 && recommended(m);
             const readiness = this.readinessChips(p, String(m.id));
+            const adapterTip = adapterMeta(m);
+            const adapterCue = adapterNote(m);
             let dragged = false, held = false;
             const card = h(
               "button",
               {
                 class: `model-card${at >= 0 ? " sel" : ""}${rec ? " rec" : ""}`,
                 "aria-pressed": at >= 0 ? "true" : "false",
-                title: this.slot?.role !== void 0 ? void 0 : at >= 0 ? this.slot ? "Right-click (or Delete) to empty this slot" : "Right-click (or Delete) to clear the chosen models" : m.profile && m.profile.tool_calling === false ? "Profiled as not supporting tool calling: can still lead as tier 2 or 3" : "",
+                title: (this.slot?.role !== void 0 ? adapterTip : at >= 0 ? this.slot ? "Right-click (or Delete) to empty this slot" : "Right-click (or Delete) to clear the chosen models" : m.profile && m.profile.tool_calling === false ? "Profiled as not supporting tool calling: can still be chosen as tier 2 or 3" : adapterTip) || void 0,
                 onclick: (e) => {
                   if (held || dragged) {
                     held = dragged = false;
@@ -2971,7 +3194,7 @@ Result: ${info.result}` : info.does : "";
               at >= 0 && !this.slot ? h("span", { class: "badge" }, String(at + 1)) : null,
               h("div", { class: "model-name" }, m.id),
               h("div", { class: "model-meta" }, profileMeta(m)),
-              adapterMeta(m) ? h("div", { class: "model-meta" }, adapterMeta(m)) : null,
+              adapterCue ? h("div", { class: "model-meta", title: adapterTip }, adapterCue) : null,
               readiness,
               rec ? h("div", { class: "rec-label" }, `Recommended for slot ${next}`) : null
             );
@@ -2987,19 +3210,32 @@ Result: ${info.result}` : info.does : "";
               }, "Profile this model") : null
             );
           })) : null,
-          models.length > 60 ? h("p", { class: "note" }, `${models.length - 60} more: type to filter.`) : null
+          folded ? h(
+            "p",
+            { class: "note" },
+            h(
+              "button",
+              { type: "button", class: "ghost", onclick: () => {
+                this.expandedProviders.add(p);
+                this.renderGrids(host);
+              } },
+              `Show ${hiddenCount} more models from ${label}`
+            ),
+            " or type to filter."
+          ) : models.length > 60 ? h("p", { class: "note" }, `${models.length - 60} more: type to filter.`) : null
         );
       }));
     }
   };
-  async function renderLibraries(pop, api, current) {
+  async function renderLibraries(pop, api, current, onSwitched) {
     clear(pop.el, h("p", { class: "dim" }, "Loading libraries\u2026"));
     const status = h("p", { class: "note", role: "status" });
     const go = async (path, force = false) => {
       clear(status, `Opening ${path}\u2026`);
       try {
         await api.post("/api/library/switch", { path, force });
-        window.location.reload();
+        pop.show(false);
+        if (onSwitched) await onSwitched();
       } catch (e) {
         const err = e;
         const running = err.body?.running;
@@ -3034,41 +3270,54 @@ Result: ${info.result}` : info.does : "";
       path.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && path.value.trim()) void go(path.value.trim());
       });
+      const nameCounts = /* @__PURE__ */ new Map();
+      for (const l of rows) nameCounts.set(l.name, (nameCounts.get(l.name) ?? 0) + 1);
+      const shortPath = (p) => {
+        const parts = String(p ?? "").split(/[\\/]+/).filter(Boolean);
+        return parts.length > 2 ? `\u2026/${parts.slice(-2).join("/")}` : String(p ?? "");
+      };
       clear(
         pop.el,
         h("h4", {}, "Libraries"),
-        rows.length ? rows.map((l) => h(
-          "div",
-          { class: "menuitem desk-row" },
-          h(
-            "button",
-            {
-              class: "wl",
-              disabled: l.current || l.missing,
-              title: l.path,
-              onclick: () => void go(l.path)
-            },
-            `${l.current ? "\u2713 " : ""}${l.name}`,
-            h("small", {}, l.missing ? " \xB7 folder missing" : ` \xB7 opened ${when(l.last_opened)}`)
-          ),
-          l.current ? null : h("button", {
-            class: "icon-btn",
-            title: "Remove from this list (the library itself is untouched)",
-            "aria-label": `Forget ${l.name}`,
-            onclick: async (event) => {
-              const button = event.currentTarget;
-              button.disabled = true;
-              try {
-                await api.post("/api/libraries/forget", { path: l.path });
-              } catch (e) {
-                button.disabled = false;
-                clear(status, h("span", { class: "error" }, `${l.name} was not forgotten: ${e.message}`));
-                return;
+        rows.length ? h("div", { class: "libraries-list" }, rows.map((l) => {
+          const dup = (nameCounts.get(l.name) ?? 0) > 1;
+          const meta = [
+            l.missing ? "folder missing" : `opened ${when(l.last_opened)}`,
+            dup ? shortPath(l.path) : ""
+          ].filter(Boolean).join(" \xB7 ");
+          return h(
+            "div",
+            { class: "libraries-row" },
+            h(
+              "button",
+              {
+                class: "libraries-pick",
+                disabled: l.current || l.missing,
+                title: l.path,
+                onclick: () => void go(l.path)
+              },
+              h("strong", {}, `${l.current ? "\u2713 " : ""}${l.name}`),
+              h("small", {}, meta)
+            ),
+            l.current ? null : h("button", {
+              class: "icon-btn",
+              title: "Remove from this list (the library itself is untouched)",
+              "aria-label": `Forget ${l.name}`,
+              onclick: async (event) => {
+                const button = event.currentTarget;
+                button.disabled = true;
+                try {
+                  await api.post("/api/libraries/forget", { path: l.path });
+                } catch (e) {
+                  button.disabled = false;
+                  clear(status, h("span", { class: "error" }, `${l.name} was not forgotten: ${e.message}`));
+                  return;
+                }
+                void renderLibraries(pop, api, current, onSwitched);
               }
-              void renderLibraries(pop, api, current);
-            }
-          }, "\u2715")
-        )) : h("p", { class: "dim" }, "Only this library so far."),
+            }, "\u2715")
+          );
+        })) : h("p", { class: "dim" }, "Only this library so far."),
         h("h4", { class: "gap" }, "Open another library"),
         h(
           "div",
@@ -3090,6 +3339,30 @@ Result: ${info.result}` : info.does : "";
       const rows = out.sessions ?? [];
       const sort = h("select", { "aria-label": "Sort sessions" }, h("option", { value: "created" }, "Newest created"), h("option", { value: "parked" }, "Parked first"));
       sort.value = preference("session-order", "created");
+      const purposeLabel = {
+        apply: "Work",
+        explore: "Explore",
+        learn: "Learn",
+        add_project: "New pursuit",
+        start_pursuit: "Start pursuit",
+        suggest: "Suggest",
+        add_capability: "Capability",
+        audited: "Audited"
+      };
+      const phaseLabel = {
+        frame: "Frame",
+        need: "Need",
+        search: "Search",
+        judge: "Judge",
+        synthesise: "Synthesise",
+        check_out: "Wrap up",
+        check_in: "Check in",
+        find: "Finding sources",
+        plan: "Plan",
+        draft: "Draft",
+        consolidate: "Consolidate",
+        next: "Next steps"
+      };
       const paint = () => {
         rows.sort((a, b) => (sort.value === "parked" ? Number(b.status === "parked") - Number(a.status === "parked") : 0) || String(b.opened_at).localeCompare(String(a.opened_at)));
         clear(
@@ -3109,13 +3382,14 @@ Result: ${info.result}` : info.does : "";
             "button",
             {
               class: "menuitem",
+              title: s.id ? `Thread ${s.id}` : void 0,
               onclick: () => {
                 pop.show(false);
                 attach(s.id);
               }
             },
-            `${s.project || s.question || s.purpose}`,
-            h("small", {}, `${s.purpose} \xB7 ${s.status} \xB7 ${s.phase} \xB7 ${when(s.opened_at)}`),
+            `${s.project || s.question || (purposeLabel[String(s.purpose ?? "")] ?? s.purpose)}`,
+            h("small", {}, `${purposeLabel[String(s.purpose ?? "")] ?? s.purpose} \xB7 ${s.status} \xB7 ${phaseLabel[String(s.phase ?? "")] ?? s.phase} \xB7 ${when(s.opened_at)}`),
             // MF-009: opening a halted audit history views it; it does not resume it.
             s.audit_history ? h(
               "small",
@@ -3137,7 +3411,7 @@ Result: ${info.result}` : info.does : "";
     }
   }
 
-  // src/presets.ts
+  // ui/src/presets.ts
   function researchSetups(api, state, refresh) {
     const root = h("details", {}, h("summary", {}, "Named research presets"));
     const list2 = h("div"), preview = h("div"), status = h("p", { role: "status" });
@@ -3226,7 +3500,7 @@ Result: ${info.result}` : info.does : "";
     return root;
   }
 
-  // src/settings.ts
+  // ui/src/settings.ts
   var GROUPS = [
     ["Environment", [["commands", "Commands & shortcuts"], ["connections", "Providers & keys"], ["mcp", "Tools & integrations"]]],
     ["Current library", [
@@ -3293,6 +3567,7 @@ Result: ${info.result}` : info.does : "";
       this.page = "models";
       this.body = h("section", { class: "settings-content" });
       this.libraryName = h("span", { class: "settings-library" });
+      this.codeFooter = h("footer", { class: "settings-footer note" });
       this.compact = h("select", { "aria-label": "Settings section" });
       this.links = /* @__PURE__ */ new Map();
       this.drafts = /* @__PURE__ */ new Map();
@@ -3323,6 +3598,7 @@ Result: ${info.result}` : info.does : "";
         if ((this.page === "context" || this.page === "topics") && e.target instanceof HTMLElement && e.target.closest("input,textarea,select")) this.dirty = true;
       });
       this.compact.onchange = () => this.open(this.compact.value);
+      this.layoutEl = h("div", { class: "settings-layout" }, nav, this.body);
       this.dialog.append(
         h(
           "header",
@@ -3334,11 +3610,23 @@ Result: ${info.result}` : info.does : "";
         ),
         this.searchResults,
         this.compact,
-        h("div", { class: "settings-layout" }, nav, this.body)
+        this.layoutEl,
+        this.codeFooter
       );
+    }
+    paintCodeStamp() {
+      const state = this.state();
+      const code = state.code ?? {};
+      const version = state.version ? `v${state.version}` : "";
+      const commit = code.commit ? `commit ${code.commit}` : "";
+      const tree = code.source_tree ? `(${code.source_tree})` : "";
+      const parts = [version, commit, tree].filter(Boolean);
+      this.codeFooter.textContent = parts.length ? `Core: ${parts.join(" \xB7 ")}` : "";
+      this.codeFooter.title = code.module ?? "";
     }
     open(page = this.page) {
       this.stopHealth();
+      this.paintCodeStamp();
       const library = String(this.state().vault_path ?? this.state().vault ?? "");
       if (library !== this.draftLibrary) {
         this.drafts.clear();
@@ -3349,6 +3637,8 @@ Result: ${info.result}` : info.does : "";
       this.page = page;
       this.search.value = "";
       this.searchResults.hidden = true;
+      this.layoutEl.hidden = false;
+      this.compact.hidden = false;
       const draft = this.drafts.get(page);
       this.dirty = !!draft;
       if (draft) {
@@ -3361,11 +3651,12 @@ Result: ${info.result}` : info.does : "";
       const state = this.state(), tiers = state.tiers ?? [];
       const library = state.vault_name || state.vault;
       this.libraryName.textContent = library ? `Library: ${library}` : "Opening library\u2026";
+      this.paintCodeStamp();
       if (this.page !== "models") return;
       this.body.querySelectorAll(".lib-settings-role:not(.lib-role-slot)").forEach((row, i) => {
         const selected = tiers[i], fallback = tiers[tiers.length - 1];
         const assignment = row.querySelector(".lib-settings-assignment");
-        assignment.textContent = selected ? `${selected.model} \xB7 ${PROVIDERS[selected.provider] ?? selected.provider}` : i > tiers.length ? `Choose ${CHAT_ROLES[i - 1][0]} first` + (fallback ? ` \xB7 currently uses ${fallback.model}` : "") : fallback ? `Uses ${fallback.model}` : "No model selected";
+        assignment.textContent = selected ? `${selected.model} \xB7 ${providerLabel(selected.provider)}` : i > tiers.length ? `Choose ${CHAT_ROLES[i - 1][0]} first` + (fallback ? ` \xB7 currently uses ${fallback.model}` : "") : fallback ? `Uses ${fallback.model}` : "No model selected";
         row.querySelector("button").disabled = !library || i > tiers.length;
         const reset = row.querySelector(".lib-clear-role");
         if (reset) reset.hidden = !selected;
@@ -3433,28 +3724,94 @@ Result: ${info.result}` : info.does : "";
     }
     findSettings() {
       const q = this.search.value.trim().toLowerCase();
-      const items = [
-        ...Array.from(this.links, ([id, link2]) => [id, link2.textContent ?? id]),
-        ["models", "Read aloud / text to speech (TTS)", "tts"],
-        ["models", "Speech recognition (STT)", "stt"],
-        ["models", "Semantic search / embeddings", "embeddings"],
-        ["models", "Document reading / OCR", "ocr"],
-        ["models", "Clerk / small tasks / reviewer", "role"],
-        ["projects", "Folder permissions and editing"],
-        ["review", "Who can promote sources?"],
-        ["context", "Send shortcut and response length"],
-        ["models", "Named research presets", "preset"],
-        ["context", "View active context and session lenses", "active"],
-        ["connections", "API keys and billing"],
-        ...Object.values(COMMANDS).map((name) => ["commands", name])
+      const terms = q.split(/\s+/).filter(Boolean);
+      const pageMeta = {
+        commands: "hotkeys obsidian shortcuts keyboard bindings alt shift workflows",
+        connections: "api keys providers hosts l1 probe billing usage keychain deepinfra openai anthropic tavily brave github",
+        mcp: "mcp servers geo-grapher graphs sandbox output semantic scholar playwright apify external tools integrations",
+        models: "lead scribe notes clerk reviewer oracle repair tts stt ocr embeddings presets voice speech",
+        context: "chat behaviour send shortcut reply length stance coach answer obsidian active instructions lenses",
+        review: "promotion mode staging person agent policy",
+        permissions: "tool permissions allow ask deny intake",
+        projects: "folders writing obsidian vault access projects sidecar",
+        methods: "lenses packs reasoning stance profile methods",
+        topics: "topics taxonomy organisation merge rename propose",
+        profiles: "agent profiles turn budgets ceiling rate card token cost concurrency",
+        health: "core health diagnostics watcher index leases vault lease"
+      };
+      const entries = [
+        ...Array.from(this.links, ([id, link2]) => ({
+          id,
+          section: "Sections",
+          label: link2.textContent ?? id,
+          keywords: pageMeta[id] ?? ""
+        })),
+        { id: "models", section: "Models & services", label: "Lead model (chat role 1)", keywords: "tier 1 chat lead model", target: "lead" },
+        { id: "models", section: "Models & services", label: "Scribe / Notes model (chat role 2)", keywords: "tier 2 notes scribe writing model", target: "notes" },
+        { id: "models", section: "Models & services", label: "Clerk / small tasks / reviewer (chat role 3)", keywords: "tier 3 clerk reviewer small tasks", target: "role" },
+        { id: "models", section: "Models & services", label: "Oracle model (independent claim review)", keywords: "oracle independent verify review", target: "oracle" },
+        { id: "models", section: "Models & services", label: "Repair model (held/failed work fixes)", keywords: "repair fix held failed", target: "repair" },
+        { id: "models", section: "Models & services", label: "Read aloud / text to speech (TTS)", keywords: "tts voice audio speak speech", target: "tts" },
+        { id: "models", section: "Models & services", label: "Speech recognition (STT)", keywords: "stt whisper microphone transcription speech", target: "stt" },
+        { id: "models", section: "Models & services", label: "Semantic search / embeddings", keywords: "embeddings vectors semantic search", target: "embeddings" },
+        { id: "models", section: "Models & services", label: "Document reading / OCR", keywords: "ocr vision pdf scan images", target: "ocr" },
+        { id: "models", section: "Models & services", label: "Named research presets", keywords: "presets quick setup bundles", target: "preset" },
+        { id: "commands", section: "Commands & shortcuts", label: "Obsidian hotkeys & browser shortcuts", keywords: "obsidian hotkeys keybindings shortcuts alt shift" },
+        { id: "mcp", section: "Tools & integrations", label: "Geo-Grapher service and graphs", keywords: "geographer graphs service start stop log" },
+        { id: "mcp", section: "Tools & integrations", label: "MCP servers and external tools", keywords: "mcp servers playwright semantic scholar apify calendar integrations" },
+        { id: "mcp", section: "Tools & integrations", label: "Sandbox output permissions", keywords: "sandbox execution scripts workbench output" },
+        { id: "projects", section: "Project access", label: "Folder permissions and Obsidian project access", keywords: "obsidian folders write access projects sidecar" },
+        { id: "review", section: "Review & promotion", label: "Who can promote sources?", keywords: "promotion mode staging person agent" },
+        { id: "context", section: "Chat behaviour", label: "Send shortcut and response length", keywords: "enter ctrl cmd custom reply length stance coach answer" },
+        { id: "context", section: "Chat behaviour", label: "View active context and session lenses", keywords: "active context instructions lenses", target: "active" },
+        { id: "methods", section: "Methods & lenses", label: "Lens packs and library methods", keywords: "lenses packs stance methods profile" },
+        { id: "topics", section: "Topics & organisation", label: "Library topics and taxonomy organisation", keywords: "topics propose merge rename taxonomy" },
+        { id: "permissions", section: "Permissions", label: "Per-tool allow / ask / deny permissions", keywords: "permissions intake tool settings" },
+        { id: "connections", section: "Providers & keys", label: "API keys, providers, hosts, L1 probe, and billing", keywords: "api keys keychain usage billing openai anthropic deepinfra" },
+        { id: "profiles", section: "Agent profiles", label: "Agent profiles and turn budgets", keywords: "profiles budgets ceiling cost rate card token" },
+        { id: "health", section: "Health & diagnostics", label: "Core health, diagnostics, and document leases", keywords: "health diagnostics leases writer index watcher" },
+        ...Object.values(COMMANDS).map((name) => ({
+          id: "commands",
+          section: "Commands & shortcuts",
+          label: name,
+          keywords: `command shortcut hotkey obsidian ${name.toLowerCase()}`
+        }))
       ];
-      const found = items.filter(([, label]) => label.toLowerCase().includes(q));
+      const found = terms.length ? entries.filter((item) => {
+        const hay = `${item.section} ${item.label} ${item.keywords}`.toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      }) : [];
       this.searchResults.hidden = !q;
-      clear(this.searchResults, found.length ? found.map(([id, label, target]) => h("button", { class: "ghost", onclick: () => {
+      this.layoutEl.hidden = !!q;
+      this.compact.hidden = !!q;
+      if (!q) {
+        clear(this.searchResults);
+        return;
+      }
+      const clearSearch = () => {
+        this.search.value = "";
+        this.searchResults.hidden = true;
+        this.layoutEl.hidden = false;
+        this.compact.hidden = false;
+        clear(this.searchResults);
+        this.search.focus();
+      };
+      const grouped = /* @__PURE__ */ new Map();
+      for (const item of found) {
+        const list2 = grouped.get(item.section) ?? [];
+        list2.push(item);
+        grouped.set(item.section, list2);
+      }
+      const activate = (item) => () => {
+        const { id, label, target } = item;
         const service = target && Object.hasOwnProperty.call(SERVICE_NAMES, target) ? target : "";
         if (service) this.expandedServices.add(service);
         this.open(id);
+        if (target === "lead") this.body.querySelector('[aria-label="Choose Lead model"]')?.focus();
+        if (target === "notes") this.body.querySelector('[aria-label="Choose Notes model"]')?.focus();
         if (target === "role") this.body.querySelector('[aria-label="Choose Small tasks / reviewer model"]')?.focus();
+        if (target === "oracle") this.body.querySelector('.lib-role-slot-oracle button, [aria-label="Choose Oracle model"]')?.focus();
+        if (target === "repair") this.body.querySelector('.lib-role-slot-repair button, [aria-label="Choose Repair model"]')?.focus();
         if (id === "commands") Array.from(this.body.querySelectorAll("strong")).find((el) => el.textContent === label)?.closest(".lib-settings-role")?.querySelector("button")?.focus();
         if (service) this.focusService = service;
         if (target === "preset" || target === "active") {
@@ -3464,7 +3821,26 @@ Result: ${info.result}` : info.does : "";
             detail.querySelector("summary")?.focus();
           }
         }
-      } }, label)) : h("span", { role: "status" }, "No matching settings."));
+      };
+      clear(
+        this.searchResults,
+        h(
+          "div",
+          { class: "settings-results-head" },
+          h("span", { class: "dim", role: "status" }, found.length ? `${found.length} matching setting${found.length === 1 ? "" : "s"}` : "No matching settings."),
+          h("button", { type: "button", class: "ghost", onclick: clearSearch }, "Clear search")
+        ),
+        found.length ? [...grouped.entries()].map(([section, rows]) => h(
+          "div",
+          { class: "settings-results-group" },
+          h("h4", {}, section),
+          h(
+            "div",
+            { class: "settings-results-list" },
+            rows.map((item) => h("button", { type: "button", class: "ghost", onclick: activate(item) }, item.label))
+          )
+        )) : h("p", { class: "note" }, "Try searching for a tab name, model role, Obsidian, Geo-Grapher, MCP, keys, lenses, or topics.")
+      );
     }
     render() {
       this.updateNav();
@@ -3545,7 +3921,7 @@ Result: ${info.result}` : info.does : "";
         h(
           "p",
           { class: "settings-scope" },
-          "Chat-model changes also update defaults used by libraries without their own choices.",
+          "Chat-model changes also update defaults used by libraries without their own choices. ",
           h("small", {}, "Service assignments remain specific to this library. Effort changes also update the shared default.")
         ),
         h("h3", {}, "Chat roles"),
@@ -3602,7 +3978,7 @@ Result: ${info.result}` : info.does : "";
           const out = await this.api.get("/api/role-slots");
           clear(host, out.slots.map((s) => {
             const [label, job] = NAMES[s.role] ?? [s.role, ""];
-            const assignment = s.assigned ? `${s.route.model} \xB7 ${PROVIDERS[s.route.host_id] ?? s.route.host_id}` : "Not assigned";
+            const assignment = s.assigned ? `${s.route.model} \xB7 ${providerLabel(s.route.host_id)}` : "Not assigned";
             const q = s.assigned ? s.qualification?.fresh ? "qualified" : "not qualified yet: its tasks queue until it is" : "";
             const ind = s.independence?.status;
             const independence = ind === "same_model" ? "Same model as the Lead: a review by it is not independent." : ind === "independent" ? "Differs from the Lead's model." : "";
@@ -4200,6 +4576,7 @@ Result: ${info.result}` : info.does : "";
             "span",
             {},
             h("strong", {}, "Enable project access"),
+            " ",
             h("small", {}, "Off by default. While off, no project folder is read and the librarian's project tools are unavailable - checked by the core, not only this page.")
           )),
           h("label", { class: "f" }, "Project folders"),
@@ -4361,7 +4738,7 @@ Result: ${info.result}` : info.does : "";
           host,
           (out.slots ?? []).sort((a, b) => Object.keys(SERVICE_NAMES).indexOf(a.slot) - Object.keys(SERVICE_NAMES).indexOf(b.slot)).map((s) => {
             const status = h("span", { class: "note inline", role: "status" });
-            const current = s.model ? `${s.model} \xB7 ${PROVIDERS[s.provider] ?? s.provider}${s.default ? " (default)" : ""}` : s.built ? "none chosen" : "planned";
+            const current = s.model ? `${s.model} \xB7 ${providerLabel(s.provider)}${s.default ? " (default)" : ""}` : s.built ? "none chosen" : "planned";
             const contract = s.adapter && typeof s.adapter === "object" ? s.adapter : {};
             const contractLabel = !s.model ? "" : contract.adapter?.id ? ` \xB7 ${String(contract.adapter.id).replace(/_/g, " ")} \xB7 ${contract.status ?? "unreviewed"}` : " \xB7 no reviewed service contract";
             const clearService = async () => {
@@ -4480,7 +4857,22 @@ Result: ${info.result}` : info.does : "";
         row.health?.status ? `${row.health.status}${detail}` : "not tested"
       );
       const model = h("input", { type: "text", placeholder: "Model id for test or lead selection", "aria-label": `Model on ${row.display_name ?? row.id}` });
-      const probeRole = String(this.state().agent_profile_role || this.state().agent_profile || "lead");
+      const defaultRole = String(this.state().agent_profile_role || this.state().agent_profile || "lead");
+      const probeRoles = ["lead", "scribe", "clerk", "research_helper", "oracle", "repair"];
+      const probeRoleSelect = h("select", {
+        "aria-label": `L1 probe role on ${row.display_name ?? row.id}`
+      }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r)));
+      if (!probeRoles.includes(defaultRole)) {
+        probeRoleSelect.value = "lead";
+      }
+      const probeBtn = h(
+        "button",
+        { class: "ghost", onclick: () => void probe() },
+        `L1 probe (${probeRoleSelect.value})`
+      );
+      probeRoleSelect.onchange = () => {
+        probeBtn.textContent = `L1 probe (${probeRoleSelect.value})`;
+      };
       const discovered = h("div", { class: "row2 tight" });
       const enabled = h("input", { type: "checkbox", checked: !!row.enabled, "aria-label": `Enable ${row.display_name ?? row.id}` });
       const name = h("input", { type: "text", value: String(row.display_name ?? ""), "aria-label": "Host display name" });
@@ -4571,6 +4963,7 @@ Result: ${info.result}` : info.does : "";
         }
       };
       const probe = async (checkpointId = "") => {
+        const targetRole = probeRoleSelect.value || "lead";
         if (!model.value.trim()) {
           status.textContent = "Enter or discover a model id first.";
           return;
@@ -4580,12 +4973,12 @@ Result: ${info.result}` : info.does : "";
           const out = await this.api.post("/api/qualification/run", {
             host_id: row.id,
             model: model.value.trim(),
-            role: probeRole,
+            role: targetRole,
             level: "L1",
             checkpoint_id: checkpointId
           });
           const run = out.run ?? {};
-          status.textContent = run.outcome === "pass" ? `L1 tool-call probe passed for ${probeRole} (Screened).` : `L1 probe: ${run.detail ?? run.outcome ?? "did not pass"}`;
+          status.textContent = run.outcome === "pass" ? `L1 tool-call probe passed for ${targetRole} (Screened).` : `L1 probe: ${run.detail ?? run.outcome ?? "did not pass"}`;
           status.className = cls(`note inline ${run.outcome === "pass" ? "ok" : "err"}`);
           clear(confirm2);
           await reload();
@@ -4735,7 +5128,8 @@ Result: ${info.result}` : info.does : "";
           model,
           h("button", { class: "ghost", onclick: () => void discover() }, "Discover models"),
           h("button", { class: "ghost", onclick: () => void test() }, "Test"),
-          h("button", { class: "ghost", onclick: () => void probe() }, `L1 probe (${probeRole})`),
+          probeRoleSelect,
+          probeBtn,
           h("button", { class: "primary", onclick: () => void chooseLead() }, "Use as lead")
         ),
         discovered,
@@ -4924,7 +5318,13 @@ Result: ${info.result}` : info.does : "";
         h("div", { class: "row2 tight" }, seg, custom),
         h("label", { class: "f" }, "Stance"),
         h("div", { class: "row2 tight" }, stanceSeg),
-        h("p", { class: "note" }, "Answer replies directly. Coach asks before telling and gives a hint before an answer - a `learn` session always uses Coach, whatever this is set to."),
+        h(
+          "p",
+          { class: "note" },
+          "Answer replies directly. Coach asks before telling and gives a hint before an answer - a ",
+          h("code", {}, "learn"),
+          " session always uses Coach, whatever this is set to."
+        ),
         h("div", { class: "row2" }, h("button", { class: "primary", onclick: async () => {
           try {
             if (customMode && !custom.value.trim()) {
@@ -5226,7 +5626,9 @@ Result: ${info.result}` : info.does : "";
           { class: "note" },
           "Outside tools stay outside the rules: their results are marked untrusted, clerk tasks ",
           "never call them, and none can write to the vault. Each tool defaults to Ask until set otherwise. Meanwhile, ",
-          "the librarian itself is an MCP server: `resource-librarian mcp` (see the Cowork plugin)."
+          "the librarian itself is an MCP server: ",
+          h("code", {}, "resource-librarian mcp"),
+          " (see the Cowork plugin)."
         )
       );
     }
@@ -5361,7 +5763,7 @@ Result: ${info.result}` : info.does : "";
               "Check drafted offerings",
               "each claim is checked before the draft is staged; a challenged claim kept by the librarian needs you to promote it"
             ),
-            h("p", { class: "note" }, "Run by the small-tasks model (tier 3), or `route_review` under [clerk]. A high effort setting also turns these on for its turns. ", reviewStatus),
+            h("p", { class: "note" }, "Run by the small-tasks model (tier 3), or ", h("code", {}, "route_review"), " under [clerk]. A high effort setting also turns these on for its turns. ", reviewStatus),
             h("label", { class: "f" }, "Distribution posture"),
             h("p", {}, String(lib.usage?.distribution_posture ?? "private"), h("span", { class: "dim" }, " \xB7 set in the vault's config")),
             h("label", { class: "f" }, "Clerk route"),
@@ -5606,7 +6008,7 @@ Result: ${info.result}` : info.does : "";
     }
   };
 
-  // src/catalogue.ts
+  // ui/src/catalogue.ts
   function renderCatalogue(data, openOriginal) {
     const status = h("p", { role: "status" });
     const original = data.original ?? {};
@@ -5618,7 +6020,11 @@ Result: ${info.result}` : info.does : "";
       h("h3", {}, "When it\u2019s relevant"),
       h("p", {}, data.when_relevant || "Not recorded."),
       h("h3", {}, "How it\u2019s been used"),
-      h("p", {}, `${use.log_use_count ?? 0} recorded uses; ${use.application_count ?? 0} applications. Recorded history, not proof of efficacy.`),
+      (() => {
+        const uses = Number(use.log_use_count ?? 0);
+        const apps = Number(use.application_count ?? 0);
+        return h("p", {}, `${uses} recorded ${uses === 1 ? "use" : "uses"}; ${apps} ${apps === 1 ? "application" : "applications"}. Recorded history, not proof of efficacy.`);
+      })(),
       ...(use.recent_uses ?? []).map((row) => h("p", {}, String(row.used_for ?? ""))),
       ...(use.applications ?? []).map((row) => h("p", {}, `${row.name}: ${row.outcome || "outcome not recorded"}`)),
       original.available ? h("button", { class: "ghost", onclick: async () => {
@@ -5632,25 +6038,30 @@ Result: ${info.result}` : info.does : "";
       } }, "Open original") : h("p", {}, "Original unavailable; catalogue only."),
       status,
       h("h3", {}, "Chapter summaries"),
-      ...(data.chapters ?? []).map((chapter) => h(
-        "details",
-        {},
-        h("summary", {}, `${chapter.title} \xB7 ${chapter.locator ?? ""}`),
-        h("p", {}, chapter.status === "not examined" ? "Not examined; no summary." : `Reading coverage: ${chapter.coverage ?? "not recorded"}. Generated summary; verify original pages.`),
-        ...(chapter.summary ?? []).map((text) => h("p", {}, text)),
-        chapter.summary_truncated ? h("p", {}, "Summary excerpt; use the graph to locate further evidence.") : null
-      )),
+      ...(data.chapters ?? []).map((chapter) => {
+        const title = String(chapter.title ?? "").trim();
+        const loc = String(chapter.locator ?? "").trim();
+        const heading = loc && loc !== title ? `${title} \xB7 ${loc}` : title || loc;
+        return h(
+          "details",
+          {},
+          h("summary", {}, heading),
+          h("p", {}, chapter.status === "not examined" ? "Not examined; no summary." : `Reading coverage: ${chapter.coverage ?? "not recorded"}. Generated summary; verify original pages.`),
+          ...(chapter.summary ?? []).map((text) => h("p", {}, text)),
+          chapter.summary_truncated ? h("p", {}, "Summary excerpt; use the graph to locate further evidence.") : null
+        );
+      }),
       data.chapters_truncated ? h("p", {}, `Showing ${(data.chapters ?? []).length} of ${data.chapters_total} chapters.`) : null
     );
   }
 
-  // src/pane.ts
+  // ui/src/pane.ts
   var RECENT = 8;
   var DocPane = class {
     /** `onMoved`: a note was renamed, so links to it elsewhere (the chat) can follow.
      *  `currentProject`: the open session's pursuit, if any - drives the ⋮ menu's Desk
      *  section and which pursuit a note opened here is touched against. */
-    constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "") {
+    constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "", openCheckpoints = () => void 0, openStaging = () => void 0, openMethods = () => void 0) {
       this.api = api;
       this.plan = plan;
       this.vaultName = vaultName;
@@ -5658,6 +6069,9 @@ Result: ${info.result}` : info.does : "";
       this.onMoved = onMoved;
       this.currentProject = currentProject;
       this.currentSession = currentSession;
+      this.openCheckpoints = openCheckpoints;
+      this.openStaging = openStaging;
+      this.openMethods = openMethods;
       this.el = h("aside", { class: "lib-pane", "aria-label": "Document" });
       this.crumbs = h("div", { class: "pane-crumbs" });
       this.menuButton = h("button", {
@@ -5868,7 +6282,7 @@ Result: ${info.result}` : info.does : "";
             h("ul", {}, decisions.map((d) => h(
               "li",
               {},
-              d.type.replace(/_/g, " "),
+              h("button", { class: "wl", type: "button", onclick: () => this.openCheckpoints() }, d.type.replace(/_/g, " ")),
               ": ",
               d.scope,
               d.requester ? h("small", {}, ` \xB7 asked by ${d.requester}`) : null
@@ -5878,20 +6292,42 @@ Result: ${info.result}` : info.does : "";
             "section",
             {},
             h("h4", {}, `Open tickets (${tickets.length})`),
-            h("ul", {}, tickets.map((t) => h(
-              "li",
-              {},
-              h("strong", {}, t.title),
-              ": ",
-              t.summary,
-              h("small", {}, ` \xB7 owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " \xB7 overdue" : ""}`)
-            )))
+            h("ul", {}, tickets.map((t) => {
+              const titleLabel = t.title === "Oracle review" ? "Independent review (Oracle)" : t.title;
+              const scopeLabel = t.scope ? String(t.scope).replace(/\boffering:[^/\s]+\/claim:(\d+)/gi, "Offering claim $1") : "";
+              const fullSummary = t.id ? `${t.title} (#${String(t.id).slice(-6)})` : t.title;
+              return h(
+                "li",
+                {},
+                h(
+                  "details",
+                  { class: "agenda-ticket" },
+                  h(
+                    "summary",
+                    { title: fullSummary },
+                    h("strong", {}, titleLabel),
+                    scopeLabel ? h("span", { class: "dim", title: t.scope }, ` \xB7 ${scopeLabel}`) : null
+                  ),
+                  h(
+                    "p",
+                    {},
+                    t.summary,
+                    h("small", {}, ` \xB7 owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " \xB7 overdue" : ""}`)
+                  )
+                )
+              );
+            }))
           ) : null,
           waiting?.count ? h(
             "section",
             {},
             h("h4", {}, `Read, awaiting acceptance (${waiting.count})`),
-            h("p", { class: "dim" }, `Open Staging to accept them. Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " \xB7 past its review date" : ""}.`)
+            h(
+              "p",
+              { class: "dim" },
+              `Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " \xB7 past its review date" : ""}. `,
+              h("button", { class: "ghost", type: "button", onclick: () => this.openStaging() }, "Open Staging")
+            )
           ) : null,
           queued?.count ? h(
             "section",
@@ -6048,12 +6484,16 @@ Result: ${info.result}` : info.does : "";
         obsidian ? h("a", { class: "menuitem", href: obsidian, role: "menuitem" }, "Open this note in Obsidian") : null,
         doc.readOnly ? null : item("Rename or move\u2026", "Links follow the note", () => this.paintMove(doc), "move"),
         item("Copy path", doc.sourcePath || doc.path, async () => {
+          const targetPath = doc.sourcePath || doc.path;
           try {
-            await navigator.clipboard.writeText(doc.sourcePath || doc.path);
+            await navigator.clipboard.writeText(targetPath);
             this.showMenu(false);
             this.menuButton.focus();
+            const toast = h("span", { class: "ok", role: "status", style: "margin-left:8px;font-size:12px;" }, "Copied path");
+            this.crumbs.append(toast);
+            window.setTimeout(() => toast.remove(), 1800);
           } catch {
-            this.menu.append(h("p", { role: "status" }, doc.sourcePath || doc.path));
+            this.menu.append(h("p", { role: "status" }, targetPath));
           }
         })
       );
@@ -6063,12 +6503,13 @@ Result: ${info.result}` : info.does : "";
       const doc = this.recent[0] ?? null;
       this.current = { kind: "browse" };
       this.mark("Browse");
+      const version = this.version;
       this.runButton.hidden = this.speakButton.hidden = true;
       clear(this.crumbs, "Browse");
       const browser = h("div", { class: "pane-browser pad" });
       clear(this.body, browser);
       const item = (label, small, action, cls2 = "") => h("button", { class: "menuitem " + cls2, onclick: action }, label, small ? h("small", {}, small) : null);
-      const folder = h("div", { class: "pane-folder" }), desk = h("div", { class: "pane-desk" }), lenses = h("div", { class: "pane-lenses" });
+      const folder = h("div", { class: "pane-folder" }), desk = h("div", { class: "pane-desk" }), lenses = h("div", { class: "pane-lenses" }, h("p", { class: "dim" }, "Loading lenses\u2026"));
       const picking = this.pick !== null;
       const project = picking ? "" : this.currentProject(), session = picking ? "" : this.currentSession();
       clear(
@@ -6095,8 +6536,11 @@ Result: ${info.result}` : info.does : "";
         h("h4", {}, "Browse"),
         folder
       );
+      if (project) void this.paintDesk(desk, project, item, doc);
+      if (session) void this.paintLenses(lenses, session, version);
       try {
         const listing = await this.api.get(`/api/files?dir=${encodeURIComponent(this.browsing)}`);
+        if (version !== this.version) return;
         const up = listing.dir ? listing.dir.split("/").slice(0, -1).join("/") : null;
         clear(
           folder,
@@ -6117,22 +6561,22 @@ Result: ${info.result}` : info.does : "";
           listing.entries.length ? null : h("p", { class: "dim" }, "No notes here.")
         );
       } catch (e) {
+        if (version !== this.version) return;
         this.browsing = "";
         clear(folder, h("p", { class: "error" }, e.message));
       }
-      if (project) void this.paintDesk(desk, project, item, doc);
-      if (session) void this.paintLenses(lenses, session);
     }
     /** Accepted lenses for this thread: the adopted ones (each an instruction
      *  in the model's prompt until dropped), then the rest with what each
      *  catches and when not to use it. Adopting is the person's choice - this
      *  pane calls as the person - and a thread holds at most three. */
-    async paintLenses(host, session) {
+    async paintLenses(host, session, version = this.version) {
       try {
         const [status, out] = await Promise.all([
           this.api.tool("session_status", {}, session),
           this.api.tool("lens_suggest", { limit: 12 }, session)
         ]);
+        if (version !== this.version) return;
         if (out.error) throw new Error(String(out.detail ?? out.error));
         const adopted = new Set(status.lenses ?? []);
         const all = out.lenses ?? [];
@@ -6144,7 +6588,7 @@ Result: ${info.result}` : info.does : "";
             clear(host, h("p", { class: "error" }, e.message));
             return;
           }
-          void this.paintLenses(host, session);
+          void this.paintLenses(host, session, version);
         };
         clear(host, all.length ? all.sort((a, b) => Number(adopted.has(b.id)) - Number(adopted.has(a.id))).map((l) => h(
           "div",
@@ -6164,9 +6608,17 @@ Result: ${info.result}` : info.does : "";
             },
             adopted.has(l.id) ? "\u2713" : "+"
           )
-        )) : h("p", { class: "dim" }, "No accepted lenses yet - accept one in Staging, or a lens pack in Settings \u2192 Methods & lenses."));
+        )) : h(
+          "p",
+          { class: "dim" },
+          "No accepted lenses yet \u2014 accept one in ",
+          h("button", { type: "button", class: "link", onclick: () => this.openStaging() }, "Staging"),
+          ", or add a lens pack in ",
+          h("button", { type: "button", class: "link", onclick: () => this.openMethods() }, "Settings \u2192 Methods & lenses"),
+          "."
+        ));
       } catch (e) {
-        clear(host, h("p", { class: "error" }, e.message));
+        if (version === this.version) clear(host, h("p", { class: "error" }, e.message));
       }
     }
     async paintDesk(desk, project, item, doc) {
@@ -6260,8 +6712,13 @@ Result: ${info.result}` : info.does : "";
       const submit = async () => {
         const newName = name.value.trim();
         const newFolder = folder.value.trim().replace(/^\/+|\/+$/g, "");
+        if (!newName) {
+          clear(status, h("p", { class: "error" }, "Enter a note name."));
+          name.focus();
+          return;
+        }
         const args = { name: doc.name };
-        if (newName && newName !== doc.name) args.new_name = newName;
+        if (newName !== doc.name) args.new_name = newName;
         if (newFolder !== here) args.new_folder = newFolder;
         if (!args.new_name && args.new_folder === void 0) {
           clear(status, h("p", { class: "error" }, "Nothing changed: give a new name or a different folder."));
@@ -6326,7 +6783,7 @@ Result: ${info.result}` : info.does : "";
     }
   };
 
-  // src/folders.ts
+  // ui/src/folders.ts
   var purposes = [
     "own-current",
     "own-legacy",
@@ -6338,6 +6795,14 @@ Result: ${info.result}` : info.does : "";
     "exclude"
   ];
   var folderFilter = "waiting";
+  function formatFolderError(err) {
+    const raw = err instanceof Error ? err.message : String(err ?? "Folder operation failed.");
+    const stripped = raw.replace(/^(?:facts|capture|evidence):\s*/i, "").replace(/^(?:FOLDER_REFERENCE|GEOGRAPHER_UNAVAILABLE):\s*/i, "").trim();
+    if (/\[WinError 2\]|FileNotFoundError|cannot find the path|no such file or directory/i.test(stripped)) {
+      return "Folder not found. Check that the folder path exists on this computer.";
+    }
+    return stripped ? stripped[0].toUpperCase() + stripped.slice(1) : "Folder operation failed.";
+  }
   async function folderReview(api, container, notice = "", onDecided = () => {
   }) {
     const out = await api.get("/api/folders");
@@ -6348,39 +6813,58 @@ Result: ${info.result}` : info.does : "";
       void rerender();
     } }, h("option", { value: "waiting" }, "Waiting for a person"), h("option", { value: "accepted" }, "Accepted"));
     filter.value = folderFilter;
-    const source = h("input", { type: "text", "aria-label": "Folder to survey", placeholder: "Full path to an attached source folder" });
-    const scan = h("button", { type: "button", disabled: !out.enabled, onclick: async () => {
+    const source = h("input", { type: "text", class: "folder-path-input", "aria-label": "Folder to survey", placeholder: "Full path to an attached source folder" });
+    const scan = h("button", { type: "button", class: "ghost", disabled: !out.enabled, onclick: async () => {
+      if (!source.value.trim()) {
+        status.textContent = "Enter or paste a folder path first.";
+        source.focus();
+        return;
+      }
       scan.disabled = true;
       status.textContent = "Surveying metadata\u2026";
       try {
-        await api.post("/api/folders/survey", { path: source.value });
+        await api.post("/api/folders/survey", { path: source.value.trim() });
         await rerender();
       } catch (e) {
-        status.textContent = e.message;
+        status.textContent = formatFolderError(e);
       } finally {
         scan.disabled = false;
       }
     } }, "Survey folders");
     const refused = out.credential_refusals ?? { count: 0, paths: [] };
+    const all = out.cards ?? [];
+    const waitingCount = all.filter((c) => c.status !== "accepted").length;
     const selected = /* @__PURE__ */ new Set();
-    const approveBatch = h("button", { type: "button", onclick: async () => {
-      if (!selected.size) {
-        status.textContent = "Select folder cards first.";
-        return;
+    const approveBatch = h("button", {
+      type: "button",
+      class: "ghost",
+      disabled: true,
+      title: "Select one or more waiting folder cards first",
+      onclick: async () => {
+        if (!selected.size) {
+          status.textContent = "Select folder cards first.";
+          return;
+        }
+        try {
+          await api.post("/api/folders/approve-batch", { items: [...selected] });
+          status.textContent = "Selected for the description batch: start it in Staging. Nothing is decided yet; each folder is still accepted on its own.";
+        } catch (e) {
+          status.textContent = formatFolderError(e);
+        }
       }
-      try {
-        await api.post("/api/folders/approve-batch", { items: [...selected] });
-        status.textContent = "Selected for the description batch: start it in Staging. Nothing is decided yet; each folder is still accepted on its own.";
-      } catch (e) {
-        status.textContent = e.message;
-      }
-    } }, "Select for the description batch");
+    }, "Select for the description batch");
+    const syncBatchButtons = () => {
+      approveBatch.disabled = selected.size === 0;
+    };
     const acceptPolicy = h("button", {
       type: "button",
-      title: "Library promotion mode must be agent. Sensitive, unchecked, data and log folders stay for you.",
+      class: "ghost",
+      disabled: !out.enabled || waitingCount === 0,
+      title: !out.enabled ? "Geo-Grapher must be enabled to run policy acceptance." : waitingCount === 0 ? "No waiting folder cards to accept." : "Library promotion mode must be agent. Sensitive, unchecked, data and log folders stay for you.",
       onclick: async () => {
         if (!source.value.trim()) {
           status.textContent = "Enter the surveyed folder first.";
+          source.focus();
           return;
         }
         status.textContent = "Accepting unambiguous folders\u2026";
@@ -6389,7 +6873,7 @@ Result: ${info.result}` : info.does : "";
           onDecided();
           await rerender(`Accepted ${out2.accepted.length} as suggested; ${out2.held.length} held for you.`);
         } catch (e) {
-          status.textContent = e.message;
+          status.textContent = formatFolderError(e);
         }
       }
     }, "Accept unambiguous folders");
@@ -6399,18 +6883,16 @@ Result: ${info.result}` : info.does : "";
       h("p", { class: "note" }, "Suggestions are not decisions. Accept each folder to assign its graph and access. Attached sources always remain read-only."),
       !out.enabled ? h("p", { class: "note" }, "Geo-Grapher is disabled. An operator can enable the pinned installed wheel for this library.") : null,
       h("div", { class: "view-head" }, source, scan, approveBatch, acceptPolicy),
-      filter,
-      status,
-      h(
+      h("div", { class: "folder-toolbar" }, filter, status),
+      refused.count > 0 ? h(
         "details",
         {},
         h("summary", {}, `${refused.count} credential-like paths refused \u2014 names only`),
         h("ul", {}, refused.paths.map((path) => h("li", {}, path)))
-      )
+      ) : h("p", { class: "dim" }, "No credential-like paths detected.")
     );
     const cards = h("div", { class: "folder-cards" });
     container.append(cards);
-    const all = out.cards ?? [];
     const covered = all.filter((c) => c.inherited && c.status !== "accepted" && !c.decision);
     const inheritedCards = h("div", { class: "folder-cards" });
     if (covered.length) container.append(h(
@@ -6430,6 +6912,7 @@ Result: ${info.result}` : info.does : "";
         onchange: (event) => {
           if (event.target.checked) selected.add(card.id);
           else selected.delete(card.id);
+          syncBatchButtons();
         }
       });
       const purpose = h("select", { "aria-label": "Purpose" }, purposes.map((p) => h("option", { value: p }, p)));
@@ -6456,7 +6939,7 @@ Result: ${info.result}` : info.does : "";
       purpose.addEventListener("change", updateAuthorship);
       const graph = h("input", { type: "text", "aria-label": "Graph", maxlength: 120 });
       graph.value = card.decision?.graph ?? card.suggested_graph;
-      const description = h("textarea", { "aria-label": "Brief description", rows: 2, maxlength: 400 });
+      const description = h("textarea", { class: "f", "aria-label": "Brief description", rows: 2, maxlength: 400 });
       description.value = card.decision?.description ?? card.description.text;
       const outcome = h("p", { role: "status" }, card.state_label ?? (accepted ? "Decided and applied" : "Waiting for a decision"));
       const accept = h("button", { type: "button", class: "primary", disabled: accepted, onclick: async () => {
@@ -6474,13 +6957,13 @@ Result: ${info.result}` : info.does : "";
           onDecided();
           await rerender(`Accepted ${card.path}. It now appears under Accepted.`);
         } catch (e) {
-          outcome.textContent = e.message;
+          outcome.textContent = formatFolderError(e);
           accept.disabled = false;
         }
       } }, "Accept folder decision");
       const draftStatus = h("p", { class: "note" }, accepted ? "Person-reviewed description" : card.description.state === "model_draft" ? "Draft \u2014 not accepted" : "Awaiting a model draft \u2014 no model called");
       const approval = h("input", { type: "checkbox", "aria-label": "Approve one paid folder draft" });
-      const draft = h("button", { type: "button", disabled: accepted || !out.drafting_available, onclick: async () => {
+      const draft = h("button", { type: "button", class: "ghost", disabled: accepted || !out.drafting_available, onclick: async () => {
         if (!approval.checked) {
           outcome.textContent = "Approve the bounded model call first.";
           return;
@@ -6493,7 +6976,7 @@ Result: ${info.result}` : info.does : "";
           outcome.textContent = "Draft staged for your review";
           approval.checked = false;
         } catch (e) {
-          outcome.textContent = e.message;
+          outcome.textContent = formatFolderError(e);
         } finally {
           draft.disabled = accepted || !out.drafting_available;
         }
@@ -6511,6 +6994,7 @@ Result: ${info.result}` : info.does : "";
         draftStatus,
         ...card.queueable === true ? [h("button", {
           type: "button",
+          class: "ghost",
           title: "Queue the documents of this reference folder for intake as Sources (no model call until processing)",
           onclick: async () => {
             try {
@@ -6518,7 +7002,7 @@ Result: ${info.result}` : info.does : "";
               const out2 = await api.post("/api/folders/sources", { folder: root, limit: 200 });
               outcome.textContent = `Queued ${out2.queued} of ${out2.documents} documents as Sources; ${out2.remaining} remaining.`;
             } catch (e) {
-              outcome.textContent = e.message;
+              outcome.textContent = formatFolderError(e);
             }
           }
         }, "Queue documents as Sources")] : [],
@@ -6540,7 +7024,7 @@ Result: ${info.result}` : info.does : "";
     else if (!shown.length) container.append(h("p", { class: "dim" }, folderFilter === "waiting" ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : "No accepted folders yet."));
   }
 
-  // src/views.ts
+  // ui/src/views.ts
   var BEST_FOR_TAGS = [
     "Talking_Fast",
     "Long_Conversations",
@@ -6557,7 +7041,8 @@ Result: ${info.result}` : info.does : "";
     constructor(api, openNote, currentSession = () => "", onSessionUpdate = () => {
     }, openModels = () => {
     }, onBatch = () => {
-    }, routeHint = () => "", libraryKey = () => "") {
+    }, routeHint = () => "", libraryKey = () => "", findInSearch = () => {
+    }) {
       this.api = api;
       this.openNote = openNote;
       this.currentSession = currentSession;
@@ -6566,9 +7051,11 @@ Result: ${info.result}` : info.does : "";
       this.onBatch = onBatch;
       this.routeHint = routeHint;
       this.libraryKey = libraryKey;
+      this.findInSearch = findInSearch;
       this.el = h("div", { class: "view staging" });
       this.list = h("div", { class: "items", role: "listbox", "aria-label": "Staged items" });
       this.detail = h("div", { class: "detail" });
+      this.folderHost = h("section", { class: "folder-host", "aria-label": "Folder purposes", hidden: true });
       this.kind = "source";
       this.status = "staged";
       // sources only: which part of their lifecycle
@@ -6619,6 +7106,7 @@ Result: ${info.result}` : info.does : "";
         this.bulkStatus
       );
       this.bulkStatusFilter = "";
+      this.hasTickableItems = false;
       this.listRequest = 0;
       this.listLimit = 50;
       // how many rows the list asks for; "Show more" raises it
@@ -6665,6 +7153,7 @@ Result: ${info.result}` : info.does : "";
         propose.style.display = this.kind === "topic" ? "" : "none";
         statuses.style.display = this.kind === "source" ? "" : "none";
         add.style.display = this.kind === "source" ? "" : "none";
+        this.evidenceMode.style.display = this.kind === "folder" ? "none" : "";
         if (this.kind !== "source") {
           addForm.hidden = true;
           add.setAttribute("aria-expanded", "false");
@@ -6714,10 +7203,11 @@ Result: ${info.result}` : info.does : "";
         try {
           const out = await this.api.tool("ingest", { ref });
           if (out.error) throw new Error(String(out.detail ?? out.refused ?? out.error));
-          addStatus.textContent = out.state === "failed" || out.status === "failed" ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Queued for capture lists it).` : `Staged ${out.name ?? label}.`;
+          const failed = out.state === "failed" || out.status === "failed";
+          addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).` : `Staged ${out.name ?? label}.`;
           addRef.value = "";
           this.kind = "source";
-          this.status = this.statuses.value = "staged";
+          this.status = this.statuses.value = failed ? "failed" : "staged";
           paint();
           await this.load(true);
         } catch (e) {
@@ -6736,6 +7226,9 @@ Result: ${info.result}` : info.does : "";
           addStatus.textContent = `Not added: ${e.message}`;
         }
       };
+      addRef.addEventListener("input", () => {
+        if (addStatus.textContent) addStatus.textContent = "";
+      });
       const addForm = h(
         "form",
         {
@@ -6745,7 +7238,12 @@ Result: ${info.result}` : info.does : "";
           onsubmit: (e) => {
             e.preventDefault();
             const ref = addRef.value.trim();
-            if (ref) void ingest(ref, ref);
+            if (!ref) {
+              addStatus.textContent = "Enter a URL, arXiv id, DOI, or GitHub repo first.";
+              addRef.focus();
+              return;
+            }
+            void ingest(ref, ref);
           }
         },
         addRef,
@@ -6774,6 +7272,7 @@ Result: ${info.result}` : info.does : "";
         const evidence = this.detail.querySelector("details.lib-review-evidence");
         if (evidence) evidence.open = this.evidenceMode.value === "beside";
       };
+      this.splitEl = h("div", { class: "split" }, this.list, this.detail);
       this.el.append(
         h("div", { class: "view-head" }, h("strong", {}, "Staging review"), kinds),
         h("p", { class: "note" }, "Review captured material before adding it to this library."),
@@ -6790,7 +7289,8 @@ Result: ${info.result}` : info.does : "";
         addForm,
         this.banner,
         this.bulk,
-        h("div", { class: "split" }, this.list, this.detail)
+        this.splitEl,
+        this.folderHost
       );
       this.bulk.hidden = true;
     }
@@ -6864,7 +7364,7 @@ Result: ${info.result}` : info.does : "";
     /** The bar over the list: how many are ticked, and what can be done with them. */
     paintBulk() {
       const status = this.bulkStatusFilter;
-      const on = this.kind === "source" && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
+      const on = this.kind === "source" && this.hasTickableItems && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
       this.bulk.hidden = !on;
       if (!on) return;
       const n = this.picked.size;
@@ -6933,10 +7433,12 @@ Result: ${info.result}` : info.does : "";
       if (reset) this.detailLocked = false;
       clear(this.list, h("p", { class: "dim" }, "Loading\u2026"));
       this.bulkStatusFilter = this.kind === "source" ? this.status : "";
+      this.hasTickableItems = false;
       this.paintBulk();
       if (this.kind === "folder") {
         clear(this.detail);
-        this.list.style.gridColumn = "1 / -1";
+        this.splitEl.hidden = true;
+        this.folderHost.hidden = false;
         const folderHost = h("div");
         const refreshCounts = () => void this.api.tool("staging_list", { kind: "folder", status: "staged", limit: 1 }).then((counted) => {
           if (!this.stopped && counted.counts) {
@@ -6948,13 +7450,14 @@ Result: ${info.result}` : info.does : "";
         try {
           refreshCounts();
           await folderReview(this.api, folderHost, "", refreshCounts);
-          if (request === this.listRequest && this.kind === "folder" && !this.stopped) clear(this.list, folderHost);
+          if (request === this.listRequest && this.kind === "folder" && !this.stopped) clear(this.folderHost, folderHost);
         } catch (e) {
-          if (request === this.listRequest) clear(this.list, h("p", { class: "error" }, e.message));
+          if (request === this.listRequest) clear(this.folderHost, h("p", { class: "error" }, e.message));
         }
         return;
       }
-      this.list.style.gridColumn = "";
+      this.folderHost.hidden = true;
+      this.splitEl.hidden = false;
       if (this.kind === "offering") return this.loadOfferings(request);
       try {
         const status = this.kind === "source" ? this.status : "staged";
@@ -6980,12 +7483,17 @@ Result: ${info.result}` : info.does : "";
         }
         const items = out.items ?? [];
         const total = Number(out.total ?? items.length);
+        const canTick = (item) => !(item.ref && (item.status === "queued" || item.status === "failed"));
         this.rows = new Map(items.map((item) => [String(item.id), item]));
         this.bulkStatusFilter = status;
-        for (const id of [...this.picked]) if (!this.rows.has(id)) this.picked.delete(id);
-        const ticking = this.kind === "source" && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
+        this.hasTickableItems = items.some(canTick);
+        for (const id of [...this.picked]) {
+          const rowItem = this.rows.get(id);
+          if (!rowItem || !canTick(rowItem)) this.picked.delete(id);
+        }
+        const ticking = this.kind === "source" && this.hasTickableItems && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
         this.list.setAttribute("role", ticking ? "list" : "listbox");
-        const row = (item, button) => ticking ? h(
+        const row = (item, button) => ticking && canTick(item) ? h(
           "div",
           { class: "item-row", role: "listitem" },
           h("input", {
@@ -7041,7 +7549,18 @@ Result: ${info.result}` : info.does : "";
         );
         await this.finishRestore(items.map((item) => item.id));
         if (!this.selected && !this.detailLocked) {
-          clear(this.detail, h("p", { class: "dim" }, "Choose an item to see its draft beside its evidence."));
+          const emptyHint = {
+            concept: "No staged concepts yet. Use \u201CScan for concepts\u201D above to look for recurring terms across sources.",
+            topic: "No proposed topics yet. Use \u201CPropose topics\u201D above to group the library's sources.",
+            lens: "No lenses waiting for review. Deep-read a source to stage candidate lenses.",
+            import: "No V1 notes waiting for review.",
+            source: "No sources match this filter. Choose another filter above or click \u201CAdd source\u201D."
+          };
+          clear(this.detail, h(
+            "p",
+            { class: "dim" },
+            items.length ? "Choose an item to see its draft beside its evidence." : emptyHint[this.kind] ?? "Nothing waiting here right now."
+          ));
         }
       } catch (e) {
         clear(this.list, h("p", { class: "error" }, e.message));
@@ -7054,6 +7573,23 @@ Result: ${info.result}` : info.does : "";
       this.selected = id;
       this.pending = id;
       this.paintKinds();
+    }
+    /** Jump directly to a staged item from Search -> staging scope. */
+    async focusItem(kind, id, status = "") {
+      if (kind === "offering") {
+        this.focusOffering(id);
+        await this.load(true);
+        return;
+      }
+      const valid = ["source", "folder", "lens", "concept", "topic", "import"];
+      if (valid.includes(kind)) this.kind = kind;
+      if (this.kind === "source" && status && Array.from(this.statuses.options).some((o) => o.value === status)) {
+        this.statuses.value = this.status = status;
+      }
+      this.selected = id;
+      this.paintKinds();
+      await this.load(true);
+      if (id && this.kind !== "folder") await this.show(id);
     }
     /** Offering drafts wait in staging/offerings/ until promoted: listed here so a person
      * reads one before answering "promote it?" (Test Report A2 b). Not staging items -
@@ -7095,7 +7631,11 @@ Result: ${info.result}` : info.does : "";
           return this.showOffering(id);
         }
         if (!this.selected && !this.detailLocked) {
-          clear(this.detail, h("p", { class: "dim" }, "Choose an offering to read it before deciding."));
+          clear(this.detail, h(
+            "p",
+            { class: "dim" },
+            rows.length ? "Choose an offering to read it before deciding." : "No offerings waiting right now."
+          ));
         }
       } catch (e) {
         clear(this.list, h("p", { class: "error" }, e.message));
@@ -7400,7 +7940,8 @@ Result: ${info.result}` : info.does : "";
             this.detail.prepend(h(
               "p",
               { class: "warn", role: "status" },
-              `Queued: the clerk could not run (${why}). Choose or qualify a Small tasks model in Settings \u2192 Models & services, or run the clerk agent.`
+              `Queued: the clerk could not run (${why}). ` + (why.includes("experimental") ? "You're using an experimental clerk route - this reminder will disappear once qualified. " : "Choose or qualify a Small tasks model in Settings \u2192 Models & services, or run the clerk agent. "),
+              h("button", { class: "ghost", onclick: () => this.openModels() }, "Qualify clerk now")
             ));
           }
         } catch (e) {
@@ -7435,18 +7976,21 @@ Result: ${info.result}` : info.does : "";
       const btn = (label, d, cls2 = "ghost", title = "") => h("button", { class: cls2, onclick: decide(d), ...title ? { title } : {} }, label);
       const proc = item.processing ?? {};
       const interrupted = item.promotion_progress && !item.promotion_progress.completed_at;
-      const buttons = interrupted ? [btn("Finish acceptance", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : item.revision_of ? [btn("Accept", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : st === "enriched" ? [btn("Accept into library", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : st === "partial" ? [
+      const buttons = st === "accepted" ? [
+        h("button", { class: "primary", onclick: () => this.openNote(item.accepted_to) }, "Open in Obsidian"),
+        h("button", { class: "ghost", onclick: () => this.findInSearch(String(item.name ?? "")) }, "Find in Search")
+      ] : interrupted ? [btn("Finish acceptance", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : item.revision_of ? [btn("Accept", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : st === "enriched" ? [btn("Accept into library", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")] : st === "partial" ? [
         btn("Approve for ingestion again", "approve", "primary", "Runs only the unfinished stages; finished ones are kept"),
         btn("Accept with partial coverage", "accept", "ghost", "The note records its coverage and what was not examined"),
         btn("Reject", "reject"),
         btn("Defer", "defer")
-      ] : st === "approved" ? [btn("Reject", "reject"), btn("Defer", "defer", "ghost", "Take it out of the waiting batch")] : st === "processing" ? [] : st === "failed" ? [btn("Approve for ingestion again", "approve", "primary"), btn("Reject", "reject")] : [
+      ] : st === "approved" ? [btn("Reject", "reject"), btn("Defer", "defer", "ghost", "Take it out of the waiting batch")] : st === "processing" || st === "queued" ? [] : st === "failed" ? [btn("Approve for ingestion again", "approve", "primary"), btn("Reject", "reject")] : st === "staged" || st === "deferred" ? [
         btn("Approve for ingestion", "approve", "primary", "Read it in full and review it in the next batch, then accept it"),
         btn("Reject", "reject"),
         btn("Defer", "defer"),
         btn("Accept as captured", "accept", "ghost", "Catalogue it now from what capture read, without ingesting it; the note records coverage: captured")
-      ];
-      const stage = st === "approved" ? h("p", { class: "note" }, "Approved for ingestion: it waits for the batch (the banner above). Nothing is in the library yet.") : st === "processing" ? h("p", { class: "note" }, `Being ingested in ${item.batch ?? "a batch"}.`) : st === "enriched" || st === "partial" ? h(
+      ] : [];
+      const stage = st === "accepted" ? h("p", { class: "note" }, `Accepted into the library (coverage: ${item.coverage ?? proc.coverage ?? "unknown"}).`) : st === "approved" ? h("p", { class: "note" }, "Approved for ingestion: it waits for the batch (the banner above). Nothing is in the library yet.") : st === "processing" ? h("p", { class: "note" }, `Being ingested in ${item.batch ?? "a batch"}.`) : st === "enriched" || st === "partial" ? h(
         "div",
         {},
         h("p", { class: "note" }, st === "enriched" ? `Ingested in ${proc.run ?? "a batch"}: every stage complete, coverage ${proc.coverage ?? "unknown"}.` : `Ingested in ${proc.run ?? "a batch"} with gaps: coverage ${proc.coverage ?? "unknown"}. Approve it again to run only what is unfinished, or accept it as it is - its note will say what was not examined.`),
@@ -7685,13 +8229,17 @@ Result: ${info.result}` : info.does : "";
         origin.quotes ? h(
           "p",
           { class: "dim small" },
-          "The passage(s) - ",
+          quotes.length === 1 ? "Source passage" : "Source passages",
           h("span", { class: "origin origin-source" }, "from the source"),
-          "; highlighted within the text around them."
+          " \u2014 highlighted within surrounding context."
         ) : null,
         ...quotes.map(inContext),
         p.topic_warning ? h("p", { class: "note err" }, "No situation outside the source's own subject survived as a transfer: this may be a topic rather than a reusable stance.") : null,
-        p.challenge?.verdict ? h("p", { class: "note" }, `Challenge: ${p.challenge.verdict}${p.challenge.reason ? ` \u2014 ${p.challenge.reason}` : ""}`) : null,
+        p.challenge?.verdict ? h(
+          "p",
+          { class: "note", title: p.challenge.reason ? String(p.challenge.reason) : void 0 },
+          p.challenge.verdict === "holds" ? "Validation passed: stance grounded in the source" : p.challenge.verdict === "fails" ? `Validation flagged${p.challenge.reason ? `: ${p.challenge.reason}` : ""}` : `Validation: ${p.challenge.verdict}${p.challenge.reason ? ` \u2014 ${p.challenge.reason}` : ""}`
+        ) : null,
         p.resembles ? h("p", { class: "note" }, `Resembles a lens you already accepted: ${p.resembles.name}. Reject this one if it adds nothing.`) : null,
         p.perspective ? h("div", {}, head("The stance", "perspective"), h("p", {}, p.perspective)) : null,
         groundedList("Weighs", p.attends_to, "attends_to"),
@@ -7975,7 +8523,11 @@ Result: ${info.result}` : info.does : "";
         this.detail,
         h("div", { class: "view-head" }, h("strong", {}, item.ref)),
         h("p", {}, item.status === "failed" ? "Its capture failed: nothing was fetched." : "Queued for capture: not yet fetched."),
-        item.failure ? h("p", { class: "warn" }, `${item.failure.stage}: ${item.failure.reason}`) : null,
+        item.failure ? h("p", { class: "warn" }, (() => {
+          const stg = String(item.failure.stage ?? "").trim();
+          const rsn = String(item.failure.reason ?? "").trim();
+          return stg && !rsn.toLowerCase().startsWith(`${stg.toLowerCase()}:`) ? `${stg}: ${rsn}` : rsn || stg;
+        })()) : null,
         item.note ? h("p", {}, h("strong", {}, "Why: "), item.note) : null,
         h("p", { class: "dim" }, [
           item.requested_by ? `asked by ${item.requested_by}` : "",
@@ -7994,15 +8546,15 @@ Result: ${info.result}` : info.does : "";
     }
   };
   var INTENTS = [
-    ["all", "everything, grouped"],
-    ["donor", "something to reuse"],
-    ["orient", "where the catalogue holds a topic"],
-    ["pattern", "a design pattern"],
-    ["technique", "a technique"],
-    ["data", "a dataset"],
-    ["precedent", "prior work"],
-    ["made", "what this library made"],
-    ["in_text", "text inside documents"]
+    ["all", "All \u2014 everything, grouped"],
+    ["donor", "Reusable sources"],
+    ["orient", "Topics & overview"],
+    ["pattern", "Design patterns"],
+    ["technique", "How a technique works"],
+    ["data", "Datasets"],
+    ["precedent", "Prior work"],
+    ["made", "What this library made"],
+    ["in_text", "Inside document text"]
   ];
   var FILTERED = /* @__PURE__ */ new Set(["all", "donor", "orient", "data"]);
   var GROUP_LABEL = {
@@ -8011,9 +8563,13 @@ Result: ${info.result}` : info.does : "";
     made: "What this library made"
   };
   var Search = class {
-    constructor(api, openNote) {
+    constructor(api, openNote, openStaged = () => {
+    }, openSession = () => {
+    }) {
       this.api = api;
       this.openNote = openNote;
+      this.openStaged = openStaged;
+      this.openSession = openSession;
       this.el = h("div", { class: "view search" });
       this.facets = h("div", { class: "facets", "aria-label": "Filters" });
       this.results = h("div", { class: "results", "aria-live": "polite" });
@@ -8025,32 +8581,59 @@ Result: ${info.result}` : info.does : "";
       const intent = h(
         "select",
         { "aria-label": "Intent" },
-        INTENTS.map(([v, label]) => h("option", { value: v }, `${v} \xB7 ${label}`))
+        INTENTS.map(([v, label]) => h("option", { value: v }, label))
       );
       const age = h(
         "select",
         { "aria-label": "Source date" },
         [["0", "any date"], ["365", "within a year"], ["1095", "within 3 years"]].map(([v, label]) => h("option", { value: v }, label))
       );
+      const split = h("div", { class: "split" }, this.facets, this.results);
+      this.split = split;
+      const run = () => this.scope === "library" ? this.run(query.value, intent.value, Number(age.value)) : this.runWork(query.value);
       const scope = h("select", { "aria-label": "Search in", onchange: () => {
         this.scope = scope.value;
-        intent.style.display = age.style.display = this.scope === "library" ? "" : "none";
+        const lib = this.scope === "library";
+        intent.style.display = age.style.display = lib ? "" : "none";
+        this.facets.hidden = !lib;
+        this.split.classList.toggle(cls("no-facets"), !lib);
+        clear(this.facets);
+        if (query.value.trim()) void run();
+        else clear(this.results, h("p", { class: "dim" }, `Enter a search term above to search ${lib ? "the library" : this.scope}.`));
       } }, [
         ["library", "the library"],
         ["staging", "staging"],
         ["sessions", "sessions"],
         ["activity", "activity"]
       ].map(([v, label]) => h("option", { value: v }, label)));
-      const run = () => this.scope === "library" ? this.run(query.value, intent.value, Number(age.value)) : this.runWork(query.value);
+      intent.onchange = () => {
+        if (query.value.trim()) void run();
+      };
+      age.onchange = () => {
+        if (query.value.trim()) void run();
+      };
+      this.queryInput = query;
+      this.scopeSelect = scope;
+      this.intentSelect = intent;
+      this.ageSelect = age;
       query.onkeydown = (e) => {
         if (e.key === "Enter") run();
       };
+      clear(this.results, h("p", { class: "dim" }, "Search across sources, concepts, and notes. Press Enter to run a search."));
       this.el.append(
         h("div", { class: "view-head" }, h("strong", {}, "Search")),
         h("div", { class: "row2 tight search-bar" }, query, h("button", { class: "primary", onclick: run }, "Search")),
         h("div", { class: "search-filters", role: "group", "aria-label": "Search filters" }, scope, intent, age),
-        h("div", { class: "split" }, this.facets, this.results)
+        split
       );
+    }
+    /** Jump straight to library search with a pre-filled query (e.g. from Staging). */
+    searchFor(term) {
+      this.scopeSelect.value = "library";
+      this.scopeSelect.dispatchEvent(new Event("change"));
+      this.queryInput.value = term;
+      this.queryInput.focus();
+      if (term.trim()) void this.run(term, this.intentSelect.value, Number(this.ageSelect.value));
     }
     activity() {
       const scope = this.el.querySelector('select[aria-label="Search in"]');
@@ -8063,7 +8646,12 @@ Result: ${info.result}` : info.does : "";
     }
     /** Staging, sessions or activity (search_work): where was that seen? */
     async runWork(query) {
-      if (!query.trim()) return;
+      if (!query.trim()) {
+        clear(this.facets);
+        clear(this.results, h("p", { class: "dim" }, `Enter a search term to search ${this.scope}.`));
+        this.queryInput.focus();
+        return;
+      }
       clear(this.facets);
       clear(this.results, h("p", { class: "dim" }, "Searching\u2026"));
       try {
@@ -8074,13 +8662,31 @@ Result: ${info.result}` : info.does : "";
         const row = (r) => this.scope === "staging" ? h(
           "div",
           { class: "tile" },
-          h("strong", {}, r.name || r.id),
-          h("span", { class: "dim" }, ` \xB7 ${r.kind} \xB7 ${r.status} \xB7 ${when2(r.when)}`)
+          h(
+            "button",
+            {
+              class: "tile-btn",
+              type: "button",
+              onclick: () => this.openStaged(String(r.kind ?? "source"), String(r.id ?? ""), String(r.status ?? ""))
+            },
+            h("strong", {}, r.name || r.id),
+            " ",
+            h("span", { class: "dim" }, `\xB7 ${r.kind} \xB7 ${r.status} \xB7 ${when2(r.when)}`)
+          )
         ) : this.scope === "sessions" ? h(
           "div",
           { class: "tile" },
-          h("strong", {}, r.question || r.session),
-          h("span", { class: "dim" }, ` \xB7 ${r.purpose} \xB7 ${r.status} in ${r.phase} \xB7 ${when2(r.when)} \xB7 ${r.session}`)
+          h(
+            "button",
+            {
+              class: "tile-btn",
+              type: "button",
+              onclick: () => this.openSession(String(r.session ?? r.id ?? ""))
+            },
+            h("strong", {}, r.question || r.session),
+            " ",
+            h("span", { class: "dim" }, `\xB7 ${r.purpose} \xB7 ${r.status} in ${r.phase} \xB7 ${when2(r.when)} \xB7 ${r.session}`)
+          )
         ) : h(
           "div",
           { class: "tile" },
@@ -8097,7 +8703,12 @@ Result: ${info.result}` : info.does : "";
       }
     }
     async run(query, intent, age = this.last.age) {
-      if (!query.trim()) return;
+      if (!query.trim()) {
+        clear(this.facets);
+        clear(this.results, h("p", { class: "dim" }, "Enter a search term to search the library."));
+        this.queryInput.focus();
+        return;
+      }
       if (query !== this.last.query || intent !== this.last.intent) this.chosen = {};
       this.last = { query, intent, age };
       clear(this.results, h("p", { class: "dim" }, "Searching\u2026"));
@@ -8163,25 +8774,39 @@ Result: ${info.result}` : info.does : "";
       const feedback = (r, verdict, rank) => this.api.tool("search_feedback", { query, note: r.name, verdict, intent: r.fields?.intent ?? intent, rank }).catch(() => void 0);
       const tile = (r, rank) => {
         const f = r.fields ?? {};
+        const virtualTopic = r.kind === "topic" && !f.path && !f.note;
+        const headControl = virtualTopic ? h("button", {
+          class: "wl",
+          type: "button",
+          title: `Filter library search by topic: ${r.name}`,
+          onclick: () => {
+            const nextIntent = FILTERED.has(intent) ? intent : "all";
+            if (nextIntent !== intent) this.intentSelect.value = nextIntent;
+            this.chosen = { ...this.chosen, topic: [String(r.name)] };
+            void this.run(this.last.query, nextIntent, this.last.age);
+          }
+        }, r.name) : h("a", { class: "wl", href: "#", onclick: (e) => {
+          e.preventDefault();
+          void feedback(r, "opened", rank);
+          this.openNote(f.path ?? f.note ?? r.name);
+        } }, r.name);
         const card = h(
           "div",
           { class: "tile" },
           h(
             "div",
             { class: "tile-head" },
-            h("a", { class: "wl", href: "#", onclick: (e) => {
-              e.preventDefault();
-              void feedback(r, "opened", rank);
-              this.openNote(f.path ?? f.note ?? r.name);
-            } }, r.name),
+            headControl,
+            " ",
             h("span", { class: "dim" }, [r.kind, f.kind && f.kind !== r.kind ? f.kind : "", f.topic].filter(Boolean).join(" \xB7 ")),
+            f.read_depth ? " " : null,
             f.read_depth ? h("span", {
               class: `depth ${String(f.read_depth).split(" ")[0]}`,
               title: (f.not_examined ?? []).join("; ") || "how much of the source was read"
             }, `read: ${f.read_depth}`) : null
           ),
           f.bottom_line ? h("p", {}, f.bottom_line) : f.excerpt ? h("p", {}, f.excerpt) : null,
-          h("small", { class: "dim" }, r.why ?? ""),
+          h("small", { class: "dim" }, inline(String(r.why ?? ""), this.openNote)),
           // The grains beneath a source (SM-2/3/4): where inside it, how to reach it, what
           // it relates to - shown beside the result, never folded into its rank.
           (f.components ?? []).length ? h(
@@ -8230,29 +8855,60 @@ Result: ${info.result}` : info.does : "";
         );
         return card;
       };
-      const groups = intent === "all" ? (out.ran ?? []).map((i) => [i, rows.filter((r) => r.fields?.intent === i)]) : [["", rows]];
+      const isVirtualTopic = (r) => r.kind === "topic" && !r.fields?.path && !r.fields?.note;
+      const virtualTopics = rows.filter(isVirtualTopic);
+      const contentRows = rows.filter((r) => !isVirtualTopic(r));
+      const rawGroups = intent === "all" ? (out.ran ?? []).map((i) => [i, contentRows.filter((r) => r.fields?.intent === i)]) : [["", contentRows]];
+      const visibleGroups = intent === "all" ? rawGroups.filter(([, rs]) => rs.length > 0) : rawGroups;
+      const emptyLabels = intent === "all" ? rawGroups.filter(([, rs]) => rs.length === 0).map(([i]) => GROUP_LABEL[i] ?? i) : [];
+      const topicBar = virtualTopics.length ? h(
+        "div",
+        { class: "related-topics" },
+        h("span", { class: "dim" }, "Related topics:"),
+        virtualTopics.map((r) => h("button", {
+          class: "chip",
+          type: "button",
+          title: `Filter library search by topic: ${r.name}`,
+          onclick: () => {
+            const nextIntent = FILTERED.has(intent) ? intent : "all";
+            if (nextIntent !== intent) this.intentSelect.value = nextIntent;
+            this.chosen = { ...this.chosen, topic: [String(r.name)] };
+            void this.run(this.last.query, nextIntent, this.last.age);
+          }
+        }, r.name, r.fields?.count ? h("span", { class: "dim" }, String(r.fields.count)) : null))
+      ) : null;
       const removed = out.removed_by_filters ?? [];
       clear(
         this.results,
         h("p", { class: "verdict" }, String(out.coverage?.sentence ?? out.verdict ?? "")),
         removed.length ? h("p", { class: "warn" }, `Your filters removed these top candidates: ${removed.join(", ")}.`) : null,
-        out.ran ? h("p", { class: "dim" }, `Ran: ${out.ran.join(", ")} \u2014 each answers in its own shape.`) : null,
-        rows.length ? groups.map(([i, rs]) => h(
+        topicBar,
+        contentRows.length ? visibleGroups.map(([i, rs]) => h(
           "section",
           { class: "group" },
           i ? h("h3", {}, `${GROUP_LABEL[i] ?? i} \xB7 ${rs.length}`) : null,
-          rs.length ? rs.map((r, n) => tile(r, n + 1)) : h("p", { class: "dim" }, "Nothing here.")
+          rs.map((r, n) => tile(r, n + 1))
         )) : h("p", { class: "dim" }, "Nothing held matches."),
+        emptyLabels.length && contentRows.length ? h("p", { class: "dim small" }, `No matches in ${emptyLabels.join(", ")}.`) : null,
+        out.ran ? h("p", { class: "dim small" }, `Ran: ${out.ran.join(", ")} \u2014 each answers in its own shape.`) : null,
         out.next_step ? h("p", { class: "note" }, String(out.next_step)) : null
       );
     }
   };
 
-  // src/main.ts
+  // ui/src/main.ts
   function actionOutputs(outputs) {
     if (!outputs || typeof outputs !== "object") return "";
-    const parts = Object.entries(outputs).filter(([k, v]) => k !== "errors" && v !== null && v !== void 0 && v !== "").slice(0, 6).map(([k, v]) => `${k} ${Array.isArray(v) ? v.length : typeof v === "object" ? Object.keys(v).length : String(v).length > 40 ? `${String(v).slice(0, 39)}\u2026` : String(v)}`);
+    const parts = Object.entries(outputs).filter(([k, v]) => k !== "errors" && v !== null && v !== void 0 && v !== "").slice(0, 6).map(([k, v]) => `${k.replace(/_/g, " ")} ${Array.isArray(v) ? v.length : typeof v === "object" ? Object.keys(v).length : String(v).length > 40 ? `${String(v).slice(0, 39)}\u2026` : String(v)}`);
     return parts.length ? ` \xB7 ${parts.join(", ")}` : "";
+  }
+  function humanizeRunError(raw) {
+    const text = String(raw ?? "").trim();
+    if (!text) return "";
+    return text.replace(
+      /;\s*create_project first\b|:\s*create_project first\b/gi,
+      " \u2014 create a pursuit (project) first"
+    );
   }
   function relinkChat(log, oldName, newName, open) {
     log.querySelectorAll(sel("a.wl")).forEach((a) => {
@@ -8281,11 +8937,18 @@ Result: ${info.result}` : info.does : "";
       this.view = "chat";
       this.libraryButton = h("button", { class: "ghost lib-switch", title: "Switch library" }, "Library \u25BE");
       // This library's own Geo-Grapher, run by this Core (one library, one Geo service).
-      this.geoButton = h("button", {
-        class: "ghost geo-open",
-        title: "Open this library's graphs in Geo-Grapher",
-        onclick: () => void this.openGeo()
-      }, "Geo-Grapher \u2197");
+      this.geoButton = h(
+        "button",
+        {
+          class: "ghost geo-open",
+          title: "Open this library's graphs in Geo-Grapher",
+          "aria-label": "Geo-Grapher",
+          onclick: () => void this.openGeo()
+        },
+        h("span", { class: "geo-full" }, "Geo-Grapher"),
+        h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
+        " \u2197"
+      );
       this.checkpointButton = h("button", { class: "ghost", title: "Decisions waiting for you" }, "Checkpoints \u25BE");
       // AR-F03: permission requests waiting for an answer, shown on the Chat tab from any view.
       this.waiting = /* @__PURE__ */ new Set();
@@ -8323,7 +8986,7 @@ Result: ${info.result}` : info.does : "";
       this.attachRow = h("div", { class: "attach-row", hidden: true });
       this.msgBox = h("div", { class: "msg-box" });
       this.modeButton = h("button", { class: "tb" });
-      this.modelButton = h("button", { class: "tb" });
+      this.modelButton = h("button", { class: "tb model-btn" });
       // The effort slider (owner, 2026-10-01): how much work the person expects - helpers,
       // steps and time per reply, call budgets, how much is reviewed (effort.py).
       this.effortValue = h("span", { class: "effort-value" }, "4");
@@ -8333,7 +8996,9 @@ Result: ${info.result}` : info.does : "";
         max: "10",
         step: "1",
         value: "4",
-        "aria-label": "Effort"
+        "aria-label": "Effort",
+        "aria-valuetext": "4 of 10",
+        title: "Effort 4 of 10 \u2014 drag to adjust depth and step budget"
       });
       this.effortControl = h("label", { class: "effort tb" }, "Effort ", this.effortInput, this.effortValue);
       this.batchNotice = h("div", { class: "notice", role: "status", hidden: true });
@@ -8418,9 +9083,23 @@ Result: ${info.result}` : info.does : "";
           const tiers = this.state.tiers ?? [], route = tiers[2] ?? tiers[1] ?? tiers[0];
           return "Library: " + this.libraryName() + ". " + (route ? "Chat small-task selection: " + route.provider + " / " + route.model + ". Individual steps can use other routes." : "No chat model selected.");
         },
-        () => String(this.state.vault_path || this.state.vault || "")
+        () => String(this.state.vault_path || this.state.vault || ""),
+        (query) => {
+          this.show("search");
+          this.search.searchFor(query);
+        }
       );
-      this.search = new Search(this.api, openNote);
+      this.search = new Search(
+        this.api,
+        openNote,
+        (kind, id, status) => {
+          this.show("staging", false);
+          void this.staging.focusItem(kind, id, status);
+        },
+        (id) => {
+          void this.attach(id);
+        }
+      );
       this.pane = new DocPane(
         this.api,
         this.chat.plan,
@@ -8428,7 +9107,16 @@ Result: ${info.result}` : info.does : "";
         () => this.showPane(false),
         (oldName, newName) => relinkChat(this.chat.log, oldName, newName, openNote),
         () => this.session?.project ?? "",
-        () => this.session?.session ?? ""
+        () => this.session?.session ?? "",
+        () => {
+          if (!this.checkpoints.open) this.checkpointButton.click();
+        },
+        () => {
+          this.show("staging");
+        },
+        () => {
+          this.settings.open("methods");
+        }
       );
       this.opts = opts;
       this.settings = new Settings(
@@ -8460,7 +9148,7 @@ Result: ${info.result}` : info.does : "";
       };
       this.libraryButton.onclick = () => {
         this.toggle(this.libraries);
-        if (this.libraries.open) void renderLibraries(this.libraries, this.api, this.libraryName());
+        if (this.libraries.open) void renderLibraries(this.libraries, this.api, this.libraryName(), () => this.reloadLibrary());
       };
       this.tile = new ModelTile(
         this.models,
@@ -8496,13 +9184,17 @@ Result: ${info.result}` : info.does : "";
           folderChoices: async () => {
             try {
               const out = await this.api.get("/api/folders");
-              const roots = /* @__PURE__ */ new Set();
+              const seen = /* @__PURE__ */ new Map();
+              const remember3 = (raw) => {
+                const norm = raw.split("\\").join("/").replace(/\/+$/, "");
+                if (norm && !seen.has(norm.toLowerCase())) seen.set(norm.toLowerCase(), norm);
+              };
               for (const c of out.cards ?? []) {
-                const root2 = String(c.source_root ?? "").split("\\").join("/");
-                if (root2) roots.add(root2);
-                if (root2 && c.path && c.path !== ".") roots.add(`${root2}/${c.path}`);
+                const root2 = String(c.source_root ?? "").split("\\").join("/").replace(/\/+$/, "");
+                if (root2) remember3(root2);
+                if (root2 && c.path && c.path !== ".") remember3(`${root2}/${String(c.path).split("\\").join("/")}`);
               }
-              return [...roots].sort();
+              return [...seen.values()].sort((a, b) => a.localeCompare(b));
             } catch {
               return [];
             }
@@ -8517,7 +9209,8 @@ Result: ${info.result}` : info.does : "";
             { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
             this.ids.id("librarian-workflow"),
             this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
-            rerender
+            rerender,
+            () => this.chat.recentSnapshot()
           )
         }
       );
@@ -8552,13 +9245,17 @@ Result: ${info.result}` : info.does : "";
       const elsewhere = h("button", {
         class: "tb",
         title: opts.host === "obsidian" ? "Continue in the website" : "Open this vault in Obsidian",
+        "aria-label": opts.host === "obsidian" ? "Continue in the website" : "Open this vault in Obsidian",
         onclick: opts.openElsewhere ?? (() => {
           window.location.href = `obsidian://open?vault=${encodeURIComponent(String(this.state.vault ?? ""))}`;
         })
-      }, opts.host === "obsidian" ? "\u2197 Open in browser" : "\u2197 Open in Obsidian");
+      }, opts.host === "obsidian" ? "\u2197 Browser" : "\u2197 Obsidian");
       this.sendButton = h("button", { class: "send", onclick: () => this.state.busy ? this.stop() : this.send() }, "Send");
       this.effortInput.oninput = () => {
-        this.effortValue.textContent = this.effortInput.value;
+        const level = this.effortInput.value;
+        this.effortValue.textContent = level;
+        this.effortInput.setAttribute("aria-valuetext", `${level} of 10`);
+        this.effortInput.title = `Effort ${level} of 10`;
       };
       this.effortInput.onchange = async () => {
         try {
@@ -8576,7 +9273,7 @@ Result: ${info.result}` : info.does : "";
           if (!this.state.busy) void this.send();
         }
       });
-      const chatView = h("main", { class: "chatview" }, this.chat.log, this.attachPop.el);
+      const chatView = h("div", { class: "chatview" }, this.chat.log, this.attachPop.el);
       this.views = { chat: chatView, staging: this.staging.el, search: this.search.el };
       const navButton = (v, label) => h("button", {
         role: "tab",
@@ -8635,7 +9332,7 @@ Result: ${info.result}` : info.does : "";
       this.body = h(
         "div",
         { class: "lib-body" },
-        h("div", { class: "lib-main" }, this.notice, this.batchNotice, chatView, this.staging.el, this.search.el, composer),
+        h("main", { class: "lib-main" }, this.notice, this.batchNotice, chatView, this.staging.el, this.search.el, composer),
         resizer,
         this.pane.el
       );
@@ -8647,18 +9344,26 @@ Result: ${info.result}` : info.does : "";
           h(
             "header",
             {},
-            h("div", { class: "anchor" }, this.libraryButton, this.libraries.el),
-            h("div", { class: "anchor" }, sessionsButton, this.sessions.el),
-            h("div", { class: "anchor" }, this.checkpointButton, this.checkpoints.el),
-            this.title,
-            this.crumb,
-            h("nav", { role: "tablist", "aria-label": "Views" }, Object.values(this.nav)),
-            settingsButton,
-            h("button", { class: "ghost", onclick: () => this.settings.open("models") }, "Models"),
-            this.live,
-            this.geoButton,
-            this.paneButton,
-            h("div", { class: "anchor" }, this.closeButton, this.closeMenu.el)
+            h(
+              "div",
+              { class: "header-left" },
+              h("div", { class: "anchor" }, this.libraryButton, this.libraries.el),
+              h("div", { class: "anchor" }, sessionsButton, this.sessions.el),
+              h("div", { class: "anchor" }, this.checkpointButton, this.checkpoints.el),
+              this.title,
+              this.crumb
+            ),
+            h(
+              "div",
+              { class: "header-right" },
+              h("nav", { role: "tablist", "aria-label": "Views" }, Object.values(this.nav)),
+              settingsButton,
+              h("button", { class: "ghost header-models-btn", onclick: () => this.settings.open("models") }, "Models"),
+              this.live,
+              this.geoButton,
+              this.paneButton,
+              h("div", { class: "anchor" }, this.closeButton, this.closeMenu.el)
+            )
           ),
           this.body
         ),
@@ -8748,6 +9453,7 @@ Result: ${info.result}` : info.does : "";
     }
     resize(start, handle) {
       start.preventDefault();
+      handle.focus();
       handle.setPointerCapture(start.pointerId);
       const rect = this.body.getBoundingClientRect();
       const move = (e) => {
@@ -8812,6 +9518,7 @@ Result: ${info.result}` : info.does : "";
       for (const request of this.state.pending ?? []) this.chat.handle({ seq: 0, type: "permission_request", ...request });
       this.waiting = new Set((this.state.pending ?? []).map((r) => String(r.id)));
       this.paintWaiting();
+      void this.paintGeoStatus();
     }
     /** The Chat tab says when a request waits for a person, so a call blocked in Chat is seen
      *  from Staging or Search (AR-F03). */
@@ -8897,8 +9604,22 @@ Result: ${info.result}` : info.does : "";
           }
           break;
         case "library_switched":
-          window.location.reload();
+          void this.reloadLibrary();
           break;
+      }
+    }
+    /** Reload canonical state and reset transient view state after a library switch. */
+    async reloadLibrary() {
+      this.popovers().forEach((p) => p.show(false));
+      if (this.settings.dialog.open) this.settings.dialog.close();
+      this.chat.clearLog();
+      this.session = null;
+      this.waiting.clear();
+      try {
+        await this.refresh();
+        if (this.view === "staging") void this.staging.load(true);
+      } catch (e) {
+        this.warn(`Could not refresh after library switch: ${e.message}`);
       }
     }
     // -- painting ------------------------------------------------------------
@@ -8907,7 +9628,11 @@ Result: ${info.result}` : info.does : "";
       if (!e) return;
       this.effortInput.value = String(e.level);
       this.effortValue.textContent = String(e.level);
-      this.effortControl.title = `Effort up to ${e.level} of 10 - the most work you allow. The librarian chooses less for a small request (one link, one file, a quick answer). At ${e.level}: Helpers at once: ${e.lead_agents} on the lead model, ${e.tier2_agents} on the notes model; small-task calls at once: ${e.tier3_agents}. Up to ${e.turn_steps} steps and ${Math.round(e.turn_seconds / 60)} min per reply; call budgets x${e.budget_scale}. Review: ${e.review_replies ? `offerings and up to ${e.review_claims} claims per reply` : e.review_offerings ? "offerings' claims" : "nothing automatic"}.`;
+      const shortTip = `Level ${e.level} of 10 \u2014 up to ${e.turn_steps} steps, ${Math.round(e.turn_seconds / 60)} min per reply`;
+      this.effortInput.setAttribute("aria-valuetext", shortTip);
+      const fullTip = `Effort up to ${e.level} of 10 - the most work you allow. The librarian chooses less for a small request (one link, one file, a quick answer). At ${e.level}: Helpers at once: ${e.lead_agents} on the lead model, ${e.tier2_agents} on the notes model; small-task calls at once: ${e.tier3_agents}. Up to ${e.turn_steps} steps and ${Math.round(e.turn_seconds / 60)} min per reply; call budgets x${e.budget_scale}. Review: ${e.review_replies ? `offerings and up to ${e.review_claims} claims per reply` : e.review_offerings ? "offerings' claims" : "nothing automatic"}.`;
+      this.effortControl.title = fullTip;
+      this.effortInput.title = fullTip;
     }
     paintToolbar() {
       this.paintEffort();
@@ -8921,7 +9646,7 @@ Result: ${info.result}` : info.does : "";
         broken ? h("span", { class: "route-warning", "aria-label": "route problem" }, " \u26A0") : null,
         ` ${tier.model} \xB7 ${PROVIDERS[tier.provider] ?? tier.provider}`
       ] : "Choose models", " \u25BE");
-      this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : "";
+      this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : tier ? `${tier.model} \xB7 ${PROVIDERS[tier.provider] ?? tier.provider}` : "Choose chat models";
       renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
       const pending = (this.state.pending_checkpoints ?? []).length + (this.state.pending ?? []).length + (this.session?.questions ?? []).filter((q) => q.answer === null || q.answer === void 0).length;
       this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) \u25BE` : "Checkpoints \u25BE";
@@ -9005,7 +9730,7 @@ Result: ${info.result}` : info.does : "";
           { class: "checkpoint blocking" },
           h("strong", {}, "Permission needed"),
           h("small", { class: "dim" }, ` \xB7 ${String(p.tool ?? "")}`),
-          h("p", {}, `${String(p.tool ?? "A tool")} wants to ${p.effect === "read" ? "run" : "write"}.`),
+          h("p", {}, `${String(p.tool ?? "A tool")} wants to ${String(p.action_label || (p.effect === "read" ? "run" : "write"))}.`),
           h(
             "div",
             { class: "row2" },
@@ -9086,7 +9811,7 @@ Result: ${info.result}` : info.does : "";
             dismiss(a)
           );
         }
-        const summary = a.status === "failed" ? `failed${a.error ? `: ${a.error}` : ""}` : `finished${actionOutputs(a.outputs)}`;
+        const summary = a.status === "failed" ? `failed${a.error ? `: ${humanizeRunError(a.error)}` : ""}` : `finished${actionOutputs(a.outputs)}`;
         const errors = Array.isArray(a.outputs?.errors) ? a.outputs.errors : [];
         const details = a.run ? h("button", {
           class: "action-choice",
@@ -9107,7 +9832,8 @@ Result: ${info.result}` : info.does : "";
         );
       }));
     }
-    /** The run's record as the Core keeps it (run_status), bounded for the page. */
+    /** The run's record as the Core keeps it (run_status), presented cleanly with interactive results
+     *  and the full JSON trace folded behind a disclosure. */
     async openRun(a) {
       let record;
       try {
@@ -9116,13 +9842,68 @@ Result: ${info.result}` : info.does : "";
         this.warn(`${a.name}: the run record could not be read: ${e.message}`);
         return;
       }
+      const outputs = record?.last?.outputs ?? record?.outputs ?? a.outputs ?? {};
+      const results = Array.isArray(outputs.results) ? outputs.results : [];
+      const runError = humanizeRunError(record?.error ?? record?.last?.error ?? a.error ?? "");
+      const summaryText = a.status === "failed" ? runError || "This run stopped with an error." : `Completed${actionOutputs(outputs) || ""}.`;
+      const resultList = results.length ? h(
+        "div",
+        {},
+        h("h4", {}, `Suggested sources (${results.length})`),
+        h("ul", { class: "run-record-results" }, results.map((r) => {
+          const f = r?.fields ?? {};
+          const name = String(r?.name ?? r?.title ?? r?.path ?? r?.id ?? "Source");
+          const target = String(f.path ?? f.note ?? r?.path ?? r?.note ?? name);
+          const virtualTopic = r?.kind === "topic" && !f.path && !f.note && !r?.path && !r?.note;
+          return h(
+            "li",
+            {},
+            virtualTopic ? h("strong", {}, `${name} (topic)`) : h("a", { class: "wl", href: "#", onclick: (e) => {
+              e.preventDefault();
+              this.runDialog.close();
+              void this.openDoc(target);
+            } }, name),
+            r?.kind ? h("span", { class: "dim" }, ` \xB7 ${r.kind}${f.topic ? ` \xB7 ${f.topic}` : ""}`) : null,
+            f.bottom_line || r?.bottom_line || f.excerpt || r?.why ? h("p", {}, String(f.bottom_line ?? r?.bottom_line ?? f.excerpt ?? r?.why ?? "")) : null
+          );
+        }))
+      ) : null;
       const text = JSON.stringify(record, null, 2);
       clear(
         this.runDialog,
-        h("h3", {}, `${a.name} \xB7 ${a.status}`),
-        h("pre", { class: "run-record-body" }, text.length > 2e4 ? `${text.slice(0, 2e4)}
-\u2026` : text),
-        h("button", { type: "button", onclick: () => this.runDialog.close() }, "Close")
+        h(
+          "header",
+          { class: "dlg-head" },
+          h("strong", {}, `${a.name} \xB7 ${a.status}`),
+          h("button", { type: "button", class: "ghost push", onclick: () => this.runDialog.close() }, "Close")
+        ),
+        h(
+          "div",
+          { class: "run-record-content" },
+          h("p", { class: a.status === "failed" ? "warn run-record-summary" : "note run-record-summary" }, summaryText),
+          outputs.draft && typeof outputs.draft === "string" ? h(
+            "div",
+            { class: "run-record-summary" },
+            h("h4", {}, "Draft"),
+            render(outputs.draft, (t) => {
+              this.runDialog.close();
+              void this.openDoc(t);
+            })
+          ) : null,
+          resultList,
+          h(
+            "details",
+            { class: "run-record-raw" },
+            h("summary", {}, "Step trace & raw JSON"),
+            h("pre", { class: "run-record-body" }, text.length > 2e4 ? `${text.slice(0, 2e4)}
+\u2026` : text)
+          )
+        ),
+        h(
+          "footer",
+          { class: "run-record-foot" },
+          h("button", { type: "button", class: "ghost", onclick: () => this.runDialog.close() }, "Close")
+        )
       );
       if (!this.runDialog.open) this.runDialog.showModal();
     }
@@ -9134,11 +9915,45 @@ Result: ${info.result}` : info.does : "";
       this.paintToolbar();
       if (!session) {
         this.title.textContent = "";
+        this.title.removeAttribute("title");
         this.crumb.textContent = "no thread";
+        this.crumb.removeAttribute("title");
         return;
       }
-      this.title.textContent = session.project || session.question || "";
-      this.crumb.textContent = `${session.purpose ?? ""} \xB7 phase: ${session.phase ?? ""}${session.status && session.status !== "open" ? ` \xB7 ${session.status}` : ""}`;
+      const heading = String(session.project || session.question || "");
+      this.title.textContent = heading;
+      if (heading) this.title.title = heading;
+      else this.title.removeAttribute("title");
+      const purposeMap = {
+        apply: "Work",
+        explore: "Explore",
+        learn: "Learn",
+        add_project: "New pursuit",
+        start_pursuit: "Start pursuit",
+        suggest: "Suggest",
+        add_capability: "Capability",
+        audited: "Audited"
+      };
+      const phaseMap = {
+        frame: "Frame",
+        need: "Need",
+        search: "Search",
+        judge: "Judge",
+        synthesise: "Synthesise",
+        check_out: "Wrap up",
+        check_in: "Check in",
+        find: "Finding sources",
+        plan: "Plan",
+        draft: "Draft",
+        consolidate: "Consolidate",
+        next: "Next steps"
+      };
+      const pLabel = purposeMap[String(session.purpose ?? "")] ?? String(session.purpose ?? "");
+      const phLabel = phaseMap[String(session.phase ?? "")] ?? String(session.phase ?? "");
+      const statusLabel2 = session.status && session.status !== "open" ? ` \xB7 ${session.status}` : "";
+      const crumbText = `${pLabel}${phLabel ? ` \xB7 ${phLabel}` : ""}${statusLabel2}`;
+      this.crumb.textContent = crumbText;
+      this.crumb.title = `${crumbText}${session.session ? ` (${session.session})` : ""}`;
     }
     /** The open library by its own name: two libraries made by new-vault.ps1 share the
      *  folder name `.librarian-app`, so the folder cannot say which one this is. */
@@ -9254,16 +10069,76 @@ Result: ${info.result}` : info.does : "";
       el.focus();
       el.setSelectionRange(caret, caret);
     }
+    applyGeoStatus(geo) {
+      const state = String(geo?.state ?? "");
+      const failed = state === "failed";
+      const disabled = state === "disabled";
+      this.geoButton.classList.toggle(cls("geo-error"), failed);
+      this.geoButton.classList.toggle(cls("geo-disabled"), disabled);
+      clear(
+        this.geoButton,
+        h("span", { class: "geo-full" }, "Geo-Grapher"),
+        h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
+        failed ? " \u26A0" : " \u2197"
+      );
+      if (failed) {
+        const errText = geo?.error ? String(geo.error) : "startup error";
+        this.geoButton.title = `Geo-Grapher failed to start: ${errText}. Click to retry or open \u23FB.`;
+        this.geoButton.setAttribute("aria-label", "Geo-Grapher (failed to start)");
+      } else if (disabled) {
+        this.geoButton.title = "Geo-Grapher is not enabled for this library";
+        this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
+      } else if (state === "running") {
+        this.geoButton.title = "Geo-Grapher is running \u2014 open this library's graphs";
+        this.geoButton.setAttribute("aria-label", "Geo-Grapher");
+      } else if (state === "starting") {
+        this.geoButton.title = "Geo-Grapher is starting\u2026";
+        this.geoButton.setAttribute("aria-label", "Geo-Grapher (starting)");
+      } else {
+        this.geoButton.title = "Open this library's graphs in Geo-Grapher";
+        this.geoButton.setAttribute("aria-label", "Geo-Grapher");
+      }
+    }
+    async paintGeoStatus() {
+      try {
+        const geo = await this.api.get("/api/geographer");
+        this.applyGeoStatus(geo);
+      } catch {
+      }
+    }
     /** The Close menu: this library's Geo-Grapher, then the library itself. */
     async renderClose() {
       const pop = this.closeMenu;
       const status = h("p", { class: "dim", role: "status" }, "");
+      const body = h("div", { class: "close-body" });
+      const geoSection = h(
+        "div",
+        {},
+        h("h4", {}, "Geo-Grapher"),
+        h("p", { class: "dim" }, "Checking Geo-Grapher\u2026")
+      );
+      const libraryButton = h(
+        "button",
+        { class: "ghost danger", onclick: () => void this.closeLibrary(false, status, body) },
+        "Close this library"
+      );
+      clear(
+        pop.el,
+        geoSection,
+        h("h4", {}, "This library"),
+        h("p", { class: "dim" }, "Stops its Core gracefully: no new work is admitted, current work finishes or is listed for you first, then its Geo-Grapher and the vault lease are released."),
+        libraryButton,
+        body,
+        status
+      );
       let geo = {};
       try {
         geo = await this.api.get("/api/geographer");
+        this.applyGeoStatus(geo);
       } catch {
         geo = { state: "unknown" };
       }
+      if (!pop.open) return;
       const running = geo.state === "running" || geo.state === "starting";
       const geoButton = h("button", {
         class: "ghost",
@@ -9274,6 +10149,7 @@ Result: ${info.result}` : info.does : "";
             await this.api.post(running ? "/api/geographer/stop" : "/api/geographer/start");
             status.textContent = running ? "Geo-Grapher is closed. The library keeps running." : "Geo-Grapher is starting.";
             window.setTimeout(() => {
+              void this.paintGeoStatus();
               if (pop.open) void this.renderClose();
             }, 1200);
           } catch (e) {
@@ -9281,22 +10157,11 @@ Result: ${info.result}` : info.does : "";
           }
         }
       }, running ? "Close Geo-Grapher" : "Start Geo-Grapher");
-      const libraryButton = h(
-        "button",
-        { class: "ghost danger", onclick: () => void this.closeLibrary(false, status, body) },
-        "Close this library"
-      );
-      const body = h("div", { class: "close-body" });
       clear(
-        pop.el,
+        geoSection,
         h("h4", {}, "Geo-Grapher"),
         h("p", { class: "dim" }, geo.state === "disabled" ? "Not enabled for this library." : running ? "Running for this library." : geo.state === "failed" ? `Stopped with an error${geo.error ? `: ${geo.error}` : "."}` : "Closed."),
-        geoButton,
-        h("h4", {}, "This library"),
-        h("p", { class: "dim" }, "Stops its Core gracefully: no new work is admitted, current work finishes or is listed for you first, then its Geo-Grapher and the vault lease are released."),
-        libraryButton,
-        body,
-        status
+        geoButton
       );
     }
     /** Ask this library's Core to stop. Active work is shown first; only an explicit
@@ -9306,6 +10171,8 @@ Result: ${info.result}` : info.does : "";
       try {
         await this.api.post("/api/host/stop", { force });
         this.stopping = true;
+        this.stopEvents?.();
+        this.stopEvents = null;
         clear(this.root, h(
           "div",
           { class: "lib-closed", role: "status" },
@@ -9333,6 +10200,8 @@ Result: ${info.result}` : info.does : "";
           );
         } else if (!err.status) {
           this.stopping = true;
+          this.stopEvents?.();
+          this.stopEvents = null;
           clear(this.root, h(
             "div",
             { class: "lib-closed", role: "status" },
@@ -9349,11 +10218,14 @@ Result: ${info.result}` : info.does : "";
     async openGeo() {
       try {
         let geo = await this.api.get("/api/geographer");
+        this.applyGeoStatus(geo);
         if (geo.state === "stopped" || geo.state === "failed") {
           geo = await this.api.post("/api/geographer/start");
+          this.applyGeoStatus(geo);
           for (let i = 0; i < 40 && !geo.open_url && geo.state === "starting"; i++) {
             await new Promise((r) => window.setTimeout(r, 500));
             geo = await this.api.get("/api/geographer");
+            this.applyGeoStatus(geo);
           }
         }
         if (geo.open_url) {
@@ -9445,14 +10317,26 @@ Result: ${info.result}` : info.does : "";
     }
     async rewindMessage(index) {
       const sessionId = this.session?.session;
-      if (!sessionId) return;
+      if (!sessionId) {
+        try {
+          const out = await this.api.post("/api/conversation/rewind", { to_index: index });
+          if (out.error) {
+            this.warn(String(out.detail ?? out.error));
+            return;
+          }
+          this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0), false);
+        } catch (e) {
+          this.warn(e.message);
+        }
+        return;
+      }
       try {
         const out = await this.api.tool("rewind_session", { to_index: index }, sessionId);
         if (out.error) {
           this.warn(String(out.detail ?? out.error));
           return;
         }
-        this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0));
+        this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0), true);
       } catch (e) {
         this.warn(e.message);
       }
@@ -9469,7 +10353,9 @@ Result: ${info.result}` : info.does : "";
           this.warn(String(out.detail ?? out.error));
           return;
         }
-        await this.attach(String(out.branched));
+        const newId = String(out.branched);
+        await this.attach(newId);
+        this.chat.notice(`Branched into new thread #${newId.slice(-6)} (${newId}) from message ${index + 1}.`);
       } catch (e) {
         this.warn(e.message);
       }

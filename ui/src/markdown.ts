@@ -33,8 +33,16 @@ export function inline(text: string, open: OpenLink): DocumentFragment {
   for (const match of text.matchAll(INLINE)) {
     const index = match.index ?? 0;
     if (index > at) out.append(text.slice(at, index));
-    out.append(token(match[0], open));
-    at = index + match[0].length;
+    const raw = match[0];
+    if (/^https?:\/\//i.test(raw)) {
+      const clean = raw.replace(/[.,;:!?]+$/, "");
+      const trail = raw.slice(clean.length);
+      out.append(h("a", { href: clean, target: "_blank", rel: "noreferrer noopener" }, clean));
+      if (trail) out.append(trail);
+    } else {
+      out.append(token(raw, open));
+    }
+    at = index + raw.length;
   }
   if (at < text.length) out.append(text.slice(at));
   return out;
@@ -108,9 +116,12 @@ export function render(text: string, open: OpenLink,
   if (opts.frontmatter) {
     const split = splitFrontmatter(body);
     body = split.body;
-    if (split.props.length) {
-      out.append(h("table", { class: "props" }, h("tbody", {}, split.props.map(([k, v]) =>
-        h("tr", {}, h("th", {}, k), h("td", {}, inline(v, open)))))));
+    const nonEmpty = split.props.filter(([, v]) => v.trim() !== "");
+    if (nonEmpty.length) {
+      out.append(h("table", { class: "props" }, h("tbody", {}, nonEmpty.map(([k, v]) => {
+        const isDate = /^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(v.trim());
+        return h("tr", {}, h("th", {}, k), h("td", { class: isDate ? "prop-date" : undefined }, inline(v, open)));
+      }))));
     }
   }
   const lines = body.split("\n");
@@ -218,7 +229,7 @@ function list(lines: string[], open: OpenLink): HTMLElement {
     }
     const task = /^\[([ xX])\]\s+(.*)$/.exec(m[3]);
     const li = task
-      ? h("li", { class: "task" }, h("input", { type: "checkbox", disabled: true, checked: task[1] !== " " }), " ", inline(task[2], open))
+      ? h("li", { class: "task" }, h("input", { type: "checkbox", disabled: true, checked: task[1] !== " ", "aria-label": task[1] !== " " ? "Completed task" : "Open task" }), " ", inline(task[2], open))
       : h("li", {}, inline(m[3], open));
     top.el.append(li);
     top.last = li;

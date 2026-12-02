@@ -2,13 +2,18 @@
 // without Node. The Obsidian plugin bundles the same entry point.
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const out = "../src/resource_librarian/ui";
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "..", "src", "resource_librarian", "ui");
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: ["src/main.ts"], bundle: true, format: "iife", globalName: "Librarian",
-  target: "es2020", outfile: `${out}/app.js`, minify: false, legalComments: "none",
+  entryPoints: [join(here, "src", "main.ts")],
+  bundle: true, format: "iife", globalName: "Librarian",
+  target: "es2020", outfile: join(out, "app.js"),
+  minify: false, legalComments: "none",
 });
-copyFileSync("src/style.css", `${out}/app.css`);
-copyFileSync("src/index.html", `${out}/index.html`);
+copyFileSync(join(here, "src", "style.css"), join(out, "app.css"));
+copyFileSync(join(here, "src", "index.html"), join(out, "index.html"));
 console.log("built", out);

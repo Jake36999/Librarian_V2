@@ -12,7 +12,7 @@ import { $, claimInstance, clear, h, cls, sel } from "./dom";
 import { MODES, ModelTile, Popover, PROVIDERS, renderLibraries, renderModes, renderSessions, renderWorkflows, type Tier } from "./panels";
 import { Settings } from "./settings";
 import { DocPane } from "./pane";
-import { link } from "./markdown";
+import { link, render } from "./markdown";
 import { Search, Staging } from "./views";
 
 type View = "chat" | "staging" | "search";
@@ -23,10 +23,18 @@ export function actionOutputs(outputs: unknown): string {
   const parts = Object.entries(outputs as Record<string, unknown>)
     .filter(([k, v]) => k !== "errors" && v !== null && v !== undefined && v !== "")
     .slice(0, 6)
-    .map(([k, v]) => `${k} ${Array.isArray(v) ? v.length
+    .map(([k, v]) => `${k.replace(/_/g, " ")} ${Array.isArray(v) ? v.length
       : typeof v === "object" ? Object.keys(v as object).length
       : String(v).length > 40 ? `${String(v).slice(0, 39)}…` : String(v)}`);
   return parts.length ? ` · ${parts.join(", ")}` : "";
+}
+
+/** Translate internal agent-facing tool hints in workflow errors for the UI. */
+function humanizeRunError(raw: unknown): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  return text.replace(/;\s*create_project first\b|:\s*create_project first\b/gi,
+    " — create a pursuit (project) first");
 }
 
 /** After a rename, links to the old name already in the chat log point at
@@ -73,7 +81,10 @@ class App {
   private libraryButton = h("button", { class: "ghost lib-switch", title: "Switch library" }, "Library ▾");
   // This library's own Geo-Grapher, run by this Core (one library, one Geo service).
   private geoButton = h("button", { class: "ghost geo-open", title: "Open this library's graphs in Geo-Grapher",
-    onclick: () => void this.openGeo() }, "Geo-Grapher ↗");
+    "aria-label": "Geo-Grapher", onclick: () => void this.openGeo() },
+    h("span", { class: "geo-full" }, "Geo-Grapher"),
+    h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
+    " ↗");
   private checkpointButton = h("button", { class: "ghost", title: "Decisions waiting for you" }, "Checkpoints ▾");
   // AR-F03: permission requests waiting for an answer, shown on the Chat tab from any view.
   private waiting = new Set<string>();
@@ -107,12 +118,12 @@ class App {
   private attachRow = h("div", { class: "attach-row", hidden: true });
   private msgBox = h("div", { class: "msg-box" });
   private modeButton = h("button", { class: "tb" });
-  private modelButton = h("button", { class: "tb" });
+  private modelButton = h("button", { class: "tb model-btn" });
   // The effort slider (owner, 2026-10-01): how much work the person expects - helpers,
   // steps and time per reply, call budgets, how much is reviewed (effort.py).
   private effortValue = h("span", { class: "effort-value" }, "4");
   private effortInput = h("input", { type: "range", min: "1", max: "10", step: "1", value: "4",
-    "aria-label": "Effort" }) as HTMLInputElement;
+    "aria-label": "Effort", "aria-valuetext": "4 of 10", title: "Effort 4 of 10 — drag to adjust depth and step budget" }) as HTMLInputElement;
   private effortControl = h("label", { class: "effort tb" }, "Effort ", this.effortInput, this.effortValue);
   private sendButton: HTMLButtonElement;
   private views: Record<View, HTMLElement>;
@@ -151,13 +162,19 @@ class App {
       }, () => {
         const tiers = this.state.tiers ?? [], route = tiers[2] ?? tiers[1] ?? tiers[0];
         return "Library: " + this.libraryName() + ". " + (route ? "Chat small-task selection: " + route.provider + " / " + route.model + ". Individual steps can use other routes." : "No chat model selected.");
-      }, () => String(this.state.vault_path || this.state.vault || ""));
-    this.search = new Search(this.api, openNote);
+      }, () => String(this.state.vault_path || this.state.vault || ""),
+      (query) => { this.show("search"); this.search.searchFor(query); });
+    this.search = new Search(this.api, openNote,
+      (kind, id, status) => { this.show("staging", false); void this.staging.focusItem(kind, id, status); },
+      (id) => { void this.attach(id); });
     this.pane = new DocPane(this.api, this.chat.plan, () => String(this.state.vault ?? ""),
       () => this.showPane(false),
       (oldName, newName) => relinkChat(this.chat.log, oldName, newName, openNote),
       () => this.session?.project ?? "",
-      () => this.session?.session ?? "");
+      () => this.session?.session ?? "",
+      () => { if (!this.checkpoints.open) this.checkpointButton.click(); },
+      () => { this.show("staging"); },
+      () => { this.settings.open("methods"); });
     this.opts = opts;
     this.settings = new Settings(this.api, () => this.state, () => this.refresh(), opts.manageKeys,
       (slot, label, current, role) => void this.chooseService(slot, label, current, role), opts.host === "obsidian", id => this.command(id), base => this.ids.id(base));
@@ -174,7 +191,7 @@ class App {
     this.closeButton.onclick = () => { this.toggle(this.closeMenu); if (this.closeMenu.open) void this.renderClose(); };
     this.libraryButton.onclick = () => {
       this.toggle(this.libraries);
-      if (this.libraries.open) void renderLibraries(this.libraries, this.api, this.libraryName());
+      if (this.libraries.open) void renderLibraries(this.libraries, this.api, this.libraryName(), () => this.reloadLibrary());
     };
     this.tile = new ModelTile(this.models, this.api, () => (this.state.tiers ?? []) as Tier[],
       () => Object.fromEntries(((this.state.keys ?? []) as any[]).map((k) => [k.provider, !!k.saved])),
@@ -191,20 +208,25 @@ class App {
         folderChoices: async () => {
           try {
             const out = await this.api.get("/api/folders");
-            const roots = new Set<string>();
+            const seen = new Map<string, string>();
+            const remember = (raw: string) => {
+              const norm = raw.split("\\").join("/").replace(/\/+$/, "");
+              if (norm && !seen.has(norm.toLowerCase())) seen.set(norm.toLowerCase(), norm);
+            };
             for (const c of (out.cards ?? []) as any[]) {
-              const root = String(c.source_root ?? "").split("\\").join("/");
-              if (root) roots.add(root);
-              if (root && c.path && c.path !== ".") roots.add(`${root}/${c.path}`);
+              const root = String(c.source_root ?? "").split("\\").join("/").replace(/\/+$/, "");
+              if (root) remember(root);
+              if (root && c.path && c.path !== ".") remember(`${root}/${String(c.path).split("\\").join("/")}`);
             }
-            return [...roots].sort();
+            return [...seen.values()].sort((a, b) => a.localeCompare(b));
           } catch { return []; }
         },
         addFolder: (path) => this.insertIntoComposer("`" + path + "`"),
         workflows: (rerender) => renderWorkflows(this.attachPop, this.api, this.state.queued_actions ?? [],
           this.pipelines, (msg) => this.warn(msg), { ...this.pipelineNeeds, ...(this.state.queued_inputs ?? {}) },
           this.ids.id("librarian-workflow"),
-          this.libraryName() + " · " + (this.session?.session ?? "no active conversation"), rerender),
+          this.libraryName() + " · " + (this.session?.session ?? "no active conversation"), rerender,
+          () => this.chat.recentSnapshot()),
       });
     attachButton.onclick = () => { this.toggle(this.attachPop); if (this.attachPop.open) this.attachPanel.render(); };
 
@@ -230,13 +252,20 @@ class App {
     };
     // The website hands over to Obsidian by its URL scheme; the plugin passes its own.
     const elsewhere = h("button", {
-      class: "tb", title: opts.host === "obsidian" ? "Continue in the website" : "Open this vault in Obsidian",
+      class: "tb",
+      title: opts.host === "obsidian" ? "Continue in the website" : "Open this vault in Obsidian",
+      "aria-label": opts.host === "obsidian" ? "Continue in the website" : "Open this vault in Obsidian",
       onclick: opts.openElsewhere ?? (() => {
         window.location.href = `obsidian://open?vault=${encodeURIComponent(String(this.state.vault ?? ""))}`;
       }),
-    }, opts.host === "obsidian" ? "↗ Open in browser" : "↗ Open in Obsidian");
+    }, opts.host === "obsidian" ? "↗ Browser" : "↗ Obsidian");
     this.sendButton = h("button", { class: "send", onclick: () => (this.state.busy ? this.stop() : this.send()) }, "Send") as HTMLButtonElement;
-    this.effortInput.oninput = () => { this.effortValue.textContent = this.effortInput.value; };
+    this.effortInput.oninput = () => {
+      const level = this.effortInput.value;
+      this.effortValue.textContent = level;
+      this.effortInput.setAttribute("aria-valuetext", `${level} of 10`);
+      this.effortInput.title = `Effort ${level} of 10`;
+    };
     this.effortInput.onchange = async () => {
       try {
         const chosen = await this.api.post("/api/effort", { level: Number(this.effortInput.value) });
@@ -252,7 +281,7 @@ class App {
       if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.isComposing && (e.ctrlKey || e.metaKey) === (preference("send") === "modified")) { e.preventDefault(); if (!this.state.busy) void this.send(); }
     });
 
-    const chatView = h("main", { class: "chatview" }, this.chat.log, this.attachPop.el);
+    const chatView = h("div", { class: "chatview" }, this.chat.log, this.attachPop.el);
     this.views = { chat: chatView, staging: this.staging.el, search: this.search.el };
     const navButton = (v: View, label: string) => h("button", {
       role: "tab", onkeydown: (event: globalThis.Event) => {
@@ -284,17 +313,23 @@ class App {
     });
     resizer.addEventListener("pointerdown", (e) => this.resize(e as PointerEvent, resizer));
     this.body = h("div", { class: "lib-body" },
-      h("div", { class: "lib-main" }, this.notice, this.batchNotice, chatView, this.staging.el, this.search.el, composer),
+      h("main", { class: "lib-main" }, this.notice, this.batchNotice, chatView, this.staging.el, this.search.el, composer),
       resizer, this.pane.el);
     clear(root,
       h("div", { class: `lib-app host-${opts.host}` },
-        h("header", {}, h("div", { class: "anchor" }, this.libraryButton, this.libraries.el),
-          h("div", { class: "anchor" }, sessionsButton, this.sessions.el),
-          h("div", { class: "anchor" }, this.checkpointButton, this.checkpoints.el),
-          this.title, this.crumb,
-          h("nav", { role: "tablist", "aria-label": "Views" }, Object.values(this.nav)), settingsButton, h("button",{class:"ghost",onclick:()=>this.settings.open("models")},"Models"), this.live,
-          this.geoButton, this.paneButton,
-          h("div", { class: "anchor" }, this.closeButton, this.closeMenu.el)),
+        h("header", {},
+          h("div", { class: "header-left" },
+            h("div", { class: "anchor" }, this.libraryButton, this.libraries.el),
+            h("div", { class: "anchor" }, sessionsButton, this.sessions.el),
+            h("div", { class: "anchor" }, this.checkpointButton, this.checkpoints.el),
+            this.title, this.crumb),
+          h("div", { class: "header-right" },
+            h("nav", { role: "tablist", "aria-label": "Views" }, Object.values(this.nav)),
+            settingsButton,
+            h("button", { class: "ghost header-models-btn", onclick: () => this.settings.open("models") }, "Models"),
+            this.live,
+            this.geoButton, this.paneButton,
+            h("div", { class: "anchor" }, this.closeButton, this.closeMenu.el))),
         this.body),
       this.settings.dialog, this.runDialog);
     this.composer = composer;
@@ -415,6 +450,7 @@ class App {
 
   private resize(start: PointerEvent, handle: HTMLElement): void {
     start.preventDefault();
+    handle.focus();
     handle.setPointerCapture(start.pointerId);
     const rect = this.body.getBoundingClientRect();
     const move = (e: PointerEvent) => {
@@ -484,6 +520,7 @@ class App {
     for (const request of this.state.pending ?? []) this.chat.handle({ seq: 0, type: "permission_request", ...request });
     this.waiting = new Set(((this.state.pending ?? []) as any[]).map((r) => String(r.id)));
     this.paintWaiting();
+    void this.paintGeoStatus();
   }
 
   /** The Chat tab says when a request waits for a person, so a call blocked in Chat is seen
@@ -574,10 +611,25 @@ class App {
         }
         break;
       case "library_switched":
-        // Another tab (or this one) switched library: this page belongs to
-        // the one that was left, so load the new one.
-        window.location.reload();
+        // Another tab (or this one) switched library: refresh state and views in place
+        // without triggering a full host-window reload (safe in both Web UI and Obsidian).
+        void this.reloadLibrary();
         break;
+    }
+  }
+
+  /** Reload canonical state and reset transient view state after a library switch. */
+  private async reloadLibrary(): Promise<void> {
+    this.popovers().forEach((p) => p.show(false));
+    if (this.settings.dialog.open) this.settings.dialog.close();
+    this.chat.clearLog();
+    this.session = null;
+    this.waiting.clear();
+    try {
+      await this.refresh();
+      if (this.view === "staging") void this.staging.load(true);
+    } catch (e) {
+      this.warn(`Could not refresh after library switch: ${(e as Error).message}`);
     }
   }
 
@@ -587,13 +639,17 @@ class App {
     if (!e) return;
     this.effortInput.value = String(e.level);
     this.effortValue.textContent = String(e.level);
-    this.effortControl.title = `Effort up to ${e.level} of 10 - the most work you allow. The librarian `
+    const shortTip = `Level ${e.level} of 10 — up to ${e.turn_steps} steps, ${Math.round(e.turn_seconds / 60)} min per reply`;
+    this.effortInput.setAttribute("aria-valuetext", shortTip);
+    const fullTip = `Effort up to ${e.level} of 10 - the most work you allow. The librarian `
       + `chooses less for a small request (one link, one file, a quick answer). At ${e.level}: `
       + `Helpers at once: ${e.lead_agents} on the lead model, ${e.tier2_agents} on the notes model; `
       + `small-task calls at once: ${e.tier3_agents}. Up to ${e.turn_steps} steps and `
       + `${Math.round(e.turn_seconds / 60)} min per reply; call budgets x${e.budget_scale}. `
       + `Review: ${e.review_replies ? `offerings and up to ${e.review_claims} claims per reply`
         : e.review_offerings ? "offerings' claims" : "nothing automatic"}.`;
+    this.effortControl.title = fullTip;
+    this.effortInput.title = fullTip;
   }
 
   private paintToolbar(): void {
@@ -608,7 +664,8 @@ class App {
       ? [h("span", { class: "badge" }, "1"), broken ? h("span", { class: "route-warning", "aria-label": "route problem" }, " ⚠") : null,
          ` ${tier.model} · ${PROVIDERS[tier.provider] ?? tier.provider}`]
       : "Choose models", " ▾");
-    this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : "";
+    this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}`
+      : (tier ? `${tier.model} · ${PROVIDERS[tier.provider] ?? tier.provider}` : "Choose chat models");
     renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
     const pending = ((this.state.pending_checkpoints ?? []) as any[]).length + ((this.state.pending ?? []) as any[]).length
       + ((this.session?.questions ?? []) as any[]).filter((q) => q.answer === null || q.answer === undefined).length;
@@ -676,7 +733,7 @@ class App {
     const blocking = [
       ...permissions.map((p) => h("section", { class: "checkpoint blocking" },
         h("strong", {}, "Permission needed"), h("small", { class: "dim" }, ` · ${String(p.tool ?? "")}`),
-        h("p", {}, `${String(p.tool ?? "A tool")} wants to ${p.effect === "read" ? "run" : "write"}.`),
+        h("p", {}, `${String(p.tool ?? "A tool")} wants to ${String(p.action_label || (p.effect === "read" ? "run" : "write"))}.`),
         h("div", { class: "row2" },
           h("button", { class: "primary", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "allow_once" }).then(() => this.refreshCheckpoints()) }, "Allow once"),
           h("button", { class: "ghost", onclick: () => void this.api.post("/api/permission", { id: p.id, answer: "deny" }).then(() => this.refreshCheckpoints()) }, "Deny")))),
@@ -732,7 +789,7 @@ class App {
             onclick: () => void post(a, "resume") }, "Resume"),
           dismiss(a));
       }
-      const summary = a.status === "failed" ? `failed${a.error ? `: ${a.error}` : ""}` : `finished${actionOutputs(a.outputs)}`;
+      const summary = a.status === "failed" ? `failed${a.error ? `: ${humanizeRunError(a.error)}` : ""}` : `finished${actionOutputs(a.outputs)}`;
       const errors: string[] = Array.isArray(a.outputs?.errors) ? a.outputs.errors : [];
       const details = a.run ? h("button", { class: "action-choice", "aria-label": `Details of ${a.name}`,
         title: "Open this run's full record: each step, what it returned and why it stopped",
@@ -743,18 +800,55 @@ class App {
     }));
   }
 
-  /** The run's record as the Core keeps it (run_status), bounded for the page. */
+  /** The run's record as the Core keeps it (run_status), presented cleanly with interactive results
+   *  and the full JSON trace folded behind a disclosure. */
   private async openRun(a: any): Promise<void> {
-    let record: unknown;
+    let record: any;
     try { record = await this.api.tool("run_status", { run_id: a.run }); } catch (e) {
       this.warn(`${a.name}: the run record could not be read: ${(e as Error).message}`);
       return;
     }
+    const outputs = (record?.last?.outputs ?? record?.outputs ?? a.outputs ?? {}) as Record<string, any>;
+    const results = Array.isArray(outputs.results) ? outputs.results as any[] : [];
+    const runError = humanizeRunError(record?.error ?? record?.last?.error ?? a.error ?? "");
+    const summaryText = a.status === "failed"
+      ? (runError || "This run stopped with an error.")
+      : `Completed${actionOutputs(outputs) || ""}.`;
+    const resultList = results.length ? h("div", {},
+      h("h4", {}, `Suggested sources (${results.length})`),
+      h("ul", { class: "run-record-results" }, results.map((r) => {
+        const f = r?.fields ?? {};
+        const name = String(r?.name ?? r?.title ?? r?.path ?? r?.id ?? "Source");
+        const target = String(f.path ?? f.note ?? r?.path ?? r?.note ?? name);
+        const virtualTopic = r?.kind === "topic" && !f.path && !f.note && !r?.path && !r?.note;
+        return h("li", {},
+          virtualTopic
+            ? h("strong", {}, `${name} (topic)`)
+            : h("a", { class: "wl", href: "#", onclick: (e: globalThis.Event) => {
+                e.preventDefault();
+                this.runDialog.close();
+                void this.openDoc(target);
+              } }, name),
+          r?.kind ? h("span", { class: "dim" }, ` · ${r.kind}${f.topic ? ` · ${f.topic}` : ""}`) : null,
+          f.bottom_line || r?.bottom_line || f.excerpt || r?.why
+            ? h("p", {}, String(f.bottom_line ?? r?.bottom_line ?? f.excerpt ?? r?.why ?? "")) : null);
+      }))) : null;
     const text = JSON.stringify(record, null, 2);
     clear(this.runDialog,
-      h("h3", {}, `${a.name} · ${a.status}`),
-      h("pre", { class: "run-record-body" }, text.length > 20000 ? `${text.slice(0, 20000)}\n…` : text),
-      h("button", { type: "button", onclick: () => this.runDialog.close() }, "Close"));
+      h("header", { class: "dlg-head" },
+        h("strong", {}, `${a.name} · ${a.status}`),
+        h("button", { type: "button", class: "ghost push", onclick: () => this.runDialog.close() }, "Close")),
+      h("div", { class: "run-record-content" },
+        h("p", { class: a.status === "failed" ? "warn run-record-summary" : "note run-record-summary" }, summaryText),
+        outputs.draft && typeof outputs.draft === "string"
+          ? h("div", { class: "run-record-summary" }, h("h4", {}, "Draft"),
+              render(outputs.draft, (t) => { this.runDialog.close(); void this.openDoc(t); })) : null,
+        resultList,
+        h("details", { class: "run-record-raw" },
+          h("summary", {}, "Step trace & raw JSON"),
+          h("pre", { class: "run-record-body" }, text.length > 20000 ? `${text.slice(0, 20000)}\n…` : text))),
+      h("footer", { class: "run-record-foot" },
+        h("button", { type: "button", class: "ghost", onclick: () => this.runDialog.close() }, "Close")));
     if (!this.runDialog.open) this.runDialog.showModal();
   }
 
@@ -767,11 +861,30 @@ class App {
     this.paintToolbar();                 // an open question counts under Checkpoints
     if (!session) {
       this.title.textContent = "";
+      this.title.removeAttribute("title");
       this.crumb.textContent = "no thread";
+      this.crumb.removeAttribute("title");
       return;
     }
-    this.title.textContent = session.project || session.question || "";
-    this.crumb.textContent = `${session.purpose ?? ""} · phase: ${session.phase ?? ""}${session.status && session.status !== "open" ? ` · ${session.status}` : ""}`;
+    const heading = String(session.project || session.question || "");
+    this.title.textContent = heading;
+    if (heading) this.title.title = heading;
+    else this.title.removeAttribute("title");
+    const purposeMap: Record<string, string> = {
+      apply: "Work", explore: "Explore", learn: "Learn", add_project: "New pursuit",
+      start_pursuit: "Start pursuit", suggest: "Suggest", add_capability: "Capability", audited: "Audited",
+    };
+    const phaseMap: Record<string, string> = {
+      frame: "Frame", need: "Need", search: "Search", judge: "Judge", synthesise: "Synthesise",
+      check_out: "Wrap up", check_in: "Check in", find: "Finding sources",
+      plan: "Plan", draft: "Draft", consolidate: "Consolidate", next: "Next steps",
+    };
+    const pLabel = purposeMap[String(session.purpose ?? "")] ?? String(session.purpose ?? "");
+    const phLabel = phaseMap[String(session.phase ?? "")] ?? String(session.phase ?? "");
+    const statusLabel = session.status && session.status !== "open" ? ` · ${session.status}` : "";
+    const crumbText = `${pLabel}${phLabel ? ` · ${phLabel}` : ""}${statusLabel}`;
+    this.crumb.textContent = crumbText;
+    this.crumb.title = `${crumbText}${session.session ? ` (${session.session})` : ""}`;
   }
 
   /** The open library by its own name: two libraries made by new-vault.ps1 share the
@@ -881,12 +994,61 @@ class App {
     el.setSelectionRange(caret, caret);
   }
 
+  private applyGeoStatus(geo: any): void {
+    const state = String(geo?.state ?? "");
+    const failed = state === "failed";
+    const disabled = state === "disabled";
+    this.geoButton.classList.toggle(cls("geo-error"), failed);
+    this.geoButton.classList.toggle(cls("geo-disabled"), disabled);
+    clear(this.geoButton,
+      h("span", { class: "geo-full" }, "Geo-Grapher"),
+      h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
+      failed ? " ⚠" : " ↗");
+    if (failed) {
+      const errText = geo?.error ? String(geo.error) : "startup error";
+      this.geoButton.title = `Geo-Grapher failed to start: ${errText}. Click to retry or open ⏻.`;
+      this.geoButton.setAttribute("aria-label", "Geo-Grapher (failed to start)");
+    } else if (disabled) {
+      this.geoButton.title = "Geo-Grapher is not enabled for this library";
+      this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
+    } else if (state === "running") {
+      this.geoButton.title = "Geo-Grapher is running — open this library's graphs";
+      this.geoButton.setAttribute("aria-label", "Geo-Grapher");
+    } else if (state === "starting") {
+      this.geoButton.title = "Geo-Grapher is starting…";
+      this.geoButton.setAttribute("aria-label", "Geo-Grapher (starting)");
+    } else {
+      this.geoButton.title = "Open this library's graphs in Geo-Grapher";
+      this.geoButton.setAttribute("aria-label", "Geo-Grapher");
+    }
+  }
+
+  private async paintGeoStatus(): Promise<void> {
+    try {
+      const geo = await this.api.get("/api/geographer");
+      this.applyGeoStatus(geo);
+    } catch { /* non-fatal on boot or older core */ }
+  }
+
   /** The Close menu: this library's Geo-Grapher, then the library itself. */
   private async renderClose(): Promise<void> {
     const pop = this.closeMenu;
     const status = h("p", { class: "dim", role: "status" }, "");
+    const body = h("div", { class: "close-body" });
+    const geoSection = h("div", {},
+      h("h4", {}, "Geo-Grapher"),
+      h("p", { class: "dim" }, "Checking Geo-Grapher…"));
+    const libraryButton = h("button", { class: "ghost danger", onclick: () => void this.closeLibrary(false, status, body) },
+      "Close this library");
+    clear(pop.el,
+      geoSection,
+      h("h4", {}, "This library"),
+      h("p", { class: "dim" }, "Stops its Core gracefully: no new work is admitted, current work finishes or is "
+        + "listed for you first, then its Geo-Grapher and the vault lease are released."),
+      libraryButton, body, status);
     let geo: any = {};
-    try { geo = await this.api.get("/api/geographer"); } catch { geo = { state: "unknown" }; }
+    try { geo = await this.api.get("/api/geographer"); this.applyGeoStatus(geo); } catch { geo = { state: "unknown" }; }
+    if (!pop.open) return;
     const running = geo.state === "running" || geo.state === "starting";
     const geoButton = h("button", {
       class: "ghost", disabled: geo.state === "disabled" || geo.state === "unknown",
@@ -895,22 +1057,15 @@ class App {
         try {
           await this.api.post(running ? "/api/geographer/stop" : "/api/geographer/start");
           status.textContent = running ? "Geo-Grapher is closed. The library keeps running." : "Geo-Grapher is starting.";
-          window.setTimeout(() => { if (pop.open) void this.renderClose(); }, 1200);
+          window.setTimeout(() => { void this.paintGeoStatus(); if (pop.open) void this.renderClose(); }, 1200);
         } catch (e) { status.textContent = `Not done: ${(e as Error).message}`; }
       } }, running ? "Close Geo-Grapher" : "Start Geo-Grapher");
-    const libraryButton = h("button", { class: "ghost danger", onclick: () => void this.closeLibrary(false, status, body) },
-      "Close this library");
-    const body = h("div", { class: "close-body" });
-    clear(pop.el,
+    clear(geoSection,
       h("h4", {}, "Geo-Grapher"),
       h("p", { class: "dim" }, geo.state === "disabled" ? "Not enabled for this library."
         : running ? "Running for this library." : geo.state === "failed" ? `Stopped with an error${geo.error ? `: ${geo.error}` : "."}`
         : "Closed."),
-      geoButton,
-      h("h4", {}, "This library"),
-      h("p", { class: "dim" }, "Stops its Core gracefully: no new work is admitted, current work finishes or is "
-        + "listed for you first, then its Geo-Grapher and the vault lease are released."),
-      libraryButton, body, status);
+      geoButton);
   }
 
   /** Ask this library's Core to stop. Active work is shown first; only an explicit
@@ -920,6 +1075,8 @@ class App {
     try {
       await this.api.post("/api/host/stop", { force });
       this.stopping = true;
+      this.stopEvents?.();
+      this.stopEvents = null;
       clear(this.root, h("div", { class: "lib-closed", role: "status" },
         h("h2", {}, `${this.libraryName()} is closed`),
         h("p", {}, "Its Core and Geo-Grapher have stopped and the vault is released. You can close this tab, "
@@ -943,6 +1100,8 @@ class App {
       } else if (!err.status) {
         // No answer at all: the Core is gone (it stopped, or was stopped), not "failed to stop".
         this.stopping = true;
+        this.stopEvents?.();
+        this.stopEvents = null;
         clear(this.root, h("div", { class: "lib-closed", role: "status" },
           h("h2", {}, `${this.libraryName()} is not running`),
           h("p", {}, "This page cannot reach its Core any more, so it has stopped. Start the library again from the "
@@ -958,12 +1117,15 @@ class App {
   private async openGeo(): Promise<void> {
     try {
       let geo = await this.api.get("/api/geographer");
+      this.applyGeoStatus(geo);
       if (geo.state === "stopped" || geo.state === "failed") {
         // Closed earlier from the Close menu or from Geo-Grapher itself: start it again.
         geo = await this.api.post("/api/geographer/start");
+        this.applyGeoStatus(geo);
         for (let i = 0; i < 40 && !geo.open_url && geo.state === "starting"; i++) {
           await new Promise(r => window.setTimeout(r, 500));
           geo = await this.api.get("/api/geographer");
+          this.applyGeoStatus(geo);
         }
       }
       if (geo.open_url) { window.open(geo.open_url, "_blank", "noopener"); return; }
@@ -1052,11 +1214,25 @@ class App {
 
   private async rewindMessage(index: number): Promise<void> {
     const sessionId = this.session?.session;
-    if (!sessionId) return;
+    if (!sessionId) {
+      // Handle no-session conversation rewind
+      try {
+        const out = await this.api.post("/api/conversation/rewind", { to_index: index });
+        if (out.error) { 
+          this.warn(String(out.detail ?? out.error)); 
+          return; 
+        }
+        // Refresh the chat view in place (no-session chats hide Branch)
+        this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0), false);
+      } catch (e) { 
+        this.warn((e as Error).message); 
+      }
+      return;
+    }
     try {
       const out = await this.api.tool("rewind_session", { to_index: index }, sessionId);
       if (out.error) { this.warn(String(out.detail ?? out.error)); return; }
-      this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0));
+      this.chat.applyRewind(out.messages ?? [], Number(out.min_rewind_index ?? 0), true);
     } catch (e) { this.warn((e as Error).message); }
   }
 
@@ -1069,7 +1245,9 @@ class App {
     try {
       const out = await this.api.tool("branch_session", { to_index: index }, sessionId);
       if (out.error) { this.warn(String(out.detail ?? out.error)); return; }
-      await this.attach(String(out.branched));
+      const newId = String(out.branched);
+      await this.attach(newId);
+      this.chat.notice(`Branched into new thread #${newId.slice(-6)} (${newId}) from message ${index + 1}.`);
     } catch (e) { this.warn((e as Error).message); }
   }
 

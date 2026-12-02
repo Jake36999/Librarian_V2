@@ -7,7 +7,7 @@ import type { Api } from "./api";
 import { ApiError } from "./api";
 import { clear, h, cls, sel } from "./dom";
 import { COMMANDS, preference, remember, shortcutPage } from "./commands";
-import { PROVIDERS } from "./panels";
+import { PROVIDERS, providerLabel } from "./panels";
 
 const GROUPS = [
   ["Environment", [["commands", "Commands & shortcuts"], ["connections", "Providers & keys"], ["mcp", "Tools & integrations"]]],
@@ -51,7 +51,9 @@ export class Settings {
   private page = "models";
   private body = h("section", { class: "settings-content" });
   private libraryName = h("span", { class: "settings-library" });
+  private codeFooter = h("footer", { class: "settings-footer note" });
   private compact = h("select", { "aria-label": "Settings section" }) as HTMLSelectElement;
+  private layoutEl!: HTMLElement;
   private links = new Map<string, HTMLButtonElement>();
   private drafts = new Map<string, Node[]>();
   private dirty = false;
@@ -84,19 +86,36 @@ export class Settings {
           e.target.closest("input,textarea,select")) this.dirty = true;
     });
     this.compact.onchange = () => this.open(this.compact.value);
+    this.layoutEl = h("div", { class: "settings-layout" }, nav, this.body);
     this.dialog.append(
       h("header", { class: "dlg-head" }, h("strong", {}, "Settings"), this.libraryName, this.search,
         h("button", { class: "ghost push", onclick: () => this.dialog.close() }, "Close")),
-      this.searchResults, this.compact, h("div", { class: "settings-layout" }, nav, this.body));
+      this.searchResults, this.compact, this.layoutEl,
+      this.codeFooter);
+  }
+
+  private paintCodeStamp(): void {
+    const state = this.state();
+    const code = (state.code ?? {}) as Record<string, string>;
+    const version = state.version ? `v${state.version}` : "";
+    const commit = code.commit ? `commit ${code.commit}` : "";
+    const tree = code.source_tree ? `(${code.source_tree})` : "";
+    const parts = [version, commit, tree].filter(Boolean);
+    this.codeFooter.textContent = parts.length ? `Core: ${parts.join(" · ")}` : "";
+    this.codeFooter.title = code.module ?? "";
   }
 
   open(page = this.page): void {
     this.stopHealth();
+    this.paintCodeStamp();
     const library = String(this.state().vault_path ?? this.state().vault ?? "");
     if (library !== this.draftLibrary) { this.drafts.clear(); this.dirty = false; this.draftLibrary = library; }
     if (this.dirty) this.drafts.set(this.page, Array.from(this.body.childNodes));
     this.page = page;
-    this.search.value = ""; this.searchResults.hidden = true;
+    this.search.value = "";
+    this.searchResults.hidden = true;
+    this.layoutEl.hidden = false;
+    this.compact.hidden = false;
     const draft = this.drafts.get(page);
     this.dirty = !!draft;
     if (draft) { clear(this.body, draft); this.updateNav(); }
@@ -108,11 +127,12 @@ export class Settings {
     const state = this.state(), tiers = state.tiers ?? [];
     const library = state.vault_name || state.vault;
     this.libraryName.textContent = library ? `Library: ${library}` : "Opening library…";
+    this.paintCodeStamp();
     if (this.page !== "models") return;
     this.body.querySelectorAll(".lib-settings-role:not(.lib-role-slot)").forEach((row, i) => {
       const selected = tiers[i], fallback = tiers[tiers.length - 1];
       const assignment = row.querySelector(".lib-settings-assignment")!;
-      assignment.textContent = selected ? `${selected.model} · ${PROVIDERS[selected.provider] ?? selected.provider}`
+      assignment.textContent = selected ? `${selected.model} · ${providerLabel(selected.provider)}`
         : i > tiers.length ? `Choose ${CHAT_ROLES[i - 1][0]} first` + (fallback ? ` · currently uses ${fallback.model}` : "")
         : fallback ? `Uses ${fallback.model}` : "No model selected";
       row.querySelector("button")!.disabled = !library || i > tiers.length;
@@ -180,28 +200,115 @@ export class Settings {
 
   private findSettings(): void {
     const q = this.search.value.trim().toLowerCase();
-    const items: [string,string,string?][] = [
-      ...Array.from(this.links, ([id,link]): [string,string] => [id, link.textContent ?? id]),
-      ["models","Read aloud / text to speech (TTS)","tts"], ["models","Speech recognition (STT)","stt"],
-      ["models","Semantic search / embeddings","embeddings"], ["models","Document reading / OCR","ocr"],
-      ["models","Clerk / small tasks / reviewer","role"], ["projects","Folder permissions and editing"],
-      ["review","Who can promote sources?"], ["context","Send shortcut and response length"], ["models","Named research presets","preset"], ["context","View active context and session lenses","active"],
-      ["connections","API keys and billing"], ...Object.values(COMMANDS).map((name): [string,string] => ["commands",name]),
+    const terms = q.split(/\s+/).filter(Boolean);
+    const pageMeta: Record<string, string> = {
+      commands: "hotkeys obsidian shortcuts keyboard bindings alt shift workflows",
+      connections: "api keys providers hosts l1 probe billing usage keychain deepinfra openai anthropic tavily brave github",
+      mcp: "mcp servers geo-grapher graphs sandbox output semantic scholar playwright apify external tools integrations",
+      models: "lead scribe notes clerk reviewer oracle repair tts stt ocr embeddings presets voice speech",
+      context: "chat behaviour send shortcut reply length stance coach answer obsidian active instructions lenses",
+      review: "promotion mode staging person agent policy",
+      permissions: "tool permissions allow ask deny intake",
+      projects: "folders writing obsidian vault access projects sidecar",
+      methods: "lenses packs reasoning stance profile methods",
+      topics: "topics taxonomy organisation merge rename propose",
+      profiles: "agent profiles turn budgets ceiling rate card token cost concurrency",
+      health: "core health diagnostics watcher index leases vault lease",
+    };
+    type Entry = { id: string; section: string; label: string; keywords: string; target?: string };
+    const entries: Entry[] = [
+      ...Array.from(this.links, ([id, link]) => ({
+        id,
+        section: "Sections",
+        label: link.textContent ?? id,
+        keywords: pageMeta[id] ?? "",
+      })),
+      { id: "models", section: "Models & services", label: "Lead model (chat role 1)", keywords: "tier 1 chat lead model", target: "lead" },
+      { id: "models", section: "Models & services", label: "Scribe / Notes model (chat role 2)", keywords: "tier 2 notes scribe writing model", target: "notes" },
+      { id: "models", section: "Models & services", label: "Clerk / small tasks / reviewer (chat role 3)", keywords: "tier 3 clerk reviewer small tasks", target: "role" },
+      { id: "models", section: "Models & services", label: "Oracle model (independent claim review)", keywords: "oracle independent verify review", target: "oracle" },
+      { id: "models", section: "Models & services", label: "Repair model (held/failed work fixes)", keywords: "repair fix held failed", target: "repair" },
+      { id: "models", section: "Models & services", label: "Read aloud / text to speech (TTS)", keywords: "tts voice audio speak speech", target: "tts" },
+      { id: "models", section: "Models & services", label: "Speech recognition (STT)", keywords: "stt whisper microphone transcription speech", target: "stt" },
+      { id: "models", section: "Models & services", label: "Semantic search / embeddings", keywords: "embeddings vectors semantic search", target: "embeddings" },
+      { id: "models", section: "Models & services", label: "Document reading / OCR", keywords: "ocr vision pdf scan images", target: "ocr" },
+      { id: "models", section: "Models & services", label: "Named research presets", keywords: "presets quick setup bundles", target: "preset" },
+      { id: "commands", section: "Commands & shortcuts", label: "Obsidian hotkeys & browser shortcuts", keywords: "obsidian hotkeys keybindings shortcuts alt shift" },
+      { id: "mcp", section: "Tools & integrations", label: "Geo-Grapher service and graphs", keywords: "geographer graphs service start stop log" },
+      { id: "mcp", section: "Tools & integrations", label: "MCP servers and external tools", keywords: "mcp servers playwright semantic scholar apify calendar integrations" },
+      { id: "mcp", section: "Tools & integrations", label: "Sandbox output permissions", keywords: "sandbox execution scripts workbench output" },
+      { id: "projects", section: "Project access", label: "Folder permissions and Obsidian project access", keywords: "obsidian folders write access projects sidecar" },
+      { id: "review", section: "Review & promotion", label: "Who can promote sources?", keywords: "promotion mode staging person agent" },
+      { id: "context", section: "Chat behaviour", label: "Send shortcut and response length", keywords: "enter ctrl cmd custom reply length stance coach answer" },
+      { id: "context", section: "Chat behaviour", label: "View active context and session lenses", keywords: "active context instructions lenses", target: "active" },
+      { id: "methods", section: "Methods & lenses", label: "Lens packs and library methods", keywords: "lenses packs stance methods profile" },
+      { id: "topics", section: "Topics & organisation", label: "Library topics and taxonomy organisation", keywords: "topics propose merge rename taxonomy" },
+      { id: "permissions", section: "Permissions", label: "Per-tool allow / ask / deny permissions", keywords: "permissions intake tool settings" },
+      { id: "connections", section: "Providers & keys", label: "API keys, providers, hosts, L1 probe, and billing", keywords: "api keys keychain usage billing openai anthropic deepinfra" },
+      { id: "profiles", section: "Agent profiles", label: "Agent profiles and turn budgets", keywords: "profiles budgets ceiling cost rate card token" },
+      { id: "health", section: "Health & diagnostics", label: "Core health, diagnostics, and document leases", keywords: "health diagnostics leases writer index watcher" },
+      ...Object.values(COMMANDS).map((name) => ({
+        id: "commands",
+        section: "Commands & shortcuts",
+        label: name,
+        keywords: `command shortcut hotkey obsidian ${name.toLowerCase()}`,
+      })),
     ];
-    const found = items.filter(([,label]) => label.toLowerCase().includes(q));
+    const found = terms.length
+      ? entries.filter((item) => {
+          const hay = `${item.section} ${item.label} ${item.keywords}`.toLowerCase();
+          return terms.every((t) => hay.includes(t));
+        })
+      : [];
     this.searchResults.hidden = !q;
-    clear(this.searchResults, found.length ? found.map(([id,label,target]) => h("button", {class:"ghost", onclick: () => {
-      const service = target && Object.hasOwnProperty.call(SERVICE_NAMES,target) ? target : "";
+    this.layoutEl.hidden = !!q;
+    this.compact.hidden = !!q;
+    if (!q) { clear(this.searchResults); return; }
+
+    const clearSearch = () => {
+      this.search.value = "";
+      this.searchResults.hidden = true;
+      this.layoutEl.hidden = false;
+      this.compact.hidden = false;
+      clear(this.searchResults);
+      this.search.focus();
+    };
+
+    const grouped = new Map<string, Entry[]>();
+    for (const item of found) {
+      const list = grouped.get(item.section) ?? [];
+      list.push(item);
+      grouped.set(item.section, list);
+    }
+
+    const activate = (item: Entry) => () => {
+      const { id, label, target } = item;
+      const service = target && Object.hasOwnProperty.call(SERVICE_NAMES, target) ? target : "";
       if (service) this.expandedServices.add(service);
       this.open(id);
+      if (target === "lead") this.body.querySelector<HTMLElement>('[aria-label="Choose Lead model"]')?.focus();
+      if (target === "notes") this.body.querySelector<HTMLElement>('[aria-label="Choose Notes model"]')?.focus();
       if (target === "role") this.body.querySelector<HTMLElement>('[aria-label="Choose Small tasks / reviewer model"]')?.focus();
+      if (target === "oracle") this.body.querySelector<HTMLElement>('.lib-role-slot-oracle button, [aria-label="Choose Oracle model"]')?.focus();
+      if (target === "repair") this.body.querySelector<HTMLElement>('.lib-role-slot-repair button, [aria-label="Choose Repair model"]')?.focus();
       if (id === "commands") Array.from(this.body.querySelectorAll("strong")).find(el => el.textContent === label)?.closest(".lib-settings-role")?.querySelector("button")?.focus();
       if (service) this.focusService = service;
       if (target === "preset" || target === "active") {
         const detail = Array.from(this.body.querySelectorAll("details")).find(d => d.querySelector("summary")?.textContent === (target === "preset" ? "Named research presets" : "View active context"));
         if (detail) { detail.open = true; detail.querySelector("summary")?.focus(); }
       }
-    }}, label)) : h("span", {role:"status"}, "No matching settings."));
+    };
+
+    clear(this.searchResults,
+      h("div", { class: "settings-results-head" },
+        h("span", { class: "dim", role: "status" }, found.length ? `${found.length} matching setting${found.length === 1 ? "" : "s"}` : "No matching settings."),
+        h("button", { type: "button", class: "ghost", onclick: clearSearch }, "Clear search")),
+      found.length ? [...grouped.entries()].map(([section, rows]) =>
+        h("div", { class: "settings-results-group" },
+          h("h4", {}, section),
+          h("div", { class: "settings-results-list" },
+            rows.map((item) => h("button", { type: "button", class: "ghost", onclick: activate(item) }, item.label)))))
+        : h("p", { class: "note" }, "Try searching for a tab name, model role, Obsidian, Geo-Grapher, MCP, keys, lenses, or topics."));
   }
   private focusService = "";
 
@@ -257,7 +364,7 @@ export class Settings {
     });
     return h("div", {},
       h("p", { class: "settings-intro" }, "Choose the models that perform each kind of work."),
-      h("p", { class: "settings-scope" }, "Chat-model changes also update defaults used by libraries without their own choices.",
+      h("p", { class: "settings-scope" }, "Chat-model changes also update defaults used by libraries without their own choices. ",
         h("small", {}, "Service assignments remain specific to this library. Effort changes also update the shared default.")),
       h("h3", {}, "Chat roles"),
       CHAT_ROLES.map(([label, job], i) => {
@@ -294,7 +401,7 @@ export class Settings {
         const out = await this.api.get("/api/role-slots");
         clear(host, (out.slots as any[]).map((s: any) => {
           const [label, job] = NAMES[s.role] ?? [s.role, ""];
-          const assignment = s.assigned ? `${s.route.model} · ${PROVIDERS[s.route.host_id] ?? s.route.host_id}` : "Not assigned";
+          const assignment = s.assigned ? `${s.route.model} · ${providerLabel(s.route.host_id)}` : "Not assigned";
           const q = s.assigned ? (s.qualification?.fresh ? "qualified" : "not qualified yet: its tasks queue until it is") : "";
           const ind = s.independence?.status;
           const independence = ind === "same_model" ? "Same model as the Lead: a review by it is not independent."
@@ -662,7 +769,7 @@ export class Settings {
         } catch (err) { status.textContent = (err as Error).message; }
       };
       clear(host,
-        h("label", { class: "opt" }, toggle, h("span", {}, h("strong", {}, "Enable project access"),
+        h("label", { class: "opt" }, toggle, h("span", {}, h("strong", {}, "Enable project access"), " ",
           h("small", {}, "Off by default. While off, no project folder is read and the librarian's project tools are unavailable - checked by the core, not only this page."))),
         h("label", { class: "f" }, "Project folders"),
         (data.roots ?? []).length ? (data.roots as any[]).map((r) => h("div", { class: "srv project-root" },
@@ -767,7 +874,7 @@ export class Settings {
         (out.slots ?? []).sort((a: any, b: any) => Object.keys(SERVICE_NAMES).indexOf(a.slot) - Object.keys(SERVICE_NAMES).indexOf(b.slot)).map((s: any) => {
           const status = h("span", { class: "note inline", role: "status" });
           const current = s.model
-            ? `${s.model} · ${PROVIDERS[s.provider] ?? s.provider}${s.default ? " (default)" : ""}`
+            ? `${s.model} · ${providerLabel(s.provider)}${s.default ? " (default)" : ""}`
             : s.built ? "none chosen" : "planned";
           const contract = s.adapter && typeof s.adapter === "object" ? s.adapter : {};
           const contractLabel = !s.model ? "" : contract.adapter?.id
@@ -865,7 +972,19 @@ export class Settings {
     // by Core.  Treat that as absent here so an L1 probe never submits an
     // invalid blank role; the Core will still enforce the chosen profile when
     // a real agent turn starts.
-    const probeRole = String(this.state().agent_profile_role || this.state().agent_profile || "lead");
+    const defaultRole = String(this.state().agent_profile_role || this.state().agent_profile || "lead");
+    const probeRoles = ["lead", "scribe", "clerk", "research_helper", "oracle", "repair"] as const;
+    const probeRoleSelect = h("select", {
+      "aria-label": `L1 probe role on ${row.display_name ?? row.id}`,
+    }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r))) as HTMLSelectElement;
+    if (!probeRoles.includes(defaultRole as (typeof probeRoles)[number])) {
+      probeRoleSelect.value = "lead";
+    }
+    const probeBtn = h("button", { class: "ghost", onclick: () => void probe() },
+      `L1 probe (${probeRoleSelect.value})`) as HTMLButtonElement;
+    probeRoleSelect.onchange = () => {
+      probeBtn.textContent = `L1 probe (${probeRoleSelect.value})`;
+    };
     const discovered = h("div", { class: "row2 tight" });
     const enabled = h("input", { type: "checkbox", checked: !!row.enabled, "aria-label": `Enable ${row.display_name ?? row.id}` }) as HTMLInputElement;
     const name = h("input", { type: "text", value: String(row.display_name ?? ""), "aria-label": "Host display name" }) as HTMLInputElement;
@@ -934,14 +1053,15 @@ export class Settings {
       } catch (e) { status.textContent = (e as Error).message; status.className = cls("note inline err"); }
     };
     const probe = async (checkpointId = "") => {
+      const targetRole = probeRoleSelect.value || "lead";
       if (!model.value.trim()) { status.textContent = "Enter or discover a model id first."; return; }
       status.textContent = "Preparing a one-call tool probe…";
       try {
         const out = await this.api.post("/api/qualification/run", {
-          host_id: row.id, model: model.value.trim(), role: probeRole, level: "L1", checkpoint_id: checkpointId,
+          host_id: row.id, model: model.value.trim(), role: targetRole, level: "L1", checkpoint_id: checkpointId,
         });
         const run = out.run ?? {};
-        status.textContent = run.outcome === "pass" ? `L1 tool-call probe passed for ${probeRole} (Screened).`
+        status.textContent = run.outcome === "pass" ? `L1 tool-call probe passed for ${targetRole} (Screened).`
           : `L1 probe: ${run.detail ?? run.outcome ?? "did not pass"}`;
         status.className = cls(`note inline ${run.outcome === "pass" ? "ok" : "err"}`);
         clear(confirm);
@@ -1023,7 +1143,7 @@ export class Settings {
       confirm,
       h("div", { class: "row2" }, model, h("button", { class: "ghost", onclick: () => void discover() }, "Discover models"),
         h("button", { class: "ghost", onclick: () => void test() }, "Test"),
-         h("button", { class: "ghost", onclick: () => void probe() }, `L1 probe (${probeRole})`),
+        probeRoleSelect, probeBtn,
         h("button", { class: "primary", onclick: () => void chooseLead() }, "Use as lead")), discovered,
       row.protocol === "openai" ? h("div", { class: "row2" }, serviceSlot,
         h("button", { class: "ghost", onclick: () => void chooseService() }, "Use for service"),
@@ -1136,7 +1256,8 @@ export class Settings {
       h("div", { class: "row2 tight" }, seg, custom),
       h("label", { class: "f" }, "Stance"),
       h("div", { class: "row2 tight" }, stanceSeg),
-      h("p", { class: "note" }, "Answer replies directly. Coach asks before telling and gives a hint before an answer - a `learn` session always uses Coach, whatever this is set to."),
+      h("p", { class: "note" }, "Answer replies directly. Coach asks before telling and gives a hint before an answer - a ",
+        h("code", {}, "learn"), " session always uses Coach, whatever this is set to."),
       h("div", { class: "row2" }, h("button", { class: "primary", onclick: async () => {
         try {
           if (customMode && !custom.value.trim()) { status.textContent = "Enter a custom reply length."; custom.focus(); return; }
@@ -1355,7 +1476,7 @@ export class Settings {
       serverRows.length ? serverRows : h("p", { class: "dim" }, "None configured yet."),
       h("p", { class: "note" }, "Outside tools stay outside the rules: their results are marked untrusted, clerk tasks ",
         "never call them, and none can write to the vault. Each tool defaults to Ask until set otherwise. Meanwhile, ",
-        "the librarian itself is an MCP server: `resource-librarian mcp` (see the Cowork plugin)."));
+        "the librarian itself is an MCP server: ", h("code", {}, "resource-librarian mcp"), " (see the Cowork plugin)."));
   }
 
   // -- page 4 --------------------------------------------------------------
@@ -1459,7 +1580,7 @@ export class Settings {
           "the claims a reply makes about the notes it links are checked against those notes; the verdict shows under the reply"),
         reviewBox("review_offerings", "Check drafted offerings",
           "each claim is checked before the draft is staged; a challenged claim kept by the librarian needs you to promote it"),
-        h("p", { class: "note" }, "Run by the small-tasks model (tier 3), or `route_review` under [clerk]. A high effort setting also turns these on for its turns. ", reviewStatus),
+        h("p", { class: "note" }, "Run by the small-tasks model (tier 3), or ", h("code", {}, "route_review"), " under [clerk]. A high effort setting also turns these on for its turns. ", reviewStatus),
         h("label", { class: "f" }, "Distribution posture"),
         h("p", {}, String(lib.usage?.distribution_posture ?? "private"), h("span", { class: "dim" }, " · set in the vault's config")),
         h("label", { class: "f" }, "Clerk route"),

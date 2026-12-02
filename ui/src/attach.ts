@@ -91,20 +91,49 @@ export class AttachPanel {
     const known = this.hooks.folderChoices ? await this.hooks.folderChoices() : [];
     const list = h("datalist", { id: "lib-folder-choices" }, known.map((p) => h("option", { value: p })));
     const input = h("input", { type: "text", list: "lib-folder-choices", class: "f",
-      "aria-label": "Folder path", placeholder: "D:/Techno" }) as HTMLInputElement;
-    const add = () => {
-      const path = cleanPath(input.value);
-      if (!path) return;
+      "aria-label": "Folder path", placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research" }) as HTMLInputElement;
+    const warnRow = h("div", { class: "row2", hidden: true });
+    let warnedPath = "";
+    clear(this.status);
+    const insertAndClose = (path: string) => {
+      clear(this.status);
+      warnRow.hidden = true;
       this.hooks.addFolder?.(path);
       this.pop.show(false);
     };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+    const add = async () => {
+      const path = cleanPath(input.value);
+      if (!path) {
+        warnRow.hidden = true;
+        clear(this.status, h("span", { class: "error" }, "Enter or browse for a folder path first."));
+        input.focus();
+        return;
+      }
+      if (path !== warnedPath) {
+        try {
+          const check = await this.api.post("/api/folders/check", { path });
+          if (check && check.exists === false) {
+            warnedPath = path;
+            clear(this.status, h("span", { class: "warn" },
+              `Folder not found on this computer: ${path}. Check for typos, or add it anyway.`));
+            warnRow.hidden = false;
+            clear(warnRow, h("button", { class: "ghost", type: "button",
+              onclick: () => insertAndClose(path) }, "Add anyway"));
+            input.focus();
+            return;
+          }
+        } catch { /* older Core or check unavailable: proceed with insertion */ }
+      }
+      insertAndClose(path);
+    };
+    input.addEventListener("input", () => { warnedPath = ""; warnRow.hidden = true; clear(this.status); });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } });
     clear(this.pop.el, h("h4", {}, "Add a folder"),
       h("p", { class: "note" }, "Browse opens this computer's folder dialog. Or paste a path from Explorer (Shift+right-click, Copy as path)."),
-      this.status,
       input, list, browseButton(this.api, input, this.status, "Choose a folder to add to the message"),
-      h("div", { class: "row2" }, h("button", { class: "primary", onclick: add }, "Add to message"),
-        h("button", { class: "ghost", onclick: () => this.paint() }, "Back")));
+      this.status, warnRow,
+      h("div", { class: "row2" }, h("button", { class: "primary", onclick: () => void add() }, "Add to message"),
+        h("button", { class: "ghost", onclick: () => { clear(this.status); this.paint(); } }, "Back")));
     input.focus();
   }
 

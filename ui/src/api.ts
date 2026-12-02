@@ -83,7 +83,12 @@ export class Api {
         if (!closed) reconnect = window.setTimeout(open, 1500);
       };
       const handle = (message: MessageEvent) => {
-        const event = JSON.parse(message.data) as Event;
+        // Native DOM EventSource error events share the "error" event name but carry
+        // no JSON payload (`message.data === undefined`); ignore them here so they
+        // never throw on Core disconnect/shutdown.
+        if (typeof message.data !== "string" || !message.data) return;
+        let event: Event;
+        try { event = JSON.parse(message.data) as Event; } catch { return; }
         // A Core restart can reuse low sequence numbers. Its resync marker
         // must be handled before the normal de-duplication check, otherwise a
         // browser silently discards the instruction to refresh canonical state.

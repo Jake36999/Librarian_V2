@@ -46,7 +46,10 @@ export class DocPane {
               private onClose: () => void,
               private onMoved: (oldName: string, newName: string) => void = () => undefined,
               private currentProject: () => string = () => "",
-              private currentSession: () => string = () => "") {
+              private currentSession: () => string = () => "",
+              private openCheckpoints: () => void = () => undefined,
+              private openStaging: () => void = () => undefined,
+              private openMethods: () => void = () => undefined) {
     this.menuButton.onclick = () => this.toggleMenu();
     const change = (view: string) => {
       this.showMenu(false);
@@ -175,19 +178,33 @@ export class DocPane {
       // acceptance and a capture queue nobody has run. The tool returned them; this view showed none of
       // them, so a held claim's ticket was invisible (release test run, 29 November).
       const decisions = (out.decisions ?? []) as { type: string; scope: string; requester?: string; since?: string }[];
-      const tickets = (out.tickets ?? []) as { title: string; scope: string; summary: string; owner: string;
+      const tickets = (out.tickets ?? []) as { id?: string; title: string; scope: string; summary: string; owner: string;
         overdue?: boolean; review_by?: string }[];
       const waiting = out.awaiting_acceptance as { count: number; oldest_days?: number; owner?: string; overdue?: boolean } | undefined;
       const queued = out.queued_for_capture as { count: number; oldest_days?: number; owner?: string; next?: string } | undefined;
       const attention = [
         decisions.length ? h("section", {}, h("h4", {}, `Decisions waiting for you (${decisions.length})`),
-          h("ul", {}, decisions.map((d) => h("li", {}, d.type.replace(/_/g, " "), ": ", d.scope,
+          h("ul", {}, decisions.map((d) => h("li", {},
+            h("button", { class: "wl", type: "button", onclick: () => this.openCheckpoints() }, d.type.replace(/_/g, " ")),
+            ": ", d.scope,
             d.requester ? h("small", {}, ` · asked by ${d.requester}`) : null)))) : null,
         tickets.length ? h("section", {}, h("h4", {}, `Open tickets (${tickets.length})`),
-          h("ul", {}, tickets.map((t) => h("li", {}, h("strong", {}, t.title), ": ", t.summary,
-            h("small", {}, ` · owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " · overdue" : ""}`))))) : null,
+          h("ul", {}, tickets.map((t) => {
+            const titleLabel = t.title === "Oracle review" ? "Independent review (Oracle)" : t.title;
+            const scopeLabel = t.scope
+              ? String(t.scope).replace(/\boffering:[^/\s]+\/claim:(\d+)/gi, "Offering claim $1")
+              : "";
+            const fullSummary = t.id ? `${t.title} (#${String(t.id).slice(-6)})` : t.title;
+            return h("li", {},
+              h("details", { class: "agenda-ticket" },
+                h("summary", { title: fullSummary }, h("strong", {}, titleLabel),
+                  scopeLabel ? h("span", { class: "dim", title: t.scope }, ` · ${scopeLabel}`) : null),
+                h("p", {}, t.summary,
+                  h("small", {}, ` · owner ${t.owner}${t.review_by ? `, review by ${t.review_by.slice(0, 10)}` : ""}${t.overdue ? " · overdue" : ""}`))));
+          }))) : null,
         waiting?.count ? h("section", {}, h("h4", {}, `Read, awaiting acceptance (${waiting.count})`),
-          h("p", { class: "dim" }, `Open Staging to accept them. Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " · past its review date" : ""}.`)) : null,
+          h("p", { class: "dim" }, `Oldest ${waiting.oldest_days ?? 0} day(s)${waiting.owner ? `, owner ${waiting.owner}` : ""}${waiting.overdue ? " · past its review date" : ""}. `,
+            h("button", { class: "ghost", type: "button", onclick: () => this.openStaging() }, "Open Staging"))) : null,
         queued?.count ? h("section", {}, h("h4", {}, `Queued for capture (${queued.count})`),
           h("p", { class: "dim" }, queued.next ?? "Nothing has captured these yet.")) : null,
       ];
@@ -312,19 +329,32 @@ export class DocPane {
     if (!doc) return;
     clear(this.menu, obsidian ? h("a",{class:"menuitem",href:obsidian,role:"menuitem"},"Open this note in Obsidian") : null,
       doc.readOnly ? null : item("Rename or move…","Links follow the note",()=>this.paintMove(doc),"move"),
-      item("Copy path",doc.sourcePath || doc.path,async()=>{try {await navigator.clipboard.writeText(doc.sourcePath || doc.path);this.showMenu(false);this.menuButton.focus();}
-        catch {this.menu.append(h("p",{role:"status"},doc.sourcePath || doc.path));}}));
+      item("Copy path",doc.sourcePath || doc.path,async()=>{
+        const targetPath = doc.sourcePath || doc.path;
+        try {
+          await navigator.clipboard.writeText(targetPath);
+          this.showMenu(false);
+          this.menuButton.focus();
+          const toast = h("span", { class: "ok", role: "status", style: "margin-left:8px;font-size:12px;" }, "Copied path");
+          this.crumbs.append(toast);
+          window.setTimeout(() => toast.remove(), 1800);
+        } catch {
+          this.menu.append(h("p", { role: "status" }, targetPath));
+        }
+      }));
     this.menu.querySelector<HTMLElement>("a,button")?.focus();
   }
 
   private async showBrowse(): Promise<void> {
     const doc = this.recent[0] ?? null;
     this.current = {kind:"browse"}; this.mark("Browse");
+    const version = this.version;
     this.runButton.hidden = this.speakButton.hidden = true;
     clear(this.crumbs,"Browse");
     const browser = h("div",{class:"pane-browser pad"}); clear(this.body,browser);
     const item = (label:string,small:string,action:()=>void,cls="") => h("button",{class:"menuitem "+cls,onclick:action},label,small ? h("small",{},small) : null);
-    const folder = h("div",{class:"pane-folder"}), desk = h("div",{class:"pane-desk"}), lenses=h("div",{class:"pane-lenses"});
+    const folder = h("div",{class:"pane-folder"}), desk = h("div",{class:"pane-desk"}),
+      lenses = h("div",{class:"pane-lenses"}, h("p", { class: "dim" }, "Loading lenses…"));
     const picking = this.pick !== null;
     const project = picking ? "" : this.currentProject(), session = picking ? "" : this.currentSession();
     clear(browser,
@@ -340,8 +370,11 @@ export class DocPane {
         if (this.pick) this.finishPick(`[[${r.name}]]`); else void this.open(r.path);
       })),
       h("h4", {}, "Browse"), folder);
+    if (project) void this.paintDesk(desk, project, item, doc);
+    if (session) void this.paintLenses(lenses, session, version);
     try {
       const listing = await this.api.get(`/api/files?dir=${encodeURIComponent(this.browsing)}`);
+      if (version !== this.version) return;
       const up = listing.dir ? listing.dir.split("/").slice(0, -1).join("/") : null;
       clear(folder,
         h("div", { class: "folder-path" }, `/${listing.dir}`),
@@ -355,22 +388,22 @@ export class DocPane {
           }, "file")),
         listing.entries.length ? null : h("p", { class: "dim" }, "No notes here."));
     } catch (e) {
+      if (version !== this.version) return;
       this.browsing = "";
       clear(folder, h("p", { class: "error" }, (e as Error).message));
     }
-    if (project) void this.paintDesk(desk, project, item, doc);
-    if (session) void this.paintLenses(lenses, session);
   }
 
   /** Accepted lenses for this thread: the adopted ones (each an instruction
    *  in the model's prompt until dropped), then the rest with what each
    *  catches and when not to use it. Adopting is the person's choice - this
    *  pane calls as the person - and a thread holds at most three. */
-  private async paintLenses(host: HTMLElement, session: string): Promise<void> {
+  private async paintLenses(host: HTMLElement, session: string, version = this.version): Promise<void> {
     try {
       const [status, out] = await Promise.all([
         this.api.tool("session_status", {}, session),
         this.api.tool("lens_suggest", { limit: 12 }, session)]);
+      if (version !== this.version) return;
       if (out.error) throw new Error(String(out.detail ?? out.error));
       const adopted = new Set<string>((status.lenses ?? []) as string[]);
       const all = (out.lenses ?? []) as { id: string; name: string; source: string; catches: string; not_when: string }[];
@@ -379,7 +412,7 @@ export class DocPane {
           const r = await this.api.tool(adopted.has(id) ? "lens_drop" : "lens_adopt", { lens_id: id }, session);
           if (r.error || r.refused) throw new Error(String(r.detail ?? r.refused ?? r.error));
         } catch (e) { clear(host, h("p", { class: "error" }, (e as Error).message)); return; }
-        void this.paintLenses(host, session);
+        void this.paintLenses(host, session, version);
       };
       clear(host, all.length
         ? all.sort((a, b) => Number(adopted.has(b.id)) - Number(adopted.has(a.id))).map((l) =>
@@ -389,9 +422,14 @@ export class DocPane {
               h("button", { class: "icon-btn pin-toggle", title: adopted.has(l.id) ? "Drop from this thread" : "Adopt for this thread",
                 "aria-label": adopted.has(l.id) ? `Drop ${l.name}` : `Adopt ${l.name}`, onclick: () => void toggle(l.id)() },
                 adopted.has(l.id) ? "✓" : "+")))
-        : h("p", { class: "dim" }, "No accepted lenses yet - accept one in Staging, or a lens pack in Settings → Methods & lenses."));
+        : h("p", { class: "dim" },
+            "No accepted lenses yet — accept one in ",
+            h("button", { type: "button", class: "link", onclick: () => this.openStaging() }, "Staging"),
+            ", or add a lens pack in ",
+            h("button", { type: "button", class: "link", onclick: () => this.openMethods() }, "Settings → Methods & lenses"),
+            "."));
     } catch (e) {
-      clear(host, h("p", { class: "error" }, (e as Error).message));
+      if (version === this.version) clear(host, h("p", { class: "error" }, (e as Error).message));
     }
   }
 
@@ -455,8 +493,13 @@ export class DocPane {
     const submit = async (): Promise<void> => {
       const newName = name.value.trim();
       const newFolder = folder.value.trim().replace(/^\/+|\/+$/g, "");
+      if (!newName) {
+        clear(status, h("p", { class: "error" }, "Enter a note name."));
+        name.focus();
+        return;
+      }
       const args: Record<string, string> = { name: doc.name };
-      if (newName && newName !== doc.name) args.new_name = newName;
+      if (newName !== doc.name) args.new_name = newName;
       if (newFolder !== here) args.new_folder = newFolder;
       if (!args.new_name && args.new_folder === undefined) {
         clear(status, h("p", { class: "error" }, "Nothing changed: give a new name or a different folder."));

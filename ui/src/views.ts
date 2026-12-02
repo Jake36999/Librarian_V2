@@ -5,7 +5,7 @@ import { preference, remember } from "./commands";
 
 import type { Api } from "./api";
 import { clear, h, cls, sel } from "./dom";
-import { render } from "./markdown";
+import { inline, render } from "./markdown";
 import { folderReview } from './folders';
 
 /** A person's Source draft, carried over an explicit reload after a stale-revision refusal. */
@@ -29,6 +29,8 @@ export class Staging {
   readonly el = h("div", { class: "view staging" });
   private list = h("div", { class: "items", role: "listbox", "aria-label": "Staged items" });
   private detail = h("div", { class: "detail" });
+  private splitEl!: HTMLElement;
+  private folderHost = h("section", { class: "folder-host", "aria-label": "Folder purposes", hidden: true });
   private kind = "source";
   private status = "staged";                  // sources only: which part of their lifecycle
   private selected = "";
@@ -66,6 +68,7 @@ export class Staging {
   private bulk = h("div", { class: "bulk-bar", role: "group", "aria-label": "Decide the ticked sources" },
     this.bulkCount, this.bulkApprove, this.bulkReason, this.bulkDefer, this.bulkClear, this.bulkStatus);
   private bulkStatusFilter = "";
+  private hasTickableItems = false;
 
   private savePosition(): void {
     if (!this.restoredLibrary || this.resumeScroll !== null) return;
@@ -138,7 +141,8 @@ export class Staging {
               private currentSession: () => string = () => "",
               private onSessionUpdate: (session: Record<string, any>) => void = () => {},
               private openModels: () => void = () => {}, private onBatch: (event: "start" | "finish") => void = () => {},
-              private routeHint: () => string = () => "", private libraryKey: () => string = () => "") {
+              private routeHint: () => string = () => "", private libraryKey: () => string = () => "",
+              private findInSearch: (query: string) => void = () => {}) {
     const kinds = h("div", { class: "seg", role: "group", "aria-label": "Kind" });
     const statuses = h("select", { "aria-label": "Which sources", onchange: () => {
       this.status = statuses.value; this.selected = ""; this.listLimit = 50; this.savePosition(); void this.load(true);
@@ -163,6 +167,7 @@ export class Staging {
       propose.style.display = this.kind === "topic" ? "" : "none";
       statuses.style.display = this.kind === "source" ? "" : "none";
       add.style.display = this.kind === "source" ? "" : "none";
+      this.evidenceMode.style.display = this.kind === "folder" ? "none" : "";
       if (this.kind !== "source") { addForm.hidden = true; add.setAttribute("aria-expanded", "false"); }
     };
     const propose = h("button", { class: "ghost", title: "Group the library's sources into topics, staged here for you to accept",
@@ -206,11 +211,14 @@ export class Staging {
       try {
         const out = await this.api.tool("ingest", { ref });
         if (out.error) throw new Error(String(out.detail ?? out.refused ?? out.error));
-        addStatus.textContent = out.state === "failed" || out.status === "failed"
-          ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Queued for capture lists it).`
+        const failed = out.state === "failed" || out.status === "failed";
+        addStatus.textContent = failed
+          ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).`
           : `Staged ${out.name ?? label}.`;
         addRef.value = "";
-        this.kind = "source"; this.status = this.statuses.value = "staged"; paint();
+        this.kind = "source";
+        this.status = this.statuses.value = failed ? "failed" : "staged";
+        paint();
         await this.load(true);
       } catch (e) { addStatus.textContent = `Not added: ${(e as Error).message}`; }
     };
@@ -222,8 +230,14 @@ export class Staging {
       try { const saved = await this.api.attach(file); await ingest(saved.path, saved.name); }
       catch (e) { addStatus.textContent = `Not added: ${(e as Error).message}`; }
     };
+    addRef.addEventListener("input", () => { if (addStatus.textContent) addStatus.textContent = ""; });
     const addForm = h("form", { class: "add-source", hidden: true, "aria-label": "Add a source",
-      onsubmit: (e: Event) => { e.preventDefault(); const ref = addRef.value.trim(); if (ref) void ingest(ref, ref); } },
+      onsubmit: (e: Event) => {
+        e.preventDefault();
+        const ref = addRef.value.trim();
+        if (!ref) { addStatus.textContent = "Enter a URL, arXiv id, DOI, or GitHub repo first."; addRef.focus(); return; }
+        void ingest(ref, ref);
+      } },
       addRef, h("button", { type: "submit", class: "primary" }, "Fetch and stage"),
       h("button", { type: "button", class: "ghost", onclick: () => addFile.click() }, "Choose a file…"),
       addStatus);
@@ -242,19 +256,20 @@ export class Staging {
       const evidence = this.detail.querySelector("details.lib-review-evidence") as HTMLDetailsElement | null;
       if (evidence) evidence.open = this.evidenceMode.value === "beside";
     };
+    this.splitEl = h("div", { class: "split" }, this.list, this.detail);
     this.el.append(h("div", { class: "view-head" }, h("strong", {}, "Staging review"), kinds),
       h("p", { class: "note" }, "Review captured material before adding it to this library."),
       h("div", { class: "view-head review-toolbar" }, statuses, this.evidenceMode,
       h("button", { class: "ghost", onclick: () => void this.load(true) }, "Refresh"), scan, propose, add),
       addForm, this.banner, this.bulk,
-      h("div", { class: "split" }, this.list, this.detail));
+      this.splitEl, this.folderHost);
     this.bulk.hidden = true;
   }
 
   /** The bar over the list: how many are ticked, and what can be done with them. */
   private paintBulk(): void {
     const status = this.bulkStatusFilter;
-    const on = this.kind === "source" && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
+    const on = this.kind === "source" && this.hasTickableItems && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
     this.bulk.hidden = !on;
     if (!on) return;
     const n = this.picked.size;
@@ -321,10 +336,13 @@ export class Staging {
     if (reset) this.detailLocked = false;
     clear(this.list, h("p", { class: "dim" }, "Loading…"));
     this.bulkStatusFilter = this.kind === "source" ? this.status : "";
+    this.hasTickableItems = false;
     this.paintBulk();
     if (this.kind === 'folder') {
-      clear(this.detail); this.list.style.gridColumn = '1 / -1';
-      const folderHost=h('div');
+      clear(this.detail);
+      this.splitEl.hidden = true;
+      this.folderHost.hidden = false;
+      const folderHost = h('div');
       // The badge is the same "waiting" count the list below filters to.
       const refreshCounts = () => void this.api.tool("staging_list", { kind: "folder", status: "staged", limit: 1 })
         .then(counted => { if (!this.stopped && counted.counts) { this.counts = counted.counts; this.paintKinds(); } })
@@ -332,12 +350,13 @@ export class Staging {
       try {
         refreshCounts();
         await folderReview(this.api, folderHost, '', refreshCounts);
-        if(request === this.listRequest && this.kind === 'folder' && !this.stopped)clear(this.list,folderHost);
+        if (request === this.listRequest && this.kind === 'folder' && !this.stopped) clear(this.folderHost, folderHost);
       }
-      catch (e) { if(request === this.listRequest)clear(this.list, h('p', {class:'error'}, (e as Error).message)); }
+      catch (e) { if (request === this.listRequest) clear(this.folderHost, h('p', { class: 'error' }, (e as Error).message)); }
       return;
     }
-    this.list.style.gridColumn = '';
+    this.folderHost.hidden = true;
+    this.splitEl.hidden = false;
     if (this.kind === "offering") return this.loadOfferings(request);
     try {
       const status = this.kind === "source" ? this.status : "staged";
@@ -365,12 +384,17 @@ export class Staging {
       const items = (out.items ?? []) as any[];
       const total = Number(out.total ?? items.length);
       // Ticks belong to this list as shown: a source no longer in it is unticked.
+      const canTick = (item: any) => !(item.ref && (item.status === "queued" || item.status === "failed"));
       this.rows = new Map(items.map(item => [String(item.id), item]));
       this.bulkStatusFilter = status;
-      for (const id of [...this.picked]) if (!this.rows.has(id)) this.picked.delete(id);
-      const ticking = this.kind === "source" && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
+      this.hasTickableItems = items.some(canTick);
+      for (const id of [...this.picked]) {
+        const rowItem = this.rows.get(id);
+        if (!rowItem || !canTick(rowItem)) this.picked.delete(id);
+      }
+      const ticking = this.kind === "source" && this.hasTickableItems && (APPROVABLE.includes(status) || DEFERRABLE.includes(status));
       this.list.setAttribute("role", ticking ? "list" : "listbox");
-      const row = (item: any, button: HTMLElement) => ticking
+      const row = (item: any, button: HTMLElement) => ticking && canTick(item)
         ? h("div", { class: "item-row", role: "listitem" },
             h("input", { type: "checkbox", "data-tick": item.id, checked: this.picked.has(String(item.id)),
               "aria-label": `Tick ${item.name || item.id}`, onchange: (event: Event) => {
@@ -411,7 +435,16 @@ export class Staging {
             "Show 50 more")) : null);
       await this.finishRestore(items.map(item => item.id));
       if (!this.selected && !this.detailLocked) {
-        clear(this.detail, h("p", { class: "dim" }, "Choose an item to see its draft beside its evidence."));
+        const emptyHint: Record<string, string> = {
+          concept: "No staged concepts yet. Use “Scan for concepts” above to look for recurring terms across sources.",
+          topic: "No proposed topics yet. Use “Propose topics” above to group the library's sources.",
+          lens: "No lenses waiting for review. Deep-read a source to stage candidate lenses.",
+          import: "No V1 notes waiting for review.",
+          source: "No sources match this filter. Choose another filter above or click “Add source”.",
+        };
+        clear(this.detail, h("p", { class: "dim" },
+          items.length ? "Choose an item to see its draft beside its evidence."
+            : (emptyHint[this.kind] ?? "Nothing waiting here right now.")));
       }
     } catch (e) {
       clear(this.list, h("p", { class: "error" }, (e as Error).message));
@@ -425,6 +458,24 @@ export class Staging {
     this.selected = id;
     this.pending = id;
     this.paintKinds();
+  }
+
+  /** Jump directly to a staged item from Search -> staging scope. */
+  async focusItem(kind: string, id: string, status = ""): Promise<void> {
+    if (kind === "offering") {
+      this.focusOffering(id);
+      await this.load(true);
+      return;
+    }
+    const valid = ["source", "folder", "lens", "concept", "topic", "import"];
+    if (valid.includes(kind)) this.kind = kind;
+    if (this.kind === "source" && status && Array.from(this.statuses.options).some((o) => o.value === status)) {
+      this.statuses.value = this.status = status;
+    }
+    this.selected = id;
+    this.paintKinds();
+    await this.load(true);
+    if (id && this.kind !== "folder") await this.show(id);
   }
 
   /** Offering drafts wait in staging/offerings/ until promoted: listed here so a person
@@ -456,7 +507,8 @@ export class Staging {
         return this.showOffering(id);
       }
       if (!this.selected && !this.detailLocked) {
-        clear(this.detail, h("p", { class: "dim" }, "Choose an offering to read it before deciding."));
+        clear(this.detail, h("p", { class: "dim" },
+          rows.length ? "Choose an offering to read it before deciding." : "No offerings waiting right now."));
       }
     } catch (e) {
       clear(this.list, h("p", { class: "error" }, (e as Error).message));
@@ -719,7 +771,11 @@ export class Staging {
         if (out.draft?.status === "queued") {
           const why = out.draft.reason ? String(out.draft.reason) : "no clerk model is available";
           this.detail.prepend(h("p", { class: "warn", role: "status" },
-            `Queued: the clerk could not run (${why}). Choose or qualify a Small tasks model in Settings → Models & services, or run the clerk agent.`));
+            `Queued: the clerk could not run (${why}). ` +
+            (why.includes("experimental") ? 
+              "You're using an experimental clerk route - this reminder will disappear once qualified. " :
+              "Choose or qualify a Small tasks model in Settings → Models & services, or run the clerk agent. "),
+            h("button", { class: "ghost", onclick: () => this.openModels() }, "Qualify clerk now")));
         }
       } catch (e) {
         clear(status, h("p", { class: "error" }, (e as Error).message));
@@ -762,7 +818,12 @@ export class Staging {
       h("button", { class: cls, onclick: decide(d), ...(title ? { title } : {}) }, label);
     const proc = item.processing ?? {};
     const interrupted = item.promotion_progress && !item.promotion_progress.completed_at;
-    const buttons = interrupted
+    const buttons = st === "accepted"
+      ? [
+          h("button", { class: "primary", onclick: () => this.openNote(item.accepted_to) }, "Open in Obsidian"),
+          h("button", { class: "ghost", onclick: () => this.findInSearch(String(item.name ?? "")) }, "Find in Search"),
+        ]
+      : interrupted
       ? [btn("Finish acceptance", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")]
       : item.revision_of
       ? [btn("Accept", "accept", "primary"), btn("Reject", "reject"), btn("Defer", "defer")]
@@ -774,14 +835,18 @@ export class Staging {
          btn("Reject", "reject"), btn("Defer", "defer")]
       : st === "approved"
       ? [btn("Reject", "reject"), btn("Defer", "defer", "ghost", "Take it out of the waiting batch")]
-      : st === "processing"
+      : st === "processing" || st === "queued"
       ? []
       : st === "failed"
       ? [btn("Approve for ingestion again", "approve", "primary"), btn("Reject", "reject")]
-      : [btn("Approve for ingestion", "approve", "primary", "Read it in full and review it in the next batch, then accept it"),
+      : st === "staged" || st === "deferred"
+      ? [btn("Approve for ingestion", "approve", "primary", "Read it in full and review it in the next batch, then accept it"),
          btn("Reject", "reject"), btn("Defer", "defer"),
-         btn("Accept as captured", "accept", "ghost", "Catalogue it now from what capture read, without ingesting it; the note records coverage: captured")];
-    const stage = st === "approved"
+         btn("Accept as captured", "accept", "ghost", "Catalogue it now from what capture read, without ingesting it; the note records coverage: captured")]
+      : [];
+    const stage = st === "accepted"
+      ? h("p", { class: "note" }, `Accepted into the library (coverage: ${item.coverage ?? proc.coverage ?? "unknown"}).`)
+      : st === "approved"
       ? h("p", { class: "note" }, "Approved for ingestion: it waits for the batch (the banner above). Nothing is in the library yet.")
       : st === "processing" ? h("p", { class: "note" }, `Being ingested in ${item.batch ?? "a batch"}.`)
       : st === "enriched" || st === "partial" ? h("div", {},
@@ -961,11 +1026,16 @@ export class Staging {
       p.level === "document" ? h("div", { class: "note" },
         h("p", {}, "Drawn from the whole text, not one passage: it rests on these claims from different parts."),
         h("ul", {}, ((p.rests_on ?? []) as string[]).map((r) => h("li", {}, r)))) : null,
-      origin.quotes ? h("p", { class: "dim small" }, "The passage(s) - ", h("span", { class: "origin origin-source" }, "from the source"),
-        "; highlighted within the text around them.") : null,
+      origin.quotes ? h("p", { class: "dim small" },
+        quotes.length === 1 ? "Source passage" : "Source passages",
+        h("span", { class: "origin origin-source" }, "from the source"),
+        " — highlighted within surrounding context.") : null,
       ...quotes.map(inContext),
       p.topic_warning ? h("p", { class: "note err" }, "No situation outside the source's own subject survived as a transfer: this may be a topic rather than a reusable stance.") : null,
-      p.challenge?.verdict ? h("p", { class: "note" }, `Challenge: ${p.challenge.verdict}${p.challenge.reason ? ` — ${p.challenge.reason}` : ""}`) : null,
+      p.challenge?.verdict ? h("p", { class: "note", title: p.challenge.reason ? String(p.challenge.reason) : undefined },
+        p.challenge.verdict === "holds" ? "Validation passed: stance grounded in the source"
+          : p.challenge.verdict === "fails" ? `Validation flagged${p.challenge.reason ? `: ${p.challenge.reason}` : ""}`
+          : `Validation: ${p.challenge.verdict}${p.challenge.reason ? ` — ${p.challenge.reason}` : ""}`) : null,
       p.resembles ? h("p", { class: "note" }, `Resembles a lens you already accepted: ${p.resembles.name}. Reject this one if it adds nothing.`) : null,
       p.perspective ? h("div", {}, head("The stance", "perspective"), h("p", {}, p.perspective)) : null,
       groundedList("Weighs", p.attends_to, "attends_to"),
@@ -1155,7 +1225,11 @@ export class Staging {
     clear(this.detail,
       h("div", { class: "view-head" }, h("strong", {}, item.ref)),
       h("p", {}, item.status === "failed" ? "Its capture failed: nothing was fetched." : "Queued for capture: not yet fetched."),
-      item.failure ? h("p", { class: "warn" }, `${item.failure.stage}: ${item.failure.reason}`) : null,
+      item.failure ? h("p", { class: "warn" }, (() => {
+        const stg = String(item.failure.stage ?? "").trim();
+        const rsn = String(item.failure.reason ?? "").trim();
+        return stg && !rsn.toLowerCase().startsWith(`${stg.toLowerCase()}:`) ? `${stg}: ${rsn}` : (rsn || stg);
+      })()) : null,
       item.note ? h("p", {}, h("strong", {}, "Why: "), item.note) : null,
       h("p", { class: "dim" }, [item.requested_by ? `asked by ${item.requested_by}` : "",
         f.session ? `for ${f.session}${f.brief ? ` / ${f.brief}` : ""}` : "",
@@ -1172,10 +1246,10 @@ export class Staging {
 
 // -- search ----------------------------------------------------------------------
 
-const INTENTS = [["all", "everything, grouped"], ["donor", "something to reuse"],
-  ["orient", "where the catalogue holds a topic"], ["pattern", "a design pattern"],
-  ["technique", "a technique"], ["data", "a dataset"], ["precedent", "prior work"],
-  ["made", "what this library made"], ["in_text", "text inside documents"]];
+const INTENTS = [["all", "All — everything, grouped"], ["donor", "Reusable sources"],
+  ["orient", "Topics & overview"], ["pattern", "Design patterns"],
+  ["technique", "How a technique works"], ["data", "Datasets"], ["precedent", "Prior work"],
+  ["made", "What this library made"], ["in_text", "Inside document text"]];
 // Constraints apply to the source-shaped intents only (the engine's own rule).
 const FILTERED = new Set(["all", "donor", "orient", "data"]);
 const GROUP_LABEL: Record<string, string> = { orient: "Sources", pattern: "Patterns",
@@ -1192,26 +1266,57 @@ export class Search {
   private last = { query: "", intent: "all", age: 0 };
   // The library, or the library's work: staging, the threads, what was used and written
   private scope = "library";
+  private queryInput: HTMLInputElement;
+  private scopeSelect: HTMLSelectElement;
+  private intentSelect: HTMLSelectElement;
+  private ageSelect: HTMLSelectElement;
+  private split: HTMLElement;
 
-  constructor(private api: Api, private openNote: (name: string) => void) {
+  constructor(private api: Api, private openNote: (name: string) => void,
+              private openStaged: (kind: string, id: string, status?: string) => void = () => {},
+              private openSession: (id: string) => void = () => {}) {
     const query = h("input", { type: "search", placeholder: "What are you looking for?", "aria-label": "Search query" }) as HTMLInputElement;
     const intent = h("select", { "aria-label": "Intent" },
-      INTENTS.map(([v, label]) => h("option", { value: v }, `${v} · ${label}`))) as HTMLSelectElement;
+      INTENTS.map(([v, label]) => h("option", { value: v }, label))) as HTMLSelectElement;
     const age = h("select", { "aria-label": "Source date" },
       [["0", "any date"], ["365", "within a year"], ["1095", "within 3 years"]]
         .map(([v, label]) => h("option", { value: v }, label))) as HTMLSelectElement;
-    const scope = h("select", { "aria-label": "Search in", onchange: () => {
-      this.scope = scope.value;
-      intent.style.display = age.style.display = this.scope === "library" ? "" : "none";
-    } }, [["library", "the library"], ["staging", "staging"], ["sessions", "sessions"],
-          ["activity", "activity"]].map(([v, label]) => h("option", { value: v }, label))) as HTMLSelectElement;
+    const split = h("div", { class: "split" }, this.facets, this.results);
+    this.split = split;
     const run = () => this.scope === "library"
       ? this.run(query.value, intent.value, Number(age.value)) : this.runWork(query.value);
+    const scope = h("select", { "aria-label": "Search in", onchange: () => {
+      this.scope = scope.value;
+      const lib = this.scope === "library";
+      intent.style.display = age.style.display = lib ? "" : "none";
+      this.facets.hidden = !lib;
+      this.split.classList.toggle(cls("no-facets"), !lib);
+      clear(this.facets);
+      if (query.value.trim()) void run();
+      else clear(this.results, h("p", { class: "dim" }, `Enter a search term above to search ${lib ? "the library" : this.scope}.`));
+    } }, [["library", "the library"], ["staging", "staging"], ["sessions", "sessions"],
+          ["activity", "activity"]].map(([v, label]) => h("option", { value: v }, label))) as HTMLSelectElement;
+    intent.onchange = () => { if (query.value.trim()) void run(); };
+    age.onchange = () => { if (query.value.trim()) void run(); };
+    this.queryInput = query;
+    this.scopeSelect = scope;
+    this.intentSelect = intent;
+    this.ageSelect = age;
     query.onkeydown = (e) => { if (e.key === "Enter") run(); };
+    clear(this.results, h("p", { class: "dim" }, "Search across sources, concepts, and notes. Press Enter to run a search."));
     this.el.append(h("div", { class: "view-head" }, h("strong", {}, "Search")),
       h("div", { class: "row2 tight search-bar" }, query, h("button", { class: "primary", onclick: run }, "Search")),
       h("div", { class: "search-filters", role: "group", "aria-label": "Search filters" }, scope, intent, age),
-      h("div", { class: "split" }, this.facets, this.results));
+      split);
+  }
+
+  /** Jump straight to library search with a pre-filled query (e.g. from Staging). */
+  searchFor(term: string): void {
+    this.scopeSelect.value = "library";
+    this.scopeSelect.dispatchEvent(new Event("change"));
+    this.queryInput.value = term;
+    this.queryInput.focus();
+    if (term.trim()) void this.run(term, this.intentSelect.value, Number(this.ageSelect.value));
   }
 
   activity(): void {
@@ -1222,7 +1327,12 @@ export class Search {
 
   /** Staging, sessions or activity (search_work): where was that seen? */
   private async runWork(query: string): Promise<void> {
-    if (!query.trim()) return;
+    if (!query.trim()) {
+      clear(this.facets);
+      clear(this.results, h("p", { class: "dim" }, `Enter a search term to search ${this.scope}.`));
+      this.queryInput.focus();
+      return;
+    }
     clear(this.facets);
     clear(this.results, h("p", { class: "dim" }, "Searching…"));
     try {
@@ -1231,11 +1341,17 @@ export class Search {
       const rows = (out.results ?? []) as any[];
       const when = (w: unknown) => String(w ?? "").slice(0, 10);
       const row = (r: any) => this.scope === "staging"
-        ? h("div", { class: "tile" }, h("strong", {}, r.name || r.id),
-            h("span", { class: "dim" }, ` · ${r.kind} · ${r.status} · ${when(r.when)}`))
+        ? h("div", { class: "tile" },
+            h("button", { class: "tile-btn", type: "button",
+              onclick: () => this.openStaged(String(r.kind ?? "source"), String(r.id ?? ""), String(r.status ?? "")) },
+              h("strong", {}, r.name || r.id), " ",
+              h("span", { class: "dim" }, `· ${r.kind} · ${r.status} · ${when(r.when)}`)))
         : this.scope === "sessions"
-        ? h("div", { class: "tile" }, h("strong", {}, r.question || r.session),
-            h("span", { class: "dim" }, ` · ${r.purpose} · ${r.status} in ${r.phase} · ${when(r.when)} · ${r.session}`))
+        ? h("div", { class: "tile" },
+            h("button", { class: "tile-btn", type: "button",
+              onclick: () => this.openSession(String(r.session ?? r.id ?? "")) },
+              h("strong", {}, r.question || r.session), " ",
+              h("span", { class: "dim" }, `· ${r.purpose} · ${r.status} in ${r.phase} · ${when(r.when)} · ${r.session}`)))
         : h("div", { class: "tile" }, `${r.what} `,
             h("a", { class: "wl", href: "#", onclick: (e: Event) => { e.preventDefault(); this.openNote(r.target); } }, r.target),
             h("span", { class: "dim" }, `${r.detail && r.detail !== r.target ? ` · ${r.detail}` : ""} · ${when(r.when)} · ${r.session}`));
@@ -1246,7 +1362,12 @@ export class Search {
   }
 
   private async run(query: string, intent: string, age = this.last.age): Promise<void> {
-    if (!query.trim()) return;
+    if (!query.trim()) {
+      clear(this.facets);
+      clear(this.results, h("p", { class: "dim" }, "Enter a search term to search the library."));
+      this.queryInput.focus();
+      return;
+    }
     if (query !== this.last.query || intent !== this.last.intent) this.chosen = {};
     this.last = { query, intent, age };
     clear(this.results, h("p", { class: "dim" }, "Searching…"));
@@ -1295,18 +1416,29 @@ export class Search {
         .catch(() => undefined);
     const tile = (r: any, rank: number) => {
       const f = r.fields ?? {};
-      const card: HTMLElement = h("div", { class: "tile" },
-        h("div", { class: "tile-head" },
-          h("a", { class: "wl", href: "#", onclick: (e: Event) => {
+      const virtualTopic = r.kind === "topic" && !f.path && !f.note;
+      const headControl = virtualTopic
+        ? h("button", { class: "wl", type: "button", title: `Filter library search by topic: ${r.name}`,
+            onclick: () => {
+              const nextIntent = FILTERED.has(intent) ? intent : "all";
+              if (nextIntent !== intent) this.intentSelect.value = nextIntent;
+              this.chosen = { ...this.chosen, topic: [String(r.name)] };
+              void this.run(this.last.query, nextIntent, this.last.age);
+            } }, r.name)
+        : h("a", { class: "wl", href: "#", onclick: (e: Event) => {
             e.preventDefault();
             void feedback(r, "opened", rank);
             this.openNote(f.path ?? f.note ?? r.name);
-          } }, r.name),
+          } }, r.name);
+      const card: HTMLElement = h("div", { class: "tile" },
+        h("div", { class: "tile-head" },
+          headControl, " ",
           h("span", { class: "dim" }, [r.kind, f.kind && f.kind !== r.kind ? f.kind : "", f.topic].filter(Boolean).join(" · ")),
+          f.read_depth ? " " : null,
           f.read_depth ? h("span", { class: `depth ${String(f.read_depth).split(" ")[0]}`,
             title: (f.not_examined ?? []).join("; ") || "how much of the source was read" }, `read: ${f.read_depth}`) : null),
         f.bottom_line ? h("p", {}, f.bottom_line) : f.excerpt ? h("p", {}, f.excerpt) : null,
-        h("small", { class: "dim" }, r.why ?? ""),
+        h("small", { class: "dim" }, inline(String(r.why ?? ""), this.openNote)),
         // The grains beneath a source (SM-2/3/4): where inside it, how to reach it, what
         // it relates to - shown beside the result, never folded into its rank.
         (f.components ?? []).length ? h("p", { class: "inside" }, "Inside: ",
@@ -1331,18 +1463,39 @@ export class Search {
           } }, "Not relevant")));
       return card;
     };
-    const groups: [string, any[]][] = intent === "all"
-      ? (out.ran ?? []).map((i: string) => [i, rows.filter((r) => r.fields?.intent === i)])
-      : [["", rows]];
+    const isVirtualTopic = (r: any) => r.kind === "topic" && !r.fields?.path && !r.fields?.note;
+    const virtualTopics = rows.filter(isVirtualTopic);
+    const contentRows = rows.filter((r) => !isVirtualTopic(r));
+    const rawGroups: [string, any[]][] = intent === "all"
+      ? (out.ran ?? []).map((i: string) => [i, contentRows.filter((r) => r.fields?.intent === i)])
+      : [["", contentRows]];
+    const visibleGroups = intent === "all" ? rawGroups.filter(([, rs]) => rs.length > 0) : rawGroups;
+    const emptyLabels = intent === "all"
+      ? rawGroups.filter(([, rs]) => rs.length === 0).map(([i]) => GROUP_LABEL[i] ?? i)
+      : [];
+    const topicBar = virtualTopics.length ? h("div", { class: "related-topics" },
+      h("span", { class: "dim" }, "Related topics:"),
+      virtualTopics.map((r) => h("button", {
+        class: "chip", type: "button", title: `Filter library search by topic: ${r.name}`,
+        onclick: () => {
+          const nextIntent = FILTERED.has(intent) ? intent : "all";
+          if (nextIntent !== intent) this.intentSelect.value = nextIntent;
+          this.chosen = { ...this.chosen, topic: [String(r.name)] };
+          void this.run(this.last.query, nextIntent, this.last.age);
+        },
+      }, r.name, r.fields?.count ? h("span", { class: "dim" }, String(r.fields.count)) : null))) : null;
     const removed = (out.removed_by_filters ?? []) as string[];
     clear(this.results,
       h("p", { class: "verdict" }, String(out.coverage?.sentence ?? out.verdict ?? "")),
       removed.length ? h("p", { class: "warn" }, `Your filters removed these top candidates: ${removed.join(", ")}.`) : null,
-      out.ran ? h("p", { class: "dim" }, `Ran: ${(out.ran as string[]).join(", ")} — each answers in its own shape.`) : null,
-      rows.length ? groups.map(([i, rs]) => h("section", { class: "group" },
+      topicBar,
+      contentRows.length ? visibleGroups.map(([i, rs]) => h("section", { class: "group" },
         i ? h("h3", {}, `${GROUP_LABEL[i] ?? i} · ${rs.length}`) : null,
-        rs.length ? rs.map((r, n) => tile(r, n + 1)) : h("p", { class: "dim" }, "Nothing here."))) :
+        rs.map((r, n) => tile(r, n + 1)))) :
         h("p", { class: "dim" }, "Nothing held matches."),
+      emptyLabels.length && contentRows.length
+        ? h("p", { class: "dim small" }, `No matches in ${emptyLabels.join(", ")}.`) : null,
+      out.ran ? h("p", { class: "dim small" }, `Ran: ${(out.ran as string[]).join(", ")} — each answers in its own shape.`) : null,
       out.next_step ? h("p", { class: "note" }, String(out.next_step)) : null);
   }
 }

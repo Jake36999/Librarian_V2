@@ -38,8 +38,8 @@ function icon(paths: readonly (readonly [string, Record<string, string>])[]): SV
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("width", "13");
-  svg.setAttribute("height", "13");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
   svg.setAttribute("aria-hidden", "true");
   for (const [tag, attrs] of paths) {
     const el = document.createElementNS(ns, tag);
@@ -65,9 +65,20 @@ const branchIcon = (): SVGElement => icon([
 
 const PHASE_LABEL: Record<string, string> = {
   frame: "Frame", ingest: "Ingest", map: "Map", need: "Need", search: "Search",
-  judge: "Judge", synthesise: "Synthesise", check_out: "Check out", check_in: "Check in",
-  find: "Find",
+  judge: "Judge", synthesise: "Synthesise", check_out: "Wrap up", check_in: "Check in",
+  find: "Find sources", plan: "Plan", draft: "Draft", consolidate: "Consolidate", next: "Next steps",
 };
+
+function humanizePlanText(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  return text
+    .replace(/update_plan\(\s*fields\s*=\s*\{[^}]*\}\s*\)/gi, "Update the session plan")
+    .replace(/update_plan\(\s*\.\.\.\s*\)/gi, "Update the session plan")
+    .replace(/\badvance to ([a-z_]+)/gi, (_, p) => `Move to ${PHASE_LABEL[p] ?? p.replace(/_/g, " ")}`)
+    .replace(/\b([a-z_]+) is complete:/gi, (_, p) => `${PHASE_LABEL[p] ?? p.replace(/_/g, " ")} is complete:`)
+    .replace(/\boffering:[^/\s]+\/claim:(\d+)/gi, "Offering claim $1");
+}
 
 /** The Core classifies route failures before they reach the UI.  Keep the
  * fallback for an older Core during an adapter upgrade, but never turn a
@@ -142,14 +153,26 @@ export class Chat {
    *  resumable log is known (a replayed thread), rewind only where nothing
    *  after it has written to the vault. */
   private bubble(role: "user" | "assistant", text: string,
-                 opts: { canRetry?: boolean; index?: number; minRewind?: number } = {}
+                 opts: { canRetry?: boolean; index?: number; minRewind?: number; canBranch?: boolean } = {}
                 ): HTMLElement {
     const body = role === "user" ? h("div", { class: "msg user" }, text)
       : h("div", { class: "msg" }, render(text, this.hooks.openNote, { breaks: true }));
-    const actions = [h("button", {
+    const copyBtn = h("button", {
       class: "icon-btn", title: "Copy", "aria-label": "Copy message",
-      onclick: () => { void navigator.clipboard.writeText(text).catch(() => undefined); },
-    }, copyIcon())];
+      onclick: () => {
+        void navigator.clipboard.writeText(text).then(() => {
+          copyBtn.setAttribute("title", "Copied");
+          copyBtn.setAttribute("aria-label", "Copied");
+          copyBtn.classList.add(cls("copied"));
+          window.setTimeout(() => {
+            copyBtn.setAttribute("title", "Copy");
+            copyBtn.setAttribute("aria-label", "Copy message");
+            copyBtn.classList.remove(cls("copied"));
+          }, 1500);
+        }).catch(() => undefined);
+      },
+    }, copyIcon());
+    const actions = [copyBtn];
     if (role === "assistant") {
       // Text to speech, mode A: read this reply aloud (slot 5); again to stop.
       const speak: HTMLElement = h("button", {
@@ -176,24 +199,55 @@ export class Chat {
             + "This can't be undone.")) this.hooks.rewind(opts.index!);
         },
       }, rewindIcon()));
-      actions.push(h("button", {
-        class: "icon-btn", title: "Branch: start a new thread from here",
-        "aria-label": "Branch from here", onclick: () => this.hooks.branch(opts.index!),
-      }, branchIcon()));
+      // Show Branch only when a session thread is attached (no-session chats cannot branch)
+      if (opts.canBranch) {
+        actions.push(h("button", {
+          class: "icon-btn", title: "Branch: start a new thread from here",
+          "aria-label": "Branch from here", onclick: () => this.hooks.branch(opts.index!),
+        }, branchIcon()));
+      }
     }
     return h("div", { class: `msg-wrap${role === "user" ? " user" : ""}` }, body,
       h("div", { class: "msg-actions" }, actions));
   }
 
+  /** Clear the chat pane in place when switching libraries without reloading the host window. */
+  clearLog(): void {
+    this.rail.clear();
+    this.setWorking(false);
+    this.cards.clear();
+    this.outcomeCard = null;
+    this.lastUserText = "";
+    this.empty();
+  }
+
+  /** Append a short status line into the chat log (e.g. after branching a thread). */
+  notice(text: string): void {
+    this.append(h("div", { class: "tool", role: "status" }, text));
+  }
+
+  /** Bounded plain-text snapshot of recent conversation messages for review-conversation. */
+  recentSnapshot(maxChars = 1200): string {
+    const parts = Array.from(this.log.querySelectorAll<HTMLElement>(sel(".msg")))
+      .slice(-6)
+      .map((el) => (el.textContent ?? "").trim())
+      .filter(Boolean);
+    const joined = parts.join("\n\n");
+    if (joined.length <= maxChars) return joined;
+    const slice = joined.slice(-maxChars);
+    const boundary = slice.replace(/^\S+\s+/, "").trim();
+    return boundary ? `… ${boundary}` : slice.trim();
+  }
+
   /** After a successful rewind: the thread stays the same one, just shorter. */
-  applyRewind(messages: { role: string; text: string }[], minRewind: number): void {
-    this.replay(messages, minRewind);
+  applyRewind(messages: { role: string; text: string }[], minRewind: number, canBranch = true): void {
+    this.replay(messages, minRewind, canBranch);
   }
 
   /** Reopening a thread: render what was actually said, in order, before the
    *  live stream picks up - the log itself, not the `handle()` event path
    *  (that path also flips `working`/rail state meant for a turn in progress). */
-  private replay(messages: { role: string; text: string }[], minRewind = 0): void {
+  private replay(messages: { role: string; text: string }[], minRewind = 0, canBranch = true): void {
     // Clearing the log detaches the "working" line and every card: forget them, so the next
     // append does not insert before a node that is no longer in the log (stress F-04), and a
     // question that has the same number in the next thread (q1) is not taken as already shown (F-05).
@@ -204,7 +258,7 @@ export class Chat {
     messages.forEach((m, i) => {
       const dangling = m.role === "user" && i === messages.length - 1;   // never answered
       this.log.append(this.bubble(m.role === "user" ? "user" : "assistant", String(m.text ?? ""),
-        { canRetry: dangling, index: i, minRewind }));
+        { canRetry: dangling, index: i, minRewind, canBranch }));
       if (dangling) this.lastUserText = String(m.text ?? "");
     });
     if (!messages.length) this.empty();
@@ -221,7 +275,7 @@ export class Chat {
    *  the log is still empty, so a live conversation is never overwritten. */
   restoreConversation(messages: { role: string; text: string }[]): void {
     if (!messages.length || this.log.querySelector(".lib-msg-wrap, .lib-msg")) return;
-    this.replay(messages);
+    this.replay(messages, 0, false);
   }
 
   setWorking(on: boolean): void {
@@ -458,8 +512,9 @@ export class Chat {
         const session = (event.session as any) ?? null;
         this.replay((session?.messages ?? []) as { role: string; text: string }[],
           Number(session?.min_rewind_index ?? 0));
-        this.append(h("div", { class: "tool" }, "continuing the thread ",
-          h("code", {}, String(session?.session ?? ""))));
+        const label = String(session?.project || session?.question || "previous conversation");
+        this.append(h("div", { class: "tool", title: String(session?.session ?? "") },
+          `continuing the thread · ${label}`));
         // A question from before this thread was reopened has no live turn
         // still waiting on it (that call, if any, ended with the process
         // that was running it) - answering it now only records the answer;
@@ -881,9 +936,10 @@ export class Chat {
         this.append(h("div", { class: "error" }, `Could not answer: ${(e as Error).message}`));
       }
     };
+    const actionLabel = String(event.action_label || (event.effect === "read" ? "run" : "write"));
     const card = h("div", { class: "perm", role: "group", "aria-label": "Permission needed" },
       h("strong", {}, "Permission needed"), " · ", h("code", {}, String(event.tool)),
-      ` wants to ${event.effect === "read" ? "run" : "write"}`,
+      ` wants to ${actionLabel}`,
       event.tool === "sandbox_output" ? h("div",{},h("strong",{},"Keep the files this run writes?"),
         h("p",{},"Destination: ",String(args.writes_to ?? "unreported")),h("p",{},"During execution: ",String(args.while_running ?? "unreported")),
         h("p",{},"After execution: ",String(args.after_the_run ?? "unreported"))) : detail ? h("div", { class: "dim" }, detail) : null,
@@ -976,11 +1032,23 @@ export class Chat {
       this.extendBudget(session),
       questions.length ? h("h3", {}, "Waiting for you") : null,
       questions.map((q: any) => this.question(session, q)),
-      h("h3", {}, "Next"),
-      h("p", {}, String(session.next ?? "")),
-      (session.open_items ?? []).length ? h("h3", {}, "Open") : null,
-      (session.open_items ?? []).length
-        ? h("ul", {}, (session.open_items as string[]).map((t) => h("li", {}, t))) : null,
+      (() => {
+        const nextRaw = String(session.next ?? "");
+        const nextText = humanizePlanText(nextRaw);
+        const openItems = ((session.open_items ?? []) as string[]).filter((t) => {
+          const norm = humanizePlanText(t).trim().toLowerCase();
+          return norm && norm !== nextText.trim().toLowerCase() && t.trim().toLowerCase() !== nextRaw.trim().toLowerCase();
+        });
+        return [
+          nextText ? h("h3", {}, "Next") : null,
+          nextText ? h("p", { title: nextRaw !== nextText ? nextRaw : undefined }, nextText) : null,
+          openItems.length ? h("h3", {}, "Open") : null,
+          openItems.length ? h("ul", {}, openItems.map((t) => {
+            const ht = humanizePlanText(t);
+            return h("li", { title: ht !== t ? t : undefined }, ht);
+          })) : null,
+        ];
+      })(),
       this.predicateInspector(session),
       this.coverage(session),
       Object.keys(session.briefs ?? {}).length ? h("h3", {}, "Briefs") : null,
@@ -1145,7 +1213,7 @@ function sentence(text: string): string {
 function refusalView(r: Record<string, any>): HTMLElement {
   const known = new Set(["error", "refused", "rule", "detail", "tool"]);
   const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !known.has(k)));
-  return h("span", { class: "error" }, `refused (${String(r.refused ?? r.error)}): ${String(r.detail ?? "")}`,
+  return h("div", { class: "refusal" }, `refused (${String(r.refused ?? r.error)}): ${String(r.detail ?? "")}`,
     Object.keys(extra).length ? h("details", { class: "refusal-details" }, h("summary", {}, "Details"),
       h("pre", {}, JSON.stringify(extra, null, 2))) : null);
 }

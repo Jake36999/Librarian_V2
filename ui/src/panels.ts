@@ -25,6 +25,15 @@ export const PROVIDERS: Record<string, string> = {
   deepinfra: "DeepInfra", openai: "OpenAI", anthropic: "Anthropic", local: "Local server",
 };
 
+const SEEDED = new Set(["deepinfra", "openai", "anthropic", "local"]);
+
+/** Display name for a provider or seeded host id (`preset-deepinfra` → `DeepInfra`). */
+export function providerLabel(id: unknown): string {
+  const s = String(id ?? "");
+  const norm = s.startsWith("preset-") && SEEDED.has(s.slice("preset-".length)) ? s.slice("preset-".length) : s;
+  return PROVIDERS[norm] ?? s;
+}
+
 const ROLES = ["leads the session", "writes notes", "small tasks"];
 
 function profileMeta(m: any): string {
@@ -48,7 +57,6 @@ function profileMeta(m: any): string {
 
 // Seeded hosts have two names: the picker lists `deepinfra`, while stored and
 // migrated routes use the registry id `preset-deepinfra`.  Compare them as one.
-const SEEDED = new Set(["deepinfra", "openai", "anthropic", "local"]);
 function sameHost(a: unknown, b: unknown): boolean {
   const norm = (v: unknown) => {
     const s = String(v ?? "");
@@ -71,6 +79,15 @@ function adapterMeta(m: any): string {
   return parts.join(" · ");
 }
 
+function adapterNote(m: any): string {
+  const adapter = m.adapter;
+  if (!adapter || typeof adapter !== "object") return "";
+  const capabilities = adapter.capabilities && typeof adapter.capabilities === "object" ? adapter.capabilities : {};
+  if (capabilities.tool_use === "false") return "Tool use unsupported";
+  if (capabilities.tool_use === "unknown") return "Tool support unverified";
+  return "";
+}
+
 export class Popover {
   readonly el: HTMLElement;
   private observer: MutationObserver | null = null;
@@ -84,15 +101,38 @@ export class Popover {
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-controls", id);
     // MF-008: content usually arrives after the popover opens. When it does,
-    // focus its first usable control - unless focus is already inside.
+    // clamp header popovers inside the viewport and focus the first usable control.
     if (typeof MutationObserver !== "undefined") {
       this.observer = new MutationObserver(() => {
-        if (this.open && !this.el.contains(document.activeElement)) this.focusFirst();
+        if (this.open) {
+          this.clampPosition();
+          if (!this.el.contains(document.activeElement)) this.focusFirst();
+        }
       });
       this.observer.observe(this.el, { childList: true });
     }
   }
   get open(): boolean { return !this.el.hidden; }
+  private clampPosition(): void {
+    if (!this.open || !this.el.closest("header")) return;
+    this.el.style.left = "";
+    this.el.style.right = "";
+    const container = this.el.closest(".lib-app") ?? document.documentElement;
+    const rootRect = container.getBoundingClientRect();
+    const popRect = this.el.getBoundingClientRect();
+    const anchorRect = this.el.parentElement?.getBoundingClientRect();
+    if (!anchorRect || !popRect.width) return;
+    const margin = 8;
+    if (popRect.left < rootRect.left + margin) {
+      const targetLeft = Math.min(rootRect.left + margin, rootRect.right - margin - popRect.width);
+      this.el.style.left = `${Math.round(targetLeft - anchorRect.left)}px`;
+      this.el.style.right = "auto";
+    } else if (popRect.right > rootRect.right - margin) {
+      const targetLeft = Math.max(rootRect.left + margin, rootRect.right - margin - popRect.width);
+      this.el.style.left = `${Math.round(targetLeft - anchorRect.left)}px`;
+      this.el.style.right = "auto";
+    }
+  }
   private focusFirst(): void {
     (this.el.querySelector("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), "
       + "button:not([disabled])") as HTMLElement | null)?.focus();
@@ -102,7 +142,10 @@ export class Popover {
     const focusInside = this.el.contains(document.activeElement);
     this.el.hidden = !on;
     this.button.setAttribute("aria-expanded", String(on));
-    if (on) this.focusFirst();
+    if (on) {
+      this.clampPosition();
+      this.focusFirst();
+    }
     // Closing hands focus back to the trigger, but only if it was inside:
     // a click elsewhere keeps the focus it moved to.
     else if (wasOpen && focusInside) this.button.focus();
@@ -149,7 +192,8 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
                                 report: (msg: string) => void,
                                 needs: Record<string, Record<string, { type: string }>> = {},
                                 radioName = "librarian-workflow", scope = "",
-                                back: () => void = () => undefined): HTMLElement[] {
+                                back: () => void = () => undefined,
+                                conversationSnapshot: () => string = () => ""): HTMLElement[] {
   const extra = pipelines.filter((p) => !queued.includes(p) && !p.startsWith("review-item"));
   const run = async (name: string, inputs: Record<string, string> = {}) => {
     pop.show(false);
@@ -168,22 +212,23 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
     } catch { /* typing or browsing is enough */ }
     const listId = `${radioName}-ingest-folders`;
     const folder = h("input", { type: "text", class: "f", list: listId, id: `${radioName}-ingest-path`,
-      "aria-label": "Folder to ingest", placeholder: "Full folder path, e.g. D:/Techno" }) as HTMLInputElement;
+      "aria-label": "Folder to ingest", placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research" }) as HTMLInputElement;
     const notes = h("textarea", { class: "f", rows: 4, id: `${radioName}-ingest-notes`,
       "aria-label": "Anything the librarian should consider",
       placeholder: "Optional: what this work is, what to prioritise or leave out, which subfolders are external research…" }) as HTMLTextAreaElement;
     const note = h("p", { class: "note", role: "status" });
+    folder.addEventListener("input", () => { note.textContent = ""; });
     clear(pop.el, h("h4", {}, "Ingest a folder with the librarian"),
       h("p", { class: "note" }, "The librarian looks at the folder, asks what to pay attention to, proposes an order, "
         + "and runs the ingest once you agree. Approving the sources and starting the batch stay yours."),
       h("label", { class: "f", for: folder.id }, "Folder"), folder,
       h("datalist", { id: listId }, known.map((p) => h("option", { value: p }))),
-      browseButton(api, folder, note, "Choose the folder to ingest"),
-      h("label", { class: "f", for: notes.id }, "Anything it should know first"), notes, note,
+      browseButton(api, folder, note, "Choose the folder to ingest"), note,
+      h("label", { class: "f", for: notes.id }, "Anything it should know first"), notes,
       h("div", { class: "row2" },
         h("button", { class: "primary", onclick: async () => {
           const path = cleanPath(folder.value);
-          if (!path) { note.textContent = "Choose the folder first."; return; }
+          if (!path) { note.textContent = "Choose the folder first."; folder.focus(); return; }
           try { await api.post("/api/chat/ingest", { path, notes: notes.value }); pop.show(false); }
           catch (e) { note.textContent = (e as Error).message; }
         } }, "Talk it through with the librarian"),
@@ -196,10 +241,15 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
     if (name === "ingest-folder") { await agentIngest(); return; }
     const wanted = needs[name];
     if (!wanted || !Object.keys(wanted).length) { await run(name); return; }
-    const fields: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+    const fields: Record<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> = {};
+    const formError = h("p", { class: "error", role: "alert", hidden: true });
+    const clearErr = () => { formError.hidden = true; formError.textContent = ""; };
     const rows = await Promise.all(Object.keys(wanted).map(async (key) => {
-      let el: HTMLInputElement | HTMLSelectElement;
+      let el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+      let extraNote: HTMLElement | null = null;
+      let labelText = key;
       if (key === "project") {
+        labelText = "Pursuit";
         let names: string[] = [];
         try {
           const listing = await api.get("/api/files?dir=Projects");
@@ -209,6 +259,10 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
         el = names.length
           ? h("select", { class: "f" }, names.map((n) => h("option", { value: n }, n))) as HTMLSelectElement
           : h("input", { type: "text", class: "f", placeholder: "the pursuit's name" }) as HTMLInputElement;
+        if (!names.length) {
+          extraNote = h("p", { class: "note" },
+            "No pursuits exist in this library yet. Ask the librarian to create a project first, or enter an existing pursuit name.");
+        }
       } else if (key === "path" || key === "folder" || key === "root") {
         // A folder: pasted from Explorer ("Copy as path"), or one the library already has attached.
         let known: string[] = [];
@@ -219,29 +273,49 @@ export function renderWorkflows(pop: Popover, api: Api, queued: string[], pipeli
         } catch { /* typing it is enough */ }
         const listId = `${radioName}-folders-${name}`;
         el = h("input", { type: "text", class: "f", list: listId,
-          placeholder: "Full folder path, e.g. D:/Techno (Explorer: Copy as path)" }) as HTMLInputElement;
+          placeholder: "Full folder path, e.g. C:/Users/you/Documents/Research (Explorer: Copy as path)" }) as HTMLInputElement;
         const options = h("datalist", { id: listId }, known.map((p) => h("option", { value: p })));
         el.id = `${radioName}-queue-${name}-${key}`;
+        el.addEventListener("input", clearErr);
         fields[key] = el;
         const note = h("p", { class: "note", role: "status" });
         return h("div", {}, h("label", { class: "f", for: el.id }, "Folder"), el, options,
           browseButton(api, el as HTMLInputElement, note, "Choose the folder to ingest"), note);
+      } else if (name === "review-conversation" && key === "text") {
+        labelText = "Conversation excerpt or topic";
+        const snapshot = conversationSnapshot();
+        el = h("textarea", { class: "f", rows: 4,
+          placeholder: "Paste conversation text or describe the topic to find relevant sources…" }) as HTMLTextAreaElement;
+        el.value = snapshot;
+        extraNote = h("p", { class: "note" }, snapshot
+          ? "Pre-filled from your recent conversation. Edit or narrow it before starting."
+          : "No messages in this conversation yet — enter a topic or paste text to match against library sources.");
       } else {
-        el = h("input", { type: "text", class: "f", placeholder: key }) as HTMLInputElement;
+        labelText = key.replace(/_/g, " ");
+        el = h("input", { type: "text", class: "f", placeholder: labelText }) as HTMLInputElement;
       }
       el.id = `${radioName}-queue-${name}-${key}`;
+      el.addEventListener("input", clearErr);
+      el.addEventListener("change", clearErr);
       fields[key] = el;
-      return h("div", {}, h("label", { class: "f", for: el.id }, key === "project" ? "Pursuit" : key), el);
+      return h("div", {}, h("label", { class: "f", for: el.id }, labelText), el, extraNote);
     }));
     clear(pop.el, h("h4", {}, (ACTIONS[name] ?? [name])[0]),
       WORKFLOWS[name] ? h("p", { class: "note" }, WORKFLOWS[name].does) : null,
       WORKFLOWS[name]?.result ? h("p", { class: "note" }, h("strong", {}, "Result: "), WORKFLOWS[name].result) : null,
-      rows,
+      rows, formError,
       h("div", { class: "row2" },
         h("button", { class: "primary", onclick: () => {
+          clearErr();
           const inputs = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k,
             ["path", "folder", "root"].includes(k) ? cleanPath(el.value) : el.value.trim()]));
-          if (Object.values(inputs).some((v) => !v)) { report("Fill in every field first."); return; }
+          const emptyKey = Object.keys(inputs).find((k) => !inputs[k]);
+          if (emptyKey) {
+            formError.hidden = false;
+            formError.textContent = "Fill in every required field first.";
+            fields[emptyKey]?.focus();
+            return;
+          }
           void run(name, inputs);
         } }, "Start"),
         h("button", { class: "ghost", onclick: () => back() }, "Back")));
@@ -301,6 +375,8 @@ export class ModelTile {
   private readinessAvailable = false;
   private coreReadiness: any = null;
   private readinessEpoch = 0;
+  private refreshEpoch = 0;
+  private loading = false;
   private filter = "";
   private toast = "";
   private press: number | undefined;
@@ -310,6 +386,7 @@ export class ModelTile {
   // R17: the same tile, choosing one service model (slot 4 OCR, ...) instead of the tiers.
   private slot: { name: string; label: string; done: () => void; current?: Tier; role?: number } | null = null;
   private showAll = false;
+  private expandedProviders = new Set<string>();
   private recentKey(): string { return "recent." + (this.slot?.role ?? this.slot?.name ?? "chat"); }
   private recordRecent(provider: string, model: string): void {
     try { const key = this.recentKey(), rows: string[] = JSON.parse(preference(key,"[]"));
@@ -323,6 +400,8 @@ export class ModelTile {
     this.showAll = false;
     this.filter = "";
     this.toast = "";
+    this.loading = true;
+    this.render();
   }
 
   cancelSlot(): boolean {
@@ -332,7 +411,7 @@ export class ModelTile {
 
   dispose(): void { window.clearTimeout(this.press); this.endSlot(); }
 
-  endSlot(): void { this.slot = null; this.pendingLead = null; }
+  endSlot(): void { this.slot = null; this.pendingLead = null; this.filter = ""; }
 
   /** Right-click on the slot's own model: the slot is emptied (never filled by a chat
    *  model - R17). */
@@ -380,6 +459,9 @@ export class ModelTile {
               private setTiers: (tiers: Tier[]) => void = () => {}) {}
 
   async refresh(): Promise<void> {
+    const refreshId = ++this.refreshEpoch;
+    this.loading = true;
+    this.render();
     const saved = this.keysSaved();
     await Promise.all(Object.keys(PROVIDERS).map(async (p) => {
       if (p !== "local" && !saved[p]) {
@@ -389,6 +471,8 @@ export class ModelTile {
       try { this.listings.set(p, await this.api.get(`/api/models?provider=${p}`)); }
       catch (e) { this.listings.set(p, { status: "error", error: (e as Error).message, models: [] }); }
     }));
+    if (refreshId !== this.refreshEpoch) return;
+    this.loading = false;
     this.render();
     const epoch = ++this.readinessEpoch;
     void this.refreshReadiness(epoch);
@@ -438,6 +522,9 @@ export class ModelTile {
     const fixture = row.fixture_preflight ?? row.fixture_ready;
     const health = row.host_health && typeof row.host_health === "object"
       ? row.host_health.status : (row.host_health ?? row.health);
+    const workflowLabel = this.readinessText(workflow, "walk ready", "walk blocked", "walk unchecked");
+    const fixtureLabel = this.readinessText(fixture, "fixtures ready", "fixture issue", "fixtures unchecked");
+    const healthLabel = this.readinessText(health, "host ready", "host issue", "host unchecked");
     const labels = [
       `${role}: ${String(qualification).replace(/_/g, " ")}`,
       evidence?.freshness && !["current", "missing"].includes(evidence.freshness)
@@ -445,12 +532,13 @@ export class ModelTile {
       row.active_task && row.role !== role
         ? `${row.task_profile} task: ${String(row.qualification?.status ?? "evidence pending").replace(/_/g, " ")}` : "",
       row.binding_errors?.[role] ? `${role}: route unavailable` : "",
-      this.readinessText(workflow, "walk ready", "walk blocked", "walk unchecked"),
-      this.readinessText(fixture, "fixtures ready", "fixture issue", "fixtures unchecked"),
-      this.readinessText(health, "host ready", "host issue", "host unchecked"),
+      workflowLabel === "walk blocked" ? workflowLabel : "",
+      fixtureLabel === "fixture issue" ? fixtureLabel : "",
+      healthLabel === "host issue" ? healthLabel : "",
     ];
-    const detail = String(row.detail ?? row.reason ?? row.advisory ?? "");
-    return h("div", { class: "readiness", title: detail },
+    const fullBreakdown = [String(row.detail ?? row.reason ?? row.advisory ?? ""), workflowLabel, fixtureLabel, healthLabel]
+      .filter(Boolean).join(" · ");
+    return h("div", { class: "readiness", title: fullBreakdown },
       labels.filter((value, index, all) => value && all.indexOf(value) === index)
         .map((value) => h("span", { class: `readiness-chip ${/blocked|issue|experimental|unavailable|stale/i.test(value) ? "warn" : ""}` }, value)));
   }
@@ -463,8 +551,8 @@ export class ModelTile {
     const label = good ? "Core workflow checks ready" : status ? `Core workflow: ${String(status).replace(/_/g, " ")}`
       : "Core workflow evidence available";
     const detail = value && typeof value === "object" ? String(value.detail ?? value.reason ?? "") : "";
-    return h("p", { class: `route-summary${good ? "" : " warn"}`, title: detail }, label,
-      detail ? h("span", { class: "dim" }, ` · ${detail}`) : null);
+    return h("p", { class: `route-summary${good ? "" : " warn"}`, title: detail || undefined }, label,
+      !good && detail ? h("span", { class: "dim" }, ` · ${detail}`) : null);
   }
 
   private async save(tiers: Tier[], override = ""): Promise<boolean> {
@@ -586,7 +674,7 @@ export class ModelTile {
             : `${SLOT_KIND[slot.name]?.label ?? "Matching models"} are listed (by profile, or by name). Click one.`),
           h("button", { class: "ghost", onclick: () => { this.showAll = !this.showAll; this.render(); } },
             this.showAll ? (slot.role !== undefined ? "Chat models only" : `${SLOT_KIND[slot.name]?.label ?? "Matching models"} only`) : "Show all"),
-          h("button", { class: "ghost", onclick: () => { this.endSlot(); slot.done(); } }, "Cancel")),
+          h("button", { class: "ghost", onclick: () => { this.endSlot(); slot.done(); } }, "Back to Settings")),
         h("button", {class:"ghost",onclick:()=>{remember("model-view",quick ? "detailed":"quick");this.render();}},quick ? "Compare all models" : "Quick selection"),
         quick ? h("div",{},h("h4",{},"Recently assigned to this role"),recentOptions.length ? recentOptions : h("p",{},"No recent selection is available. Choose Compare all models.")) : null,
         slot.role !== undefined ? this.overridePrompt() : null,
@@ -614,6 +702,10 @@ export class ModelTile {
   }
 
   private renderGrids(host: HTMLElement): void {
+    if (this.loading && this.listings.size === 0) {
+      clear(host, h("p", { class: "dim" }, "Loading models…"));
+      return;
+    }
     const tiers = this.tiers();
     // Every word must appear in the card: its id and what its profile says (tier, best-for
     // tags, context, price, tool calling) - "long horizon tool calling" narrows by both.
@@ -630,13 +722,23 @@ export class ModelTile {
       const listing = this.listings.get(p) ?? { status: "…", models: [] };
       const models = orderModels((listing.models as any[]).filter(matches)
         .filter((m) => this.showAll || (this.slot && SLOT_KIND[this.slot.name] ? SLOT_KIND[this.slot.name].fits(m) : isChatModel(m))), next);
+      const isChosen = (m: any) => this.slot
+        ? (sameHost(this.slot.current?.provider, p) && this.slot.current?.model === m.id)
+        : tiers.some((t) => sameHost(t.provider, p) && t.model === m.id);
+      const isFeatured = (m: any) => isChosen(m) || recommended(m) || !!m.profile || m.profiling === "queued";
+      const expanded = !!this.filter.trim() || this.expandedProviders.has(p);
+      const featured = models.filter(isFeatured);
+      const unprofiled = models.filter((m) => !isFeatured(m));
+      const folded = !expanded && unprofiled.length > 15;
+      const shown = folded ? [...featured, ...unprofiled.slice(0, 12)] : models.slice(0, 60);
+      const hiddenCount = folded ? unprofiled.length - 12 : Math.max(0, models.length - 60);
       const status = listing.status === "ready" ? `${listing.models.length} model${listing.models.length === 1 ? "" : "s"}`
         : listing.status === "no key" ? "no key saved (Settings → Providers & keys)"
         : listing.status === "offline" ? "offline: the local server is not running"
         : listing.error ? `error: ${listing.error}` : listing.status;
       return h("section", { class: "model-provider" },
         h("h4", {}, h("span", { class: `dot ${listing.status === "ready" ? "" : listing.status === "no key" ? "nokey" : "off"}` }), `${label} · ${status}`),
-        models.length ? h("div", { class: "model-grid" }, models.slice(0, 60).map((m) => {
+        shown.length ? h("div", { class: "model-grid" }, shown.map((m) => {
           // In a service slot, "chosen" is the slot's own model; otherwise its tier.
           const inSlot = sameHost(this.slot?.current?.provider, p) && this.slot?.current?.model === m.id;
           const at = this.slot ? (inSlot ? 0 : -1)
@@ -644,13 +746,17 @@ export class ModelTile {
           const clear = () => this.slot?.role !== undefined ? undefined : (this.slot ? this.clearSlot() : this.clearAll());
           const rec = at < 0 && recommended(m);
           const readiness = this.readinessChips(p, String(m.id));
+          const adapterTip = adapterMeta(m);
+          const adapterCue = adapterNote(m);
           let dragged = false, held = false;
           const card = h("button", {
             class: `model-card${at >= 0 ? " sel" : ""}${rec ? " rec" : ""}`, "aria-pressed": at >= 0 ? "true" : "false",
-            title: this.slot?.role !== undefined ? undefined : at >= 0 ? (this.slot ? "Right-click (or Delete) to empty this slot"
-              : "Right-click (or Delete) to clear the chosen models")
+            title: (this.slot?.role !== undefined ? adapterTip
+              : at >= 0 ? (this.slot ? "Right-click (or Delete) to empty this slot"
+                : "Right-click (or Delete) to clear the chosen models")
               : m.profile && m.profile.tool_calling === false
-              ? "Profiled as not supporting tool calling: can still lead as tier 2 or 3" : "",
+              ? "Profiled as not supporting tool calling: can still be chosen as tier 2 or 3"
+              : adapterTip) || undefined,
             onclick: (e: Event) => { if (held || dragged) { held = dragged = false; e.preventDefault(); return; } void this.pick(p,m.id); },
             oncontextmenu: (e: Event) => { if (at >= 0) { e.preventDefault(); void clear(); } },
             onkeydown: (e: Event) => { if (at >= 0 && (e as KeyboardEvent).key === "Delete") void clear(); },
@@ -662,7 +768,7 @@ export class ModelTile {
           },
           at >= 0 && !this.slot ? h("span", { class: "badge" }, String(at + 1)) : null,
           h("div", { class: "model-name" }, m.id), h("div", { class: "model-meta" }, profileMeta(m)),
-          adapterMeta(m) ? h("div", { class: "model-meta" }, adapterMeta(m)) : null,
+          adapterCue ? h("div", { class: "model-meta", title: adapterTip }, adapterCue) : null,
           readiness,
           rec ? h("div", { class: "rec-label" }, `Recommended for slot ${next}`) : null);
           return h("div", { class: "model-card-wrap" }, card,
@@ -673,7 +779,11 @@ export class ModelTile {
                   onclick: () => void this.profile(p, m.id) }, "Profile this model")
               : null);
         })) : null,
-        models.length > 60 ? h("p", { class: "note" }, `${models.length - 60} more: type to filter.`) : null);
+        folded ? h("p", { class: "note" },
+          h("button", { type: "button", class: "ghost", onclick: () => { this.expandedProviders.add(p); this.renderGrids(host); } },
+            `Show ${hiddenCount} more models from ${label}`),
+          " or type to filter.")
+          : models.length > 60 ? h("p", { class: "note" }, `${models.length - 60} more: type to filter.`) : null);
     }));
   }
 }
@@ -686,14 +796,16 @@ export class ModelTile {
  *  loads another library, and the one it leaves retires in the background.
  *  If the open library still has work running, ask before switching - that
  *  work then finishes where it started, and its threads stay resumable. */
-export async function renderLibraries(pop: Popover, api: Api, current: string): Promise<void> {
+export async function renderLibraries(pop: Popover, api: Api, current: string,
+                                      onSwitched?: () => Promise<void> | void): Promise<void> {
   clear(pop.el, h("p", { class: "dim" }, "Loading libraries…"));
   const status = h("p", { class: "note", role: "status" });
   const go = async (path: string, force = false): Promise<void> => {
     clear(status, `Opening ${path}…`);
     try {
       await api.post("/api/library/switch", { path, force });
-      window.location.reload();                       // the whole page belongs to the new library
+      pop.show(false);
+      if (onSwitched) await onSwitched();
     } catch (e) {
       const err = e as ApiError;
       const running = err.body?.running as Record<string, unknown> | undefined;
@@ -719,26 +831,38 @@ export async function renderLibraries(pop: Popover, api: Api, current: string): 
     const path = h("input", { type: "text", class: "f", placeholder: "A library's folder, e.g. D:\\Libraries\\History",
       "aria-label": "Library folder path" }) as HTMLInputElement;
     path.addEventListener("keydown", (e) => { if (e.key === "Enter" && path.value.trim()) void go(path.value.trim()); });
+    const nameCounts = new Map<string, number>();
+    for (const l of rows) nameCounts.set(l.name, (nameCounts.get(l.name) ?? 0) + 1);
+    const shortPath = (p: string) => {
+      const parts = String(p ?? "").split(/[\\/]+/).filter(Boolean);
+      return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : String(p ?? "");
+    };
     clear(pop.el,
       h("h4", {}, "Libraries"),
-      rows.length ? rows.map((l) => h("div", { class: "menuitem desk-row" },
-        h("button", { class: "wl", disabled: l.current || l.missing, title: l.path,
-          onclick: () => void go(l.path) },
-          `${l.current ? "✓ " : ""}${l.name}`, h("small", {}, l.missing ? " · folder missing" : ` · opened ${when(l.last_opened)}`)),
-        l.current ? null : h("button", { class: "icon-btn", title: "Remove from this list (the library itself is untouched)",
-          "aria-label": `Forget ${l.name}`, onclick: async (event: Event) => {
-            // MF-006: a refused Forget keeps the row and says why.
-            const button = event.currentTarget as HTMLButtonElement;
-            button.disabled = true;
-            try {
-              await api.post("/api/libraries/forget", { path: l.path });
-            } catch (e) {
-              button.disabled = false;
-              clear(status, h("span", { class: "error" }, `${l.name} was not forgotten: ${(e as Error).message}`));
-              return;
-            }
-            void renderLibraries(pop, api, current);
-          } }, "✕")))
+      rows.length ? h("div", { class: "libraries-list" }, rows.map((l) => {
+        const dup = (nameCounts.get(l.name) ?? 0) > 1;
+        const meta = [l.missing ? "folder missing" : `opened ${when(l.last_opened)}`,
+          dup ? shortPath(l.path) : ""].filter(Boolean).join(" · ");
+        return h("div", { class: "libraries-row" },
+          h("button", { class: "libraries-pick", disabled: l.current || l.missing, title: l.path,
+            onclick: () => void go(l.path) },
+            h("strong", {}, `${l.current ? "✓ " : ""}${l.name}`),
+            h("small", {}, meta)),
+          l.current ? null : h("button", { class: "icon-btn", title: "Remove from this list (the library itself is untouched)",
+            "aria-label": `Forget ${l.name}`, onclick: async (event: Event) => {
+              // MF-006: a refused Forget keeps the row and says why.
+              const button = event.currentTarget as HTMLButtonElement;
+              button.disabled = true;
+              try {
+                await api.post("/api/libraries/forget", { path: l.path });
+              } catch (e) {
+                button.disabled = false;
+                clear(status, h("span", { class: "error" }, `${l.name} was not forgotten: ${(e as Error).message}`));
+                return;
+              }
+              void renderLibraries(pop, api, current, onSwitched);
+            } }, "✕"));
+      }))
         : h("p", { class: "dim" }, "Only this library so far."),
       h("h4", { class: "gap" }, "Open another library"),
       h("div", { class: "row2 tight" }, path,
@@ -762,6 +886,15 @@ export async function renderSessions(pop: Popover, api: Api, attach: (id: string
     const rows = (out.sessions ?? []) as any[];
     const sort = h("select", {"aria-label":"Sort sessions"}, h("option",{value:"created"},"Newest created"), h("option",{value:"parked"},"Parked first")) as HTMLSelectElement;
     sort.value = preference("session-order","created");
+    const purposeLabel: Record<string, string> = {
+      apply: "Work", explore: "Explore", learn: "Learn", add_project: "New pursuit",
+      start_pursuit: "Start pursuit", suggest: "Suggest", add_capability: "Capability", audited: "Audited",
+    };
+    const phaseLabel: Record<string, string> = {
+      frame: "Frame", need: "Need", search: "Search", judge: "Judge", synthesise: "Synthesise",
+      check_out: "Wrap up", check_in: "Check in", find: "Finding sources",
+      plan: "Plan", draft: "Draft", consolidate: "Consolidate", next: "Next steps",
+    };
     const paint = () => {
       rows.sort((a,b) => (sort.value === "parked" ? Number(b.status==="parked") - Number(a.status==="parked") : 0) || String(b.opened_at).localeCompare(String(a.opened_at)));
       clear(pop.el,
@@ -770,9 +903,11 @@ export async function renderSessions(pop: Popover, api: Api, attach: (id: string
       h("h4", { class: "gap", title: libraryPath ? `Kept in ${libraryPath}` : "" }, `Threads in ${library}`),
       sort,
       rows.length ? rows.map((s) => h("button", {
-        class: "menuitem", onclick: () => { pop.show(false); attach(s.id); },
-      }, `${s.project || s.question || s.purpose}`,
-        h("small", {}, `${s.purpose} · ${s.status} · ${s.phase} · ${when(s.opened_at)}`),
+        class: "menuitem",
+        title: s.id ? `Thread ${s.id}` : undefined,
+        onclick: () => { pop.show(false); attach(s.id); },
+      }, `${s.project || s.question || (purposeLabel[String(s.purpose ?? "")] ?? s.purpose)}`,
+        h("small", {}, `${purposeLabel[String(s.purpose ?? "")] ?? s.purpose} · ${s.status} · ${phaseLabel[String(s.phase ?? "")] ?? s.phase} · ${when(s.opened_at)}`),
         // MF-009: opening a halted audit history views it; it does not resume it.
         s.audit_history ? h("small", { class: "warn-text" },
           ` · read-only ${s.audit_history} audit history`) : null))
