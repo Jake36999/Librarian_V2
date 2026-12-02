@@ -27,7 +27,7 @@ def session_sources(ctx):
 def canonical(spec):
     from .closure import _PROMOTE, _PUBLISH
     return spec.name != 'record_application' and (spec.effect == 'vault_write'
-        or spec.name in _PROMOTE | _PUBLISH | {'project_edit'})
+        or spec.name in _PROMOTE | _PUBLISH | {'project_edit', 'project_restore'})
 
 
 

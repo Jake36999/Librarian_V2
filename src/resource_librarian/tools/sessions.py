@@ -1027,7 +1027,7 @@ def project_scan(ctx: Context, project: str = "") -> dict:
                 "librarian-app/logs/ with its diff and a backup"))
 def project_edit(ctx: Context, path: str, new_text: str,
                  mode: Literal["replace", "create"] = "replace", old_text: str = "",
-                 dry_run: bool = False, project: str = "") -> dict:
+                 dry_run: bool = False, project: str = "", expected_digest: str = "") -> dict:
     from .. import projects
     if not dry_run and ctx.extras.get("broker") is None and ctx.tier != "curate":
         raise Refusal("PERMISSION_DENIED", "an applied project edit is asked of a person, and "
@@ -1037,9 +1037,32 @@ def project_edit(ctx: Context, path: str, new_text: str,
     name = project or (session.project if session else "")
     root = _project_root(ctx, name)
     out = projects.edit(ctx.vault, root, path, mode, new_text, old_text, dry_run,
-                        session.id if session else "")
+                        session.id if session else "", expected_digest)
     if out["applied"] and session:
         _event(ctx, {"type": "write", "tool": "project_edit",
+                     "path": f"project:{out['path']}"})
+    return out
+
+
+@tool("project_restore", tier="contribute", effect="write", scope="session", needs_projects=True,
+      previews=True, returns=("path", "applied", "diff"),
+      card=Card("Undo a project edit: put back the previous text of a file from the backup an "
+                "applied project_edit returned - shown as a diff first with dry_run",
+                "an edit turned out wrong and should be reverted",
+                "Asked before every call, like project_edit, and logged; the text it replaces "
+                "is backed up in turn, so a restore can itself be restored"))
+def project_restore(ctx: Context, backup: str, dry_run: bool = False, project: str = "") -> dict:
+    from .. import projects
+    if not dry_run and ctx.extras.get("broker") is None and ctx.tier != "curate":
+        raise Refusal("PERMISSION_DENIED", "an applied project restore is asked of a person, and "
+                                           "this surface has no one to ask: preview it with "
+                                           "dry_run=true and apply it from the app")
+    session = SessionStore(ctx.vault).load(ctx.session) if ctx.session else None
+    name = project or (session.project if session else "")
+    root = _project_root(ctx, name)
+    out = projects.restore(ctx.vault, root, backup, dry_run, session.id if session else "")
+    if out["applied"] and session:
+        _event(ctx, {"type": "write", "tool": "project_restore",
                      "path": f"project:{out['path']}"})
     return out
 

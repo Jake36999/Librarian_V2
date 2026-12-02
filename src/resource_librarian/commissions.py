@@ -21,7 +21,7 @@ from .vault import now_iso
 DECISIONS = frozenset({"folder_decision", "approve_folder_drafts", "approve_staged_sources",
                        "start_batch", "accept_sources", "repair_ticket"})
 RESERVED_DECISIONS = frozenset({"sensitivity_review", "promotion_mode", "lead_override",
-                                "project_edit", "sandbox_output"})
+                                "project_edit", "project_restore", "sandbox_output"})
 
 # Registered calls made inside these reviewed orchestrators are part of the
 # parent action's execution closure, even though they are not separate process

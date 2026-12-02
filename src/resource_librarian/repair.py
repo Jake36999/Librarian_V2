@@ -130,7 +130,7 @@ def assess_blast_radius(
         violations.append(f"paid/open-world calls {paid_calls} exceed Doctor bound {effective['max_paid_calls']}")
 
     if not effective["writes_originals"]:
-        forbidden = [a["action"] for a in actions if a.get("action") in ("project_edit", "vault_push")
+        forbidden = [a["action"] for a in actions if a.get("action") in ("project_edit", "project_restore", "vault_push")
                      or "outside" in (a.get("changes") or [])]
         if forbidden:
             violations.append(f"writes originals or outside state: {forbidden}")

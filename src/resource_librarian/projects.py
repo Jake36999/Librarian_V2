@@ -136,8 +136,27 @@ def writes_allowed(vault: Vault, root: Path) -> bool:
 EDIT_MAX_BYTES = 400_000
 
 
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def backups_dir(vault: Vault, root: Path) -> Path:
+    """Where the previous text of an edited file is kept: the project's sidecar, wherever that is."""
+    return sidecar(vault, root) / "logs" / "backups"
+
+
+def _backup_ref(vault: Vault, root: Path, name: str) -> str:
+    """How a backup is named to a caller: relative to the project when the sidecar is inside it
+    (`librarian-app/logs/backups/<name>`), else the absolute path in the sidecar."""
+    path = backups_dir(vault, root) / name
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def edit(vault: Vault, root: Path, rel: str, mode: str, new_text: str, old_text: str = "",
-         dry_run: bool = False, session: str = "") -> dict[str, Any]:
+         dry_run: bool = False, session: str = "", expected_digest: str = "") -> dict[str, Any]:
     """One scoped change to a text file in an allowed project folder: replace one exact,
     unique snippet, or create a new file. Never inside librarian-app/, .git or a dot-folder;
     never a binary or a symlink; nothing is run. Returns the diff; applied, it is logged with
@@ -166,7 +185,7 @@ def edit(vault: Vault, root: Path, rel: str, mode: str, new_text: str, old_text:
             raise TypeError(f"{rel!r} exists: replace a snippet in it instead")
         before = ""
         after = new_text
-    elif mode == "replace":
+    elif mode in ("replace", "restore"):
         if not target.is_file():
             raise TypeError(f"{rel!r} does not exist: create it instead")
         raw = target.read_bytes()
@@ -176,26 +195,34 @@ def edit(vault: Vault, root: Path, rel: str, mode: str, new_text: str, old_text:
             before = raw.decode("utf-8")
         except UnicodeDecodeError:
             raise TypeError(f"{rel!r} is not UTF-8 text: not edited here") from None
-        if not old_text:
-            raise TypeError("replace needs old_text: the exact snippet being changed")
-        if "\r\n" in before and "\r\n" not in old_text:
-            # The file keeps its own line endings; a model writes "\n".
-            old_text = old_text.replace("\n", "\r\n")
-            new_text = new_text.replace("\r\n", "\n").replace("\n", "\r\n")
-        count = before.count(old_text)
-        if count != 1:
-            raise TypeError(f"old_text occurs {count} times in {rel!r}; it must occur exactly "
-                            f"once - include more of the surrounding lines")
-        after = before.replace(old_text, new_text, 1)
+        if mode == "restore":
+            after = new_text                       # the whole backed-up text (project_restore only)
+        else:
+            if not old_text:
+                raise TypeError("replace needs old_text: the exact snippet being changed")
+            if "\r\n" in before and "\r\n" not in old_text:
+                # The file keeps its own line endings; a model writes "\n".
+                old_text = old_text.replace("\n", "\r\n")
+                new_text = new_text.replace("\r\n", "\n").replace("\n", "\r\n")
+            count = before.count(old_text)
+            if count != 1:
+                raise TypeError(f"old_text occurs {count} times in {rel!r}; it must occur exactly "
+                                f"once - include more of the surrounding lines")
+            after = before.replace(old_text, new_text, 1)
     else:
         raise TypeError("mode is replace or create")
+    if expected_digest and expected_digest != (_digest(before) if before else ""):
+        raise TypeError(f"{rel!r} has changed since it was previewed (digest "
+                        f"{_digest(before) if before else 'none'}, expected {expected_digest}): "
+                        f"preview it again")
     clean = "/".join(parts)
     diff = "\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(),
                                            f"a/{clean}", f"b/{clean}", lineterm=""))
     if dry_run:
-        return {"path": clean, "applied": False, "diff": diff}
-    digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]   # noqa: E731
-    backups = root / "librarian-app" / "logs" / "backups"
+        return {"path": clean, "applied": False, "diff": diff,
+                "digest": _digest(before) if before else ""}
+    digest = _digest
+    backups = backups_dir(vault, root)
     backup = ""
     if before:
         backups.mkdir(parents=True, exist_ok=True)
@@ -204,7 +231,7 @@ def edit(vault: Vault, root: Path, rel: str, mode: str, new_text: str, old_text:
         stamp = now_iso().replace(":", "").replace("-", "")[:15]
         name = f"{stamp}-{secrets.token_hex(2)}-{clean.replace('/', '__')}"
         (backups / name).write_bytes(before.encode("utf-8"))
-        backup = f"librarian-app/logs/backups/{name}"
+        backup = _backup_ref(vault, root, name)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(after.encode("utf-8"))   # bytes: the file's own line endings stay
     entry = {"event": "edit", "path": clean, "mode": mode, "session": session,
@@ -213,6 +240,39 @@ def edit(vault: Vault, root: Path, rel: str, mode: str, new_text: str, old_text:
     log(root, entry, vault=vault)
     return {"path": clean, "applied": True, "diff": diff, "backup": backup,
             "revision": entry["revision"]}
+
+
+def restore(vault: Vault, root: Path, backup: str, dry_run: bool = False,
+            session: str = "") -> dict[str, Any]:
+    """Put a backup that `edit` made back as the file's text. Only a backup the edit log names,
+    inside this project's backups folder; the restore is itself an edit (previewed, asked,
+    logged, and the text it replaces is backed up in turn)."""
+    ref = str(backup or "").strip().replace("\\", "/")
+    if not ref:
+        raise TypeError("name the backup to restore: the `backup` an applied project_edit returned")
+    folder = backups_dir(vault, root).resolve()
+    candidate = Path(ref)
+    candidate = candidate if candidate.is_absolute() else root / candidate
+    resolved = candidate.resolve()
+    if resolved.parent != folder or not resolved.is_file():
+        raise TypeError(f"{backup!r} is not a backup in this project's backups folder")
+    log_path = sidecar(vault, root) / "logs" / "access.jsonl"
+    rel = ""
+    if log_path.is_file():
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("event") in ("edit", "restore") and entry.get("backup") and \
+                    (root / entry["backup"] if not Path(entry["backup"]).is_absolute()
+                     else Path(entry["backup"])).resolve() == resolved:
+                rel = entry.get("path", "")
+    if not rel:
+        raise TypeError(f"{backup!r} is not a backup the edit log recorded")
+    text = resolved.read_bytes().decode("utf-8")
+    out = edit(vault, root, rel, "restore", text, "", dry_run, session)
+    return out
 
 
 def remove_root(vault: Vault, root_id: str) -> dict[str, Any]:

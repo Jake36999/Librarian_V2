@@ -2914,12 +2914,12 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 965,
+        "line": 1019,
         "symbol": "project_edit"
       },
       "fingerprint": {
-        "source_sha256": "90226ebddff7f55afa5ac20df86ff1cc60b76cef8720b6f0d5814dc680847eaf",
-        "schema_sha256": "31a3868c498920d7043d21ecd5672e8caf93c693227915f859712e822721f9bf",
+        "source_sha256": "c0a3af28d2340be8d0ae54582fda8def1be1c827bdd3b65dc8ee707a0cb1488d",
+        "schema_sha256": "be28fa0ababaed56c2f658e3d0552a438fb1dd95adef73609b5f3387e4a50f52",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -2957,6 +2957,40 @@
         "source_sha256": "07980489e7e4f3142dfdc33c38d8634bdbb90d6a1c70b6677178adde354792c3",
         "schema_sha256": "580939fb407b5c248b3df99babc22fcd8f4adc8d51868d28584f50fc4184fc7a",
         "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
+    },
+    {
+      "tool": "project_restore",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 1047,
+        "symbol": "project_restore"
+      },
+      "fingerprint": {
+        "source_sha256": "5f82704b14e120ddb5ba7a53c4844bfa9d589cabf5e95b2ea287d4bdf62de4c7",
+        "schema_sha256": "5c4265f229ff21d434098131276600250cb981e3ab0b4eb317ec318a5b4f4268",
+        "effect": "write",
         "open_world": false,
         "external": false,
         "sessionless": false

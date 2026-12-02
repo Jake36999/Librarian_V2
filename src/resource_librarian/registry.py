@@ -675,6 +675,15 @@ class Registry:
                 if commissioned_publication:
                     broker_options["commissioned_publication"] = True
                 permission = broker.check(spec, kwargs, ctx, **broker_options) or "allowed"
+                if preview is not None and permission.startswith("asked") and \
+                        isinstance(preview, dict) and "diff" in preview:
+                    # The person approved the diff they were shown. A wait can last minutes, so the
+                    # call applies only if it would still make that very diff (a file edited
+                    # meanwhile is not overwritten under an approval for different text).
+                    fresh = spec.fn(ctx, **{**kwargs, "dry_run": True})
+                    if not isinstance(fresh, dict) or fresh.get("diff") != preview.get("diff"):
+                        raise TypeError("the target changed while this was waiting for approval, "
+                                        "so the approved change was not applied: preview it again")
                 if review_sources and not commissioned_publication:
                     if not permission.startswith('asked:'):
                         raise Refusal('COMPOSITION_REFUSED', 'Canonical publication requires an explicit person review')
