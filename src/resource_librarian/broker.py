@@ -152,7 +152,8 @@ class Broker:
 
     # -- deciding ------------------------------------------------------------
     def _policy(self, tool: str, effect: str, open_world: bool, session: str,
-                granted: bool = False, commissioned: bool = False) -> str:
+                granted: bool = False, commissioned: bool = False,
+                dry_run: bool = False) -> str:
         """`granted`: the call is a step of a workflow a person approved or started (see
         `check`). `commissioned` is a Core-verified bounded authority record. A commission may
         satisfy an explicit per-tool Ask for its exact registered action; ordinary workflow
@@ -165,7 +166,9 @@ class Broker:
         writes = effect != "read"
         if self._mode == "plan" and writes:
             return "deny"
-        if setting == "ask" and not commissioned:
+        # A preview runs nothing, so an explicit Ask on the tool is about its applied call: asking
+        # for a dry run would park the session on a question nobody can usefully answer (F-05).
+        if setting == "ask" and not commissioned and not dry_run:
             return "ask"
         if not writes:
             return "allow"
@@ -220,7 +223,7 @@ class Broker:
             commissioned = True
             grant = {"label": f"commission {record['commission_ref']}"}
         verdict = self._policy(spec.name, effect, spec.open_world, session, granted=in_grant,
-                               commissioned=commissioned)
+                               commissioned=commissioned, dry_run=bool(dry_run_read))
         review_sources = tuple(ctx.extras.get('_publication_review', []))
         if review_sources and verdict != 'deny' and not commissioned_publication:
             verdict = 'ask'

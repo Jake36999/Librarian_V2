@@ -250,6 +250,8 @@ class ToolSpec:
     # dry_run=True - a refusal stops the call before anyone is asked, and its result (a diff)
     # goes in the request, so the person sees exactly what they approve.
     previews: bool = False
+    # Argument checks that need no vault state; run after coercion and before the broker asks.
+    validate: Callable[[dict[str, Any]], None] | None = None
     # A replace-existing or multi-target write resolves what it will touch
     # before it is queued (CORE-05A): `intent(ctx, kwargs)` returns a
     # revisions.WriteIntent, and a note it cannot resolve is refused first.
@@ -351,7 +353,8 @@ class Registry:
              scope: str = "", phases: tuple[str, ...] = (),
              needs_projects: bool = False, previews: bool = False,
              intent: Callable[[Any, dict[str, Any]], Any] | None = None,
-             orchestrates: bool = False, post_write: bool = False) -> Callable:
+             orchestrates: bool = False, post_write: bool = False,
+             validate: Callable[[dict[str, Any]], None] | None = None) -> Callable:
         if phases:
             scope = scope or "phase"
         if tier not in TIERS:
@@ -381,7 +384,7 @@ class Registry:
                 returns=tuple(returns), sessionless=sessionless, resolve=dict(resolve or {}),
                 scope=scope, phases=frozenset(phases), needs_projects=needs_projects,
                 previews=previews, intent=intent, orchestrates=orchestrates,
-                post_write=post_write)
+                post_write=post_write, validate=validate)
             return fn
         return register
 
@@ -526,7 +529,15 @@ class Registry:
             broker_early = ctx.extras.get("broker")
             if broker_early is not None and getattr(broker_early, "mode", None) == "plan" and \
                     spec.effect != "read" and name not in getattr(broker_early, "harness", ()):
-                dry_run_early = ((arguments or {}).get("dry_run") is True and
+                # The flag is read the way coerce() will read it, so a model that sends "true"
+                # gets the preview it asked for (R2-B4), and arguments that are not an object
+                # fall through to coerce's own refusal rather than crashing here.
+                raw_args = arguments if isinstance(arguments, dict) else {}
+                try:
+                    early_flag = coerce(spec, raw_args)[0].get("dry_run") if "dry_run" in raw_args else None
+                except (TypeError, ValueError):
+                    early_flag = raw_args.get("dry_run")
+                dry_run_early = (early_flag is True and
                                  (spec.previews or spec.name == "staging_decide"))
                 if not dry_run_early:
                     raise Refusal(
@@ -555,6 +566,10 @@ class Registry:
                                                         f"this library (Settings -> Projects)")
             kwargs, coerced = coerce(spec, arguments or {})
             adjusted += coerced
+            if spec.validate is not None:
+                # Argument rules a tool can check without touching anything run before any
+                # permission question: a call that can never run is not worth asking about (R2-O1).
+                spec.validate(kwargs)
             commission_consumes_step = False
             if commission_auth is not None:
                 from .commissions import commission_step_required

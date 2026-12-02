@@ -486,8 +486,21 @@ def note_move(ctx: Context, name: str, new_name: str = "", new_folder: str = "")
 DUE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def _check_task(kwargs: dict) -> None:
+    """The rules that need no vault state, run before a person is asked to approve the write."""
+    text = notes.one_line(str(kwargs.get("text", "")), "a task")
+    if not text:
+        raise TypeError("a task needs its text")
+    if any(s in text for s in agenda.SIGNIFIERS):
+        raise TypeError("a task's text carries no Tasks signifiers (📅 and the like): the date "
+                        "goes in `due`")
+    due = kwargs.get("due") or ""
+    if due and not DUE_DATE.match(str(due)):
+        raise TypeError("due is a date, YYYY-MM-DD")
+
+
 @tool("task_add", tier="contribute", effect="vault_write", scope="session",
-      resolve={"note": "note"},
+      resolve={"note": "note"}, validate=_check_task,
       returns=("note", "task"),
       card=Card("Add a dated task (a Markdown checkbox) to a note's section - Milestones "
                 "by default",

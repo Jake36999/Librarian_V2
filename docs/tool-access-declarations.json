@@ -4978,11 +4978,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 489,
+        "line": 502,
         "symbol": "task_add"
       },
       "fingerprint": {
-        "source_sha256": "f5faf9c578499b9734c146d7053992aab01dbd75d1ecbe1969ad691df1501c12",
+        "source_sha256": "7165bba911305cd280841b3d8abaec7319e188b831ab37eac1b4e7f7255eae31",
         "schema_sha256": "ec1ae3a58abc0944577f3290dc3e4621e418c32b08b992ea766ff927bbdac778",
         "effect": "vault_write",
         "open_world": false,
