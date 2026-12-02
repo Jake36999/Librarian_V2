@@ -23,6 +23,12 @@ const venvPython = join(repo, ".venv", process.platform === "win32" ? "Scripts/p
 const python = process.env.LIBRARIAN_SMOKE_PYTHON ||
   (existsSync(venvPython) ? venvPython : process.platform === "win32" ? "python" : "python3");
 const env = { ...process.env, PYTHONPATH: join(repo, "src"), LIBRARIAN_SMOKE_PYTHON: python };
+// A browser plus a Core on a machine near its commit limit fails in odd places (MemoryError, flicker):
+// stop early with the reason. Set LIBRARIAN_SKIP_HEADROOM=1 to run anyway.
+if (!process.env.LIBRARIAN_SKIP_HEADROOM) {
+  try { execFileSync(python, [join(repo, "scripts", "commit_headroom.py")], { stdio: ["ignore", "inherit", "inherit"] }); }
+  catch { console.error("not starting the smoke: low memory headroom (see above)"); process.exit(3); }
+}
 const core = spawn(python, ["tests/ui_demo_core.py"],
   { cwd: repo, env, windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
 const url = await new Promise((resolve, reject) => {
