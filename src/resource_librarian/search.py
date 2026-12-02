@@ -231,6 +231,7 @@ class Engine:
         self.vectors = vectors            # an `embed.VectorSearch`, or None
         self.vector_intents: list[str] | None = None     # see vectors_for
         self._df: dict[tuple[str, str], float] = {}
+        self._df_count: dict[tuple[str, str], int] = {}
 
     @property
     def conn(self):
@@ -240,6 +241,7 @@ class Engine:
     def forget(self) -> None:
         """Drop per-corpus caches after the index changed."""
         self._df.clear()
+        self._df_count.clear()
 
     # -- vocabulary -----------------------------------------------------------
     def permitted_axes(self, shape: str = "source") -> dict[str, list[str]]:
@@ -262,9 +264,9 @@ class Engine:
         return self.conn.execute(f"SELECT COUNT(*) FROM note WHERE shape IN ({marks})",
                                  tuple(shapes)).fetchone()[0] or 1
 
-    def document_frequency(self, term: str, shapes: Sequence[str] = ("source",)) -> float:
+    def _doc_count(self, term: str, shapes: Sequence[str] = ("source",)) -> int:
         key = (term.lower(), ",".join(shapes))
-        if key not in self._df:
+        if key not in self._df_count:
             marks = ",".join("?" for _ in shapes)
             try:
                 n = self.conn.execute(
@@ -274,8 +276,37 @@ class Engine:
                     (_fts_query([term]), *shapes)).fetchone()[0]
             except sqlite3.OperationalError:
                 n = 0
-            self._df[key] = n / self._answerable_count(shapes)
+            self._df_count[key] = int(n or 0)
+            self._df[key] = self._df_count[key] / self._answerable_count(shapes)
+        return self._df_count[key]
+
+    def document_frequency(self, term: str, shapes: Sequence[str] = ("source",)) -> float:
+        key = (term.lower(), ",".join(shapes))
+        if key not in self._df:
+            self._doc_count(term, shapes)
         return self._df[key]
+
+    def _rarity_weight(self, term: str, shapes: Sequence[str] = ("source",)) -> float:
+        """Smooth IDF weight that distinguishes rare entity terms even in small vaults."""
+        import math
+        total = self._answerable_count(shapes)
+        count = self._doc_count(term, shapes)
+        return math.log((total + 1.0) / (count + 1.0)) + 0.01
+
+    def _rare_terms(self, terms: Sequence[str], shapes: Sequence[str] = ("source",)) -> frozenset[str]:
+        """Entity/identifier terms rare enough that a single hit in a name or claim is strong signal."""
+        total = self._answerable_count(shapes)
+        if total < 3:
+            return frozenset()
+        rare: set[str] = set()
+        for term in terms:
+            clean = "".join(ch for ch in term if ch.isalnum())
+            if len(clean) < 4:
+                continue
+            count = self._doc_count(term, shapes)
+            if count <= 2 and (count / total <= 0.15 or count <= 1):
+                rare.add(term.lower())
+        return frozenset(rare)
 
     def selective(self, terms: Sequence[str], shapes: Sequence[str] = ("source",)) -> frozenset[str]:
         """Terms in fewer than `selectivity_ceiling` of the answerable notes.
@@ -305,6 +336,7 @@ class Engine:
         rows = self.conn.execute(
             f"SELECT name, title, aliases, bottom_line FROM note WHERE ({' OR '.join(clauses)}) "
             f"AND shape IN ({marks}) LIMIT 400", (*params, *shapes)).fetchall()
+        rare = self._rare_terms(terms, shapes)
         candidates = []
         for row in rows:
             in_name = tuple(t for t in _matched_bounded(f"{row['name']} {row['title']}", terms)
@@ -316,13 +348,15 @@ class Engine:
                 matched = tuple(t for t in terms if t.lower() in selective
                                 and fold(t) in aliases)
                 where = "alias"
-            if not matched or not _name_qualifies(matched, terms, row["name"] if in_name else ""):
+            if not matched or not _name_qualifies(matched, terms, row["name"] if in_name else "",
+                                                  rare=rare):
                 continue
-            candidates.append((row, matched, where))
-        candidates.sort(key=lambda c: (-len(c[1]), c[2] != "name", len(c[0]["name"]),
-                                       c[0]["name"]))
+            rarity = sum(self._rarity_weight(t, shapes) for t in matched)
+            candidates.append((row, matched, where, rarity))
+        candidates.sort(key=lambda c: (-round(c[3], 6), -len(c[1]), c[2] != "name",
+                                       len(c[0]["name"]), c[0]["name"]))
         return [Hit(row["name"], where, "claim", row["bottom_line"][:220], matched, i)
-                for i, (row, matched, where) in enumerate(candidates[:limit], 1)]
+                for i, (row, matched, where, _) in enumerate(candidates[:limit], 1)]
 
     def lexical(self, terms: Sequence[str], shapes: Sequence[str],
                 roles: Sequence[str] = ("claim", "caveat"), limit: int = 80,
@@ -393,7 +427,7 @@ class Engine:
                 current = by_note.get(hit.note)
                 if current is None or len(hit.matched) > len(current.matched):
                     by_note[hit.note] = hit
-        coverage = self._coverage(name_hits + text_hits, by_note)
+        coverage = self._coverage(name_hits + text_hits, by_note, terms=terms, shapes=shapes)
         rankings = [_first_per_note(name_hits), _first_per_note(text_hits), coverage]
         weights = [float(self.h["name_weight"]), 1.0, float(self.h["coverage_weight"])]
         degraded: list[str] = []
@@ -412,15 +446,16 @@ class Engine:
         top = max(scores.values(), default=1.0) or 1.0
         return {n: s / top for n, s in scores.items()}, best, selective, tier, degraded
 
-    def _coverage(self, hits: list[Hit], by_note: dict[str, Hit]) -> list[str]:
+    def _coverage(self, hits: list[Hit], by_note: dict[str, Hit], *,
+                  terms: Sequence[str] = (), shapes: Sequence[str] = ("source",)) -> list[str]:
         """How much of the query each note accounts for, in its claim sections.
 
         `bm25` (V1's measured default): each note's single chunk with the most
         distinctive terms, ordered by that chunk's text rank. `union`: the
         distinct distinctive terms a note matches across all its claim
-        sections, most first, ties by best rank; a note whose description
-        spreads the query over two sections is not penalised for it. Chosen by
-        `coverage_order` and measured with `evaluate`, not assumed.
+        sections, weighted by rarity when `coverage_weighting == 'rarity'`
+        (so a single unique entity match is not out-ranked by two common words).
+        Chosen by `coverage_order` and measured with `evaluate`, not assumed.
         """
         minimum = int(self.h["coverage_min_terms"])
         if self.h.get("coverage_order", "bm25") == "union":
@@ -431,6 +466,17 @@ class Engine:
                     continue
                 union.setdefault(hit.note, set()).update(t.lower() for t in hit.matched)
                 first[hit.note] = min(first.get(hit.note, hit.rank), hit.rank)
+            if self.h.get("coverage_weighting", "rarity") == "rarity":
+                rare = self._rare_terms(terms, shapes)
+                weights = {t.lower(): self._rarity_weight(t, shapes)
+                           for ts in union.values() for t in ts}
+                ordered = sorted(
+                    union,
+                    key=lambda n: (-round(sum(weights[t] for t in union[n]), 6),
+                                   -len(union[n]), first[n]),
+                )
+                return [n for n in ordered
+                        if len(union[n]) >= minimum or any(t in rare for t in union[n])]
             ordered = sorted(union, key=lambda n: (-len(union[n]), first[n]))
             return [n for n in ordered if len(union[n]) >= minimum]
         covered = sorted(by_note.values(), key=lambda h: (h.rank, -len(h.matched)))
@@ -538,12 +584,15 @@ _DEFAULTS: dict[str, Any] = {
 }
 
 
-def _name_qualifies(matched: Sequence[str], terms: Sequence[str], name: str) -> bool:
+def _name_qualifies(matched: Sequence[str], terms: Sequence[str], name: str, *,
+                    rare: frozenset[str] = frozenset()) -> bool:
     if not matched or not terms:
         return False
     if len(terms) <= NAME_SHORT_QUERY or len(matched) >= 2:
         return True
     if len(matched) / len(terms) >= NAME_MIN_QUERY_COVERAGE:
+        return True
+    if rare and any(t.lower() in rare for t in matched):
         return True
     flat = "".join(ch for ch in name.lower() if ch.isalnum())
     return bool(flat) and any(
@@ -780,7 +829,12 @@ def _everything(engine: Engine, query: str, constraints: dict[str, Any] | None, 
                         for r in part.results]
         out.matched += part.matched
         out.notes += part.notes
-    out.advisories = list(dict.fromkeys(a for p in parts.values() for a in p.advisories))
+    verdict_sentences = {p.coverage.get("sentence") for p in parts.values() if p.coverage}
+    non_verdict = [a for p in parts.values() for a in p.advisories if a not in verdict_sentences]
+    out.advisories = list(dict.fromkeys(non_verdict))
+    best_sentence = best.coverage.get("sentence") if best.coverage else ""
+    if best_sentence and best_sentence not in out.advisories:
+        out.advisories.append(best_sentence)
     if filtered:
         out.advisories.insert(0, "constraints and max_age_days narrowed the sources group "
                                  "(orient) only; " + ", ".join(i for i in ran if i != "orient")

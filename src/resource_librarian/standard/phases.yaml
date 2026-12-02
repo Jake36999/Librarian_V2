@@ -33,7 +33,7 @@ tool_groups:
 # Offered in every phase, after the phase's own tools. park_session and request_budget are what a
 # spent budget tells the model to use (Session.next_step): 2026-11-20, a Lead in Judge was told to
 # request_budget, found no such tool, and asked with ask_user, which extends nothing.
-tail: [read_result, macro_run, macro_plan, park_session, request_budget, lens_drop, lens_list, macro_status, ranking_status, evaluate, list_claim_runs, doctor]
+tail: [read_result, macro_run, macro_plan, park_session, request_budget, lens_drop, lens_list, macro_status, ranking_status, evaluate, list_claim_runs, doctor, tickets, agenda, activity, staging_list, folder_overview, run_list, desk_show]
 
 # What a refusal or `next` tells a model to use, in any phase. Checked against every phase's offer.
 refusal_remedies: [park_session, request_budget, advance]
@@ -128,8 +128,8 @@ phases:
     budget: 16
     bundle:
       purpose: Record a grounded synthesis or identify the gap
-      tools: [get_note, search, record_synthesis, record_trace, draft_offering, promote_offering, advance,
-              ask_user, "@graph_check", "@graph_code"]
+      tools: [get_note, search, record_synthesis, record_trace, draft_offering, promote_offering,
+              write_note, edit_note, task_add, advance, ask_user, "@graph_check", "@graph_code"]
     gate:
       - check: synthesise
         remedies: [record_synthesis, draft_offering, promote_offering]
@@ -139,8 +139,8 @@ phases:
     bundle:
       purpose: Make a person-reviewed outcome concrete
       # advance: back to an earlier phase when the outcome needs redoing (ST-F12)
-      tools: [get_note, draft_offering, record_application, close_brief, close_session, update_plan,
-              ask_user, staging_list, advance]
+      tools: [get_note, draft_offering, record_application, write_note, edit_note, task_add,
+              close_brief, close_session, update_plan, ask_user, staging_list, advance]
     gate:
       - check: check_out
         remedies:
@@ -161,7 +161,8 @@ phases:
     budget: 30
     bundle:
       purpose: Find, open and use sources for the work in hand
-      tools: [search, get_note, read_source_file, log_use, update_plan, advance, ask_user]
+      tools: [search, get_note, read_source_file, log_use, write_note, edit_note, task_add,
+              update_plan, advance, ask_user]
     gate:
       - check: find
         remedies: [log_use, update_plan]
@@ -180,7 +181,7 @@ phases:
     budget: 16
     bundle:
       purpose: Set the milestones and their dates
-      tools: [update_plan, task_add, search, get_note, advance, ask_user]
+      tools: [update_plan, task_add, write_note, edit_note, search, get_note, advance, ask_user]
     gate:
       - check: plan
         remedies: [task_add, update_plan]
@@ -234,7 +235,8 @@ phases:
     budget: 16
     bundle:
       purpose: "Learn: consolidate in their own words"
-      tools: [update_plan, understanding_record, search, get_note, read_source_file, advance, ask_user]
+      tools: [update_plan, understanding_record, write_note, edit_note, search, get_note,
+              read_source_file, advance, ask_user]
     gate:
       - check: consolidate
         remedies: [understanding_record, update_plan]
@@ -244,7 +246,8 @@ phases:
     bundle:
       purpose: "Learn: schedule the review and propose a next session"
       # advance: back to practise again (ST-F12)
-      tools: [update_plan, task_add, get_note, search, close_session, ask_user, advance]
+      tools: [update_plan, task_add, write_note, edit_note, get_note, search, close_session,
+              ask_user, advance]
     gate:
       - check: next
         remedies: [task_add, update_plan]
@@ -347,7 +350,7 @@ bundles:
             list_files, session_status]
   draft:
     purpose: Draft and review bounded text
-    tools: [get_note, search, record_trace, ask_user]
+    tools: [get_note, search, record_trace, write_note, edit_note, ask_user]
   clerk:
     purpose: Submit and inspect small asynchronous work
     tools: [clerk_submit, clerk_next, session_status]

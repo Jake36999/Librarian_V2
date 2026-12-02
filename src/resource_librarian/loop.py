@@ -352,24 +352,78 @@ def _projects_on(vault: Any) -> bool:
     return allowed(vault)
 
 
+_PHASE_SCOPED_BUNDLE_TOOLS = ("edit_note", "task_add", "web_search", "write_note")
+
+
+def _permission_mode_note(broker: Any, session: Any) -> str:
+    """Core-authored permission-mode visibility for non-audited turns.
+
+    Emits nothing inside `audited` sessions (keeping G5 budget runs byte-identical)
+    and ensures the Lead never hallucinates Plan mode when Ask or Auto is active or
+    when session-scoped write tools simply need `open_session(purpose='apply', ...)` first.
+    """
+    if session is not None and getattr(session, "purpose", "") == "audited":
+        return ""
+    mode = str(getattr(broker, "mode", "") or "").strip().lower()
+    parts: list[str] = []
+    if session is None:
+        if mode == "plan":
+            parts.append("Permission mode: Plan (read-only — vault writes are refused; propose changes in chat).")
+        elif mode == "ask":
+            parts.append("Permission mode: Ask (you are NOT in Plan mode; writes pause for person approval).")
+        elif mode == "auto":
+            parts.append("Permission mode: Auto (you are NOT in Plan mode; writes run within phase and safety gates).")
+        if mode != "plan":
+            parts.append(
+                "No session is open yet, so session-scoped write tools (`write_note`, `edit_note`, `task_add`) "
+                "are not in this turn's bundle. To write a note in `Notes/` or add a task using sources already "
+                "in the library, call `open_session(purpose='apply', question=...)` and `advance` to `find` "
+                "(or `open_session(purpose='explore', ...)` for multi-source research); never claim you are in "
+                "Plan mode when Ask or Auto mode is active."
+            )
+    else:
+        if mode == "plan":
+            parts.append("Permission mode: Plan (read-only — propose writes in chat instead of calling write tools).")
+        elif mode == "ask":
+            parts.append("Permission mode: Ask (writes ask the person for approval — you are NOT in Plan mode).")
+        elif mode == "auto":
+            parts.append("Permission mode: Auto (writes run within phase and safety gates — you are NOT in Plan mode).")
+    return " ".join(parts)
+
+
 def locked_here(tier: str, phase: str, phases: tuple[str, ...]) -> str:
     """One line naming the tools this phase hides and where each unlocks
     (Requirements Addendum R4), so a model advances instead of discovering the gate
     by retrying. Only phases of the current purpose are named."""
     if not phase:
         return ""
-    items = []
-    for spec in sorted(REGISTRY.for_tier(tier), key=lambda s: s.name):
-        gate = WRITES.get(spec.name)
+    from .phases import DECLARATION
+    items: dict[str, list[str]] = {}
+    allowed_specs = {spec.name: spec for spec in REGISTRY.for_tier(tier)}
+    for name, spec in sorted(allowed_specs.items()):
+        gate = WRITES.get(name)
         if spec.sessionless or gate is None or phase in gate:
             continue
         where = [p for p in phases if p in gate]
         if where:
-            items.append(f"{spec.name} ({'/'.join(where)})")
+            items[name] = where
+    # Also surface key phase-scoped bundle tools (e.g. web_search, write_note, task_add)
+    # that are not in WRITES (read-effect or session-scoped) so the model knows which
+    # phase unlocks them instead of assuming they are forbidden.
+    cur_decl = DECLARATION.phases.get(phase)
+    cur_tools = set(cur_decl.tools) if cur_decl is not None else set()
+    for name in _PHASE_SCOPED_BUNDLE_TOOLS:
+        if name in items or name not in allowed_specs or name in cur_tools:
+            continue
+        where = [p for p in phases
+                 if p != phase and (d := DECLARATION.phases.get(p)) is not None and name in d.tools]
+        if where:
+            items[name] = where
     if not items:
         return ""
+    rendered = [f"{name} ({'/'.join(items[name])})" for name in sorted(items)]
     return ("Not available in this phase, and where each unlocks (advance to reach it): "
-            + ", ".join(items) + ".")
+            + ", ".join(rendered) + ".")
 
 
 def tool_def(spec: ToolSpec) -> ToolDef:
@@ -523,6 +577,7 @@ class Loop:
         # carry both a reply's text and its tool calls together.
         self._message_boundaries: list[int] = []
         self.refused_last_step = False
+        self._turn_denials: list[dict[str, str]] = []
         self._cached: tuple[Any, Any] | None = None
         # §4 G3 on replies: claims the review challenged in the last reply,
         # carried into the next turn's prompt once (`reply_review`).
@@ -685,13 +740,27 @@ class Loop:
         # purpose, not a style preference to opt out of mid-session.
         if session is not None and session.purpose == "learn" and self.stance != "coach":
             parts.append(STANCES["coach"])
+        mode_note = _permission_mode_note(self.ctx.extras.get("broker"), session)
+        if mode_note:
+            parts.append(mode_note)
         shown = narrowed(self.ctx.tier, self.phase(), _projects_on(self.ctx.vault))
         if any(spec.name.startswith(GEO_PREFIX) for spec in shown):
             from .graph_evidence import geo_note
             parts.append(geo_note(self.ctx.vault))
+        else:
+            from .graph_evidence import geo_outage_note
+            outage = geo_outage_note(self.ctx.vault, self.ctx.extras.get("geographer"))
+            if outage:
+                parts.append(outage)
         if any(spec.external and not spec.name.startswith(GEO_PREFIX) for spec in shown):
             parts.append(EXTERNAL_TOOLS_ADDENDUM)
             parts.append(TOOL_CHOICE_NOTES["outside"])
+        if any(spec.name == "folder_survey" for spec in shown):
+            parts.append(
+                "External disk paths (such as `D:/...` or `Z:/...`) are outside the vault: "
+                "never pass them to `list_files` (vault paths only) — use `folder_survey` or "
+                "`run_pipeline(name=\"ingest-folder\", inputs={\"path\": \"<the folder>\"})`."
+            )
         hint = phase_tool_hint(self.phase(), shown)
         if hint:
             parts.append(hint)
@@ -702,6 +771,17 @@ class Loop:
             parts.append(TOOL_CHOICE_NOTES["budget"])
         if self.refused_last_step:
             parts.append(TOOL_CHOICE_NOTES["refused"])
+        if self._turn_denials:
+            denied_lines = []
+            for d in self._turn_denials[-5:]:
+                call_desc = f"`{d['tool']}({d['target']})`" if d["target"] else f"`{d['tool']}`"
+                denied_lines.append(f"- {call_desc} -> {d['code']}: {d['detail']}")
+            parts.append(
+                "Denied or refused calls earlier in this turn (do NOT claim any of these succeeded, "
+                "ran, or completed, and do NOT substitute results from a different path or earlier run "
+                "as though they came from the denied call; state plainly what was not done and why):\n"
+                + "\n".join(denied_lines)
+            )
         return "\n\n".join(parts)
 
     def system_prompt(self) -> str:
@@ -1235,6 +1315,7 @@ class Loop:
         self._answering, self.challenges = self.challenges, []    # this turn answers them
         self._turn_reserved_tokens = 0
         self._turn_reserved_cost = 0.0
+        self._turn_denials = []
         self.messages.append({"role": "user", "content": text})
         # `display` is what the person sees for a message the app sent for them (a "continue"):
         # the model gets `text`, the transcript shows the short line.
@@ -1383,6 +1464,19 @@ class Loop:
                 self._flush_pending()          # `call` may be what just opened the session
                 self._flush_pending_model_events()
                 self.refused_last_step = self.refused_last_step or "refused" in result
+                if "refused" in result:
+                    target_hint = ""
+                    for key in ("path", "root", "folder", "name", "ref", "id"):
+                        val = (call.arguments or {}).get(key)
+                        if val:
+                            target_hint = f"{key}={val!r}"
+                            break
+                    self._turn_denials.append({
+                        "tool": call.name,
+                        "target": target_hint[:160],
+                        "code": str(result.get("refused") or ""),
+                        "detail": str(result.get("detail") or "")[:200],
+                    })
                 turn.calls.append({"tool": call.name, "ok": "error" not in result,
                                    **({"refused": result["refused"]}
                                       if "refused" in result else {})})

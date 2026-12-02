@@ -2467,11 +2467,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/macros.py",
-        "line": 10,
+        "line": 18,
         "symbol": "show_macro_plan"
       },
       "fingerprint": {
-        "source_sha256": "a58faa80ad36ab455d28185c6538aacdd3f49a95c89a69490dc468f23e2ea014",
+        "source_sha256": "cc65a04ec2346f413a39f7db48de0d50ebc8663bf1fa26776b6548a4c24bb6a3",
         "schema_sha256": "94ae789082ff5d36a913ebc710189f9a0af68b54dbedcad7062553a39673d4db",
         "effect": "read",
         "open_world": false,
@@ -2533,11 +2533,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/macros.py",
-        "line": 26,
+        "line": 35,
         "symbol": "execute_macro"
       },
       "fingerprint": {
-        "source_sha256": "e020b34a26febd8109c88825226cbe06c1bc2c366d9b43a663eb1483293a7cb0",
+        "source_sha256": "99fae73c1f5fc2979b9ac09c4cd6fe0f056c144d1305b7279ead5a14eead47ba",
         "schema_sha256": "e24bb252eda947d09d0fe26afcbddb78dbaac85150bd24dcc9e43cee1ad5d333",
         "effect": "vault_write",
         "open_world": false,
@@ -2789,11 +2789,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 255,
+        "line": 254,
         "symbol": "open_session"
       },
       "fingerprint": {
-        "source_sha256": "e928c60ad181a921643a0f1927003a1afea9b72ca371c896e5812a568495bf18",
+        "source_sha256": "8782538149e5e8beec3aa18b31448399143831bc3bc3635b795d31b68deb01ac",
         "schema_sha256": "58ca92b218698a4138476ba1975f57f0b2b4999c39a09016c3382c6d20208cc8",
         "effect": "write",
         "open_world": false,
@@ -4151,11 +4151,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 144,
+        "line": 172,
         "symbol": "run_resume"
       },
       "fingerprint": {
-        "source_sha256": "a7ffb2c76c9eacca915d4ad06a01f8a96c69ae06733d1da9338039f2d4e59200",
+        "source_sha256": "6cf7e9a2bc2c41f7e53437a5faace8ef05663b117f8fcb26b6d2df8c62dac8db",
         "schema_sha256": "6e27d4045fe035adac9adc01ed46f2cc3d5e365abd96330b6cd44a76439ec697",
         "effect": "write",
         "open_world": true,
@@ -5193,11 +5193,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 379,
+        "line": 395,
         "symbol": "update_plan"
       },
       "fingerprint": {
-        "source_sha256": "67678e88d7c155f39c26d92ddd01f71f6c1482be661e57a89cc21d60c7aaa5c3",
+        "source_sha256": "ba288464c798a87e53c3967ce4e191263b0e1ceea94ce2884edd9f4c68a82abf",
         "schema_sha256": "03a82b126c9a4d7b0f8de029c35b657ecedb9b625b0868be6b872d125af57b2e",
         "effect": "write",
         "open_world": false,

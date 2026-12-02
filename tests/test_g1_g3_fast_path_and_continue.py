@@ -76,7 +76,7 @@ def test_the_windows_picker_is_the_explorer_folder_dialog():
 def test_an_ingest_starts_as_a_conversation_not_a_gate():
     import pytest
     from resource_librarian.ingest_start import ingest_request
-    text, display = ingest_request("D:\Techno\\", "my recent uni work; Design Theory is external research")
+    text, display = ingest_request(r"D:\Techno\\", "my recent uni work; Design Theory is external research")
     assert "`D:/Techno`" in text and 'inputs={"path": "D:/Techno"}' in text
     assert "not a gate" in text and "nothing to add, go ahead" in text
     assert "Design Theory is external research" in text                 # the person's words reach the Lead
@@ -140,9 +140,9 @@ def test_folder_intake_tools_are_offered_in_no_session_context():
     offered = {s.name for s in bundle_selection("contribute", "").offered}
     # These are the essential folder intake tools
     assert {"run_pipeline", "folder_survey", "folder_overview", "ingest", "run_status"} <= offered
-    # These are the additional tools we added
+    # These are the additional tools we added (excluding folder_approve_batch which is curate-tier)
     assert {"folder_queue_accepted", "folder_accept_policy", "folder_draft_pending", 
-            "folder_approve_batch", "intake_run", "ingestion_begin", "ingestion_ledger", 
+            "intake_run", "ingestion_begin", "ingestion_ledger", 
             "run_resume", "run_workflow", "set_effort", "read_project", "project_map", 
             "project_scan"} <= offered
 
@@ -160,7 +160,7 @@ def test_folder_intake_tools_are_offered_for_ingestion_sessions():
     for offered in [offered_add_project, offered_start_pursuit]:
         assert {"run_pipeline", "folder_survey", "folder_overview", "ingest", "run_status",
                 "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending",
-                "folder_approve_batch", "intake_run", "ingestion_begin", "ingestion_ledger",
+                "intake_run", "ingestion_begin", "ingestion_ledger",
                 "run_resume", "run_workflow", "set_effort", "read_project", "project_map",
                 "project_scan"} <= offered
 

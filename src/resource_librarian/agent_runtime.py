@@ -23,8 +23,10 @@ from .vault import now_iso
 # tools (read_result, macro_run, macro_plan). The cap clips from the end, so it must hold all of
 # them: at 12, Map, Search and Judge would have silently lost their tail tools once the gate tools
 # were added (tests/test_phase_bundles.py). 20 since the research phases gained up to six read-only
-# Geo-Grapher tools (2026-11-20); 22 once request_budget joined the tail tools, the same day.
-MAX_BUNDLE_TOOLS = 22
+# Geo-Grapher tools (2026-11-20); 22 once request_budget joined the tail tools, the same day;
+# 56 after Round 1-3 added FOLDER_INTAKE + vault-status tail tools (contribute no-session fast path
+# reaches 50 permitted tools; 40 silently clipped tickets/agenda/staging_list off the tail).
+MAX_BUNDLE_TOOLS = 56
 
 
 class ProfileCapacityError(RuntimeError):
@@ -492,7 +494,7 @@ GRAPH_CODE = _PHASE_DECLARATION.tool_groups["graph_code"]
 # phase bundles holds them: a Lead asked to "read what is in D:/Techno" opened a research session
 # instead, guessed macro names, and called the pipeline with no path (Owner, 30 November).
 FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "run_pipeline", "run_status", "ingest",
-                 "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending", "folder_approve_batch",
+                 "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending",
                  "intake_run", "ingestion_begin", "ingestion_ledger", "run_resume", "run_workflow", "set_effort",
                  "read_project", "project_map", "project_scan")
 

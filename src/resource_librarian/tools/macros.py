@@ -7,17 +7,26 @@ from ..agent_runtime import MACROS, macro_plan, run_macro
 from ..registry import Card, Context, REGISTRY
 
 
+def _normalize_macro(macro: str) -> str:
+    raw = str(macro or "").strip()
+    if raw in MACROS:
+        return raw
+    underscored = raw.replace("-", "_")
+    return underscored if underscored in MACROS else raw
+
+
 @REGISTRY.tool("macro_plan", tier="consult", effect="read",
                card=Card("Show the audited steps and checkpoints of a macro.",
                          "you want a compact repeatable research path before running it"),
                returns=("id", "steps"))
 def show_macro_plan(ctx: Context, macro: str, inputs: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read-only: a macro is an explicit sequence of ordinary registry tools."""
+    macro = _normalize_macro(macro)
     plan = macro_plan(macro)
     if inputs:
         # This is still read-only: it simply resolves the supplied values so
         # a person can inspect the precise expanded sequence before approval.
-        from ..agent_runtime import MACROS, _expanded_plan
+        from ..agent_runtime import _expanded_plan
         if macro in MACROS:
             plan = _expanded_plan(MACROS[macro], inputs)
     return plan
@@ -25,10 +34,11 @@ def show_macro_plan(ctx: Context, macro: str, inputs: dict[str, Any] | None = No
 
 @REGISTRY.tool("macro_run", tier="contribute", effect="vault_write",
                card=Card("Run an audited multi-step macro through normal policy gates.",
-                         "a known path such as inspect-map-source or intake-to-stage fits"),
+                         "a known path such as inspect_map_source or intake_to_stage fits"),
                scope="session", idempotent=False, returns=("status", "steps"), orchestrates=True)
 def execute_macro(ctx: Context, macro: str, inputs: dict[str, Any]) -> dict[str, Any]:
     """Every contained tool still passes the registry, phase hooks and broker."""
+    macro = _normalize_macro(macro)
     if macro not in MACROS:
         raise TypeError(f"macro is one of {sorted(MACROS)}")
     if not isinstance(inputs, dict):

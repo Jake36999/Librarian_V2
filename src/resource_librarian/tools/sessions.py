@@ -72,8 +72,7 @@ def _store(ctx: Context) -> SessionStore:
 
 def _session(ctx: Context):
     if not ctx.session:
-        raise Refusal("SESSION_REQUIRED", "no session is open in this context: open_session, "
-                                          "or resume_session(id)")
+        raise Refusal("SESSION_REQUIRED", "no session is open here: for vault-wide state use tickets/agenda/staging_list/folder_overview (no session needed); open_session or resume_session(id) only to start or continue research work")
     return _store(ctx).load(ctx.session)
 
 
@@ -253,11 +252,16 @@ def _ask(ctx: Context, question: str, kind: str = "clarify", ref: str = "",
 # ------------------------------------------------------------------ the thread
 
 @tool("open_session", tier="consult", effect="write", scope="session",
-      card=Card("Start a research thread: add a project, explore, suggest for a project, or "
-                "apply (a Reader working elsewhere)",
-                "you are about to do more than one search toward a purpose",
+      card=Card("Start a thread: apply (lightweight 3-phase check_in->find->check_out for using "
+                "existing library sources, writing notes in Notes/ with write_note/edit_note, "
+                "adding tasks with task_add, or Reader work), explore/add_project/suggest "
+                "(multi-source research with briefs and offerings), start_pursuit (project/course "
+                "setup), or learn (Coach-stance studying with the person)",
+                "you need to write notes/tasks in the vault, apply existing sources to a task, or "
+                "do multi-search research toward a purpose",
                 "Every later result carries the session envelope: phase, open items, "
-                "budget left and the next step"))
+                "budget left and the next step. For quick summary notes or tasks from papers "
+                "already in the library, choose purpose='apply' (not 'learn')"))
 def open_session(ctx: Context, purpose: Purpose, project: str = "", question: str = "") -> dict:
     if purpose != "apply" and ctx.tier == "consult":
         raise Refusal("TIER_REFUSED", f"a {purpose} session is Librarian work, granted at "
@@ -296,6 +300,13 @@ def open_session(ctx: Context, purpose: Purpose, project: str = "", question: st
                            "`explore` opens a brief per topic and reports what each found, and "
                            "`learn` has no briefs. If that is what was asked, park_session and "
                            "open_session(purpose='explore')")
+    elif purpose == "learn" and SUMMARY_OR_NOTE_ASK.search(question) and not STUDY_ASK.search(question):
+        out["advisory"] = ("this reads as a request to summarise or write a note/task from library "
+                           "sources rather than a coached study session: `apply` "
+                           "(check_in -> find -> check_out) unlocks `write_note`, `edit_note`, and "
+                           "`task_add` in `find` without Coach stance, and `explore` handles "
+                           "multi-source synthesis. If that is what was asked, park_session and "
+                           "open_session(purpose='apply', question=...)")
     return out
 
 
@@ -303,6 +314,11 @@ RESEARCH_ASK = re.compile(r"\b(find|locate|add|collect|gather|curate|search for|
                           re.I)
 SOURCES_ASKED = re.compile(r"\b(sources?|resources?|materials?|documentation|papers?|guides?|"
                            r"library)\b", re.I)
+SUMMARY_OR_NOTE_ASK = re.compile(r"\b(summari[sz]e|summary|write\s+(?:a\s+)?(?:short\s+)?note|"
+                                 r"notes/|draft\s+(?:a\s+)?note|review\s+task|follow-up\s+task)\b",
+                                 re.I)
+STUDY_ASK = re.compile(r"\b(learn|study|teach\s+me|quiz\s+me|practi[cs]e|coach|understand)\b",
+                       re.I)
 
 
 @tool("list_sessions", tier="consult", effect="read",
@@ -391,6 +407,19 @@ def update_plan(ctx: Context, fields: dict) -> dict:
         if not fields["focus"]:
             raise TypeError("focus is a list of one or more concept names")
     if fields.get("project") and not ctx.vault.project_note(fields["project"]).exists():
+        from ..phases import DECLARATION
+        purpose = ""
+        if ctx.session:
+            try:
+                purpose = _session(ctx).purpose
+            except Exception:  # noqa: BLE001
+                purpose = ""
+        if purpose and purpose not in DECLARATION.bootstrap_purposes:
+            raise TypeError(
+                f"no Project note named {fields['project']!r}; an {purpose!r} session does not "
+                "require a Project — omit 'project' and record 'question' or 'notes' with "
+                "update_plan instead, or name an existing Project"
+            )
         raise TypeError(f"no Project note named {fields['project']!r}: create_project first")
     _event(ctx, {"type": "plan", "fields": fields})
     return {"recorded": sorted(fields)}

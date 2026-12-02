@@ -23,3 +23,6 @@ steps:
         done:
           end: true
           when_to_choose: its status is not staged (already held, screened out or quarantined)
+outputs:
+  captured: {from: steps.intake.outputs.results}
+  still_waiting: {from: steps.intake.outputs.still_waiting}

@@ -887,14 +887,29 @@ class App:
         stop it; a background Core is never silently killed because a tab
         closed.  ``force`` is retained for an explicit tray confirmation and
         is recorded in the response for a caller to surface.
+        
+        When the Core was not started by the Host, it can still be stopped
+        directly by the user's explicit request through the UI.
         """
-        if not self.host_managed:
-            raise ApiError(404, "this Core is not managed by Librarian Host")
+        # For non-host-managed Cores, allow direct stop requests from the UI
+        # but warn that this is not the preferred method
+        is_host_managed = self.host_managed
+        
         active = self.running()
         if active and not force:
             raise ApiError(409, "Core has active work; resolve it or explicitly force Quit",
                            active=active, checkpoint="forced_engagement_close")
-        return {"stopping": True, "forced": bool(force), "active": active}
+                           
+        # Log the host stop event with host_managed status.
+        # HTTP server shutdown is owned exclusively by make_handler's /api/host/stop
+        # handler so App itself never touches a nonexistent self.server attribute.
+        self.hub.publish({
+            "type": "host_stop_requested",
+            "host_managed": is_host_managed,
+            "force": bool(force),
+            "active": active,
+        })
+        return {"stopping": True, "forced": bool(force), "active": active, "host_managed": is_host_managed}
 
     def _serialized(self, caller: str, fn: Callable[[], Any]) -> Any:
         """Run an App-owned mutation through the Core lifetime boundary.
@@ -2406,7 +2421,12 @@ class App:
         if isinstance(provider, LimitedProvider):
             provider.retry_policy = str(getattr(profile, "retry_policy", "bounded"))
         lead = self.lead_status([route]) if profile.role == "lead" else {}
-        self._require_profile_qualification(profile, route, lead)
+        extras = getattr(context, "extras", None) or {}
+        person_triggered = extras.get("caller_kind") == "person" and not extras.get("actor")
+        if person_triggered:
+            self._require_profile_qualification(profile, route, lead, person_triggered=True)
+        else:
+            self._require_profile_qualification(profile, route, lead)
         # The library's ceiling, checked before each call and not only between batch items (M5): a
         # long item stops at the person's own limit, and its task queues to resume after it is raised.
         if self.usage_log.over_ceiling():
@@ -2483,7 +2503,8 @@ class App:
                 "verified_local": 2, "verified_release": 2}.get(status, 0)
 
     def _require_profile_qualification(self, profile: Any, route: dict[str, Any],
-                                       lead: dict[str, Any]) -> None:
+                                       lead: dict[str, Any], *,
+                                       person_triggered: bool = False) -> None:
         """Enforce an AgentProfile's qualification floor at the call boundary.
 
         The profile file is vault-scoped policy, so merely displaying its
@@ -2544,6 +2565,25 @@ class App:
         except ApiError:
             plan = None
         freshness = "expired" if row and not fresh else "missing"
+        if person_triggered and role in ("clerk", "scribe"):
+            event = {
+                "type": "qualification_experimental_used",
+                "role": role,
+                "profile": getattr(profile, "id", role),
+                "host_id": host_id,
+                "model": model,
+                "observed": observed,
+                "freshness": freshness,
+                "note": f"person used experimental {role} route",
+            }
+            self.hub.publish(event)
+            self.call_log.record(
+                surface="person",
+                tool="qualification_experimental_used",
+                started=time.monotonic(),
+                result=event,
+            )
+            return
         raise ApiError(409,
                        f"agent profile {getattr(profile, 'id', role)!r} requires {required} "
                        f"qualification for role {role!r}; this route is {observed} ({freshness})",
@@ -2635,6 +2675,51 @@ class App:
         self.hub.publish({"type": "checkpoint_created", "checkpoint": row})
         return row
 
+    def rewind_conversation(self, to_index: int) -> dict[str, Any]:
+        """Rewind a no-session conversation to a 0-based inclusive message index.
+
+        Runs under ``_serialized``, refuses 409 if a turn or background work is
+        active, truncates both ``conversation.json`` atomically and the live
+        in-memory ``Loop`` context (matching ``rewind_session`` semantics:
+        keeps messages ``0..to_index`` inclusive), and returns the rewound state.
+        """
+        if isinstance(to_index, bool) or not isinstance(to_index, int):
+            raise ApiError(400, "to_index is a JSON integer")
+
+        def _do_rewind() -> dict[str, Any]:
+            active = self.running()
+            if self.busy or active:
+                raise ApiError(409, "Core has active work; resolve it before rewinding",
+                               active=active, checkpoint="forced_engagement_close")
+            if self.loop is not None and self.loop.ctx.session:
+                raise ApiError(409, "a session is attached; use rewind_session for session threads")
+
+            conv_path = self.vault.librarian / "conversation.json"
+            conversation = Loop.load_conversation(
+                types.SimpleNamespace(conversation_path=lambda: conv_path))
+
+            if not 0 <= to_index < len(conversation):
+                raise ApiError(400, f"index {to_index} out of bounds for conversation with {len(conversation)} messages")
+
+            rewound_conv = conversation[:to_index + 1]
+            from .coordination import atomic_write_text
+            atomic_write_text(conv_path, json.dumps(rewound_conv, ensure_ascii=False))
+
+            # Keep the live no-session Loop synchronized so the next turn does
+            # not send discarded messages back to the model.
+            if self.loop is not None and not self.loop.ctx.session:
+                self.loop.restore(rewound_conv)
+                self.loop._pending_messages = []
+                self.loop._pending_model_events = []
+
+            return {
+                "rewound_to": to_index,
+                "messages": rewound_conv,
+                "min_rewind_index": 0,
+            }
+
+        return self._serialized("conversation-rewind", _do_rewind)
+
     @mutation_entry("the checkpoint resolution")
     def checkpoint_resolve(self, checkpoint_id: str, choice: str) -> dict[str, Any]:
         try:
@@ -2702,6 +2787,7 @@ class App:
                                    "background_profile_endpoint": self._background_profile_endpoint,
                                   "invocation_runtime": self.invocation_runtime,
                                   "folder_service": self._folder_service(),
+                                  "geographer": self.geo,
                                   "use_tool_bundles": True}
         try:
             extras["ocr_context_tokens"] = int(self._route_catalogue_entry(self._role_choice("ocr")).get("context_length") or 0)
@@ -4606,6 +4692,7 @@ class App:
                 "actions": self.actions_view(),
                 "lead_route_health": self._lead_route_health(),
                 "queued_actions": list(QUEUED), "queued_inputs": self.queued_inputs(),
+                "code": self._code_stamp(),
                 "last_event": self.hub.last(), "event_stream": self.hub.cursor()}
 
     def _effort_view(self) -> dict[str, Any]:
@@ -4630,6 +4717,49 @@ class App:
                 out[name] = needed
         return out
 
+    def _code_stamp(self) -> dict[str, str]:
+        """A runtime identifier for which code this Core is serving.
+
+        Cached per App instance so ``/api/state`` polls do not repeatedly spawn
+        ``git``. Shows in the Settings footer and verifies deployment during
+        live tests (including whether the module is served from ``src/``).
+        """
+        cached = getattr(self, "_cached_code_stamp", None)
+        if isinstance(cached, dict):
+            return dict(cached)
+        import subprocess
+        module_path = Path(__file__).resolve()
+        try:
+            result = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(module_path.parent),
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                commit_hash = result.stdout.strip()
+            else:
+                head_path = module_path.parents[2] / ".git" / "HEAD"
+                if head_path.is_file():
+                    head_content = head_path.read_text(encoding="utf-8").strip()
+                    if head_content.startswith("ref: "):
+                        ref_path = head_path.parent / head_content[5:]
+                        commit_hash = ref_path.read_text(encoding="utf-8").strip()[:7] if ref_path.is_file() else "unknown-ref"
+                    else:
+                        commit_hash = head_content[:7]
+                else:
+                    commit_hash = "no-git"
+        except Exception:                                       # noqa: BLE001
+            commit_hash = "no-subprocess"
+
+        stamp = {
+            "commit": commit_hash,
+            "module": str(module_path),
+            "source_tree": "src" if "src" in module_path.parts else "installed",
+        }
+        self._cached_code_stamp = stamp
+        return dict(stamp)
 
 # -------------------------------------------------------------------- HTTP
 
@@ -4930,6 +5060,11 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     self.server.shutdown()
                 threading.Thread(target=stop_after_reply, daemon=True, name="librarian-host-stop").start()
                 return out
+            if path == "/api/conversation/rewind":
+                to_index = body.get("to_index")
+                if isinstance(to_index, bool) or not isinstance(to_index, int):
+                    raise ApiError(400, "to_index is a JSON integer")
+                return app.rewind_conversation(to_index)
             if path == "/api/chat":
                 return app.chat(str(body.get("text") or ""))
             if path == "/api/sources/label":
@@ -5123,6 +5258,15 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return {**app.geo.status(), "open_url": app.geo.open_url()}
             if path == "/api/projects/enable":
                 return app.set_projects_enabled(bool(body.get("enabled")))
+            if path == "/api/folders/check":
+                raw = str(body.get("path") or "").strip()
+                if not raw:
+                    return {"exists": False, "is_dir": False}
+                try:
+                    p = Path(raw).expanduser()
+                    return {"exists": p.exists(), "is_dir": p.is_dir()}
+                except OSError:
+                    return {"exists": False, "is_dir": False}
             if path == '/api/folders/survey':
                 return app.survey_folders(str(body.get('path') or ''))
             if path == '/api/folders/accept':

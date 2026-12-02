@@ -38,6 +38,17 @@ SETTINGS = ("allow", "ask", "deny")
 ANSWERS = ("allow_once", "allow_session", "deny")
 
 
+# Human-readable action labels for tools whose broker `effect` is "write" (because they mutate
+# library metadata or call a bounded model) rather than writing vault prose or editing user files.
+ACTION_LABELS: dict[str, str] = {
+    "folder_survey": "survey folder metadata into the library's folder inventory (read-only on your folder)",
+    "folder_draft": "draft a folder card description with the Clerk model",
+    "folder_draft_pending": "draft waiting folder card descriptions with the Clerk model",
+    "folder_queue_sources": "queue documents from this accepted folder as Sources",
+    "folder_queue_accepted": "queue documents from accepted folders as Sources",
+}
+
+
 @dataclass
 class Request:
     id: str
@@ -56,9 +67,11 @@ class Request:
     grants: tuple[str, ...] = ()
 
     def public(self) -> dict[str, Any]:
+        label = ACTION_LABELS.get(self.tool)
         return {"id": self.id, "tool": self.tool, "effect": self.effect,
                 "arguments": self.summary, "session": self.session,
                 "waiting_seconds": round(time.monotonic() - self.created, 1),
+                **({"action_label": label} if label else {}),
                 **({"preview": self.preview} if self.preview else {}),
                 **({"grants": list(self.grants)} if self.grants else {}),
                 **({"always_ask": True} if self.tool in ALWAYS_ASK else {})}

@@ -19,6 +19,7 @@ policy only under promotion mode agent, which only the owner sets.
 from __future__ import annotations
 
 import contextlib
+from pathlib import Path
 import threading
 from typing import Any, Callable
 
@@ -87,11 +88,20 @@ class FolderService:
     # -- operations -----------------------------------------------------------
     def survey(self, path: str) -> dict[str, Any]:
         from . import deploy_survey
-        if not str(path or "").strip():
+        raw = str(path or "").strip()
+        if not raw:
             raise ValueError("FOLDER_REFERENCE: name a folder")
+        target = Path(raw).expanduser()
+        if not target.exists():
+            raise ValueError(f"FOLDER_REFERENCE: folder not found: {raw}")
+        if not target.is_dir():
+            raise ValueError(f"FOLDER_REFERENCE: not a folder: {raw}")
         with self.lock:
-            found = deploy_survey.survey(path, geographer={"enabled": False}) if self.writer is not None else None
-            return self._serialized("folder-survey", lambda: self._review().survey(path, surveyed=found))
+            try:
+                found = deploy_survey.survey(raw, geographer={"enabled": False}) if self.writer is not None else None
+            except (FileNotFoundError, NotADirectoryError) as exc:
+                raise ValueError(f"FOLDER_REFERENCE: folder not found: {raw}") from exc
+            return self._serialized("folder-survey", lambda: self._review().survey(raw, surveyed=found))
 
     def draft(self, item_id: str, endpoint: Any, *, approve_spend: bool) -> dict[str, Any]:
         commit = (lambda write: self.writer.submit(write, caller="folder-draft")) if self.writer is not None else None

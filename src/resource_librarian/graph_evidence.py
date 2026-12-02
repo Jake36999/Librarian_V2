@@ -333,6 +333,43 @@ def geo_note(vault: Any) -> str:
     return GEO_NOTE + ("\nThis library's graphs: " + ", ".join(labels) if labels else "")
 
 
+def geo_outage_note(vault: Any, geographer: Any = None) -> str:
+    """Concise volatile-state notice when Geo-Grapher is configured for this library
+    but not currently connected (e.g. failed to start or stopped), so the Lead discloses
+    the outage plainly rather than silently substituting a vault note."""
+    if vault is None:
+        return ""
+    status: dict[str, Any] = {}
+    if geographer is not None and callable(getattr(geographer, "status", None)):
+        try:
+            raw = geographer.status()
+            if isinstance(raw, dict):
+                status = raw
+        except Exception:                                   # noqa: BLE001
+            status = {}
+    state = str(status.get("state") or "").strip().lower()
+    error = str(status.get("error") or "").strip()
+    labels = graph_labels(vault)
+    configured = bool(labels or (vault.librarian / "geographer.json").is_file()
+                      or (state and state not in ("disabled", "unconfigured")))
+    if not configured:
+        return ""
+    if state == "running" and not error:
+        return ""
+    if not state:
+        state = "not running"
+    detail = f" ({error})" if error else ""
+    graphs = f" (configured graphs: {', '.join(labels)})" if labels else ""
+    return (
+        f"Geo-Grapher status: this library's Geo-Grapher service is {state}{detail}{graphs}, "
+        "so its graph tools (`mcp__geo-grapher__*`) are currently unavailable. "
+        "If the person asks to inspect, query, or list Geo-Grapher graphs or indexed paper/code "
+        "graph sections, disclose this outage plainly (you may call `doctor` to confirm) and note "
+        "that it can be started from Settings -> Tools & integrations or the Geo-Grapher button — "
+        "never silently substitute a vault Source note as if it came from Geo-Grapher."
+    )
+
+
 def note_for(ctx: Any, handle: str) -> str:
     """The library's Source note for a handle, or a refusal that says why there is none."""
     found = resolve(ctx, handle)

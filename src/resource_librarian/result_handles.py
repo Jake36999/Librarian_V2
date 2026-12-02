@@ -296,6 +296,73 @@ def resolve(ctx: Any, reference: str, call: Call,
     return record, content
 
 
+def _compact_search_items(result: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Compact whole-item rows for an oversized `search` preview, keeping every hit's
+    name, path, title, why, and bottom_line intact rather than slicing raw JSON mid-object."""
+    raw_results = result.get("results")
+    if not isinstance(raw_results, list) or not raw_results:
+        return None
+    items: list[dict[str, Any]] = []
+    for row in raw_results:
+        if not isinstance(row, dict):
+            return None
+        fields = row.get("fields") if isinstance(row.get("fields"), dict) else {}
+        name = str(row.get("name") or "").strip()
+        path = str(fields.get("path") or fields.get("note") or row.get("path") or "").strip()
+        if not name and not path:
+            return None
+        entry: dict[str, Any] = {}
+        if row.get("rank") is not None:
+            entry["rank"] = row["rank"]
+        if row.get("kind"):
+            entry["kind"] = str(row["kind"])[:40]
+        if name:
+            entry["name"] = name[:180]
+        if path:
+            entry["path"] = path[:220]
+        title = str(fields.get("title") or "").strip()
+        if title and title != name:
+            entry["title"] = title[:140]
+        why = str(row.get("why") or "").strip()
+        if why:
+            entry["why"] = why[:140]
+        read_depth = str(fields.get("read_depth") or "").strip()
+        if read_depth:
+            entry["read_depth"] = read_depth[:40]
+        intent = str(fields.get("intent") or "").strip()
+        if intent:
+            entry["intent"] = intent[:30]
+        snippet = str(fields.get("bottom_line") or fields.get("excerpt") or "").strip()
+        if snippet:
+            entry["bottom_line"] = snippet[:160]
+        rollup = fields.get("use_rollup") if isinstance(fields.get("use_rollup"), dict) else None
+        if rollup:
+            uses = int(rollup.get("log_use_count") or 0)
+            apps = int(rollup.get("application_count") or 0)
+            if uses or apps:
+                entry["uses"] = {"log_use": uses, "applications": apps}
+        items.append(entry)
+    return items
+
+
+def _search_preview_text(result: dict[str, Any], items: list[dict[str, Any]], count: int) -> str:
+    payload: dict[str, Any] = {
+        "intent": result.get("intent"),
+        "verdict": result.get("verdict"),
+        "matched": result.get("matched"),
+        "results_shown": count,
+        "results_total": len(items),
+        "results": items[:count],
+    }
+    advisories = [str(a)[:220] for a in (result.get("advisories") or [])[:4] if a]
+    if advisories:
+        payload["advisories"] = advisories
+    next_step = str(result.get("next_step") or "").strip()
+    if next_step:
+        payload["next_step"] = next_step[:200]
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
 def _chunk(content: str, offset: int, max_chars: int) -> dict[str, Any]:
     start = max(0, int(offset))
     size = max(1, min(RESULT_CHUNK_CHARS, int(max_chars)))
@@ -387,7 +454,25 @@ class ResultHandleStore:
         if session is not None:
             projected["session"] = session
 
+        search_items = _compact_search_items(result) if tool == "search" else None
+
         def fit_preview() -> None:
+            if search_items is not None:
+                # Fit as many complete compact search items as possible on whole-item
+                # boundaries so no hit is sliced off before its name or path.
+                low, high = 0, len(search_items)
+                best = -1
+                while low <= high:
+                    mid = (low + high) // 2
+                    projected["preview"] = _search_preview_text(result, search_items, mid)
+                    if len(serialise_result(projected)) <= RESULT_PROJECTION_CHARS:
+                        best = mid
+                        low = mid + 1
+                    else:
+                        high = mid - 1
+                if best > 0:
+                    projected["preview"] = _search_preview_text(result, search_items, best)
+                    return
             # JSON escaping can expand a preview, so size it against the
             # actual wire representation rather than assuming one byte per
             # character.

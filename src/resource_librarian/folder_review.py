@@ -277,6 +277,9 @@ def cli(config, operation, payload):
     try:
         done = subprocess.run([*command, *operation], input=json.dumps(payload).encode('utf-8'),
                               capture_output=True, timeout=timeout)
+    except (FileNotFoundError, PermissionError):
+        raise ValueError('GEOGRAPHER_UNAVAILABLE: Geo-Grapher executable was not found '
+                         '(check Settings -> Tools & integrations)') from None
     except subprocess.TimeoutExpired:
         raise ValueError(f'GEOGRAPHER_TIMEOUT: {operation[0]} exceeded {timeout}s; the graph build was '
                          'stopped and nothing was accepted') from None

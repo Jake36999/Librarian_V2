@@ -64,6 +64,52 @@ class Context:
     extras: dict[str, Any] = field(default_factory=dict)
 
 
+def _bundle_refusal_detail(name: str, offered: str, ctx: Context) -> str:
+    """Explain a TOOL_BUNDLE_REFUSED refusal accurately: name the phase(s) that unlock
+    `name` in the current session, rather than sending the model down a dead-end macro path."""
+    if ctx.session and ctx.vault is not None:
+        try:
+            from .phases import DECLARATION
+            from .session import SessionStore
+            session = SessionStore(ctx.vault).load(ctx.session)
+            unlock_in: list[str] = []
+            for p in session.phases:
+                if p == session.phase:
+                    continue
+                decl = DECLARATION.phases.get(p)
+                phase_tools: set[str] = set()
+                if decl is not None:
+                    phase_tools.update(decl.tools)
+                    phase_tools.update(decl.extras.get(session.purpose, ()))
+                if p == "frame" and session.purpose in DECLARATION.bootstrap_purposes:
+                    phase_tools.update(DECLARATION.bootstrap_tools)
+                if name in phase_tools:
+                    unlock_in.append(p)
+            if unlock_in:
+                return (
+                    f"{name!r} is not in the {session.phase!r} phase bundle ({offered}); "
+                    f"it becomes available in phase(s): {', '.join(unlock_in)} — "
+                    f"complete {session.phase!r} and call `advance` to reach it"
+                )
+            from .agent_runtime import MACROS
+            in_macro = any(step.tool == name for m in MACROS.values() for step in m.steps)
+            if in_macro:
+                return (
+                    f"{name!r} is not in the {session.phase!r} phase bundle ({offered}); "
+                    "use macro_plan/macro_run or run_pipeline/run_resume for an audited expansion"
+                )
+            return (
+                f"{name!r} is not offered in a {session.purpose!r} session "
+                f"(current {session.phase!r} phase bundle: {offered})"
+            )
+        except Exception:  # noqa: BLE001 - fall back cleanly on synthetic test contexts
+            pass
+    return (
+        f"{name!r} is not in this turn's task-sized tool bundle ({offered}); "
+        "use macro_plan/macro_run or run_pipeline/run_resume for an audited expansion"
+    )
+
+
 def _profile_tier(ctx: Context) -> str:
     """Apply an explicitly selected agent profile as a privilege ceiling.
 
@@ -477,6 +523,17 @@ class Registry:
             # silently reopening the whole registry to the model. A durable
             # reference's re-read (result_handles.py) is the other: one named
             # read tool, with the recorded arguments, never the model's.
+            broker_early = ctx.extras.get("broker")
+            if broker_early is not None and getattr(broker_early, "mode", None) == "plan" and \
+                    spec.effect != "read" and name not in getattr(broker_early, "harness", ()):
+                dry_run_early = ((arguments or {}).get("dry_run") is True and
+                                 (spec.previews or spec.name == "staging_decide"))
+                if not dry_run_early:
+                    raise Refusal(
+                        "PERMISSION_DENIED",
+                        f"Plan mode is read-only: {name!r} writes to the library, so it was not "
+                        "run. Propose the change in chat, or switch Modes to Ask or Auto.",
+                    )
             active_bundle = ctx.extras.get("active_bundle")
             if ctx.extras.get("enforce_active_bundle") and \
                     ctx.extras.get("caller_kind") != "person" and \
@@ -487,9 +544,8 @@ class Registry:
                     and spec.effect == 'read' and name.rsplit('__',1)[-1] in {'compile_task_packet','list_graphs','paper_get_section'})
                 if name not in allowed and not packet_fetch:
                     offered = ", ".join(sorted(allowed)) or "no tools"
-                    raise Refusal("TOOL_BUNDLE_REFUSED",
-                                  f"{name!r} is not in this turn's task-sized tool bundle "
-                                  f"({offered}); use macro_plan/macro_run or run_pipeline/run_resume for an audited expansion")
+                    detail = _bundle_refusal_detail(name, offered, ctx)
+                    raise Refusal("TOOL_BUNDLE_REFUSED", detail)
             if spec.needs_vault and ctx.vault is None:
                 raise Refusal("VAULT_REQUIRED", f"{name!r} needs a vault")
             if spec.needs_projects:
@@ -584,7 +640,11 @@ class Registry:
                 # a Lead asked to run "resume_session" as a macro, waited 600 s for an approval
                 # and parked its thread, eight turns in a row (2026-11-20).
                 from .agent_runtime import MACROS
-                if kwargs.get("macro") not in MACROS:
+                macro_name = str(kwargs.get("macro") or "").strip()
+                if macro_name not in MACROS and macro_name.replace("-", "_") in MACROS:
+                    macro_name = macro_name.replace("-", "_")
+                    kwargs["macro"] = macro_name
+                if macro_name not in MACROS:
                     raise TypeError(f"no macro {kwargs.get('macro')!r}; macro is one of {sorted(MACROS)}")
             if broker is not None:
                 # The surface's permission mode, decided as the action runs;
