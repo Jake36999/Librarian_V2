@@ -549,7 +549,9 @@ dialog.lib-settings [hidden] { display:none !important; }
 }
 @container librarian (max-width: 860px) {
   .lib-app > header { flex-wrap: wrap; row-gap: 6px; }
-  .lib-app > header .lib-header-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .lib-app > header .lib-header-right { margin-left: auto; flex: 1 1 100%; min-width: 0; max-width: 100%;
+                                       flex-wrap: wrap; justify-content: flex-end; }
+  .lib-app > header nav { flex-wrap: wrap; min-width: 0; }
 }
 
 .lib-app .lib-staging .lib-items, .lib-app .lib-evidence,

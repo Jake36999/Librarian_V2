@@ -211,6 +211,8 @@ await expect(page.isVisible(".lib-pane .lib-agenda >> text=check for a new stabl
 await expect(page.isVisible(".lib-pane .lib-agenda h4:has-text('No date')"), "an undated task gets its own bucket");
 await expect(page.isVisible(".lib-pane .lib-agenda >> text=review the changelog"), "the undated task itself is shown");
 await expect(page.isVisible(".lib-pane .lib-agenda h4:has-text('Open tickets (1)')"), "the agenda lists the open tickets it holds");
+// A ticket is a collapsed row (title and scope); its summary opens with it.
+await page.click(".lib-pane .lib-agenda details.lib-agenda-ticket > summary");
 await expect(page.isVisible(".lib-pane .lib-agenda >> text=held for a decision"), "a ticket shows its summary");
 step("This week scans every note's checkboxes and buckets them by due date");
 
@@ -327,6 +329,9 @@ await page.getByRole("button", {name:"Attach", exact:true}).click();
 await page.getByRole("dialog", {name:"Attach", exact:true}).getByRole("menuitem", {name:/Add a folder by its path/}).click();
 await page.fill("input[aria-label='Folder path']", '"D:\Techno\\"');
 await page.keyboard.press("Enter");
+// A folder that does not exist on this computer is flagged first (typo guard); "Add anyway" inserts it.
+await page.waitForSelector("button:has-text('Add anyway')");
+await page.click("button:has-text('Add anyway')");
 await expect((await page.inputValue("#lib-msg")).includes("`D:\Techno`"), "a pasted, quoted folder path is cleaned and added to the message");
 await page.fill("#lib-msg", "");
 await page.getByRole("button", {name:"Attach", exact:true}).click();
@@ -444,7 +449,7 @@ step("lens packs: a standard pack is accepted from Settings → Library, and its
 // tools; per-tool permission and the enable toggle both reach the API.
 await section("Tools & integrations");
 await page.waitForSelector("dialog.lib-settings .lib-srv >> text=Semantic Scholar");
-await page.click("dialog.lib-settings button:has-text('Search')");
+await page.click("dialog.lib-settings button:text-is('Search')");
 await page.waitForSelector("dialog.lib-settings .lib-browse-results .lib-srv >> text=Weather MCP");
 await page.click("dialog.lib-settings .lib-browse-results button:has-text('Fill in below')");
 await expect(page.inputValue("dialog.lib-settings input[placeholder='server name']")
