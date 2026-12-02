@@ -253,3 +253,25 @@ def test_an_excluded_file_and_a_hidden_file_are_neither_indexed_nor_watched(docs
     assert "private.md" not in names and ".secret.md" not in names and "README.md" in names
     watched = VaultWatcher(vault, DocumentLeases(vault))._snapshot()
     assert "private.md" not in watched and ".secret.md" not in watched
+
+
+# --- K9 (F-10): adopting a code repository is flagged, in report mode -------------------
+
+def test_a_code_repository_is_flagged_but_still_planned(tmp_path):
+    repo = tmp_path / "service"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "src").mkdir()
+    (repo / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    (repo / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / "README.md").write_text("# service\n", encoding="utf-8")
+    plan = content_roots.plan_adopt(repo)
+    assert plan["mode"] == "adopt" and plan["survey_fingerprint"]       # report mode: nothing is refused
+    warning, = plan["warnings"]
+    assert warning["code"] == "CODE_REPOSITORY" and "pyproject.toml" in warning["markers"]
+    assert "attach" in warning["instead"].lower()
+    assert not (repo / ".librarian").exists()                           # still a plan only
+
+
+def test_a_notes_folder_under_git_is_not_flagged(docs):
+    (docs / ".git").mkdir(exist_ok=True)
+    assert "warnings" not in content_roots.plan_adopt(docs)

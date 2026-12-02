@@ -82,6 +82,16 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 
 # ------------------------------------------------------------------- adopt
 
+# Files at a folder's top level that mark a software project rather than a notes folder.
+CODE_PROJECT_MARKERS = ("pyproject.toml", "setup.py", "package.json", "Cargo.toml", "go.mod",
+                        "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt",
+                        "composer.json", "Gemfile", "mix.exs")
+
+
+def _code_markers(root: Path) -> list[str]:
+    return [m for m in CODE_PROJECT_MARKERS if (root / m).is_file()]
+
+
 def plan_adopt(folder: Path | str, *, name: str = "",
                excludes: list[str] | None = None) -> dict[str, Any]:
     """What adopting `folder` would do, from a survey made now. Changes nothing."""
@@ -95,7 +105,7 @@ def plan_adopt(folder: Path | str, *, name: str = "",
     root = Path(found.canonical_root)
     creates = [".librarian/config.toml", f".librarian/{MANIFEST}", ".librarian/.gitignore",
                ".librarian/derived/"] + [f".librarian/{w}/" for w in WORK_FOLDERS]
-    return {"mode": "adopt", "root": str(root), "name": name or root.name,
+    plan = {"mode": "adopt", "root": str(root), "name": name or root.name,
             "survey_fingerprint": found.fingerprint,
             "markdown_files": found.markdown_files, "git": found.git,
             "obsidian": found.obsidian,
@@ -103,6 +113,18 @@ def plan_adopt(folder: Path | str, *, name: str = "",
             "creates": creates,
             "leaves": "every existing file byte-identical; nothing is added outside "
                       ".librarian/ and no document is moved under it"}
+    markers = _code_markers(root)
+    if markers:
+        # Report mode (a check that could refuse something allowed today ships as a warning first):
+        # adopting a software project plants a library's state and work folders in it, and
+        # turns the code into "documents". Attach it read-only, or ingest it as a repository.
+        plan["warnings"] = [{
+            "code": "CODE_REPOSITORY", "markers": markers,
+            "detail": f"{root.name} looks like a software project ({', '.join(markers)}), not a "
+                      "folder of notes: adopting it puts .librarian/ inside the repository",
+            "instead": "attach it as a read-only content root (`librarian attach`), or ingest it "
+                       "as a repository source; adopt only a folder that is meant to be a library"}]
+    return plan
 
 
 def apply_adopt(folder: Path | str, fingerprint: str, *, name: str = "",
