@@ -861,13 +861,23 @@ def read_project(ctx: Context, path: str = "") -> dict:
     from .. import projects
     projects.log(root, {"event": "read", "path": path or "(listing)", "session": session.id}, vault=ctx.vault)
     if not path:
-        files = sorted(p.relative_to(root).as_posix() for p in root.rglob("*")
-                       if p.is_file() and not credential_path(p.relative_to(root)) and not any(part.startswith(".") or part == "librarian-app"
-                                                  for part in p.relative_to(root).parts))
+        # structure._files walks with os.walk and prunes .git, .venv, node_modules, build output and
+        # the sidecar before descending (a rglob over a real checkout took minutes: F-04), and drops
+        # credential and generated paths. The listing also hides dotfiles, as it always has.
+        from .. import structure
+        files = [f for f in structure._files(root)
+                 if not any(part.startswith(".") for part in f.split("/"))]
         _event(ctx, {"type": "plan", "fields": {"project_read": f"listed {len(files)} files"}})
         return {"root": str(root), "files": files[:MAX_PROJECT_LIST], "total": len(files)}
     target = (root / path).resolve()
     refuse_credentials(target)
+    # Version-control and library state is never a project file an agent needs, and a remote URL in
+    # .git/config can carry a password (F-03). Other dotfiles (.github, .gitignore) stay readable.
+    from .browse import STRUCTURAL_DOT_DIRS
+    if target != root and root in target.parents and any(
+            part in STRUCTURAL_DOT_DIRS or part == "librarian-app"
+            for part in target.relative_to(root).parts):
+        raise TypeError(f"{path!r}: version-control and library state is not readable here")
     if root not in target.parents or not target.is_file():
         raise TypeError(f"{path!r} is not a file inside the project")
     text = target.read_text(encoding="utf-8", errors="replace")

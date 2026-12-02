@@ -297,9 +297,10 @@ def revision(root: Path) -> str:
                     return line.split(" ", 1)[0][:40]
         return ref[:40]
     except OSError:
-        listing = sorted(p.relative_to(root).as_posix() for p in root.rglob("*")
-                         if p.is_file() and "librarian-app" not in p.parts
-                         and not any(part.startswith(".") for part in p.parts))[:5000]
+        # Pruned walk: a rglob over .venv and node_modules took minutes on a real checkout (F-04).
+        from . import structure
+        listing = sorted(f for f in structure._files(root)
+                         if not any(part.startswith(".") for part in f.split("/")))[:5000]
         return "listing-" + hashlib.sha256("\n".join(listing).encode()).hexdigest()[:16]
 
 

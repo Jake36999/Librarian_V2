@@ -3441,11 +3441,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 812,
+        "line": 849,
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "f93f543093655ce3e5fc2dceeba09bb0a24f16f8a5ed426b6df47c96e192f5cb",
+        "source_sha256": "189d31c664693fc4979558637fb696271600b32554d0221d8b039508c145cb2e",
         "schema_sha256": "930c1155204e34a37bb57e8494e69fd0820999bfcccc8940c5e1cfc492d141c1",
         "effect": "read",
         "open_world": false,

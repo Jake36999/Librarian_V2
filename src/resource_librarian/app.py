@@ -4507,6 +4507,10 @@ class App:
             return self.vault.safe_relative(rel)
         except Refusal as exc:
             raise ApiError(403, exc.detail) from exc
+        except ValueError as exc:                     # refuse_credentials: a refusal, not a server fault
+            if str(exc).startswith("CREDENTIAL_REFUSED"):
+                raise ApiError(403, "credential and secret paths are never served") from exc
+            raise
 
     def list_files(self, rel: str = "") -> dict[str, Any]:
         folder = self._visible(rel)
