@@ -566,8 +566,16 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     # The UI surface and the execution boundary both cap the tier.  The
     # second check in Registry.call means a stale prompt can never turn this
     # display choice into more authority.
-    allowed = narrowed(effective_tier(tier, profile), phase, projects_on, working)
+    # The UPKEEP filter (loop.UPKEEP_TOOLS) trims the bundle-less list while a session is working. A
+    # bundle names its tools in standard/phases.yaml (a phase's tools, the shared tail) and in
+    # FOLDER_INTAKE, and those declarations are the authority: stripping a declared tool made
+    # run_pipeline/run_status vanish in every ingest phase and doctor/desk_show from the tail in all
+    # of them (F-01, deep analysis 2026-12-01). So names come from the unfiltered list; only the
+    # undeclared fallback below still honours `working`.
+    effective = effective_tier(tier, profile)
+    allowed = narrowed(effective, phase, projects_on, False)
     by_name = {s.name: s for s in allowed}
+    working_names = {s.name for s in narrowed(effective, phase, projects_on, working)}
     # Session phases are stored in lower case, but callers from adapters may
     # carry a display label such as ``Check-out``.  Normalise the label before
     # deciding the task-sized surface.
@@ -618,13 +626,19 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     # (Session.next_step), so they are offered in every phase; the registry still decides whether
     # they may run. 2026-11-20: a Lead in Judge with its budget spent was told to request_budget,
     # found no such tool, and asked with ask_user instead, which extends nothing.
+    # An audited round is a measured, byte-identical protocol (G5: its per-call cost is checked
+    # against a hard cap, test_the_cap_stops_a_call_before_it_is_sent), and every phase of it names
+    # the tools it needs. Its tail therefore keeps the working-session filter, so the upkeep tools of
+    # the shared tail (doctor, desk_show, run_list, ...) stay out of it, as they did before F-01.
+    tail_pool = working_names if purpose == "audited" else by_name
     for name in BUNDLE_TAIL:
-        if name in by_name and name not in {spec.name for spec in selected}:
+        if name in by_name and name in tail_pool and name not in {spec.name for spec in selected}:
             selected.append(by_name[name])
     # A compact fallback gives a newly added phase usable reads without dumping
     # the whole registry into the prompt.
     if not selected:
-        selected = sorted(by_name.values(), key=lambda s: s.name)[:MAX_BUNDLE_TOOLS]
+        selected = sorted((s for s in by_name.values() if s.name in working_names),
+                          key=lambda s: s.name)[:MAX_BUNDLE_TOOLS]
     return BundleSelection(
         bundle_id=bundle_id, purpose=bundle.purpose, allowed=bundle_allowed,
         registered=tuple(name for name in declared_names if name in REGISTRY),
