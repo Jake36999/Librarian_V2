@@ -4439,6 +4439,22 @@ class App:
             r["exists"] = Path(r["path"]).is_dir()
         return data
 
+    def project_files(self, root: str, dir_rel: str = "") -> dict[str, Any]:
+        """The pane's read-only listing of an allowed project folder (code_view.py)."""
+        from . import code_view
+        try:
+            return code_view.list_dir(self.vault, root, dir_rel)
+        except code_view.CodeViewError as exc:
+            raise ApiError(exc.status, exc.message) from exc
+
+    def project_file(self, root: str, path: str) -> dict[str, Any]:
+        """One project file as text for the pane's code viewer (code_view.py)."""
+        from . import code_view
+        try:
+            return code_view.read_file(self.vault, root, path)
+        except code_view.CodeViewError as exc:
+            raise ApiError(exc.status, exc.message) from exc
+
     @mutation_entry("the project setting")
     def set_projects_enabled(self, on: bool) -> dict[str, Any]:
         from . import projects
@@ -4581,9 +4597,17 @@ class App:
             if target.stat().st_size > 2_000_000:
                 raise ApiError(413, "that file is too large to show here")
             root = self.vault.root.resolve()
+            raw = target.read_bytes()
+            if b"\x00" in raw[:8192]:
+                raise ApiError(415, "that is a binary file: it is not shown as text")
+            text = raw.decode("utf-8", errors="replace")
+            crlf = "\r\n" in text
+            text = text.replace("\r\n", "\n")
             return {"path": target.resolve().relative_to(root).as_posix(), "name": target.name,
-                    "text": read_text(target, encoding="utf-8", errors="replace"),
-                    "script": SCRIPT_SUFFIXES[target.suffix.lower()],
+                    "text": text, "script": SCRIPT_SUFFIXES[target.suffix.lower()],
+                    "language": SCRIPT_SUFFIXES[target.suffix.lower()], "size": len(raw),
+                    "lines": text.count("\n") + (0 if text.endswith("\n") or not text else 1),
+                    "encoding_note": "CRLF line endings shown as LF" if crlf else "",
                     "modified": round(target.stat().st_mtime)}
         candidates = [rel if rel.lower().endswith(".md") else f"{rel}.md"]
         path = None
@@ -4931,6 +4955,12 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, app.services())
                 if url.path == "/api/projects":
                     return self._json(200, app.projects())
+                if url.path == "/api/project/files":
+                    return self._json(200, app.project_files((query.get("root") or [""])[0],
+                                                             (query.get("dir") or [""])[0]))
+                if url.path == "/api/project/file":
+                    return self._json(200, app.project_file((query.get("root") or [""])[0],
+                                                            (query.get("path") or [""])[0]))
                 if url.path == '/api/folders':
                     return self._json(200, app.folders())
                 if url.path == "/api/offerings/staged":
