@@ -101,7 +101,7 @@ def test_helpers_run_at_once_read_only_and_within_the_effort_cap(library):
     assert all(names <= {"search", "get_note", "web_search", "read_url", "read_file",
                          "read_source_section", "verify_source_pages",
                          "read_source_file", "read_result", "list_files", "search_work",
-                         "topics_list"}
+                         "topics_list", "read_project", "project_map"}
                for names in seen)
     assert not (library.root / "Notes" / "x.md").exists()            # the write was refused
     assert all("write_note" in r["tools"] for r in out["results"])

@@ -257,7 +257,7 @@ def _provenance_access(spec, arguments, result, ctx):
         if spec.name == 'read_project' and ctx.session and ctx.vault:
             from .session import SessionStore
             from .tools.sessions import _project_root
-            project = SessionStore(ctx.vault).load(ctx.session).project
+            project = arguments.get('project') or SessionStore(ctx.vault).load(ctx.session).project
             try:
                 root = _project_root(ctx, project)
                 handle = str(root / arguments.get('path', ''))

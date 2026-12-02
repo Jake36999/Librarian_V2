@@ -48,7 +48,7 @@ def raw_target(spec, arguments, ctx):
     if spec.name == 'read_project':
         if not arguments.get('path'):
             return None, None
-        target = _project_file(ctx, arguments['path'])
+        target = _project_file(ctx, arguments['path'], arguments.get('project', ''))
         return str(target), _native_authorship(ctx, str(target))
     if spec.name == 'get_note':
         from .tools.library import IndexGateway
@@ -86,13 +86,14 @@ def raw_target(spec, arguments, ctx):
     return None, None
 
 
-def _project_file(ctx, path):
+def _project_file(ctx, path, project=''):
     from .credentials import refuse_credentials
     from .session import SessionStore
     from .tools.sessions import _project_root
     refuse_credentials(path)
-    session = SessionStore(ctx.vault).load(ctx.session)
-    root = _project_root(ctx, session.project).resolve()
+    # A named project needs no session (a helper agent reads that way); otherwise the session's own.
+    name = project or SessionStore(ctx.vault).load(ctx.session).project
+    root = _project_root(ctx, name).resolve()
     target = (root / path).resolve()
     refuse_credentials(target)
     if root not in target.parents or not target.is_file():
@@ -175,7 +176,7 @@ def _binding(spec, arguments, ctx):
             raise TypeError('A raw repository grant requires its exact catalogue note')
         sha = file_sha256(ctx.vault.root / row['path'])
     elif spec.name == 'read_project':
-        sha = file_sha256(_project_file(ctx, effective['path']))
+        sha = file_sha256(_project_file(ctx, effective['path'], effective.get('project', '')))
     else:
         raise TypeError('Only read_file, read_source_file, read_evidence and read_project accept a raw grant')
     body = {'tool': spec.name, 'arguments': effective, 'source_sha256': sha,

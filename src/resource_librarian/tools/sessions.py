@@ -853,13 +853,18 @@ def create_project(ctx: Context, name: str, stage: str, summary: str,
                 "person allowed in Settings -> Projects; every read is logged in its "
                 "librarian-app/. Never writes to a project: changing a file is "
                 "project_edit, allowed separately (OBSERVER_WITHOUT_ACTUATION)"))
-def read_project(ctx: Context, path: str = "") -> dict:
+def read_project(ctx: Context, path: str = "", project: str = "") -> dict:
     from ..credentials import refuse_credentials, credential_path
     refuse_credentials(path)
-    session = _session(ctx)
-    root = _project_root(ctx, session.project)
+    # `project` names a folder a person allowed, so a caller with no session (a helper agent, or a
+    # session opened for something else) can read it; without it, the session's own project is read.
+    session = _session(ctx) if (ctx.session and not project) else None
+    if session is None and not project:
+        _session(ctx)                                   # raises SESSION_REQUIRED with its remedy
+    root = _project_root(ctx, project or session.project)
     from .. import projects
-    projects.log(root, {"event": "read", "path": path or "(listing)", "session": session.id}, vault=ctx.vault)
+    projects.log(root, {"event": "read", "path": path or "(listing)",
+                        "session": session.id if session else (ctx.session or "")}, vault=ctx.vault)
     if not path:
         # structure._files walks with os.walk and prunes .git, .venv, node_modules, build output and
         # the sidecar before descending (a rglob over a real checkout took minutes: F-04), and drops
@@ -867,7 +872,8 @@ def read_project(ctx: Context, path: str = "") -> dict:
         from .. import structure
         files = [f for f in structure._files(root)
                  if not any(part.startswith(".") for part in f.split("/"))]
-        _event(ctx, {"type": "plan", "fields": {"project_read": f"listed {len(files)} files"}})
+        if ctx.session:
+            _event(ctx, {"type": "plan", "fields": {"project_read": f"listed {len(files)} files"}})
         return {"root": str(root), "files": files[:MAX_PROJECT_LIST], "total": len(files)}
     target = (root / path).resolve()
     refuse_credentials(target)
@@ -881,7 +887,8 @@ def read_project(ctx: Context, path: str = "") -> dict:
     if root not in target.parents or not target.is_file():
         raise TypeError(f"{path!r} is not a file inside the project")
     text = target.read_text(encoding="utf-8", errors="replace")
-    _event(ctx, {"type": "plan", "fields": {"project_read": path}})
+    if ctx.session:
+        _event(ctx, {"type": "plan", "fields": {"project_read": path}})
     return {"path": path, "text": text[:MAX_PROJECT_FILE],
             "truncated": len(text) > MAX_PROJECT_FILE,
             "cite_as": f"project:{path}"}

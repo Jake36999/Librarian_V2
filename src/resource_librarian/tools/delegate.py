@@ -17,7 +17,10 @@ from ..registry import Card, Context, tool
 HELPER_TOOLS = frozenset({"search", "get_note", "web_search", "read_url", "read_file",
                           "read_source_section", "verify_source_pages",
                           "read_source_file", "read_result", "list_files", "search_work",
-                          "topics_list"})
+                          "topics_list",
+                          # A project a person allowed, by name (read_project needs `project` when
+                          # there is no session): read-only, VCS and credential paths refused.
+                          "read_project", "project_map"})
 HELPER_BRIEF = (
     "You are a helper agent working for the librarian on one question only:\n  {question}\n"
     "Look in the library first (search, get_note), then outside it (web_search, read_url). "

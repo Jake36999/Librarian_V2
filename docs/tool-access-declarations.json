@@ -2933,7 +2933,8 @@
       "actors": [
         "person",
         "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
+        "external agent (MCP tier-capped)",
+        "research helper (read-only allow-list)"
       ],
       "returns_content": true,
       "authorship_may_return": [
@@ -3424,7 +3425,8 @@
       "actors": [
         "person",
         "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
+        "external agent (MCP tier-capped)",
+        "research helper (read-only allow-list)"
       ],
       "returns_content": true,
       "authorship_may_return": [
@@ -3445,8 +3447,8 @@
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "189d31c664693fc4979558637fb696271600b32554d0221d8b039508c145cb2e",
-        "schema_sha256": "930c1155204e34a37bb57e8494e69fd0820999bfcccc8940c5e1cfc492d141c1",
+        "source_sha256": "d7b9d9ada0c22f2096909ecde24b519666e08b4efa5ef56f5628b26217f9fc19",
+        "schema_sha256": "b70c3f1c5d07f5bcdbead688cfbf2ae0a1f48cdad2ce4ae3947599f243c1b0b4",
         "effect": "read",
         "open_world": false,
         "external": false,
