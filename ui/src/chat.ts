@@ -1069,7 +1069,9 @@ export class Chat {
       // One line per note: a note written twice in a thread is listed once.
       (session.writes ?? []).length ? h("ul", {}, (session.writes as any[])
         .filter((w, i, all) => !w.path || all.findIndex((x) => x.path === w.path) === i)
-        .map((w) => h("li", {}, w.path ? link(w.path, pathName(w.path), this.hooks.openNote) : w.tool))) : null);
+        .map((w) => h("li", {}, w.path && !String(w.tool ?? "").startsWith("project_")
+          ? link(w.path, pathName(w.path), this.hooks.openNote)
+          : w.path ? h("span", {}, h("code", {}, String(w.path)), " ", h("span", { class: "dim" }, "(project file)")) : w.tool))) : null);
   }
 
   private question(session: Session, q: any): HTMLElement {
@@ -1246,9 +1248,20 @@ export function summarise(tool: string, r: Record<string, any>, openNote: (name:
   if (r.opened) return h("span", {}, `opened a thread (${(r.phases ?? []).join(" → ")})`);
   if (r.moved) return h("span", {}, `moved to ${PHASE_LABEL[r.moved] ?? r.moved}`);
   if (r.moved === false) return h("span", {}, "stayed: the phase is not finished");
+  // close_session answers {closed: false, missing: [...]} (not an error): say so, never "done".
+  if (r.closed === false) {
+    const missing = Array.isArray(r.missing) ? r.missing.map((m: unknown) => String(m)).slice(0, 3) : [];
+    return h("span", {}, "did not close", missing.length ? `: still needs ${missing.join("; ")}` : "");
+  }
   if (r.question_id && r.answer !== undefined) return h("span", {}, `asked and answered: “${String(r.answer).slice(0, 80)}”`);
   if (r.needs_person || r.question_id) return h("span", {}, "asked you a question (see the plan)");
   if (tool === "get_note" && r.name) return h("span", {}, "read ", link(r.path ?? r.name, r.name, openNote));
+  // A project file's path is relative to the project folder, not the vault: no vault link, and
+  // reading is not writing.
+  if (tool === "read_project" || tool === "project_map") return h("span", {}, "read ", h("code", {}, String(r.path || r.project || "the project")));
+  if ((tool === "project_edit" || tool === "project_restore") && typeof r.path === "string") {
+    return h("span", {}, r.dry_run ? "proposed an edit to " : "edited ", h("code", {}, r.path));
+  }
   if (r.path && typeof r.path === "string") return h("span", {}, "wrote ", link(r.path, pathName(r.path), openNote));
   return h("span", {}, "done");
 }

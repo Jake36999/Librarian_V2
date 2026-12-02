@@ -175,6 +175,7 @@ class App {
       () => { if (!this.checkpoints.open) this.checkpointButton.click(); },
       () => { this.show("staging"); },
       () => { this.settings.open("methods"); });
+    this.pane.onAskLines = (label, raw) => { this.insertIntoComposer(raw); this.addAttachment(label, raw); };
     this.opts = opts;
     this.settings = new Settings(this.api, () => this.state, () => this.refresh(), opts.manageKeys,
       (slot, label, current, role) => void this.chooseService(slot, label, current, role), opts.host === "obsidian", id => this.command(id), base => this.ids.id(base));

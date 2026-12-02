@@ -8,6 +8,7 @@ import { clear, h, sel } from "./dom";
 import { render } from "./markdown";
 import { reader, runIcon, speakerIcon } from "./speech";
 import { renderCatalogue } from './catalogue';
+import { askText, codeHeader, parseRange, renderCode, type LineRange } from "./codeview";
 
 const RECENT = 8;
 
@@ -34,7 +35,7 @@ export class DocPane {
   private version = 0;
   private switcher = h("div",{class:"pane-views",role:"group","aria-label":"Pane view"});
   private compact = h("select",{"aria-label":"Pane view"}) as HTMLSelectElement;
-  private current: {kind:"browse"} | {kind:"page"} | { kind: "plan" } | { kind: "agenda" } | { kind: "doc"; path: string; name: string; readOnly?: boolean; sourcePath?: string } = { kind: "plan" };
+  private current: {kind:"browse"} | {kind:"page"} | { kind: "plan" } | { kind: "agenda" } | { kind: "doc"; path: string; name: string; readOnly?: boolean; script?: boolean; sourcePath?: string } = { kind: "plan" };
   private browsing = "";
   /** While the person is choosing a file for the chat: a click on a file hands it back. */
   private pick: { prompt: string; done: (reference: string) => void } | null = null;
@@ -219,6 +220,9 @@ export class DocPane {
 
   /** A vault path (with or without .md) or a bare note name. */
   async open(target: string): Promise<void> {
+    // `project:<folder id>/<path>[#L12-L20]` is a file in an allowed project folder.
+    const projectRef = /^project:([^/]+)\/(.+)$/i.exec(target);
+    if (projectRef) return this.openProject(projectRef[1], projectRef[2]);
     const version = ++this.version; this.menuButton.hidden = this.speakButton.hidden = this.runButton.hidden = true;
     clear(this.body, h("p", { class: "dim pad" }, `Opening ${target}…`));
     let doc: any;
@@ -233,7 +237,7 @@ export class DocPane {
     }
     if (version !== this.version) return;
     this.mark("Note"); this.current = { kind: "doc", path: doc.path, name: doc.name,
-      readOnly: Boolean(doc.read_only), sourcePath: doc.source_path || doc.path };
+      readOnly: Boolean(doc.read_only), script: Boolean(doc.script), sourcePath: doc.source_path || doc.path };
     this.speakButton.hidden = Boolean(doc.script) || Boolean(doc.read_only);
     this.runButton.hidden = !doc.script;
     this.browsing = doc.path.split("/").slice(0,-1).join("/");
@@ -245,8 +249,11 @@ export class DocPane {
     if (doc.script) {
       // A script is shown as it is - never rendered - with its last run below it.
       clear(this.runOutput);
+      const language = String(doc.language || (String(doc.name).endsWith(".sh") ? "shell" : "python"));
       clear(this.body, h("article", { class: "doc" }, h("h1", { class: "doc-title" }, doc.name),
-        h("pre", { class: "code" }, h("code", {}, doc.text)), this.runOutput));
+        this.codeBlock({ name: doc.name, path: doc.path, text: String(doc.text ?? ""), language,
+          size: Number(doc.size ?? String(doc.text ?? "").length), lines: Number(doc.lines ?? 0),
+          note: doc.encoding_note, cite: doc.path }), this.runOutput));
       this.body.scrollTop = 0;
       return;
     }
@@ -260,6 +267,52 @@ export class DocPane {
       doc.catalogue ? renderCatalogue(doc.catalogue, (source, filename)=>this.api.downloadOriginal(source, filename)) : null, rendered));
     this.body.scrollTop = 0;
   }
+
+  /** A file in an allowed project folder, in the code viewer (read-only). `reference` may end in
+   *  `#L12-L20`: that range is selected and scrolled to. */
+  async openProject(root: string, reference: string): Promise<void> {
+    const { path, range } = parseRange(reference);
+    const version = ++this.version; this.menuButton.hidden = this.speakButton.hidden = this.runButton.hidden = true;
+    clear(this.body, h("p", { class: "dim pad" }, `Opening ${path}…`));
+    let doc: any;
+    try {
+      doc = await this.api.get(`/api/project/file?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`);
+    } catch (e) {
+      if (version !== this.version) return;
+      clear(this.crumbs, h("span", { class: "crumb-here" }, path));
+      clear(this.body, h("div", { class: "pad" }, h("p", { class: "error" }, (e as Error).message)));
+      return;
+    }
+    if (version !== this.version) return;
+    this.mark("Note");
+    this.current = { kind: "doc", path: doc.path, name: doc.name, readOnly: true, sourcePath: doc.path };
+    clear(this.crumbs, h("span", { class: "crumb-here" }, `${doc.project || root}/${doc.path}`));
+    clear(this.body, h("article", { class: "doc" }, h("h1", { class: "doc-title" }, doc.name),
+      h("p", { class: "note" }, "Read-only project file"),
+      this.codeBlock({ name: doc.name, path: doc.path, text: String(doc.text ?? ""), language: String(doc.language || "text"),
+        size: Number(doc.size ?? 0), lines: Number(doc.lines ?? 0), note: doc.encoding_note,
+        revision: doc.revision, cite: `project:${doc.root || root}/${doc.path}`, range })));
+    this.body.scrollTop = 0;
+  }
+
+  /** The viewer plus its header. Choosing lines offers "Ask about these lines": the excerpt goes to
+   *  the composer as quoted data with a citation, never as an instruction. */
+  private codeBlock(info: { name: string; path: string; text: string; language: string; size: number;
+      lines: number; note?: string; revision?: string; cite: string; range?: LineRange | null }): HTMLElement {
+    const lines = info.lines || info.text.split("\n").length;
+    return h("div", { class: "codeview-wrap" },
+      codeHeader({ language: info.language, lines, size: info.size, revision: info.revision,
+        path: info.path, note: info.note }),
+      renderCode({ text: info.text, language: info.language, range: info.range ?? null,
+        onAsk: (range, excerpt) => {
+          const cite = `${info.cite}#L${range.from}${range.to > range.from ? `-L${range.to}` : ""}`;
+          this.onAskLines(`${info.name} ${range.from === range.to ? `L${range.from}` : `L${range.from}-${range.to}`}`,
+            askText(cite, excerpt, info.language, info.revision));
+        } }));
+  }
+
+  /** Set by the host: the chat takes a quoted line range from the viewer. */
+  onAskLines: (label: string, raw: string) => void = () => undefined;
 
   /** Run the open script in the sandbox, as the person's own action, and show what came
    *  back: exit code, output, and what landed on its pad. */
@@ -323,12 +376,12 @@ export class DocPane {
     const item = (label: string, small: string, action: () => void, cls = "") => h("button", {
       class: `menuitem ${cls}`, role: "menuitem", onclick: action }, label, small ? h("small", {}, small) : null);
     const vault = this.vaultName();
-    const obsidian = this.current.kind === "doc" && !this.current.readOnly && vault
+    const obsidian = this.current.kind === "doc" && !this.current.readOnly && !this.current.script && vault
       ? `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(this.current.path)}` : "";
     const doc = this.current.kind === "doc" ? this.current : null;
     if (!doc) return;
     clear(this.menu, obsidian ? h("a",{class:"menuitem",href:obsidian,role:"menuitem"},"Open this note in Obsidian") : null,
-      doc.readOnly ? null : item("Rename or move…","Links follow the note",()=>this.paintMove(doc),"move"),
+      doc.readOnly || doc.script ? null : item("Rename or move…","Links follow the note",()=>this.paintMove(doc),"move"),
       item("Copy path",doc.sourcePath || doc.path,async()=>{
         const targetPath = doc.sourcePath || doc.path;
         try {

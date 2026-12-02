@@ -65,6 +65,8 @@ function token(t: string, open: OpenLink): Node {
     if (/^https?:\/\//i.test(target)) {
       return h("a", { href: target, target: "_blank", rel: "noreferrer noopener" }, inline(label, open));
     }
+    // A project file (optionally with a line range): opened in the pane's code viewer, never fetched.
+    if (/^project:[^\s]+$/i.test(target)) return link(decodeURIComponent(target), label || target, open);
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return document.createTextNode(label);   // no other schemes
     return link(decodeURIComponent(target).replace(/\.md$/i, ""), label || target, open);
   }
