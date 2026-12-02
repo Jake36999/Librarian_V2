@@ -2,6 +2,19 @@
 
 Date: 2026-12-02 · Companion to `01-ui-stress-test-plan.md` · Status: **plan for approval, nothing executed**
 
+## 0. The delegation model this plan follows (corrected 2026-12-02, on the Owner's reading)
+
+Delegation exists to take work **off tier 0**: tiers 1 to 3 are far cheaper to run, so tier 0 (Claude, here) acts as a high-level orchestrator and reviewer, and more work gets done per tier-0 token. This is written policy, not a preference:
+- `docs/policy/agent-roles-and-authority.md` (normative): tier 0 "may delegate on the owner's behalf"; "a Lead owns completion of that work; routine execution and repair should not require tier 0 to perform each lower-tier step"; each tier directs the one below (Lead 1, Scribe 2, Clerk 3).
+- `reports/2026-11-28-tracks/README.md` and `track-d-self-maintenance.md`: the aim is the Librarian working on itself with tier 0 reviewing; in the code loop "tier 0 receives only the result: the diff, the checks and the audit", target "tier 0 spending one review turn"; the repair loop is carried out by tiers 1 to 3 and checked by the Oracle, with the Doctor.
+- Used directly (a person in the app), the Lead does much of the work itself **and** orchestrates Scribe/Clerk helpers (`delegate`, the effort setting's tier-1/2 agents) to support it.
+
+Consequences for this plan:
+1. **Leads are the default executors** for every card that is bounded and mechanically verifiable. Claude directs, reviews results and runs the gates; Claude does not redo a Lead's work to save a step.
+2. **Leads use their own helpers, the Doctor and the Oracle.** A card may tell the Lead to fan out read work to helpers, and a repair-shaped finding goes through the Doctor/Oracle loop rather than through Claude.
+3. **The earlier "delegation costs more review effort" worry is withdrawn as a reason to hold work back.** It came from one measured shape (E2' Stage A0: whole-file code drafts for small tasks, written up and checked by tier 0, hitting the 16,384-token output cap). It is not a measurement of Lead-led audited sessions with Doctor/Oracle support, which the 2026-11-28 tracks completed and tested. The sound residue is narrow: use **edit-based** output for code (never whole-file replies), and **record** tier-0 turns per card (requests, minutes) so the saving is *reported*, not assumed (the C3 review makes the same point: report observed model turns separately from scripted phases). The record is a measurement, not a gate on delegating.
+4. **Known gaps in the self-maintenance loop** (from `2026-11-28-track-progress-review.md`, relevant to what Leads can be trusted with): D4's real product-code exercise and E's measured research exercise are still pending; only a synthetic code-change pilot is complete. Cards that edit product code are therefore *real D4 exercises* and should be run and reported as such.
+
 ## 1. The shape of the work
 
 The goal is two things at once: fix what the analysis found, and prove the Librarian can do real work on itself with the tools it now has. Those pull against each other because **the Lead cannot safely edit this repo until the development surface works**, and that surface is exactly what is broken (`read_project` leaks `.git/config` and hangs on `rglob`, `project_edit` and `sandbox_run` are not in any chat bundle, no Tier-A verifier exists for "tests passed").
