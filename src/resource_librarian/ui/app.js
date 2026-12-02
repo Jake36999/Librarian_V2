@@ -4612,6 +4612,7 @@ Result: ${info.result}` : info.does : "";
                 type: "checkbox",
                 checked: !!r.writes,
                 "aria-label": `Allow edits in ${r.path}`,
+                disabled: r.access === "read_only",
                 onchange: (e) => changePermission(
                   e,
                   "/api/projects/writes",
@@ -4620,7 +4621,14 @@ Result: ${info.result}` : info.does : "";
                   e.target.checked ? "Edits allowed: each one is still asked." : "Edits withdrawn."
                 )
               }),
-              " Allow edits"
+              " Allow edits",
+              // A third rule sits under the two settings (enable, allow edits): a folder added while folder
+              // review (Geo-Grapher) is on is an attached source and stays read-only. Say so, not at the click.
+              r.access === "read_only" ? h(
+                "span",
+                { class: "dim" },
+                " (read-only: it was added while folder review is on, so it is an attached source)"
+              ) : null
             ),
             h("button", { class: "ghost", onclick: act("/api/projects/remove", { id: r.id }) }, "Remove this project")
           )) : h("p", { class: "dim" }, "No project folders yet."),
@@ -9510,6 +9518,9 @@ ${fence}
       this.pane.onAskLines = (label, raw) => {
         this.insertIntoComposer(raw);
         this.addAttachment(label, raw);
+        const pane = this.pane.el.getBoundingClientRect(), box = this.input.getBoundingClientRect();
+        if (pane.width && box.width && pane.left < box.right && pane.right > box.left && pane.top < box.bottom && pane.bottom > box.top) this.showPane(false);
+        this.input.focus();
       };
       this.opts = opts;
       this.settings = new Settings(

@@ -122,3 +122,21 @@ def test_a_vault_script_reports_language_lines_and_clean_endings(served):
     assert body["lines"] == 2 and "\r" not in body["text"] and "CRLF" in body["encoding_note"]
     (app.vault.root / "Notes" / "blob.py").write_bytes(b"\x00\x01")
     assert client.get("/api/file?path=Notes/blob.py")[0] == 415
+
+
+def test_allowing_edits_on_a_read_only_folder_is_a_refusal_not_a_server_error(served, tmp_path):
+    """Campaign A: ticking Allow edits on a folder added while folder review is on came back 500."""
+    app, client, _model = served
+    root = tmp_path / "attached"
+    root.mkdir()
+    projects.set_enabled(app.vault, True)
+    entry = projects.add_root(app.vault, str(root), project="Attached")
+    data = projects.state(app.vault)
+    for item in data["roots"]:
+        if item["id"] == entry["id"]:
+            item["access"] = "read_only"        # what add_root records for an attached source
+    projects._save(app.vault, data)
+    status, body = client.post("/api/projects/writes", {"id": entry["id"], "allowed": True})
+    assert status == 403, body
+    assert "FOLDER_READ_ONLY" in str(body) and "folder review" in str(body)
+    assert projects.state(app.vault)["roots"][0].get("writes") in (False, None)

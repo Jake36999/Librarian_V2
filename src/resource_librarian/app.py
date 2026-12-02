@@ -4478,6 +4478,8 @@ class App:
                 projects.set_writes(self.vault, root_id, allowed), self.projects())[1])
         except TypeError as exc:
             raise ApiError(404, str(exc)) from exc
+        except Refusal as exc:                        # a rule's decision (FOLDER_READ_ONLY), not a server fault
+            raise ApiError(403, f"{exc.code}: {exc.detail}") from exc
 
     @mutation_entry("the project root removal")
     def remove_project_root(self, root_id: str) -> dict[str, Any]:

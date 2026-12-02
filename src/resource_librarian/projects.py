@@ -120,7 +120,10 @@ def set_writes(vault: Vault, root_id: str, allowed: bool) -> dict[str, Any]:
     if entry is None:
         raise TypeError(f"no project folder {root_id!r}")
     if allowed:
-        if entry.get('access') == 'read_only':raise Refusal('FOLDER_READ_ONLY', 'attached source projects are read-only')
+        if entry.get('access') == 'read_only':
+            raise Refusal('FOLDER_READ_ONLY', 'attached source projects are read-only: this folder was added '
+                          'while folder review (Geo-Grapher) is on. Turn folder review off for this library and '
+                          'add the folder again to allow edits')
         from .folder_review import refuse_write
         refuse_write(vault, Path(entry['path']))
     entry["writes"] = bool(allowed)

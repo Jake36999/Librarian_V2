@@ -782,10 +782,15 @@ export class Settings {
           data.enabled && r.exists ? h("button", { class: "ghost", onclick: act("/api/projects/scan", { id: r.id }, "Scanned.") }, "Scan") : null,
           h("label", { class: "inline project-writes", title: "Separate from reading: the librarian may then propose one change at a time (a snippet replaced or a new file), shown as a diff; you approve each one, and each is logged with a backup in librarian-app/logs/." },
             h("input", { type: "checkbox", checked: !!r.writes, "aria-label": `Allow edits in ${r.path}`,
+              disabled: r.access === "read_only",
               onchange: (e: globalThis.Event) => changePermission(e, "/api/projects/writes",
                 { id: r.id, allowed: (e.target as HTMLInputElement).checked },
                 !!r.writes, (e.target as HTMLInputElement).checked ? "Edits allowed: each one is still asked." : "Edits withdrawn.") }),
-            " Allow edits"),
+            " Allow edits",
+            // A third rule sits under the two settings (enable, allow edits): a folder added while folder
+            // review (Geo-Grapher) is on is an attached source and stays read-only. Say so, not at the click.
+            r.access === "read_only" ? h("span", { class: "dim" },
+              " (read-only: it was added while folder review is on, so it is an attached source)") : null),
           h("button", { class: "ghost", onclick: act("/api/projects/remove", { id: r.id }) }, "Remove this project")))
           : h("p", { class: "dim" }, "No project folders yet."),
         h("label", { class: "f", for: this.fieldId("lib-project-path") }, "Add a project folder"), path,
