@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 
@@ -107,6 +108,72 @@ def test_allow_for_session_and_tool_settings(library):
     auto.answer(wait_for_pending(auto)[0]["id"], "deny")
     thread.join(5)
     assert box["refused"] == "PERMISSION_DENIED" and "by a person" in box["detail"]
+
+
+@pytest.fixture
+def outside_tool():
+    """Register outside (MCP) tools for one test and take them out again, so later tests see none."""
+    from resource_librarian.registry import Card, ToolSpec
+    made = []
+
+    def make(name, effect="write"):
+        REGISTRY.register(ToolSpec(name, lambda ctx, **kw: {"ok": True}, "contribute", effect, Card("an outside tool"),
+                                   needs_vault=False, external=True,
+                                   schema={"type": "object", "properties": {
+                                       "table": {"type": "string"}, "rows": {"type": "array"}}}))
+        made.append(name)
+    yield make
+    for name in made:
+        REGISTRY.unregister(name)
+
+
+def test_an_outside_tools_card_shows_its_arguments_in_full_and_lists_as_json(library, outside_tool):
+    """2026-12-03: a table draft's `rows` arrived clipped to 120 characters, so a person approved
+    rows they could not see."""
+    outside_tool("mcp__fixture__draft")
+    broker = Broker("ask")
+    rows = [{"segment": n, "note": "x" * 40} for n in range(20)]
+    thread, _ = call_in_thread("mcp__fixture__draft", {"table": "notes", "rows": rows}, ctx(library, broker))
+    shown = wait_for_pending(broker)[0]["arguments"]
+    assert shown["table"] == "notes"
+    assert json.loads(shown["rows"]) == rows and len(shown["rows"]) > 120
+    broker.answer(broker.pending()[0]["id"], "deny")
+    thread.join(5)
+
+
+def test_allow_for_session_holds_for_an_outside_tool_with_or_without_a_session(library, outside_tool):
+    """Outside tools are registered as Ask, which used to win over the person's own grant; and with no
+    session open the grant was not recorded at all (2026-12-03: set through /api/tool-setting instead)."""
+    outside_tool("mcp__fixture__read", effect="read")
+    for opened in (False, True):
+        broker = Broker("ask", {"mcp__fixture__read": "ask"})
+        c = ctx(library, broker)
+        if opened:
+            REGISTRY.call("open_session", {"purpose": "apply"}, c)
+            assert c.session
+        thread, box = call_in_thread("mcp__fixture__read", {}, c)
+        broker.answer(wait_for_pending(broker)[0]["id"], "allow_session")
+        thread.join(5)
+        assert box.get("ok") is True
+        again = REGISTRY.call("mcp__fixture__read", {}, c)           # no second question
+        assert again.get("ok") is True and broker.pending() == []
+
+
+def test_an_ask_tool_is_still_asked_for_a_different_session(library, outside_tool):
+    outside_tool("mcp__fixture__read2", effect="read")
+    broker = Broker("ask", {"mcp__fixture__read2": "ask"})
+    first = ctx(library, broker)
+    REGISTRY.call("open_session", {"purpose": "apply"}, first)
+    thread, _ = call_in_thread("mcp__fixture__read2", {}, first)
+    broker.answer(wait_for_pending(broker)[0]["id"], "allow_session")
+    thread.join(5)
+    other = ctx(library, broker)
+    REGISTRY.call("open_session", {"purpose": "apply"}, other)
+    assert other.session and other.session != first.session
+    thread, _ = call_in_thread("mcp__fixture__read2", {}, other)
+    assert wait_for_pending(broker)                                   # a new session is asked again
+    broker.answer(broker.pending()[0]["id"], "deny")
+    thread.join(5)
 
 
 def test_unanswered_parks_the_session_and_never_approves(library):

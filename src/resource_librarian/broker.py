@@ -24,6 +24,7 @@ approved by default.
 """
 from __future__ import annotations
 
+import json
 import secrets
 import threading
 import time
@@ -85,6 +86,16 @@ class Request:
 # no disk cap while it runs. A write of its own, never implied by allowing the run.
 ALWAYS_ASK = frozenset({"project_edit", "project_restore", "sandbox_output"})
 ASK_SHOWN = 4000
+
+
+def _shown(value: Any, limit: int) -> str:
+    """An argument as the permission card shows it: text as it is, a list or object as JSON."""
+    if isinstance(value, (list, tuple, dict)):
+        try:
+            return clip(json.dumps(value, ensure_ascii=False, default=str), limit)
+        except (TypeError, ValueError):
+            pass
+    return clip(value, limit)
 
 
 class Broker:
@@ -169,6 +180,11 @@ class Broker:
         # A preview runs nothing, so an explicit Ask on the tool is about its applied call: asking
         # for a dry run would park the session on a question nobody can usefully answer (F-05).
         if setting == "ask" and not commissioned and not dry_run:
+            # A person's "Allow for this session" on this tool's own card is the later and more specific
+            # answer. Outside MCP tools are registered as Ask, so without this the button never held
+            # for them (2026-12-03); an envelope never grants an Ask tool, so only a card reaches here.
+            if (session, tool) in self._session_grants and tool not in ALWAYS_ASK:
+                return "allow"
             return "ask"
         if not writes:
             return "allow"
@@ -235,9 +251,12 @@ class Broker:
             why = ("the tool is set to Deny" if self.settings.get(spec.name) == "deny" else
                    "Plan mode proposes and does not write; switch to Ask or Auto")
             raise Refusal("PERMISSION_DENIED", f"{spec.name}: {why}")
-        shown = ASK_SHOWN if spec.name in ALWAYS_ASK else 120
+        # An outside tool's arguments are the whole of what a person is approving (a `rows` list of a
+        # table draft, a USD ceiling), so they are shown as fully as the always-ask writes are, as JSON
+        # when they are lists or objects (2026-12-03: `rows` arrived clipped to 120 characters).
+        shown = ASK_SHOWN if spec.name in ALWAYS_ASK or spec.external else 120
         request = Request(secrets.token_hex(4), spec.name, spec.effect,
-                          {k: clip(v, shown) for k, v in (arguments or {}).items()},
+                          {k: _shown(v, shown) for k, v in (arguments or {}).items()},
                           session, time.monotonic(), spec.open_world,
                           {k: clip(v, 20_000) for k, v in preview.items()} if preview else None)
         if review_sources:
@@ -328,7 +347,10 @@ class Broker:
             request = self._pending.get(request_id)
             if request is None:
                 raise LookupError(f"no pending request {request_id!r}")
-            if answer == "allow_session" and not request.publication_sources and request.session and \
+            # With no session open (an MCP client calling directly) the session is "", and `_policy` looks
+            # the grant up under that same key: it holds until this Core stops. Before, the answer was
+            # accepted and then forgotten, so every call asked again (2026-12-03).
+            if answer == "allow_session" and not request.publication_sources and \
                     request.tool not in ALWAYS_ASK:
                 self._session_grants.add((request.session, request.tool))
             if answer != "deny" and request.grants and request.session:

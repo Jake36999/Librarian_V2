@@ -1413,6 +1413,13 @@ Result: ${info.result}` : info.does : "";
               "Stopped after the step limit for one turn. ",
               "Say \u201Ccontinue\u201D to carry on, or ask for a summary of where it got to."
             ));
+          } else if (event.stopped === "time_limit") {
+            this.append(h(
+              "div",
+              { class: "error" },
+              "Stopped at the time limit for one reply. ",
+              "Say “continue” to carry on, or raise the effort setting for bigger questions."
+            ));
           } else if (event.stopped === "provider_error") {
             const copy = providerFailureCopy(event);
             this.append(h(
@@ -1957,7 +1964,14 @@ Result: ${info.result}` : info.does : "";
       if (existing && existing.isConnected) return;
       const args = event.arguments ?? {};
       const preview = event.preview ?? null;
-      const detail = preview ? `${preview.path ?? ""}` : Object.entries(args).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(" \xB7 ");
+      const detail = preview ? `${preview.path ?? ""}` : null;
+      // Every argument, one per line, in a box that scrolls: the first three joined on one line hid a
+      // `rows` list from the person approving the write (2026-12-03). Long values arrive clipped by the
+      // Core with their full length; a list or object arrives as JSON text.
+      const argLines = !preview && event.tool !== "sandbox_output" && Object.keys(args).length
+        ? h("pre", { class: "args", style: "max-height:14em;overflow:auto;white-space:pre-wrap;margin:.3em 0" },
+            Object.entries(args).map(([k, v]) => `${k}: ${v}`).join("\n"))
+        : null;
       const diff = preview?.diff ? h("pre", { class: "diff" }, String(preview.diff).split("\n").map((line) => h("span", { class: line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : "" }, line + "\n"))) : null;
       const answer = (value) => async () => {
         try {
@@ -1981,14 +1995,15 @@ Result: ${info.result}` : info.does : "";
           h("p", {}, "Destination: ", String(args.writes_to ?? "unreported")),
           h("p", {}, "During execution: ", String(args.while_running ?? "unreported")),
           h("p", {}, "After execution: ", String(args.after_the_run ?? "unreported"))
-        ) : detail ? h("div", { class: "dim" }, detail) : null,
+        ) : detail ? h("div", { class: "dim" }, detail) : argLines,
         diff,
         event.always_ask ? h("div", { class: "dim" }, "Asked before every change: allowing it applies this one only.") : null,
         h(
           "div",
           { class: "row" },
           h("button", { onclick: answer("allow_once") }, event.always_ask ? "Apply this change" : "Allow once"),
-          event.always_ask ? null : h("button", { onclick: answer("allow_session") }, "Allow for this session"),
+          // With no session open there is no session to allow it for: the grant lasts until Librarian stops.
+          event.always_ask ? null : h("button", { onclick: answer("allow_session") }, event.session ? "Allow for this session" : "Allow until Librarian stops"),
           h("button", { onclick: answer("deny") }, "Deny")
         )
       );
