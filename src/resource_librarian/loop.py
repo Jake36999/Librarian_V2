@@ -1343,11 +1343,13 @@ class Loop:
             # The final tool-free iteration always returns; a changed effort
             # may have reduced the limit below the number already taken.
             at_step_limit = turn.steps >= self.max_steps
+            limit_reason = "max_steps"
             if self.turn_seconds and turn.steps and \
                     time.monotonic() - started > self.turn_seconds:
-                turn.stopped = "time_limit"
-                self.on_event({"type": "stopped", "reason": "time_limit"})
-                return turn
+                # Out of time is handled like out of steps: one last step with no tools that answers
+                # from what was gathered. It used to end the reply with nothing said - on 2026-12-03 a
+                # Frank question ran six minutes of tool calls and then simply stopped (effort 2).
+                at_step_limit, limit_reason = True, "time_limit"
             if cancel is not None and cancel.is_set():
                 turn.stopped = "cancelled"
                 self.on_event({"type": "stopped", "reason": "cancelled"})
@@ -1357,7 +1359,7 @@ class Loop:
             system, view = self.system_prompt(), self.view()
             tools = [] if at_step_limit else self.tools()
             if at_step_limit:
-                system += ("\nThe tool-step limit is reached. Answer from the evidence already gathered; "
+                system += (f"\nThe {'time' if limit_reason == 'time_limit' else 'tool-step'} limit is reached. Answer from the evidence already gathered; "
                            "say what is missing or uncertain. Use only citations present in that evidence, "
                            "never invent citations, and do not request or claim further tool actions.")
             preflight = None if at_step_limit else self._workflow_preflight(tools)
@@ -1403,12 +1405,30 @@ class Loop:
                 turn.stopped = "cancelled"
                 self.on_event({"type": "stopped", "reason": "cancelled"})
                 return turn
+            if at_step_limit and not reply.tool_calls and recovery is None:
+                # With tools switched off, some models still write a tool call as plain text
+                # (2026-12-03: MiMo wrote `<tool_call><function=read_result>...` as its "answer" and the
+                # reply ended on it). Ask once more for prose; if it does it again, say so plainly.
+                from .code_recovery import protocol_request_format
+                if protocol_request_format(reply.text):
+                    nudge = {"role": "user", "content": "Tools are switched off for this last answer. Write it "
+                             "in plain prose from the evidence already gathered, and do not write tool calls."}
+                    try:
+                        again = self._invoke_walk_model(walk_provider, runtime, binding, system,
+                                                        [*view, nudge], tools, cancel)
+                    except ProviderError:
+                        again = None
+                    if again is not None and not again.tool_calls and not protocol_request_format(again.text):
+                        reply = again
+                    else:
+                        reply.text = ("I ran out of time before I could write an answer from what I found. "
+                                      "Say continue and I will pick up from here.")
             if at_step_limit and reply.tool_calls:
                 # A permissive/scripted adapter may still propose tools. Never
                 # execute them or leave unmatched calls in the next turn.
-                turn.stopped = "max_steps"
+                turn.stopped = limit_reason
                 turn.error = "The final answer requested tools although tools were disabled."
-                self.on_event({"type": "stopped", "reason": "max_steps", "error": turn.error})
+                self.on_event({"type": "stopped", "reason": limit_reason, "error": turn.error})
                 return turn
             invalid_final_request=False
             if recovery is not None and not reply.tool_calls:
@@ -1435,8 +1455,8 @@ class Loop:
                 turn.reply, turn.reply_id = reply.text, reply_id
                 if at_step_limit:
                     turn.completed_at_step_limit = bool(reply.text.strip()) and not invalid_final_request
-                    turn.stopped = "max_steps"
-                    self.on_event({"type": "stopped", "reason": "max_steps",
+                    turn.stopped = limit_reason
+                    self.on_event({"type": "stopped", "reason": limit_reason,
                                    "completed_at_step_limit": turn.completed_at_step_limit})
                     if recovery is not None:recovery.finish(['FP7'],turn.completed_at_step_limit)
                 turn=self._recover_code_answer(turn,cancel,started,walk_provider,runtime,binding)

@@ -67,13 +67,64 @@ class Scripted:
 
 def test_a_reply_stops_at_its_time_limit(library):
     import time
+    offered = []
+
     def slow(messages, tools):
         time.sleep(0.2)
+        offered.append(bool(tools))
+        if not tools:                       # the last step is tool-free and must answer
+            return Reply(text="From what I gathered: nothing more.")
         return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})])
     lp = Loop(library, Scripted([slow] * 10), tier="contribute")
     lp.turn_seconds = 0.3
     turn = lp.send("hello")
+    # 2026-12-03: out of time used to end the reply with no answer at all
     assert turn.stopped == "time_limit" and turn.steps < 10
+    assert turn.reply == "From what I gathered: nothing more." and offered[-1] is False and offered[:-1]
+
+
+LEAK = '<tool_call><function=read_result><parameter=handle>sha256:abc</parameter></function></tool_call>'
+
+
+def test_a_last_answer_written_as_a_tool_call_is_asked_for_again_in_prose(library):
+    """2026-12-03: with tools off, MiMo wrote a tool call as text and the reply ended on it."""
+    import time
+    nudges = []
+
+    def model(messages, tools):
+        time.sleep(0.2)
+        if tools:
+            return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})])
+        nudges.append(messages[-1]["content"])
+        return Reply(text=LEAK if len(nudges) == 1 else "Plain answer from the evidence.")
+    lp = Loop(library, Scripted([model] * 10), tier="contribute")
+    lp.turn_seconds = 0.3
+    turn = lp.send("hello")
+    assert turn.stopped == "time_limit" and turn.reply == "Plain answer from the evidence."
+    assert len(nudges) == 2 and "plain prose" in nudges[1]
+
+
+def test_a_last_answer_that_is_still_a_tool_call_becomes_an_honest_message(library):
+    import time
+
+    def model(messages, tools):
+        time.sleep(0.2)
+        return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})]) if tools else Reply(text=LEAK)
+    lp = Loop(library, Scripted([model] * 10), tier="contribute")
+    lp.turn_seconds = 0.3
+    turn = lp.send("hello")
+    assert "tool_call" not in turn.reply and "ran out of time" in turn.reply
+
+
+def test_a_final_step_that_still_asks_for_tools_at_the_time_limit_stops_without_running_them(library):
+    import time
+    def stubborn(messages, tools):
+        time.sleep(0.2)
+        return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})])
+    lp = Loop(library, Scripted([stubborn] * 10), tier="contribute")
+    lp.turn_seconds = 0.3
+    turn = lp.send("hello")
+    assert turn.stopped == "time_limit" and "tools were disabled" in turn.error
 
 
 def test_helpers_run_at_once_read_only_and_within_the_effort_cap(library):
