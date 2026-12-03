@@ -7601,7 +7601,12 @@ ${fence}
           const out = await this.api.tool("ingest", { ref });
           if (out.error) throw new Error(String(out.detail ?? out.refused ?? out.error));
           const failed = out.state === "failed" || out.status === "failed";
-          addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).` : `Staged ${out.name ?? label}.`;
+          // Already held is not a staging: say so, with where the held copy is (2026-12-03: four
+          // different manifest.md files each reported "Staged manifest." and none was staged).
+          const held = out.status === "already_held";
+          addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).`
+            : held ? `Not added: ${out.name ?? label} is already held${out.path ? ` (${out.path})` : out.detail ? ` (${out.detail})` : ""}.`
+            : `Staged ${out.name ?? label}.`;
           addRef.value = "";
           this.kind = "source";
           this.status = this.statuses.value = failed ? "failed" : "staged";

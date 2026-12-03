@@ -452,7 +452,10 @@ def fetch_dataset(url: str, fetcher: Fetcher, store: EvidenceStore) -> Fetched:
 # folders (2026-11-17: 20 project README.md files were refused as "already held: README").
 GENERIC_STEMS = frozenset({"readme", "index", "notes", "changelog", "changes", "license", "contributing",
                            "todo", "overview", "summary", "main", "introduction", "intro", "agents",
-                           "claude", "history", "authors", "security", "setup", "usage"})
+                           "claude", "history", "authors", "security", "setup", "usage",
+                           # 2026-12-03: four of Parallax's `manifest.md` files (one per module folder)
+                           # were refused as copies of the one already held.
+                           "manifest"})
 
 
 def file_title(path: Path) -> str:
