@@ -1469,9 +1469,14 @@ class Loop:
                 # The provider stopped it at the output limit: say so, rather than present half an
                 # answer as a whole one (2026-12-03: a package answer ended at "**Step"; 3,480 of its
                 # 4,096 output tokens were hidden reasoning).
+                # Say what used the budget only when the provider reported it (2026-12-03: with
+                # reasoning off, a long package answer filled 4,096 tokens by itself).
+                spent = int((reply.usage or {}).get("reasoning_tokens") or 0)
+                out = int((reply.usage or {}).get("output_tokens") or 0)
+                why = ("; most of its output budget went on hidden reasoning"
+                       if out and spent * 2 > out else "")
                 reply.text = (reply.text.rstrip() + "\n\n*(This answer was cut off at the model's length "
-                              "limit; most of its output budget went on hidden reasoning. Say “continue” "
-                              "for the rest.)*")
+                              f"limit{why}. Say “continue” for the rest.)*")
             self.messages.append(reply.message())
             final = not reply.tool_calls
             reply_id = f"r-{secrets.token_hex(6)}" if final and reply.text else ""

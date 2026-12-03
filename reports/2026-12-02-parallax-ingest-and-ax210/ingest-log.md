@@ -137,3 +137,36 @@ Totals after round 3: 38 distinct sources ingested: 36 enriched/full and 2 parti
 **Measured effect of D26's fix** (same model, same library): `reasoning_effort = "none"` on the wire gives 0 reasoning tokens. A direct probe of one 190-token prompt: default 1,457 completion tokens (1,141 reasoning, 15 s); `none` 221 (0 reasoning, 9 s); `minimal` 611 (307); `low` 1,159 (877). In the Core, Lead steps went from 2 to 49 s (median about 8 s) with 76% hidden reasoning to **1.7 to 3.0 s with none**, and a 2,505-token final answer in 26 s. The cost of "none" is shown above: terser, quicker to stop, and no better at long context. **Not decided:** whether the Lead should run at `none`, `minimal` or the default; the speed gain is large, the quality gain is zero so far.
 
 **Decision for the Owner:** the AX210 package is not something to delegate to this Lead yet. Either (a) a stronger Lead for package-assembly tasks, (b) a deterministic reader that hands the Lead whole notes (the 900-character chunking is what starved it), or (c) both. I have not deployed or built anything.
+
+### Round 7: the same package with a stronger Lead (2026-12-03, Chat view, effort 6)
+
+Owner decision: "Keep none, stronger Lead". Lead changed in Settings to `deepseek-ai/DeepSeek-V4.1-Flash` (the only registry model with a Lead-role pass and a reviewed Lead expectation record; 1M context, $0.14 / $0.42 per 1M; it has not completed the lead qualification suite, so the picker needed "Use it as lead anyway"). `[reasoning] lead = "none"` kept, now effective. Fresh instruction, same four notes, no deployment.
+
+**Behaviour**: it read all four notes end to end in bounded chunks (about 20 `read_result` calls), said so, and wrote the package. Steps 1.7 to 2.4 s each with 0 reasoning tokens. About 20k tokens of context per step, against 65k for the MiMo run. Total about $0.03. The answer hit the 4,096-token output cap once (the notice, wrongly, blamed hidden reasoning: D31, fixed); "continue" finished sections 2 and 3.
+
+**Scored against the same 11-row rubric**:
+
+| Rubric row | Round 6 (MiMo) | Round 7 (DeepSeek V4.1 Flash) |
+|---|---|---|
+| Drop `connector_log` | Missed | Missed |
+| Replace `log_to_file_csi` with FeitCSI | Partial | **Right** (patched iwlwifi + feitcsi program, verified as a signed driver) |
+| Drop the 75 s wait | Missed | Missed |
+| Kernel 5.10 or later | Right | **Right** (Ubuntu 24.04 target) |
+| Parametrise interface, IP, SSID, channel | Missed | Partial (re-read the active interface; VHT80 first, no 160 MHz) |
+| Keep `iw` / `wpasupplicant` | Wrong | Wrong (shelved `iw` as "pending") |
+| Keep `ghostunnel` | Missed | Missed |
+| Keep systemd unit pattern | Missed | Missed |
+| Keep watchdog | Missed | Missed |
+| Secure Boot / MOK | Missed | **Right** (MOK enrollment, "signing/install pending") |
+| Shelve PicoScenes with corpus reasons | Missed | **Right** (alternative backend, not alongside FeitCSI on one AX210) |
+
+**4 right, 1 partial, 1 wrong, 5 missed** (round 6: 1 / 1 / 1 / 8). Every from-corpus tag carries a note name, a part number and a quoted passage; two of the quotes checked against the library's source files were found verbatim (the VHT80 line and the Track M line); I did not check the rest. The text has a few slips ("Deceide", "zoxode", "shelf"), no word-salad. It also noticed seven sources waiting in staging and said none were used.
+
+**Why the five misses**: they are all Frank-side items in `frank_recovery_template.sh` (the modprobe option, the 75 s wait, the ghostunnel binary, the unit files, the watchdog). That script is on disk only; it was never ingested (scripts are not a queue type), and the four notes the Lead read describe the AX210 side. The rubric rows that live in the corpus notes were mostly found; the ones that live only in the script were not. That is an ingest-coverage gap (D12 area), not a model failure.
+
+| # | Finding | Status |
+|---|---|---|
+| D31 | The length-cut notice said "most of its output budget went on hidden reasoning" when reasoning was off | Fixed: the cause is stated only when the provider reported reasoning tokens over half the output |
+| D32 | Picking a Lead that has not completed qualification works through "Use it as lead anyway", and the experimental label then covers any model; qualification is not a gate for a test library | Note |
+
+**Conclusion**: with reasoning off, a stronger Lead is what the task needed: faster, cheaper, and 4 of 11 rows right with honest tags, against 1 of 11. The remaining gap is corpus coverage, not model quality. Whole-note reading by the Lead worked well enough that option (b) (a deterministic reader) is not needed for this task.

@@ -104,6 +104,15 @@ def test_an_answer_cut_off_at_the_length_limit_says_so(library):
     lp = Loop(library, Scripted([Reply(text="Step 1 is fine.\n\n**Step", stop="length")]), tier="contribute")
     turn = lp.send("hello")
     assert turn.reply.startswith("Step 1 is fine.") and "cut off at the model's length limit" in turn.reply
+    assert "hidden reasoning" not in turn.reply          # no usage reported: do not guess the cause
+    plain = Loop(library, Scripted([Reply(text="Long.", stop="length",
+                                          usage={"output_tokens": 4096, "reasoning_tokens": 0})]),
+                 tier="contribute").send("hello")
+    assert "cut off" in plain.reply and "hidden reasoning" not in plain.reply
+    thought = Loop(library, Scripted([Reply(text="Half.", stop="length",
+                                            usage={"output_tokens": 4096, "reasoning_tokens": 3480})]),
+                   tier="contribute").send("hello")
+    assert "hidden reasoning" in thought.reply
     whole = Loop(library, Scripted([Reply(text="All of it.", stop="stop")]), tier="contribute").send("hello")
     assert whole.reply == "All of it."
 
