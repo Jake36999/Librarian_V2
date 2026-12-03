@@ -384,7 +384,7 @@ def test_record_fingerprint_ignores_unrelated_pack_edits_but_tracks_its_own_clai
 
     changed = json.loads(json.dumps(base))
     own = next(row for row in changed["records"] if row["model_id"] == MIMO.model_id)
-    own["capabilities"]["structured_output"] = "true"
+    own["capabilities"]["structured_output"] = "false"   # the bundled record says "true" since 2026-12-03
     edited = ExpectationRegistry.from_payload(changed).match(MIMO, LEGACY_OPENAI_CHAT)
     assert edited.fingerprint != before.fingerprint
 

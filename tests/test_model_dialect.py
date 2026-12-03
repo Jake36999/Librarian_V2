@@ -254,3 +254,20 @@ def test_plan_with_no_dialect_has_same_hash_as_dialect_empty_tuple():
     }
     object.__setattr__(b, "config_hash", digest(payload))
     assert a.config_hash == b.config_hash
+
+
+def test_models_whose_card_shows_default_reasoning_declare_the_headroom_override():
+    """2026-12-03: the Owner's MiMo and GLM cards say 'headroom override'; the 10-Models API-facts
+    refresh measured default-on reasoning for these hosted models. The bundled records must say so."""
+    import json
+    from pathlib import Path
+    import resource_librarian
+    path = Path(resource_librarian.__file__).parent / "standard" / "model_expectations" / "core.json"
+    records = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["records"]}
+    for rid in ("deepinfra-mimo-v26-flash-lead-l1", "deepinfra-glm-53-flash-research",
+                "deepinfra-seed-20-code-research", "deepinfra-qwen3-32b-research"):
+        assert records[rid]["dialect"] == {"output_headroom": "reasoning_reserve"}, rid
+        assert records[rid]["capabilities"]["native_reasoning"] == "true", rid
+    # reasoning-capable but off at the default: no reserve is needed, the capability is still recorded
+    for rid in ("deepinfra-deepseek-v41-flash-lead-l1", "deepinfra-deepseek-v4-flash-0731-research"):
+        assert "dialect" not in records[rid] and records[rid]["capabilities"]["native_reasoning"] == "true", rid

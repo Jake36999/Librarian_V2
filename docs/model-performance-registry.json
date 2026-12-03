@@ -251,6 +251,17 @@
           },
           "verdict": "pass",
           "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-03-adapter-card-alignment/README.md",
+          "role": "card facts",
+          "result": "Refreshed card: default reasoning off (0 tokens at default and none; 18 at low, 17 at high); max output 393,216; list $0.2 / $0.6, 30% discount now ($0.14 / $0.42, no end date); the tool-call probe returned text before the call. Hence `lead = none` was a no-op for this model.",
+          "metrics": {
+            "max_output": 393216
+          },
+          "verdict": "note",
+          "grade": "measured"
         }
       ],
       "open_questions": [
@@ -555,6 +566,15 @@
           },
           "verdict": "fail",
           "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-03-adapter-card-alignment/README.md",
+          "role": "status (cards)",
+          "result": "The per-model endpoint marks it deprecated since 2026-11-26, with no replacement named, and it is missing from the live list. The two failures here (2026-11-16 HTTP 500 ClosedEndpoint; 2026-11-22 qualification calls failed) predate that date, so the deprecation does not explain them.",
+          "metrics": {},
+          "verdict": "note",
+          "grade": "measured"
         }
       ],
       "open_questions": [
@@ -628,7 +648,17 @@
       "expectation_record": "deepinfra-nemotron3-nano-research",
       "expectation_status": "draft",
       "roles_seen": [],
-      "observations": [],
+      "observations": [
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-03-adapter-card-alignment/README.md",
+          "role": "status (cards)",
+          "result": "Deprecated since 2026-10-08; replaced by nvidia/NVIDIA-Nemotron-3.5-Lightning (card). The Core still carries an expectation record for it.",
+          "metrics": {},
+          "verdict": "note",
+          "grade": "measured"
+        }
+      ],
       "open_questions": [
         "No performance observation. The 2026-12-02 DeepInfra snapshot marks this model deprecated, replaced by nvidia/NVIDIA-Nemotron-3.5-Lightning (reports: DeepInfra Price Snapshots, 2026-12-02)."
       ]
@@ -1614,7 +1644,8 @@
       "mitigated": "The system hides or contains the failure; the model behaviour is unchanged",
       "candidate": "The card suggests a possible cause or fix; untested",
       "unsolved": "The card holds nothing relevant and no fix has been tried"
-    }
+    },
+    "card_evidence": "Card API facts (the 10-Models refresh) are one-prompt probes (n=1, two for json_schema and regex). They are evidence of what a model does, not qualification; the Core's route gate and L1 walks stay the authority for tool_use and structured_output."
   },
   "failed_actions": [
     {
@@ -1753,7 +1784,7 @@
             "2026-12-03"
           ],
           "count": 1,
-          "config": "reasoning_effort none; temperature and top_p not sent (provider defaults 0.7 and 0.9); about 65k context"
+          "config": "reasoning_effort none; temperature and top_p not sent (chat endpoint defaults 1 and 1, per the refreshed card); about 65k context"
         }
       ],
       "not_seen_on": [
@@ -1767,11 +1798,11 @@
         "cards": [
           "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md"
         ],
-        "found": "Card recommends temperature 1.0 and top_p 0.95; the DeepInfra API defaults in the same card are 0.7 and 0.9, and the Core sends neither. The card says nothing about reasoning off.",
-        "solution_in_card": "candidate, untested: send the card's sampling values"
+        "found": "Refreshed card (2026-12-03): the OpenAI chat endpoint the adapter uses defaults to temperature 1 and top_p 1; the 0.7 / 0.9 in the pasted API section are the provider's older native schema. The maker recommends temperature 1.0 and top_p 0.95, which the chat defaults nearly match. The card says nothing about reasoning off or long context.",
+        "solution_in_card": false
       },
-      "status": "candidate",
-      "open_question": "Confounded: context size (65k vs 20k), reasoning off, sampling values. A single run cannot separate them.",
+      "status": "unsolved",
+      "open_question": "Sampling is no longer a candidate cause (defaults match the maker's advice). Still confounded between context size (65k vs 20k) and reasoning off; one run cannot separate them.",
       "probe": {
         "task": "The same writing task with identical evidence trimmed to about 20k and left at about 65k tokens.",
         "measure": "Count of non-words and of citations that do not match a source line, per 1,000 words; plus the 11-row rubric score.",
@@ -1811,7 +1842,7 @@
           "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md",
           "D:/Resource-Library/10-Models/GLM-5.3-Flash - DeepInfra.md"
         ],
-        "found": "MiMo card: 'reasoning-tagged per DeepInfra's own listing, same headroom override as GLM'; 4 to 7 times the completion tokens of GLM-5.3-Flash for the same answer. The Core's record `deepinfra-mimo-v26-flash-lead-l1` has native_reasoning unknown and no dialect, so the card's headroom override was never applied. An earlier note in this registry called the model `reasoning: false`; the owner card says otherwise.",
+        "found": "MiMo card: 'reasoning-tagged per DeepInfra's own listing, same headroom override as GLM'; 4 to 7 times the completion tokens of GLM-5.3-Flash for the same answer. The Core's record `deepinfra-mimo-v26-flash-lead-l1` has native_reasoning unknown and no dialect, so the card's headroom override was never applied. An earlier note in this registry called the model `reasoning: false`; the owner card says otherwise. Refreshed card: default reasoning is ON for MiMo-V2.6-Flash/Pro, GLM-5.3-Flash, Seed-2.0-code, Qwen3.5-27B/397B, Qwen3-32B/30B and OFF at the default for DeepSeek-V4.1-Flash, DeepSeek-V4-Flash-0731, gemma-4; so `[reasoning] lead = none` is a no-op for DeepSeek-V4.1-Flash and what removed the cost was the effort value on MiMo.",
         "solution_in_card": true
       },
       "status": "solved",
@@ -1827,6 +1858,12 @@
           "model": "XiaomiMiMo/MiMo-V2.6-Flash",
           "result": "reasoning_effort honoured; none gives 0 reasoning tokens",
           "date": "2026-12-03"
+        },
+        {
+          "model": "all 29 text cards",
+          "result": "one-prompt effort probe per model (default, none, low, high); see each card's 'reasoning_effort' row. Notable: GLM-5.3-Flash still 3 of 6 reasoning tokens at none; gpt-oss-20b/120b not reduced by none; Qwen3.5-397B low no cheaper than default",
+          "date": "2026-12-03",
+          "grade": "measured, n=1 per model, trivial prompt"
         }
       ],
       "scope": "reasoning-tagged models in general; the effort field is documented as supported for models that support it",
@@ -1923,6 +1960,141 @@
       ],
       "scope": "unknown",
       "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-08",
+      "action": "Switch reasoning off with `reasoning_effort: none` and get a bare answer",
+      "failure": "GLM-5.3: the reply text began with the model's working ('The user wants 17 ...') instead of the bare answer, though 0 reasoning tokens were reported. GLM-5.3-Flash still reasoned (3 of 6 tokens) at none. gpt-oss-20b and gpt-oss-120b were not reduced by none (21 and 24 completion tokens against 77 and 55 at default).",
+      "seen": [
+        {
+          "model": "zai-org/GLM-5.3",
+          "assigned_as": "none (probe only; registry role Doctor / Oracle / reviewer)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "reasoning_effort none, one trivial prompt"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "assigned_as": "none (probe only)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "reasoning_effort none"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "assigned_as": "none (probe only; registry role Clerk)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "reasoning_effort none"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models (branch tmp/api-docs-refresh-2026-12-03, API facts verified 2026-12-03)"
+        ],
+        "found": "Cards record the behaviour; the provider docs list `none` for every reasoning model without saying which honour it.",
+        "solution_in_card": false
+      },
+      "status": "unsolved",
+      "system_response": "None yet. `[reasoning]` sends the value as configured. A guard would need a per-model table of values that are honoured (a Core change to the dialect vocabulary, not a pack change).",
+      "probe": {
+        "task": "A one-line factual prompt at each of none, low, high.",
+        "measure": "Reasoning tokens, completion tokens, and whether the visible text begins with working.",
+        "pass": "none gives 0 reasoning tokens and a bare answer"
+      },
+      "tested_on": [
+        {
+          "model": "29 text models",
+          "result": "one run each; see cards",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "model-specific by the cards: GLM and gpt-oss families",
+      "report": "reports/2026-12-03-adapter-card-alignment/README.md"
+    },
+    {
+      "id": "FA-09",
+      "action": "Call one function with a required argument (`tool_choice: auto`)",
+      "failure": "gemma-3-4b-it returned a tool call with the required argument `location` missing.",
+      "seen": [
+        {
+          "model": "google/gemma-3-4b-it",
+          "assigned_as": "none (probe only)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "one function, one trivial prompt"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models (branch tmp/api-docs-refresh-2026-12-03, API facts verified 2026-12-03)"
+        ],
+        "found": "Recorded on the card; no maker advice on tool use.",
+        "solution_in_card": false
+      },
+      "status": "mitigated",
+      "system_response": "The registry's argument check refuses a call that misses a required argument, so the failure surfaces as a refused call rather than a wrong action.",
+      "probe": {
+        "task": "A tool with two required arguments and a prompt that supplies both.",
+        "measure": "Calls missing a required argument per 20.",
+        "pass": "0 in 20"
+      },
+      "tested_on": [
+        {
+          "model": "29 text models",
+          "result": "one run each: only gemma-3-4b-it missed an argument",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "uncommon on the evidence: 1 of 29",
+      "report": "reports/2026-12-03-adapter-card-alignment/README.md"
+    },
+    {
+      "id": "FA-10",
+      "action": "Report how many tokens went on reasoning (`usage.completion_tokens_details.reasoning_tokens`)",
+      "failure": "Several models return `reasoning_content` but no reasoning token count: DeepSeek-V4-Flash-0731, Qwen3-30B-A3B, Qwen3-32B, Nemotron-3-Nano, gpt-oss-20b/120b, gemma-4-31B-it-turbo. The Core's usage log shows `think` empty for them and the length-cut notice cannot say whether reasoning used the budget.",
+      "seen": [
+        {
+          "model": "several (see description)",
+          "assigned_as": "none (probe only)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 7,
+          "config": "default settings"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models (branch tmp/api-docs-refresh-2026-12-03, API facts verified 2026-12-03)"
+        ],
+        "found": "Qwen3-32B card: the share is only visible as the gap in completion tokens.",
+        "solution_in_card": false
+      },
+      "status": "candidate",
+      "system_response": "Candidate adapter change: when `reasoning_content` is present and no count is reported, log an estimate (marked as an estimate) from its length. Not built.",
+      "probe": {
+        "task": "Any prompt that makes the model reason.",
+        "measure": "reasoning_tokens reported vs reasoning_content present.",
+        "pass": "a count whenever reasoning_content is returned"
+      },
+      "tested_on": [
+        {
+          "model": "29 text models",
+          "result": "7 report no count",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "provider-dependent",
+      "report": "reports/2026-12-03-adapter-card-alignment/README.md"
     }
   ]
 }
