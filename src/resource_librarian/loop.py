@@ -1231,9 +1231,14 @@ class Loop:
         with bind_model_session_events(self.ctx.vault,self.ctx.session,self._pending_model_events):
             return runtime.invoke(provider,invocation,scope=scope,binding=binding,cancel=cancel)
 
+    def _person_waited(self):
+        """Seconds this reply spent waiting on a person (permission cards, questions)."""
+        try:return float(self.ctx.extras.get("_person_waited") or 0.0)
+        except (TypeError,ValueError):return 0.0
+
     def _recovery_allowed(self,turn,cancel,started):
         if cancel is not None and cancel.is_set():turn.stopped='cancelled';return False
-        if self.turn_seconds and time.monotonic()-started>self.turn_seconds:turn.stopped='time_limit';return False
+        if self.turn_seconds and time.monotonic()-started-self._person_waited()>self.turn_seconds:turn.stopped='time_limit';return False
         return True
 
     def _recovery_tool(self,turn,recovery,name,arguments,cancel,started):
@@ -1327,6 +1332,7 @@ class Loop:
         turn = Turn(turn_id=f"t-{secrets.token_hex(6)}")
         self.current_turn_id = turn.turn_id
         started = time.monotonic()
+        self.ctx.extras["_person_waited"] = 0.0     # time on a person's answer is not the reply's time
         # Pin a route/adaptor/expectation snapshot for this walk.  App only
         # changes ``self.provider`` between turns, but this also protects a
         # long tool loop from a concurrent settings refresh silently changing
@@ -1347,7 +1353,7 @@ class Loop:
             at_step_limit = turn.steps >= self.max_steps
             limit_reason = "max_steps"
             if self.turn_seconds and turn.steps and \
-                    time.monotonic() - started > self.turn_seconds:
+                    time.monotonic() - started - self._person_waited() > self.turn_seconds:
                 # Out of time is handled like out of steps: one last step with no tools that answers
                 # from what was gathered. It used to end the reply with nothing said - on 2026-12-03 a
                 # Frank question ran six minutes of tool calls and then simply stopped (effort 2).
@@ -1449,6 +1455,13 @@ class Loop:
             if not reply.tool_calls and recovery is None:
                 from .source_scope import annotate
                 reply.text = annotate(reply.text, self.ctx.extras.get('_source_provenance', {}), self.on_event)
+            if not reply.tool_calls and reply.text.strip() and reply.stop == "length":
+                # The provider stopped it at the output limit: say so, rather than present half an
+                # answer as a whole one (2026-12-03: a package answer ended at "**Step"; 3,480 of its
+                # 4,096 output tokens were hidden reasoning).
+                reply.text = (reply.text.rstrip() + "\n\n*(This answer was cut off at the model's length "
+                              "limit; most of its output budget went on hidden reasoning. Say “continue” "
+                              "for the rest.)*")
             self.messages.append(reply.message())
             final = not reply.tool_calls
             reply_id = f"r-{secrets.token_hex(6)}" if final and reply.text else ""

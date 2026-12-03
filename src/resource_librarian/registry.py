@@ -20,6 +20,7 @@ The boundary is also here, once:
 from __future__ import annotations
 
 import inspect
+import time
 import types
 import typing
 from dataclasses import dataclass, field, replace
@@ -46,6 +47,19 @@ MAX_ITEM_TEXT = 2_000
 # finishes it once the writer is free (coordination.on_writer_thread).
 PERSON_WAIT = "_person_wait"
 POST_WRITE = "_post_write"
+
+
+PERSON_WAITED = "_person_waited"
+
+
+def note_person_wait(ctx: Any, seconds: float) -> None:
+    """Count time spent waiting on a person (a permission card, a question) against that person,
+    not against the reply's time limit (2026-12-03: a reply that waited minutes on cards hit its
+    limit with its work half done)."""
+    try:
+        ctx.extras[PERSON_WAITED] = float(ctx.extras.get(PERSON_WAITED, 0.0)) + max(0.0, float(seconds))
+    except Exception:                                       # noqa: BLE001 - bookkeeping only
+        pass
 
 
 def _log_tool_failure(name: str, exc: BaseException, ctx: Any) -> None:
@@ -762,7 +776,9 @@ class Registry:
                     # person to answer and the caller to come back to.
                     wait.abandon()
                 else:
+                    began = time.monotonic()
                     result = wait.finish(result)
+                    note_person_wait(ctx, time.monotonic() - began)
         except Refusal as refusal:
             if refusal.code.startswith("PERMISSION_"):
                 permission = refusal.code.lower()

@@ -141,6 +141,18 @@ def test_an_outside_tools_card_shows_its_arguments_in_full_and_lists_as_json(lib
     thread.join(5)
 
 
+def test_the_leads_own_tool_shows_a_list_in_full_on_its_card(library):
+    """2026-12-03: a `research_round`'s `queries` showed as '[263 chars]' on the card."""
+    broker = Broker("ask")
+    c = ctx(library, broker)
+    ids = ["item-%02d-abcdef" % n for n in range(30)]
+    thread, _ = call_in_thread("queue_remove", {"item_ids": ids, "reason": "test"}, c)
+    shown = wait_for_pending(broker)[0]["arguments"]["item_ids"]
+    assert json.loads(shown) == ids and len(shown) > 120
+    broker.answer(broker.pending()[0]["id"], "deny")
+    thread.join(5)
+
+
 def test_allow_for_session_holds_for_an_outside_tool_with_or_without_a_session(library, outside_tool):
     """Outside tools are registered as Ask, which used to win over the person's own grant; and with no
     session open the grant was not recorded at all (2026-12-03: set through /api/tool-setting instead)."""

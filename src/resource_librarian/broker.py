@@ -254,9 +254,12 @@ class Broker:
         # An outside tool's arguments are the whole of what a person is approving (a `rows` list of a
         # table draft, a USD ceiling), so they are shown as fully as the always-ask writes are, as JSON
         # when they are lists or objects (2026-12-03: `rows` arrived clipped to 120 characters).
+        # The Lead's own tools show a list or object in full too (2026-12-03: a `research_round`'s
+        # `queries` arrived as "[263 chars]"); only plain text stays short for them.
         shown = ASK_SHOWN if spec.name in ALWAYS_ASK or spec.external else 120
         request = Request(secrets.token_hex(4), spec.name, spec.effect,
-                          {k: _shown(v, shown) for k, v in (arguments or {}).items()},
+                          {k: _shown(v, ASK_SHOWN if isinstance(v, (list, tuple, dict)) else shown)
+                           for k, v in (arguments or {}).items()},
                           session, time.monotonic(), spec.open_world,
                           {k: clip(v, 20_000) for k, v in preview.items()} if preview else None)
         if review_sources:
@@ -284,7 +287,11 @@ class Broker:
             wait = 0.0
         else:
             self._emit({"type": "permission_request", **request.public()})
-            if not request.event.wait(wait):
+            began = time.monotonic()
+            answered = request.event.wait(wait)
+            from .registry import note_person_wait
+            note_person_wait(ctx, time.monotonic() - began)     # not the reply's time to spend
+            if not answered:
                 with self._lock:
                     if not request.event.is_set():
                         self._finish(request, "expired", "nobody answered")

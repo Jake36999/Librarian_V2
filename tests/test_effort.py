@@ -83,6 +83,31 @@ def test_a_reply_stops_at_its_time_limit(library):
     assert turn.reply == "From what I gathered: nothing more." and offered[-1] is False and offered[:-1]
 
 
+def test_time_spent_waiting_on_a_person_is_not_the_replys_time(library):
+    """2026-12-03: minutes on permission cards used up the reply's time limit."""
+    import time
+    calls = []
+
+    def model(messages, tools):
+        calls.append(bool(tools))
+        time.sleep(0.2)
+        if len(calls) == 2:
+            lp.ctx.extras["_person_waited"] = 5.0          # a person took 5 s over a card
+        return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})]) if len(calls) < 5 else Reply(text="done")
+    lp = Loop(library, Scripted([model] * 10), tier="contribute")
+    lp.turn_seconds = 0.5
+    turn = lp.send("hello")
+    assert turn.stopped != "time_limit" and turn.reply == "done" and all(calls)
+
+
+def test_an_answer_cut_off_at_the_length_limit_says_so(library):
+    lp = Loop(library, Scripted([Reply(text="Step 1 is fine.\n\n**Step", stop="length")]), tier="contribute")
+    turn = lp.send("hello")
+    assert turn.reply.startswith("Step 1 is fine.") and "cut off at the model's length limit" in turn.reply
+    whole = Loop(library, Scripted([Reply(text="All of it.", stop="stop")]), tier="contribute").send("hello")
+    assert whole.reply == "All of it."
+
+
 LEAK = '<tool_call><function=read_result><parameter=handle>sha256:abc</parameter></function></tool_call>'
 
 
