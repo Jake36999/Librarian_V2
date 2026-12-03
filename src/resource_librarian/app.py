@@ -1427,7 +1427,7 @@ class App:
             if isinstance(route, dict):
                 add_route(route.get("host_id") or route.get("provider"), route.get("model"),
                           route.get("provider") or route.get("host_id"))
-        for row in self.qualifications.runs.values():
+        for row in self.qualifications.all_runs():
             add_route(row.host_id, row.model_id, row.host_id)
         for raw in release_leads().get("leads", []):
             if isinstance(raw, dict):
@@ -1838,7 +1838,7 @@ class App:
                 host_id=host_id, model_id=model, role=role, level="L0",
                 compatibility_fingerprint=fingerprints_row["compatibility"],
                 behavior_fingerprint=fingerprints_row["behavior"], scenario=scenario):
-            rows = [row for row in self.qualifications.runs.values()
+            rows = [row for row in self.qualifications.all_runs()
                     if (row.host_id, row.model_id, row.role, row.level, row.scenario,
                         row.compatibility_fingerprint, row.behavior_fingerprint) ==
                     (host_id, model, role, "L0", scenario,
@@ -1950,8 +1950,7 @@ class App:
     def qualification_status(self, host_id: str, model: str, role: str = "lead") -> dict[str, Any]:
         current = self._qualification_fingerprints(host_id, model, role)
         q, requalification = self._refresh_qualification_route(host_id, model, role, current)
-        rows = [r for r in self.qualifications.runs.values()
-                if (r.host_id, r.model_id, r.role) == (host_id, model, role)]
+        rows = self.qualifications.runs_for(host_id, model, role)
         return {"qualification": None if q is None else {
                     "host_id": q.host_id, "model_id": q.model_id, "role": q.role,
                     "status": q.status, "updated_at": q.updated_at,

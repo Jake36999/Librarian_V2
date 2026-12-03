@@ -9,6 +9,7 @@ versioned evidence says so.
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import hmac
 import json
@@ -805,6 +806,20 @@ def _file_lock(path: Path, timeout: float = 30.0):
         handle.close()
 
 
+def _locked(method):
+    """Run a QualificationStore method under the store's re-entrant lock.
+
+    One store serves every worker thread in a Core. ``get`` reloads the shared file and inserts runs
+    into ``runs`` while other threads iterate it; without this the profile guard on a model call
+    failed with "dictionary changed size during iteration" (D1, 2026-12-03).
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
+
+
 class QualificationStore:
     """Append-only-ish local evidence store. Release evidence is read separately."""
 
@@ -818,6 +833,7 @@ class QualificationStore:
         self.runs: dict[str, EvaluationRun] = {}
         self.qualifications: dict[str, Qualification] = {}
         self._seen: tuple[int, int] | None = None
+        self._lock = threading.RLock()
         self._load()
 
     def _stamp(self) -> tuple[int, int] | None:
@@ -827,6 +843,7 @@ class QualificationStore:
             return None
         return stat.st_mtime_ns, stat.st_size
 
+    @_locked
     def _load(self) -> None:
         """Merge the file into memory: every run (runs are immutable, keyed by id) and, per route,
         the qualification record updated most recently."""
@@ -852,10 +869,12 @@ class QualificationStore:
                 self.qualifications[q.key] = q
         self._seen = stamp
 
+    @_locked
     def _refresh(self) -> None:
         if self._stamp() != self._seen:
             self._load()
 
+    @_locked
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with _file_lock(self.path.with_name(self.path.name + ".lock")):
@@ -865,6 +884,7 @@ class QualificationStore:
             atomic_write_text(self.path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
             self._seen = self._stamp()
 
+    @_locked
     def _for_contract(self, host_id: str, model_id: str, role: str, compatible: str,
                       behavior: str) -> Qualification | None:
         """The record for this route as this caller's contract sees it. Libraries can compute
@@ -880,6 +900,7 @@ class QualificationStore:
             self._save()
         return q
 
+    @_locked
     def record(self, *, host_id: str, model_id: str, role: str, level: str,
                outcome: str, compatibility_fingerprint: str, behavior_fingerprint: str,
                scenario: str = "default", duration_ms: int = 0, cost_usd: float = 0.0, detail: str = "",
@@ -901,6 +922,7 @@ class QualificationStore:
         self._save()
         return run
 
+    @_locked
     def _derive(self, host_id: str, model_id: str, role: str, compatible: str,
                 behavior: str) -> Qualification:
         relevant = [r for r in self.runs.values() if (r.host_id, r.model_id, r.role) ==
@@ -937,15 +959,27 @@ class QualificationStore:
         self.qualifications[q.key] = q
         return q
 
+    @_locked
+    def all_runs(self) -> list[EvaluationRun]:
+        """Every run, as a snapshot other threads cannot change under the caller."""
+        return list(self.runs.values())
+
+    @_locked
+    def runs_for(self, host_id: str, model_id: str, role: str) -> list[EvaluationRun]:
+        """This route's evaluation runs, as a snapshot other threads cannot change under the caller."""
+        return [r for r in self.runs.values() if (r.host_id, r.model_id, r.role) == (host_id, model_id, role)]
+
     @staticmethod
     def selectable(q: Qualification | None) -> bool:
         """Whether a local qualification can currently be used as evidence."""
         return bool(q and q.status in ("verified_local", "verified_release") and q.fresh())
 
+    @_locked
     def get(self, host_id: str, model_id: str, role: str) -> Qualification | None:
         self._refresh()
         return self.qualifications.get("|".join((host_id, model_id, role)))
 
+    @_locked
     def route_change_kind(self, *, host_id: str, model_id: str, role: str,
                           compatibility_fingerprint: str,
                           behavior_fingerprint: str) -> str:
@@ -966,6 +1000,7 @@ class QualificationStore:
             return "soft"
         return ""
 
+    @_locked
     def has_run(self, *, host_id: str, model_id: str, role: str, level: str,
                 compatibility_fingerprint: str, behavior_fingerprint: str,
                 scenario: str = "") -> bool:
@@ -977,6 +1012,7 @@ class QualificationStore:
             and (not scenario or row.scenario == scenario)
             for row in self.runs.values())
 
+    @_locked
     def annotate_route(self, *, host_id: str, model_id: str, role: str,
                        invalidation: str) -> Qualification | None:
         """Persist the person-visible reason attached to current evidence."""
@@ -987,6 +1023,7 @@ class QualificationStore:
             self._save()
         return q
 
+    @_locked
     def matching_l1_probe(self, *, host_id: str, model_id: str, role: str,
                           compatibility_fingerprint: str, observed_model: str,
                           now: datetime | None = None) -> EvaluationRun | None:
@@ -1015,6 +1052,7 @@ class QualificationStore:
             candidates.append(run)
         return max(candidates, key=lambda row: row.at) if candidates else None
 
+    @_locked
     def invalidate(self, *, compatibility_fingerprint: str, behavior_fingerprint: str) -> list[Qualification]:
         changed = []
         for q in self.qualifications.values():
@@ -1031,6 +1069,7 @@ class QualificationStore:
             self._save()
         return changed
 
+    @_locked
     def invalidate_route(self, *, host_id: str, model_id: str, role: str,
                          compatibility_fingerprint: str,
                          behavior_fingerprint: str) -> Qualification | None:
