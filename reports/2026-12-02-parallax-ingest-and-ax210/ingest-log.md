@@ -43,4 +43,7 @@ Numbering continues the findings above. Severity is my judgement; "likely" means
 | Round | What | Result |
 |---|---|---|
 | 1 | Approve 34 staged sources (24 flagged-and-clean, 10 unflagged); 3 held | approved 2026-12-02, all 34 |
-| 2 | Process approved sources: batch `batch-2026-12-03-64adfc`, gemma-4-26B-A4B as Clerk | started 2026-12-03 01:41 UTC; first two items about 50 s each; the third (a long transcript) is a few minutes; $0.019 after 103 calls |
+| 2 | Process approved sources: batch `batch-2026-12-03-64adfc`, gemma-4-26B-A4B as Clerk | 01:41 to 02:35 UTC (54 min): 34 items, 31 enriched/full, 3 partial (D1 item; two where the Clerk's Bottom Line did not rest on the source's words) |
+| 3 | Core restarted on the D1 fix (stale-lease takeover through the UI); "Run the waiting steps" click, batch `batch-2026-12-03-7ee44a` | 02:37 to about 02:52 UTC: 5 items (the D1 item and the 3 Owner-approved sources, plus 1 waiting), **5 enriched/full, no non-benign stage outcomes**. The D1 item read 1 of 1 on the fixed code. Day spend $0.60 for 3,248 calls, under the Parallax ceiling of $2.28 |
+
+Totals after round 3: 38 distinct sources ingested: 36 enriched/full and 2 partial (the D5 pair, awaiting a person's Bottom Line). The retry's five items were the D1 item plus four others that had waited or were newly approved. Not yet done: accept in the UI with draft-beside-evidence sampling, lens review, data-table check, queue the Frank documents.
