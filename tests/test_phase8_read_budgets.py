@@ -169,7 +169,8 @@ def test_one_raw_grant_cannot_be_spent_twice_by_concurrent_calls(raw_grant):
 def test_profile_cannot_inflate_the_actual_routes_declared_window():
     from resource_librarian.app import App
     from types import SimpleNamespace
-    app = SimpleNamespace(_route_catalogue_entry=lambda route: {'context_length': 262144})
+    app = SimpleNamespace(_route_catalogue_entry=lambda route: {'context_length': 262144},
+                          _route_catalogue_key=lambda route: None)
     profile = SimpleNamespace(route_policy={'context_tokens': 1048576})
     assert App._route_context_limit(app, {'model': 'fixture-helper'}, profile) == 262144
 

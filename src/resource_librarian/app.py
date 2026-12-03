@@ -2354,17 +2354,17 @@ class App:
             return None
         return {"price_input_per_1m": incoming, "price_output_per_1m": outgoing}
 
-    def _route_catalogue_entry(self, route: dict[str, Any] | None) -> dict[str, Any]:
-        """The catalogued model profile a route's known preset names, or {}.
+    def _route_catalogue_key(self, route: dict[str, Any] | None) -> tuple[str, str] | None:
+        """(provider family, model) for a route on a known preset, or None.
         A custom endpoint's facts must come from its profile, never a guess."""
         if not route:
-            return {}
+            return None
         provider = str(route.get("provider") or "").casefold()
         model = str(route.get("model") or "").casefold()
         if not provider or not model:
-            return {}
+            return None
         if route.get("host_id") and not str(route["host_id"]).startswith("preset-"):
-            return {}
+            return None
         if provider.startswith("preset-") and provider[7:] in PRESETS:
             family = provider[7:]
             host = self.hosts.get(provider)
@@ -2372,18 +2372,31 @@ class App:
             if host.base_url.rstrip("/") == str(preset.get("base_url") or "").rstrip("/") and \
                     host.protocol == preset.get("protocol"):
                 provider = family
+        return provider, model
+
+    def _route_catalogue_entry(self, route: dict[str, Any] | None) -> dict[str, Any]:
+        """The catalogued model profile a route's known preset names, or {}."""
+        key = self._route_catalogue_key(route)
+        if key is None:
+            return {}
         from .model_cards import merge_profiles
         catalogues = merge_profiles(_shipped_profiles(), _remembered_profiles(), self._model_sources())
-        return catalogues.get((provider, model)) or {}
+        return catalogues.get(key) or {}
 
     def _route_context_limit(self, route: dict[str, Any] | None, profile: Any) -> int:
         """MF-011: the route's context window in tokens, or 0 when unknown (the
         loop then uses its default). A profile may narrow the actual route's
-        declared catalogue window, never inflate it."""
+        declared catalogue window, never inflate it. The provider's published
+        window (standard/model_limits) narrows it too: the catalogue overstated
+        three DeepInfra windows, and DeepSeek-V3's endpoint enforces 32,768
+        (2026-12-03 adapter-role proposal)."""
+        from .providers import published_limits
         policy = getattr(profile, "route_policy", {}) or {}
+        key = self._route_catalogue_key(route)
+        published = published_limits(*key).get("context_length") if key else None
         limits = []
         for value in ((policy.get("context_tokens") if isinstance(policy, dict) else None),
-                      self._route_catalogue_entry(route).get("context_length")):
+                      self._route_catalogue_entry(route).get("context_length"), published):
             try:
                 if value is not None and int(value) > 0:
                     limits.append(int(value))

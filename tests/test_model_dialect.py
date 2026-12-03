@@ -264,10 +264,20 @@ def test_models_whose_card_shows_default_reasoning_declare_the_headroom_override
     import resource_librarian
     path = Path(resource_librarian.__file__).parent / "standard" / "model_expectations" / "core.json"
     records = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))["records"]}
+    # The five added after the 2026-12-03 cross-model probe measured their default reasoning (they had no record).
     for rid in ("deepinfra-mimo-v26-flash-lead-l1", "deepinfra-glm-53-flash-research",
-                "deepinfra-seed-20-code-research", "deepinfra-qwen3-32b-research"):
-        assert records[rid]["dialect"] == {"output_headroom": "reasoning_reserve"}, rid
+                "deepinfra-seed-20-code-research", "deepinfra-qwen3-32b-research",
+                "deepinfra-mimo-v26-pro-research", "deepinfra-glm-53-research", "deepinfra-qwen38-flash-research",
+                "deepinfra-qwen35-27b-research", "deepinfra-qwen3-30b-a3b-research"):
+        assert records[rid]["dialect"]["output_headroom"] == "reasoning_reserve", rid
         assert records[rid]["capabilities"]["native_reasoning"] == "true", rid
+        # A dialect reaches the wire only on a reviewed record (effective_dialect); 2026-12-03 review.
+        assert records[rid]["status"] == "reviewed", rid
+    # Qwen3 makers: keep thinking out of the history (2026-12-03 adapter-role proposal, P5).
+    for rid in ("deepinfra-qwen3-32b-research", "deepinfra-qwen3-30b-a3b-research",
+                "deepinfra-qwen35-27b-research", "deepinfra-qwen35-397b-clerk-reasoning-reserve",
+                "deepinfra-qwen38-flash-research"):
+        assert records[rid]["dialect"]["reasoning_replay"] == "never_replay", rid
     # reasoning-capable but off at the default: no reserve is needed, the capability is still recorded
     for rid in ("deepinfra-deepseek-v41-flash-lead-l1", "deepinfra-deepseek-v4-flash-0731-research"):
         assert "dialect" not in records[rid] and records[rid]["capabilities"]["native_reasoning"] == "true", rid

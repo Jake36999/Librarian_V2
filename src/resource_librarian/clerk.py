@@ -1400,11 +1400,21 @@ class OpenAICompatible(Endpoint):
         safe = re.sub(r"[^a-zA-Z0-9_-]", "_", payload["task"]) or "task"
         policy = legacy_structured_output_policy(
             model, provider_id=self.provider_id, base_url=self.base_url)
+        from .adapters.openai_chat import effort_on_wire
+        from .providers import clamp_output_tokens, is_deepinfra
+        deepinfra = is_deepinfra(self.base_url)
+        max_tokens = max(payload["max_tokens"], self.min_tokens)
         body: dict[str, Any] = {
             "model": model, "messages": messages, "temperature": payload["temperature"],
-            "max_tokens": max(payload["max_tokens"], self.min_tokens)}
-        if self.reasoning_effort:                 # [clerk] reasoning_effort (unset: model default)
-            body["reasoning_effort"] = self.reasoning_effort
+            "max_tokens": clamp_output_tokens(max_tokens, "deepinfra", model) if deepinfra else max_tokens}
+        # [clerk] reasoning_effort (unset: model default), expressed the way this model honours it
+        effort, template_kwargs = effort_on_wire(model, self.reasoning_effort)
+        if effort:
+            body["reasoning_effort"] = effort
+        if template_kwargs:
+            body["chat_template_kwargs"] = template_kwargs
+        if deepinfra:                             # never let a deprecated id run another model
+            body["no_replacement"] = True
         if policy["strict_attempt"]:
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": safe, "strict": True, "schema": _strict(payload["schema"])}}

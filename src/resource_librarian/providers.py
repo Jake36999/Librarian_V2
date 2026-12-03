@@ -148,6 +148,13 @@ def _safe_usage(value: Any) -> dict[str, int]:
         reasoning = _safe_token_count(details.get("reasoning_tokens"))
     if reasoning is not None:
         usage["reasoning_tokens"] = reasoning
+    else:
+        # The adapter's estimate from returned reasoning text when the provider reports no
+        # count (gpt-oss, Qwen3-32B and others, measured 2026-12-03). A separate key, so the
+        # length-cut notice, which reads only `reasoning_tokens`, never shows it as a count.
+        estimate = first("reasoning_tokens_estimated")
+        if estimate is not None:
+            usage["reasoning_tokens_estimated"] = estimate
     # The provider's own dollar figure for this reply (DeepInfra: `estimated_cost`), so a
     # library's budget ceiling sees Clerk and lead spend, not only OCR (2026-11-16).
     # Normalising twice (adapter, then the runtime's evidence) must keep it: accept both names.
@@ -774,6 +781,51 @@ def reasoning_effort_for(config: dict[str, Any], role: str, model: str) -> str:
     return checked_reasoning_effort(section.get(role), f"[reasoning] {role}")
 
 
+def is_deepinfra(base_url: str) -> bool:
+    """True only for DeepInfra's own API host: gateway-only request fields
+    (``no_replacement``) are never sent to OpenAI proper or a local server."""
+    from urllib.parse import urlparse
+    try:
+        return (urlparse(str(base_url or "")).hostname or "").casefold() == "api.deepinfra.com"
+    except ValueError:
+        return False
+
+
+_LIMITS_CACHE: dict[str, dict[str, dict[str, Any]]] = {}
+
+
+def published_limits(provider: str, model: str) -> dict[str, Any]:
+    """A provider's published per-model limits (``standard/model_limits/<provider>.json``:
+    ``context_length``, ``max_output_tokens``), or {}. Read-only data shipped with the
+    package; a limit only ever narrows a request (2026-12-03 adapter-role proposal, P3)."""
+    name = str(provider or "").casefold()
+    if name.startswith("preset-"):
+        name = name[7:]
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
+        return {}
+    if name not in _LIMITS_CACHE:
+        from pathlib import Path
+        path = Path(__file__).parent / "standard" / "model_limits" / f"{name}.json"
+        try:
+            rows = json.loads(path.read_text(encoding="utf-8")).get("models") or {}
+        except (OSError, ValueError, AttributeError):
+            rows = {}
+        _LIMITS_CACHE[name] = {str(k).casefold(): v for k, v in rows.items()
+                               if isinstance(v, dict)} if isinstance(rows, dict) else {}
+    return dict(_LIMITS_CACHE[name].get(str(model or "").casefold()) or {})
+
+
+def clamp_output_tokens(max_tokens: int, provider: str, model: str) -> int:
+    """``max_tokens`` capped at the model's published maximum output, when one is published.
+    Applied after any reasoning reserve, so the reserve can never push a request past it."""
+    limit = published_limits(provider, model).get("max_output_tokens")
+    try:
+        limit = int(limit) if limit is not None else 0
+    except (TypeError, ValueError):
+        limit = 0
+    return min(int(max_tokens), limit) if limit > 0 else int(max_tokens)
+
+
 class OpenAICompatible(Provider):
     def __init__(self, base_url: str, model: str = "", key_env: str = "", name: str = "",
                  timeout: float = 120, reasoning_effort: str = ""):
@@ -818,9 +870,13 @@ class OpenAICompatible(Provider):
             raise ProviderError(f"no model chosen for {self.name}", category="route_configuration")
         # Import inside the method to avoid a circular import at module level.
         from .adapters.openai_chat import OpenAIChatAdapter
+        deepinfra = is_deepinfra(self.base_url)
+        if deepinfra:
+            max_tokens = clamp_output_tokens(max_tokens, "deepinfra", self.model)
         body = OpenAIChatAdapter.render(self.model, system, messages, tools,
                                         max_tokens=max_tokens, temperature=temperature,
-                                        reasoning_effort=getattr(self, "reasoning_effort", "") or None)
+                                        reasoning_effort=getattr(self, "reasoning_effort", "") or None,
+                                        no_replacement=deepinfra)
         from .adapters.openai_chat import chat_url
         if cancel is None:
             reply = _request("POST", chat_url(self.base_url), self._headers(), body, self.timeout)

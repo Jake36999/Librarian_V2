@@ -1,0 +1,3399 @@
+{
+ "generated": "2026-12-03",
+ "prompt": "What is 17 times 23? Reply with just the number. (single trivial prompt, one call per setting; every behaviour tag is n=1)",
+ "models": [
+  {
+   "model_id": "ByteDance/Seed-2.0-code",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 256000,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.5,
+    "output_list": 3.0,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (67 reasoning tokens of 70); `none` turns it off (3 completion tokens); low 123, high 60.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "none found: the DeepInfra readme has no sampling advice; the model is not on Hugging Face",
+    "source": "`readmes/ByteDance__Seed-2.0-code.md`",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 500",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": "$0.50 in $3 out $0.10 cached <= 128K, $1 in $6 out $0.20 cached",
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": null,
+    "zero_data_retention": false,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": false,
+    "http": 400,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "response_format json_object (HTTP 400)",
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/ByteDance__Seed-2.0-code__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen2.5-72B-Instruct",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 32768,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.36,
+    "output_list": 0.4,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (3, 3, 3, 3 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "no advice in the readme; the maker's `generation_config.json` sets `temperature 0.7, top_p 0.8, top_k 20, repetition_penalty 1.05`",
+    "source": "`hf/Qwen__Qwen2.5-72B-Instruct__generation_config.json`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen2.5-72B-Instruct__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.09,
+    "output_list": 0.55,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (4, 4, 4, 4 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=0.7, top_p=0.8, top_k=20, min_p=0`; the same figures are in the maker's `generation_config.json`",
+    "source": "Hugging Face model card and `hf/Qwen__Qwen3-235B-A22B-Instruct-2507__*`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3-235B-A22B-Instruct-2507__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3-30B-A3B",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 40960,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.12,
+    "output_list": 0.5,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (not itemised reasoning tokens of 921); `none` turns it off (4 completion tokens); low 819, high 587.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "thinking mode `temperature=0.6, top_p=0.95, top_k=20, min_p=0`, and \"do not use greedy decoding\" (endless repetition); non-thinking mode `0.7 / 0.8 / 20 / 0`; `presence_penalty` 0 to 2 may reduce repetition but can mix languages",
+    "source": "`readmes/Qwen__Qwen3-30B-A3B.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3-30B-A3B__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3-32B",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 40960,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.08,
+    "output_list": 0.28,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (not itemised reasoning tokens of 1216); `none` turns it off (4 completion tokens); low 472, high 519.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "thinking mode `temperature=0.6, top_p=0.95, top_k=20, min_p=0`, and \"do not use greedy decoding\"; non-thinking mode `0.7 / 0.8 / 20 / 0`; `presence_penalty` 0 to 2 may reduce repetition but can mix languages",
+    "source": "`readmes/Qwen__Qwen3-32B.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 16384,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3-32B__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.3,
+    "output_list": 1.0,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (4, 4, 4, 4 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "for the non-Turbo model: `temperature=0.7, top_p=0.8, top_k=20, repetition_penalty=1.05`. The Turbo build on DeepInfra is its own variant, so applying this to it is an inference",
+    "source": "`hf/Qwen__Qwen3-Coder-480B-A35B-Instruct__*` (the non-Turbo card)",
+    "tag": "plausible"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 65536,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3-Coder-480B-A35B-Instruct-Turbo__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3-VL-30B-A3B-Instruct",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.15,
+    "output_list": 0.6,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (4, 4, 4, 4 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "the maker's `generation_config.json` sets `temperature 0.7, top_p 0.8, top_k 20, repetition_penalty 1.0`; the readme's example code uses `temperature=0, top_k=-1`",
+    "source": "`hf/Qwen__Qwen3-VL-30B-A3B-Instruct__generation_config.json` and `readmes/Qwen__Qwen3-VL-30B-A3B-Instruct.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3-VL-30B-A3B-Instruct__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3.5-27B",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.26,
+    "output_list": 2.6,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "`none` switches reasoning off (0 of 4); `low` and `high` used more than the default (260, 285 vs 230).",
+    "behaviour_key": "none_works_low_not_cheaper",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "thinking, general tasks `temperature=1.0, top_p=0.95, top_k=20, min_p=0, presence_penalty=1.5`; thinking, precise coding `0.6 / 0.95 / 20 / 0`, `presence_penalty=0`; non-thinking, general `0.7 / 0.8 / 20 / 0`, `presence_penalty=1.5`; non-thinking, reasoning tasks `1.0 / 0.95 / 20 / 0`, `presence_penalty=1.5`",
+    "source": "`readmes/Qwen__Qwen3.5-27B.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 81920,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3.5-27B__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3.5-397B-A17B",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.45,
+    "output_list": 3.0,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "`none` switches reasoning off (0 of 4 tokens); `low` and `high` did not reduce it (460, 420 vs 425 at default).",
+    "behaviour_key": "none_works_low_not_cheaper",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "thinking `temperature=0.6, top_p=0.95, top_k=20, min_p=0, presence_penalty=0`; non-thinking `0.7 / 0.8 / 20 / 0`, `presence_penalty=1.5`",
+    "source": "`readmes/Qwen__Qwen3.5-397B-A17B.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": null,
+    "enforced": null,
+    "note": "the token budget was spent on reasoning before any JSON was written (finish_reason length); with reasoning_effort none the reply matched the schema and was constrained",
+    "tag": "verified (n=4)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 81920,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3.5-397B-A17B__*.json"
+  },
+  {
+   "model_id": "Qwen/Qwen3.8-Flash",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1000000,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.113,
+    "output_list": 0.382,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (44 reasoning tokens of 50); `none` turns it off (3 completion tokens); low 26, high 49.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "none found: the DeepInfra readme has no sampling advice; no Hugging Face card was matched to this model",
+    "source": "`readmes/Qwen__Qwen3.8-Flash.md`",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 429, enforcement call HTTP 500",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": null,
+    "zero_data_retention": false,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/Qwen__Qwen3.8-Flash__*.json"
+  },
+  {
+   "model_id": "XiaomiMiMo/MiMo-V2.6-Flash",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.14,
+    "output_list": 0.28,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (12 reasoning tokens of 17); `none` turns it off (4 completion tokens); low 9, high 17.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0, top_p=0.95`",
+    "source": "`readmes/XiaomiMiMo__MiMo-V2.6-Flash.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/XiaomiMiMo__MiMo-V2.6-Flash__*.json"
+  },
+  {
+   "model_id": "XiaomiMiMo/MiMo-V2.6-Pro",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.43,
+    "output_list": 0.87,
+    "discount": 0.1,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is on at the default (11 reasoning tokens of 17); `none` turns it off (4 completion tokens); low 17, high 41.",
+    "behaviour_key": "default_on_none_disables",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0, top_p=0.95`",
+    "source": "`readmes/XiaomiMiMo__MiMo-V2.6-Pro.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/XiaomiMiMo__MiMo-V2.6-Pro__*.json"
+  },
+  {
+   "model_id": "deepseek-ai/DeepSeek-V3",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 163840,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.32,
+    "output_list": 0.89,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (2, 2, 2, 2 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "none: the readme's only mention is a `--temperature 0.7` flag in a local demo command, which is an example, not advice",
+    "source": "`readmes/deepseek-ai__DeepSeek-V3.md` and `hf/deepseek-ai__DeepSeek-V3__README.md`",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/deepseek-ai__DeepSeek-V3__*.json"
+  },
+  {
+   "model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.06,
+    "output_list": 0.18,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (2, 2 completion tokens); `low` (75) and `high` (46) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0`, with `top_p=0.95` for agentic use and `top_p=1.0` otherwise (the maker says this is for local deployment); for the `high` and `max` reasoning levels it suggests a maximum output of 384K tokens",
+    "source": "`hf/deepseek-ai__DeepSeek-V4-Flash-0731__README.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 384000,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": true,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/deepseek-ai__DeepSeek-V4-Flash-0731__*.json"
+  },
+  {
+   "model_id": "deepseek-ai/DeepSeek-V4-Pro",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 1.3,
+    "output_list": 2.6,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (2, 2 completion tokens); `low` (69) and `high` (133) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0, top_p=1.0` (for local deployment); the Think Max mode wants a context window of at least 384K tokens",
+    "source": "`hf/deepseek-ai__DeepSeek-V4-Pro__README.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 393216,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/deepseek-ai__DeepSeek-V4-Pro__*.json"
+  },
+  {
+   "model_id": "deepseek-ai/DeepSeek-V4.1-Flash",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.2,
+    "output_list": 0.6,
+    "discount": 0.3,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (2, 2 completion tokens); `low` (21) and `high` (20) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0`, `top_p` 0.95 or 1.0",
+    "source": "`readmes/deepseek-ai__DeepSeek-V4.1-Flash.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 393216,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": true,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/deepseek-ai__DeepSeek-V4.1-Flash__*.json"
+  },
+  {
+   "model_id": "google/gemma-3-12b-it",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.05,
+    "output_list": 0.15,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (4, 4, 4, 4 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "not checked: the Hugging Face card is gated (HTTP 401 without a login, which this task may not use) and the DeepInfra readme has no advice",
+    "source": "-",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "bfloat16",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": false,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-3-12b-it__*.json"
+  },
+  {
+   "model_id": "google/gemma-3-27b-it",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.08,
+    "output_list": 0.16,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (5, 4, 5, 5 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "not checked: the Hugging Face card is gated (HTTP 401 without a login, which this task may not use) and the DeepInfra readme has no advice",
+    "source": "-",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-3-27b-it__*.json"
+  },
+  {
+   "model_id": "google/gemma-3-4b-it",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.05,
+    "output_list": 0.1,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (5, 5, 5, 5 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "not checked: the Hugging Face card is gated (HTTP 401 without a login, which this task may not use) and the DeepInfra readme has no advice",
+    "source": "-",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "bfloat16",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": false,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-3-4b-it__*.json"
+  },
+  {
+   "model_id": "google/gemma-4-26B-A4B-it",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.07,
+    "output_list": 0.34,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (4, 4 completion tokens); `low` (133) and `high` (128) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0, top_p=0.95, top_k=64`",
+    "source": "`readmes/google__gemma-4-26B-A4B-it.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-4-26B-A4B-it__*.json"
+  },
+  {
+   "model_id": "google/gemma-4-31B-it",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.2,
+    "output_list": 0.4,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (4, 4 completion tokens); `low` (146) and `high` (83) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "`temperature=1.0, top_p=0.95, top_k=64`",
+    "source": "`readmes/google__gemma-4-31B-it.md`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-4-31B-it__*.json"
+  },
+  {
+   "model_id": "google/gemma-4-31B-it-turbo",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.09,
+    "output_list": 0.34,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (4, 4 completion tokens); `low` (161) and `high` (215) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "can-disable-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "for the non-Turbo gemma-4-31B-it: `temperature=1.0, top_p=0.95, top_k=64`; DeepInfra has no readme for the Turbo build, so applying it to Turbo is an inference",
+    "source": "`readmes/google__gemma-4-31B-it.md`",
+    "tag": "plausible"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 16384,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/google__gemma-4-31B-it-turbo__*.json"
+  },
+  {
+   "model_id": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 327680,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.1,
+    "output_list": 0.3,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 0,
+    "note": "no reasoning seen; budget the answer only",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "no reasoning seen at any setting; `reasoning_effort` accepted and had no effect (2, 2, 2, 2 completion tokens for default, none, low, high).",
+    "behaviour_key": "ignored",
+    "reasoning_at_default_on_trivial_prompt": "none seen",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "non-reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "not checked: the Hugging Face card is gated (HTTP 401 without a login, which this task may not use) and the DeepInfra readme has no advice",
+    "source": "-",
+    "tag": "unverified"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp8",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/meta-llama__Llama-4-Scout-17B-16E-Instruct__*.json"
+  },
+  {
+   "model_id": "nvidia/Nemotron-3-Nano-30B-A3B",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 262144,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.05,
+    "output_list": 0.2,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "reasoning is off at the default and at `none` (4, 4 completion tokens); `low` (296) and `high` (220) turn it on.",
+    "behaviour_key": "default_off_effort_enables",
+    "reasoning_at_default_on_trivial_prompt": "off",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "reasoning",
+    "can-disable-reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "for the Hugging Face BF16 card: `temperature=1.0, top_p=1.0` for reasoning tasks and `temperature=0.6, top_p=0.95` for tool calling; DeepInfra's copy has no readme, so the match to its build is an inference",
+    "source": "`hf/nvidia__NVIDIA-Nemotron-3-Nano-30B-A3B-BF16__README.md`",
+    "tag": "plausible"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 228000,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": "2026-10-08",
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/nvidia__Nemotron-3-Nano-30B-A3B__*.json"
+  },
+  {
+   "model_id": "openai/gpt-oss-120b",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.037,
+    "output_list": 0.17,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "accepts `none` (HTTP 200) but `usage` reports no reasoning tokens, so the effect cannot be read; completion tokens default 77, none 21, low 22, high 92.",
+    "behaviour_key": "none_unreadable",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "none published: the readme and `generation_config.json` carry no temperature or `top_p`",
+    "source": "`hf/openai__gpt-oss-120b__*`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": false,
+    "note": "HTTP 200 but the reply was empty in both calls; unusable",
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "bfloat16",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/openai__gpt-oss-120b__*.json"
+  },
+  {
+   "model_id": "openai/gpt-oss-20b",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.03,
+    "output_list": 0.14,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "accepts `none` (HTTP 200) with no visible effect (17, 20, 36, 88 completion tokens for default, none, low, high); reasoning tokens not reported.",
+    "behaviour_key": "none_no_effect",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": false,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "none published: the readme and `generation_config.json` carry no temperature or `top_p`",
+    "source": "`hf/openai__gpt-oss-20b__*`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": false,
+    "note": "HTTP 200 but the reply was empty in both calls; unusable",
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "bfloat16",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "value": "not probed",
+    "tag": "unverified"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/openai__gpt-oss-20b__*.json"
+  },
+  {
+   "model_id": "zai-org/GLM-5.3",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.9,
+    "output_list": 4.0,
+    "discount": 0.375,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "none returns reasoning text inside `content` (reasoning tokens read 0). Use default or low; do not set `none`.",
+    "behaviour_key": "avoid_none",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "no advice in the readme (it names `temperature=0.95, top_p=1.0` for one benchmark run only); the maker's `generation_config.json` sets `temperature 1.0, top_p 0.95`",
+    "source": "`hf/zai-org__GLM-5.3__*`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": false,
+    "result": "HTTP 400",
+    "tag": "verified (n=1)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 131072,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/zai-org__GLM-5.3__*.json"
+  },
+  {
+   "model_id": "zai-org/GLM-5.3-Flash",
+   "live_on_deepinfra": true,
+   "context_window": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "price_usd_per_1m": {
+    "input_list": 0.15,
+    "output_list": 0.5,
+    "discount": 0,
+    "captured": "2026-12-03",
+    "tag": "verified"
+   },
+   "max_tokens": {
+    "unset_accepted": true,
+    "tag_unset": "verified (n=1)",
+    "reasoning_headroom_tokens_to_add": 2048,
+    "note": "headroom is a recommendation from one trivial prompt, not a measurement on hard prompts",
+    "tag_headroom": "plausible"
+   },
+   "reasoning_effort": {
+    "values_accepted_http200": [
+     "none",
+     "low",
+     "high"
+    ],
+    "values_not_tried": [
+     "minimal",
+     "medium",
+     "xhigh",
+     "max"
+    ],
+    "behaviour": "`none` does not fully disable reasoning (3 of 6 tokens still reasoning); the provider does not tag it can-disable-reasoning.",
+    "behaviour_key": "none_partial",
+    "reasoning_at_default_on_trivial_prompt": "on",
+    "tag": "verified (n=1)"
+   },
+   "reasoning_tokens_in_usage": {
+    "value": true,
+    "tag": "verified (n=1)"
+   },
+   "provider_tags": [
+    "tools",
+    "json",
+    "structured-output",
+    "reasoning",
+    "multimodal"
+   ],
+   "sampling": {
+    "temperature_default": 1,
+    "temperature_range": [
+     0,
+     2
+    ],
+    "top_p_default": 1,
+    "top_k_default": 0,
+    "note": "API defaults from the chat schema, the same for every model; values above 2 return HTTP 422 (tested on MiMo-V2.6-Flash and gpt-oss-120b). The model-maker's advice is in makers_sampling_advice; whether DeepInfra applies the maker's generation_config is untested.",
+    "tag": "verified (published)"
+   },
+   "makers_sampling_advice": {
+    "value": "no advice in the readme (it names `temperature=0.95, top_p=1.0` for one benchmark run only); the maker's `generation_config.json` sets `temperature 1.0, top_p 0.95`",
+    "source": "`hf/zai-org__GLM-5.3-Flash__*`",
+    "tag": "verified (published)"
+   },
+   "response_format_json_schema": {
+    "accepted": true,
+    "reply_matches_schema": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "response_format_regex": {
+    "accepted": true,
+    "enforced": true,
+    "tag": "verified (n=2)"
+   },
+   "max_tokens_unset_rule": {
+    "value": "min(context length minus input length, 65536); maximum accepted 10,000,000",
+    "tag": "verified (published)"
+   },
+   "max_output_tokens_published": {
+    "value": 1048576,
+    "tag": "verified (published)"
+   },
+   "tiered_price": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "deprecated_since": {
+    "value": null,
+    "tag": "verified (published)"
+   },
+   "hosting": {
+    "quantization": "fp4",
+    "zero_data_retention": true,
+    "tag": "verified (published)"
+   },
+   "tool_call": {
+    "returned_tool_call": true,
+    "arguments_complete": true,
+    "text_before_call": false,
+    "shape": "tool_calls[0].function.name and .arguments (JSON string); finish_reason tool_calls",
+    "tag": "verified (n=1)"
+   },
+   "response_format_json_object": {
+    "accepted": true,
+    "valid_json_with_requested_keys": true,
+    "tag": "verified (n=1)"
+   },
+   "stream": {
+    "works": true,
+    "ends_with_done": true,
+    "tag": "verified (n=1)"
+   },
+   "rejected_fields": {
+    "value": [
+     "temperature above 2 (HTTP 422, all models by schema; tested on 2)"
+    ],
+    "tag": "verified (n=1)"
+   },
+   "probe_files": "G:/Librarian-work/api-docs-refresh/captures/probes/zai-org__GLM-5.3-Flash__*.json"
+  }
+ ]
+}

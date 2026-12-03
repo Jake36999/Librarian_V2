@@ -1,0 +1,139 @@
+{
+ "provider": "deepinfra",
+ "checked": "2026-12-03",
+ "source": "DeepInfra model page data (context = max_tokens, max_output_tokens), saved by the 2026-12-03 api-docs refresh; reports/2026-12-03-adapter-role-proposal",
+ "note": "Limits only narrow a request: the Core never raises a budget to reach them.",
+ "models": {
+  "ByteDance/Seed-2.0-code": {
+   "context_length": 256000,
+   "evidence": "published"
+  },
+  "ByteDance/Seed-2.0-mini": {
+   "context_length": 256000,
+   "evidence": "published"
+  },
+  "Qwen/Qwen2.5-72B-Instruct": {
+   "context_length": 32768,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3-235B-A22B-Instruct-2507": {
+   "context_length": 262144,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3-30B-A3B": {
+   "context_length": 40960,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3-32B": {
+   "context_length": 40960,
+   "max_output_tokens": 16384,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo": {
+   "context_length": 262144,
+   "max_output_tokens": 65536,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3-VL-30B-A3B-Instruct": {
+   "context_length": 262144,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3.5-27B": {
+   "context_length": 262144,
+   "max_output_tokens": 81920,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3.5-397B-A17B": {
+   "context_length": 262144,
+   "max_output_tokens": 81920,
+   "evidence": "published"
+  },
+  "Qwen/Qwen3.8-Flash": {
+   "context_length": 1000000,
+   "max_output_tokens": 131072,
+   "evidence": "published"
+  },
+  "XiaomiMiMo/MiMo-V2.6-Flash": {
+   "context_length": 1048576,
+   "evidence": "published"
+  },
+  "XiaomiMiMo/MiMo-V2.6-Pro": {
+   "context_length": 1048576,
+   "evidence": "published"
+  },
+  "deepseek-ai/DeepSeek-V3": {
+   "context_length": 32768,
+   "evidence": "measured: HTTP 400 max_num_tokens 32768 (2026-12-03 cross-model probe); page says 163840"
+  },
+  "deepseek-ai/DeepSeek-V4-Flash-0731": {
+   "context_length": 1048576,
+   "max_output_tokens": 384000,
+   "evidence": "published"
+  },
+  "deepseek-ai/DeepSeek-V4-Pro": {
+   "context_length": 1048576,
+   "max_output_tokens": 393216,
+   "evidence": "published"
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash": {
+   "context_length": 1048576,
+   "max_output_tokens": 393216,
+   "evidence": "published"
+  },
+  "google/gemma-3-12b-it": {
+   "context_length": 131072,
+   "evidence": "published"
+  },
+  "google/gemma-3-27b-it": {
+   "context_length": 131072,
+   "evidence": "published"
+  },
+  "google/gemma-3-4b-it": {
+   "context_length": 131072,
+   "evidence": "published"
+  },
+  "google/gemma-4-26B-A4B-it": {
+   "context_length": 262144,
+   "evidence": "published"
+  },
+  "google/gemma-4-31B-it-turbo": {
+   "context_length": 262144,
+   "max_output_tokens": 16384,
+   "evidence": "published"
+  },
+  "google/gemma-4-31B-it": {
+   "context_length": 262144,
+   "evidence": "published"
+  },
+  "meta-llama/Llama-4-Scout-17B-16E-Instruct": {
+   "context_length": 327680,
+   "evidence": "published"
+  },
+  "nvidia/Nemotron-3-Nano-30B-A3B": {
+   "context_length": 262144,
+   "max_output_tokens": 228000,
+   "replaced_by": "nvidia/NVIDIA-Nemotron-3.5-Lightning",
+   "evidence": "published"
+  },
+  "openai/gpt-oss-120b": {
+   "context_length": 131072,
+   "max_output_tokens": 131072,
+   "evidence": "published"
+  },
+  "openai/gpt-oss-20b": {
+   "context_length": 131072,
+   "max_output_tokens": 131072,
+   "evidence": "published"
+  },
+  "zai-org/GLM-5.3-Flash": {
+   "context_length": 1048576,
+   "max_output_tokens": 1048576,
+   "evidence": "published"
+  },
+  "zai-org/GLM-5.3": {
+   "context_length": 1048576,
+   "max_output_tokens": 131072,
+   "evidence": "published"
+  }
+ }
+}

@@ -92,6 +92,10 @@ class UsageLog:
             think = usage.get("reasoning_tokens") if isinstance(usage, dict) else None
             if isinstance(think, int) and not isinstance(think, bool):
                 line["think"] = think          # inside "out", not on top of it
+            else:
+                guess = usage.get("reasoning_tokens_estimated") if isinstance(usage, dict) else None
+                if isinstance(guess, int) and not isinstance(guess, bool):
+                    line["think_est"] = guess  # chars / 4 of returned reasoning; not a count
             cost = usage.get("estimated_cost_usd") if isinstance(usage, dict) else None
             if isinstance(cost, (int, float)) and not isinstance(cost, bool):
                 line["usd"] = round(float(cost), 6)
