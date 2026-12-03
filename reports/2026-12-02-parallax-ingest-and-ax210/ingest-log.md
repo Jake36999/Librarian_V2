@@ -87,3 +87,53 @@ Asked through the Chat box: "Frank is our Linux machine with two Intel 5300 Wi-F
 Earlier at effort 2 the same question ended with no answer (D13) and with a leaked tool call as its "answer" (D14); both are now handled.
 
 Totals after round 3: 38 distinct sources ingested: 36 enriched/full and 2 partial (the D5 pair, awaiting a person's Bottom Line). The retry's five items were the D1 item plus four others that had waited or were newly approved. Not yet done: accept in the UI with draft-beside-evidence sampling, lens review, data-table check, queue the Frank documents.
+
+### Round 6: the AX210 package (2026-12-03, Chat view, effort 6)
+
+**Result: failed the test, and the failure was mostly the system's, not the model's.** Three attempts.
+
+| Attempt | What happened | Cause |
+|---|---|---|
+| 1 (before this session's fixes) | Package steps 1 to 3 only, then cut at "**Step" | Answer hit the 4096-token output budget (D25) |
+| 2 (`lead = "none"` set) | ~30 notes read, then a refused `search` four times in a row; turn ended with the refusal and **no answer** | D27: the repeated-refusal guard ended the turn without a final answer |
+| 3 (after D27 and D28 fixes) | Final answer written (2,505 tokens, 26 s), but poor quality: see scoring | Model limits at ~65k tokens of context, plus unread note bodies |
+
+**Scoring of attempt 3 against the allocation rubric in `ground-truth.md`** (11 rows):
+
+| Rubric row | Result |
+|---|---|
+| Drop `connector_log` | Missed (not mentioned) |
+| Replace `log_to_file_csi` with FeitCSI | Partial: said the signed FeitCSI driver is "already installed and verified" per the LapDog plan, but gave no capture step |
+| Drop the 75 s wait | Missed; it did say Frank's 5 s delay is 802.11 re-association and does not translate (a different, correct point) |
+| Kernel: AX210 needs 5.10 or later | **Right** (twice) |
+| Parametrise interface, IP, SSID, channel | Missed |
+| Keep `iw` / `wpasupplicant` | **Wrong**: put `iw` on the shelve list as an Intel 5300 tool |
+| Keep `ghostunnel` | Missed |
+| Keep systemd unit pattern | Missed |
+| Keep watchdog | Missed |
+| Secure Boot / MOK | Missed |
+| Shelve PicoScenes with corpus reasons | Missed (never mentioned) |
+
+**1 right, 1 partial, 1 wrong, 8 missed.** Tagging honesty: the Lead said plainly that it could not open the note bodies and that it would not label an ordering from-corpus. That is honest, but it then tagged nearly every step `[outside-corpus]` even where it cited a note, so the tags carry no information. Stage C is word-salad ("catch seed first", "race harp", "Lig bar slip stage and crypt brand adjustment", "hairline doc:68" for a citation): at about 65k tokens of context with reasoning off, the model lost the thread. It did give a usable "what does not carry over from Frank" section (the exposed services, kernel ceiling, the re-association delay).
+
+**What this says about the Lead, MiMo-V2.6-Flash:**
+- It cannot assemble a sequenced runbook from notes it can only read in 900-character pieces; the step text lived in parts it never fully held. A cheap-model Lead plus chunked `read_result` is the weak combination, not the corpus.
+- Asked to "pull the remaining regions", it twice wrote that sentence and ended the turn with no tool call (reasoning off makes it terser and quicker to stop).
+- It repeated a refused `search` (`source` with the whole-library scope) four times though the refusal text named the fix.
+
+### Defects found in round 6
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| D23 | Permission cards clipped a list to 120 characters for the Lead's own tools (`queue_remove` item ids), so a person approved a list they could not read | Medium | Fixed, `08c70bc` |
+| D24 | Minutes spent on a permission card counted against the reply's time limit | Medium | Fixed, `08c70bc` |
+| D25 | A final answer cut at the model's length limit looked complete | Medium | Fixed (the reply now says it was cut off), `08c70bc` |
+| D26 | **`[reasoning]` was ignored for every route chosen through a host.** `LimitedProvider` wraps the provider and had no `reasoning_effort`, so `app.role_provider` skipped it without a word. `[reasoning] lead = "none"` changed nothing; MiMo kept reasoning 76% of its output (a final answer spent 3,480 to 4,095 of its 4,096 tokens thinking and failed with "output budget"). The model card says `reasoning: false`, which is wrong | **High** | Fixed, `6d99d11`, with a test that fails without the fix |
+| D27 | Four identical refusals in a row ended the turn with no answer | High | Fixed, `6d99d11`: one last step without tools |
+| D28 | Stray closing tags of a model's call syntax (`</invoke>`, `</function></tool_call>`, `<tool_calls>`) showed in the chat beside a real call | Low | Fixed, `6d99d11` |
+| D29 | The Lead's `search` refusal ("source narrows only in_text, technique; 'donor' searches the whole library") repeats because the model keeps sending `source` with the whole-library scope; the refusal is correct but a weak model cannot act on it. Proposal: accept `source` as `in_text` when no scope is given | Medium | Open (Owner) |
+| D30 | "The librarian is working…" stays up while the turn waits on a person's answer | Low | Open |
+
+**Measured effect of D26's fix** (same model, same library): `reasoning_effort = "none"` on the wire gives 0 reasoning tokens. A direct probe of one 190-token prompt: default 1,457 completion tokens (1,141 reasoning, 15 s); `none` 221 (0 reasoning, 9 s); `minimal` 611 (307); `low` 1,159 (877). In the Core, Lead steps went from 2 to 49 s (median about 8 s) with 76% hidden reasoning to **1.7 to 3.0 s with none**, and a 2,505-token final answer in 26 s. The cost of "none" is shown above: terser, quicker to stop, and no better at long context. **Not decided:** whether the Lead should run at `none`, `minimal` or the default; the speed gain is large, the quality gain is zero so far.
+
+**Decision for the Owner:** the AX210 package is not something to delegate to this Lead yet. Either (a) a stronger Lead for package-assembly tasks, (b) a deterministic reader that hands the Lead whole notes (the 900-character chunking is what starved it), or (c) both. I have not deployed or built anything.
