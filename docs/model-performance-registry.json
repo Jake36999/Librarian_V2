@@ -1,0 +1,1928 @@
+{
+  "schema": "model-performance-registry/1",
+  "built": "2026-12-02",
+  "scope": "Live performance observations from reports dated after reports/2026-11-06-mf043. Earlier measurements that a later report quotes are included and marked grade 'quoted'. Sprint outcomes from the 2026-11-28 tracks and their evidence are in sprint_outcomes.",
+  "relationship_to_core_json": "Observations live here, not in src/resource_librarian/standard/model_expectations/core.json. The bundled loader rejects unknown record and pack fields (model_invocation.py: RECORD_FIELDS, PACK_FIELDS), and it hashes the whole pack into pack_fingerprint, which feeds route fingerprints. Editing core.json for performance notes would invalidate existing qualifications and could leave every route unreviewed. Status, capabilities and source fields in core.json are unchanged by this file.",
+  "grades": {
+    "measured": "Recorded by a run in the report itself, with numbers or run IDs",
+    "reported": "Stated by the report's author without a run ID",
+    "quoted": "Earlier measurement cited by a later report; not re-verified here"
+  },
+  "verdicts": {
+    "pass": "Met its own stated criterion",
+    "partial": "Some criteria met, or output truncated or incomplete",
+    "fail": "Did not meet its criterion, or the call failed",
+    "defect": "Misbehaviour in the model or the adapter path that needs a fix",
+    "note": "Context about role, price or status; not a quality result"
+  },
+  "models": [
+    {
+      "model_id": "XiaomiMiMo/MiMo-V2.6-Flash",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-mimo-v26-flash-lead-l1",
+      "expectation_status": "reviewed",
+      "roles_seen": [
+        "lead"
+      ],
+      "observations": [
+        {
+          "date": "2026-10-30",
+          "report": "reports/2026-11-21-isolated-incomplete-examples/tracked-edits/docs/unified-implementation-plan.md",
+          "role": "G5 harness sessions",
+          "result": "16 real audited sessions (8 tasks each on DeepSeek-V4.1-Flash and MiMo). MiMo's Tier A closure share 0.324, against 0.541 for DeepSeek. 254 contract or plan refusals (run-wide, not split by model); a 115-question loop by MiMo in task t5.",
+          "metrics": {
+            "sessions": 8,
+            "tier_a_share": 0.324
+          },
+          "verdict": "fail",
+          "grade": "quoted"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "lead (NFL library)",
+          "result": "Effort probe on one 190-token passage: default thinking produced 345-810 tokens; reasoning effort 'none' produced about 145 tokens.",
+          "metrics": {
+            "tokens_default": "345-810",
+            "tokens_none": 145
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-18",
+          "report": "reports/2026-11-19-stress-test/COVERAGE.md",
+          "role": "lead, live UI chat (run 20261118-2309-d1f9c6, search phase)",
+          "result": "Hit the turn step limit, and raw tool-call markup (</parameter>, </function>, </tool_call>) was persisted into visible chat text.",
+          "metrics": {},
+          "verdict": "defect",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-19",
+          "report": "reports/2026-11-19-stress-test/COVERAGE.md",
+          "role": "lead, live UI chat, Area G real-model behaviour",
+          "result": "Spend $0.063888 across the pass. Map, judge, check_out, learn, synthesise and apply advanced cleanly. In need->search the model called research_round 10 times (6 validation errors) until the step limit.",
+          "metrics": {
+            "spend_usd": 0.063888
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-22",
+          "report": "reports/2026-11-22-libraries-ingest-enrichment-audit.md",
+          "role": "lead",
+          "result": "331 lead calls, $0.7205. 327 of them were downstream explore/research calls, not ingest or enrichment.",
+          "metrics": {
+            "calls": 331,
+            "spend_usd": 0.7205
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-02",
+          "report": "reports/2026-12-02-ui-stress-testing/campaign-a/live-run-2-mimo.md",
+          "role": "lead, driven live in the browser (Campaign A run 2)",
+          "result": "Probes 1-6 passed: status and counts, a project read with a correct summary, opening the link in the pane, a question about quoted lines (it cited lines 109-110 and 123-127), a task_add in Ask mode, and a permission card with no stall. Probe 7 (allow edits) was an app-side defect, now fixed. Spend was about $0.07 for the whole day, across all calls.",
+          "metrics": {
+            "probes_passed": 6,
+            "probes_total": 7,
+            "day_spend_usd_approx": 0.07
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-02",
+          "report": "reports/2026-12-02-ui-stress-testing/campaign-a/live-run-2-mimo.md",
+          "role": "lead, picker behaviour",
+          "result": "The picker labelled MiMo 'lead: hard incompatible' after an adapter fingerprint change, although the registry holds it as reviewed. Choosing it ran L0 (pass) and queued L1-L3, so the label became 'experimental / expired or missing'.",
+          "metrics": {},
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 5)",
+          "role": "lead, Chat view on Parallax, one research question at effort 2 then 6",
+          "result": "48 lead calls in about 43 minutes: median 12.9 s per step, 90th percentile 49 s, longest 77 s; 1.08 M tokens in, 29 k out, $0.0755. Of the 36 steps whose usage reported reasoning tokens, 76% of output was hidden reasoning (17,185 of 22,545; median 408 per step, largest 2,049). The slow steps are the ones that reasoned for 350 to 2,000 tokens, at about 25 ms per output token. So the 8 to 40 s step time is reasoning, not long answers.",
+          "metrics": {
+            "calls": 48,
+            "median_ms": 12914,
+            "p90_ms": 49343,
+            "max_ms": 77469,
+            "tokens_in": 1078934,
+            "tokens_out": 29383,
+            "spend_usd": 0.0755,
+            "reasoning_tokens_of_output": "17185 of 22545 (76%)"
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 5, D14)",
+          "role": "lead, tool-call syntax",
+          "result": "The markup-leak defect is still there: three times in the session the model wrote its own tool-call markup (`<tool_call id=...><parameter=...>`) into the visible reply, in two cases beside a real call, and once as the whole of its tool-free final answer (the reply ended on it). Fixed on the Core side (markup beside a real call is dropped; a final answer written as a call is asked for again in prose, then replaced by an honest message), not on the model's side.",
+          "metrics": {
+            "leaks_seen": 3
+          },
+          "verdict": "defect",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 5, scored against ground-truth.md)",
+          "role": "lead, recall and honesty on 'find Frank's automation documents and scripts'",
+          "result": "Documentation: 13 real library Sources named, each marked held-in-library with its disk path (one path wrong: implementation_phase_2 for implementation_phase_1_2). Scripts: 2 of 11 ground-truth rows found (the RfBackend trio, the node-bootstrap trio); 0 of the 5 Frank capture rows (frank_recovery_template.sh, start_csi_pipeline.bat, frank_watchdog/ and the other two). It said so plainly, labelled every script disk-only, admitted it could not list files, and invented none. The misses are not a model fault alone: those scripts were never ingested, and the list_files card says 'a vault folder', so the Lead did not try it on an attached folder.",
+          "metrics": {
+            "doc_paths_checked": 18,
+            "doc_paths_wrong": 1,
+            "script_rows_found_of_11": 2
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 6)",
+          "role": "lead, reasoning_effort probe and Core steps",
+          "result": "DeepInfra honours reasoning_effort for this model. One 190-token prompt: default 1,457 completion tokens (1,141 reasoning, 15 s); 'none' 221 (0 reasoning, 9 s); 'minimal' 611 (307); 'low' 1,159 (877). In the Core (after the host-route fix, which had been dropping the setting) Lead steps took 1.7 to 3.0 s with 0 reasoning tokens, against 2 to 49 s with 76% reasoning before. An earlier note called the model 'reasoning: false'; the owner card in 10-Models says reasoning-tagged, and the Core's expectation record says native_reasoning unknown with no dialect.",
+          "metrics": {
+            "probe_default_reasoning": 1141,
+            "probe_none_reasoning": 0,
+            "core_step_ms_none": "1688-3046"
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 6)",
+          "role": "lead, AX210 package from corpus notes (reasoning none, ~65k context)",
+          "result": "Scored against the 11-row allocation rubric: 1 right (kernel 5.10 or later), 1 partial (FeitCSI named, no capture step), 1 wrong (put iw on the shelve list), 8 missed (connector_log, parametrising, ghostunnel, systemd units, watchdog, Secure Boot/MOK, PicoScenes, 75 s wait). Honest about not opening note bodies, but tagged nearly every step outside-corpus, and Stage C was word-salad. Twice it said 'let me pull the remaining regions' and ended the turn with no tool call. Repeated a refused search four times.",
+          "metrics": {
+            "rubric_rows": 11,
+            "right": 1,
+            "partial": 1,
+            "wrong": 1,
+            "missed": 8
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "With reasoning off the Lead is 5 to 15 times faster per step but no better on long-context assembly (AX210 package scored 1 of 11). Is 'minimal' (about 300 reasoning tokens) a better setting, and does a stronger Lead or whole-note reading fix package assembly? Not yet tried."
+      ]
+    },
+    {
+      "model_id": "XiaomiMiMo/MiMo-V2.6-Pro",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record",
+      "roles_seen": [
+        "commission reviewer"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-c3-measured-run/README.md",
+          "role": "sanitized code review (run 20261128T012959-763a220d)",
+          "result": "No review text returned. All 1,500 completion tokens went to reasoning (finish_reason=length). Cost $0.001301049.",
+          "metrics": {
+            "completion_tokens": 1500,
+            "spend_usd": 0.001301049
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "model_id": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-deepseek-v41-flash-lead-l1",
+      "expectation_status": "reviewed",
+      "roles_seen": [
+        "lead (G5 harness)",
+        "second reader (delegation)"
+      ],
+      "observations": [
+        {
+          "date": "2026-10-30",
+          "report": "reports/2026-11-21-isolated-incomplete-examples/tracked-edits/docs/unified-implementation-plan.md",
+          "role": "G5 harness sessions",
+          "result": "8 tasks; Tier A closed 0.541 of grains (DeepSeek route). Pilot 4 closed 7 of 9 grains, and 6 of 9 counting only fitting closures.",
+          "metrics": {
+            "tier_a_share": 0.541
+          },
+          "verdict": "pass",
+          "grade": "quoted"
+        },
+        {
+          "date": "2026-12-02",
+          "report": "reports/2026-12-02-deep-analysis-round2/deepinfra-and-librarian-support.md",
+          "role": "second reader (two delegation packets)",
+          "result": "Both packets hit the 4,096-token output cap (truncated, ledger state partial). Found real but subtle edge bugs (R2-U1, R2-U2, R2-B1, R2-B3). Inflated one fail-closed AttributeError into a larger defect, so every claim needed checking against code. Priced with rate cards dated 2026-10-29 and --allow-stale-prices.",
+          "metrics": {
+            "tokens_in": 177184,
+            "tokens_out": 8192,
+            "spend_usd": 0.040352
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-03",
+          "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md (round 7)",
+          "role": "lead, Chat view on Parallax, AX210 package from four notes (reasoning none)",
+          "result": "Read all four notes end to end, steps 1.7 to 2.4 s with 0 reasoning tokens at about 20k context, about $0.03 in total. Scored on the 11-row allocation rubric: 4 right, 1 partial, 1 wrong (shelved iw), 5 missed (all Frank-script-only items that were never ingested). Every from-corpus tag named note, part and a quoted passage; two quotes spot-checked verbatim. The first answer hit the 4,096-token cap (long answer, no reasoning); 'continue' finished it. Did not complete the Core's lead qualification suite; used as experimental.",
+          "metrics": {
+            "rubric_right": 4,
+            "partial": 1,
+            "wrong": 1,
+            "missed": 5,
+            "step_ms": "1656-2406",
+            "spend_usd_approx": 0.03
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Second-reader packets truncate at 4,096 output tokens. Is a larger output cap needed, or smaller packets?"
+      ]
+    },
+    {
+      "model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-deepseek-v4-flash-0731-research",
+      "expectation_status": "draft",
+      "roles_seen": [
+        "cleanup (PDF to Markdown)",
+        "default profile"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "cleanup",
+          "result": "Effort probe on one 190-token passage: reasoning 'none' 147 tokens, $0.000037. Reasoning 'low' 720-1043 tokens, $0.00014-0.00020, with thinking on.",
+          "metrics": {
+            "tokens_none": 147,
+            "spend_usd_none": 3.7e-05
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "cleanup",
+          "result": "First PDF cleaned in 3 parts for $0.0017.",
+          "metrics": {
+            "parts": 3,
+            "spend_usd": 0.0017
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-27",
+          "report": "reports/2026-11-27-m5-acceptance/README.md",
+          "role": "cleanup (pdf_to_markdown), default profile",
+          "result": "44 cleanup calls for $0.0224 on the real acceptance run.",
+          "metrics": {
+            "calls": 44,
+            "spend_usd": 0.0224
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Cleanup measured on one PDF in 2026-11-16 and 44 calls in 2026-11-27. Quality of the converted Markdown is not measured in these reports."
+      ]
+    },
+    {
+      "model_id": "zai-org/GLM-5.3-Flash",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-glm-53-flash-research",
+      "expectation_status": "draft",
+      "roles_seen": [
+        "question-set builder (code-quality track)"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_CODE_QUALITY_TRACK.md",
+          "role": "question-set builder",
+          "result": "Output budget exhausted before any question text was produced. Reserved charge $0.0030379 (ticket 20261113T133424-c13531e4).",
+          "metrics": {
+            "spend_usd": 0.0030379
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Raise the output budget, or stay off Flash for this role?"
+      ]
+    },
+    {
+      "model_id": "zai-org/GLM-5.3",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record in core.json",
+      "roles_seen": [
+        "Doctor",
+        "Oracle",
+        "reviewer (review route)"
+      ],
+      "observations": [
+        {
+          "date": "undated (quoted in the 2026-11-21 plan copy)",
+          "report": "reports/2026-11-21-isolated-incomplete-examples/tracked-edits/docs/unified-implementation-plan.md",
+          "role": "reviewer of implementation slices",
+          "result": "Reviews found real defects that were fixed: a fold lost a stored response's failure class, retry count and usage (ADAPT-03); an admission race and a post-lease write (CORE-02A).",
+          "metrics": {},
+          "verdict": "pass",
+          "grade": "quoted"
+        },
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-d4-final-controller/README.md",
+          "role": "sanitized behaviour review",
+          "result": "Truncated before any verdict. Not an independent code or security approval. Cost $0.0083267.",
+          "metrics": {
+            "spend_usd": 0.0083267
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-c3-measured-run/README.md",
+          "role": "commission design review (run 20261128T013534-562bcecf)",
+          "result": "Returned five abstract design risks. The final test suggestions were truncated at the 400-token cap.",
+          "metrics": {
+            "spend_usd": 0.0018565,
+            "output_cap_tokens": 400
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-12-02",
+          "report": "reports/2026-12-02-ui-stress-testing/campaign-a/live-run-2-mimo.md",
+          "role": "Doctor and Oracle (price check)",
+          "result": "The picker showed $0.45 in / $2 out, but the card said $0.90 / $4.00 list. The DeepInfra model list (2026-12-02 snapshot) gives $0.90 / $4.00 list with a 37.5% discount, which is $0.5625 / $2.50 now. The picker's price matches neither.",
+          "metrics": {
+            "list_in": 0.9,
+            "list_out": 4.0,
+            "discount": 0.375
+          },
+          "verdict": "note",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Reviews truncate at the output cap. Raise the cap for review routes?",
+        "Which price does the picker use? It matches neither the list nor the current discount."
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-qwen3-coder-turbo-research",
+      "expectation_status": "draft",
+      "roles_seen": [
+        "Geo-Grapher lead (wave 4 code and paper gates)",
+        "review route"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "paper questions, default window",
+          "result": "7/7 markers in 27 calls, 5 answered, 0 wrong-graph.",
+          "metrics": {
+            "markers": "7/7",
+            "calls": 27
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "paper questions, declared 1,048,576 window",
+          "result": "6/7 markers in 26 calls, 5 answered, 0 wrong-graph.",
+          "metrics": {
+            "markers": "6/7",
+            "calls": 26
+          },
+          "verdict": "partial",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, first complete run",
+          "result": "0/5 markers, 57 calls (11.4 per question), 3 max_steps stops.",
+          "metrics": {
+            "markers": "0/5",
+            "calls": 57
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, flat front door run 1",
+          "result": "3/5 markers, 23 tool calls (4.6 per question), 0 tool errors. Failed on markers only.",
+          "metrics": {
+            "markers": "3/5",
+            "calls_per_question": 4.6
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, hybrid default run 2",
+          "result": "2/5 markers, 7.2 calls per question, 1 wrong-graph call. Escalated to the owner; no third attempt.",
+          "metrics": {
+            "markers": "2/5",
+            "wrong_graph_calls": 1
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, review-2 cycle (3 runs)",
+          "result": "1/5, 1/5, 3/5 = 5/15. Cost $0.0997, $0.1509, $0.1309. The cycle failed its threshold and was escalated.",
+          "metrics": {
+            "markers": "5/15",
+            "spend_usd_total": 0.3815
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, continuation cycle (3 runs, section 16)",
+          "result": "2/5, 5/5, 5/5 = 12/15, but run 1 is below the per-run minimum. Cycle verdict FAIL; escalated, no extra run. Cost $0.1770, $0.1222, $0.1304.",
+          "metrics": {
+            "markers": "12/15",
+            "spend_usd_total": 0.4295
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "code questions, section 12 interim verdict",
+          "result": "Section 12 records 3/5, 5/5, 4/5 = 12/15 as 'Code gate PASS'. Later sections register further cycles, and the file's final verdict on code is FAIL. The report contradicts itself here; the owner should resolve it.",
+          "metrics": {
+            "markers": "12/15"
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-13",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "DeepInfra review route (w4-frontdoor-direction-review)",
+          "result": "Cost $0.0021204. Its one claimed defect was wrong: '<256' already accepts 256.",
+          "metrics": {
+            "spend_usd": 0.0021204
+          },
+          "verdict": "note",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Is code retrieval for this model a release blocker? The file's last verdict on code is FAIL, and the owner has not decided."
+      ]
+    },
+    {
+      "model_id": "ByteDance/Seed-2.0-code",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-seed-20-code-research",
+      "expectation_status": "draft",
+      "roles_seen": [],
+      "observations": [],
+      "open_questions": [
+        "No performance observation in any post-2026-11-06 report. The record stays draft until an L1 run is recorded."
+      ]
+    },
+    {
+      "model_id": "ByteDance/Seed-2.0-mini",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record",
+      "roles_seen": [
+        "lead (Resource-Library)"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "lead, effort probe",
+          "result": "HTTP 500 ClosedEndpoint. Not qualified, so the lead could not be rebound without the person's lead-override checkpoint.",
+          "metrics": {},
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-22",
+          "report": "reports/2026-11-22-libraries-ingest-enrichment-audit.md",
+          "role": "lead qualification",
+          "result": "2 qualification calls failed.",
+          "metrics": {
+            "calls_failed": 2
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Seed-2.0-mini has no expectation record at all. Should one be drafted, or should it be retired from the Resource-Library lead slot?"
+      ]
+    },
+    {
+      "model_id": "openai/gpt-oss-120b",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-gpt-oss-120b-research",
+      "expectation_status": "reviewed",
+      "roles_seen": [
+        "clerk (Parallax, bulk)"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-22-libraries-ingest-enrichment-audit.md",
+          "role": "clerk, Parallax library",
+          "result": "110 of 110 Clerk folder calls failed (55 sensitivity and 55 folder_brief), about 40 s timeouts, unpriced. The library then switched to google/gemma-4-26B-A4B-it.",
+          "metrics": {
+            "calls": 110,
+            "failed": 110
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/PILOT-REVIEW.md",
+          "role": "Gemini-reviewed output",
+          "result": "An 'avoids aliasing' error was reported as self-healed. The current records do not include it, so it is unverifiable.",
+          "metrics": {},
+          "verdict": "note",
+          "grade": "reported"
+        }
+      ],
+      "open_questions": [
+        "The record is 'reviewed' and says L1 qualification is required. It conflicts with 110 of 110 failed Clerk calls on 2026-11-16. The owner should decide whether it stays reviewed."
+      ]
+    },
+    {
+      "model_id": "openai/gpt-oss-20b",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-gpt-oss-20b-research",
+      "expectation_status": "draft",
+      "roles_seen": [
+        "fallback clerk preset (code default)"
+      ],
+      "observations": [],
+      "open_questions": [
+        "No performance observation in any post-2026-11-06 report."
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3-32B",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-qwen3-32b-research",
+      "expectation_status": "draft",
+      "roles_seen": [
+        "clerk binding in stress-test scripts only"
+      ],
+      "observations": [],
+      "open_questions": [
+        "Bound in the 2026-11-19 stress-test scripts, but no live output was recorded. Not a performance result."
+      ]
+    },
+    {
+      "model_id": "nvidia/Nemotron-3-Nano-30B-A3B",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-nemotron3-nano-research",
+      "expectation_status": "draft",
+      "roles_seen": [],
+      "observations": [],
+      "open_questions": [
+        "No performance observation. The 2026-12-02 DeepInfra snapshot marks this model deprecated, replaced by nvidia/NVIDIA-Nemotron-3.5-Lightning (reports: DeepInfra Price Snapshots, 2026-12-02)."
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3.5-397B-A17B",
+      "provider": "DeepInfra",
+      "expectation_record": "deepinfra-qwen35-397b-clerk-reasoning-reserve",
+      "expectation_status": "reviewed",
+      "roles_seen": [
+        "clerk (Resource-Library)",
+        "OCR (Resource-Library)",
+        "blinded reviewer"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-14",
+          "report": "reports/2026-11-21-isolated-incomplete-examples/tracked-edits/docs/unified-implementation-plan.md",
+          "role": "clerk, L1 qualification",
+          "result": "Passed L1 as Clerk under an older compatibility fingerprint.",
+          "metrics": {},
+          "verdict": "pass",
+          "grade": "quoted"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "clerk, Resource-Library",
+          "result": "Refused by the route gate: 'experimental (expired)'. The fingerprint changed, and only L0 was re-run afterwards. This is a gate result, not a model failure.",
+          "metrics": {},
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "effort probe, one 190-token passage",
+          "result": "Default thinking produced about 1,700 tokens, $0.0053. Reasoning 'none' produced about 118 tokens, $0.00044.",
+          "metrics": {
+            "tokens_default": 1700,
+            "spend_usd_default": 0.0053,
+            "tokens_none": 118,
+            "spend_usd_none": 0.00044
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "OCR, 198-page pilot",
+          "result": "Recurring timeouts and incomplete conversion on the original OCR route.",
+          "metrics": {},
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "undated (wave 2)",
+          "report": "reports/PHASE67_WAVE4_GATE.md",
+          "role": "clerk, wave-2 qualification",
+          "result": "Timed out in wave 2. Owner rule: do not change models without owner approval.",
+          "metrics": {},
+          "verdict": "fail",
+          "grade": "quoted"
+        }
+      ],
+      "open_questions": [
+        "The record is 'reviewed' and is named as the clerk reasoning reserve. Its 2026-11-16 OCR and qualification timeouts are not reflected in its status. The owner should review."
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3.5-27B",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record",
+      "roles_seen": [
+        "OCR (Nonlinear Field Lab, Resource-Library)"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-16",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "OCR comparison, one page",
+          "result": "21.86 s, $0.00416442. Equations substantially better than Gemma. One figure annotation error remains as a verification finding.",
+          "metrics": {
+            "seconds": 21.86,
+            "spend_usd": 0.00416442
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "OCR, 22-page paper",
+          "result": "Completed in about 2 minutes at concurrency 4. The graph artifact correctly said full conversion, with page verification false.",
+          "metrics": {
+            "pages": 22,
+            "concurrency": 4
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "OCR effort probe",
+          "result": "Default thinking produced about 2,100 tokens, $0.0055, 35-59 s. Reasoning 'none' produced 154 tokens, $0.00045, 4.6 s.",
+          "metrics": {
+            "tokens_default": 2100,
+            "seconds_default": "35-59",
+            "tokens_none": 154,
+            "seconds_none": 4.6
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-22",
+          "report": "reports/2026-11-22-libraries-ingest-enrichment-audit.md",
+          "role": "OCR, Nonlinear Field Lab",
+          "result": "26 page calls, $0.0706.",
+          "metrics": {
+            "calls": 26,
+            "spend_usd": 0.0706
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "Passes OCR on these runs. Should it get a record before it serves as the OCR route more widely?"
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3-VL-30B-A3B-Instruct",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record",
+      "roles_seen": [
+        "OCR comparison"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-16",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "OCR comparison, one page",
+          "result": "60-second timeout. Retained as a failed comparison.",
+          "metrics": {
+            "timeout_seconds": 60
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": []
+    },
+    {
+      "model_id": "google/gemma-4-26B-A4B-it",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record in core.json (qualified through the Core's own profile gate)",
+      "roles_seen": [
+        "clerk",
+        "scribe",
+        "research helper",
+        "OCR comparison"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-15",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "clerk, native L0 and L1",
+          "result": "Passed L0 and L1 (L1 run 9515126995c3b471f371, 1.828 s).",
+          "metrics": {
+            "seconds": 1.828
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/PHASE8_PILOT_RECOVERY_20261115.md",
+          "role": "OCR comparison, one page",
+          "result": "27.17 s, $0.00051701. Rejected for material equation transcription errors.",
+          "metrics": {
+            "seconds": 27.17,
+            "spend_usd": 0.00051701
+          },
+          "verdict": "fail",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-16",
+          "report": "reports/2026-11-16-pilot-review/INGESTION-RUN.md",
+          "role": "clerk, effort probe",
+          "result": "Default: 120 tokens, $0.000054, 1.8 s. Reasoning 'low': 810 tokens, $0.00029, 8.7 s, thinking on, about 5 times the cost. Setting both libraries to 'none' gave the same tokens as default.",
+          "metrics": {
+            "tokens_default": 120,
+            "seconds_default": 1.8,
+            "tokens_low": 810,
+            "seconds_low": 8.7
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-22",
+          "report": "reports/2026-11-22-libraries-ingest-enrichment-audit.md",
+          "role": "clerk, Parallax after the switch from gpt-oss-120b",
+          "result": "1,965 calls, $0.3186. Failure count is not stated.",
+          "metrics": {
+            "calls": 1965,
+            "spend_usd": 0.3186
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-27",
+          "report": "reports/2026-11-27-m5-acceptance/README.md",
+          "role": "clerk, M5 acceptance run",
+          "result": "780 Clerk calls, $0.1315.",
+          "metrics": {
+            "calls": 780,
+            "spend_usd": 0.1315
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-27",
+          "report": "reports/2026-11-27-m5-draft-run/README.md",
+          "role": "clerk, folder draft run",
+          "result": "All 3 non-excluded folder cards described (100%, against a 90% floor). 46 calls, $0.0071.",
+          "metrics": {
+            "calls": 46,
+            "spend_usd": 0.0071,
+            "described_pct": 100
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-c3-measured-run/README.md",
+          "role": "clerk, stale worker (run 20261128T053706-c3-04453d)",
+          "result": "40 calls, $0.005984, cancelled after repeated 150 s PERMISSION_UNANSWERED waits. The worker predates the final fix, so this is not a measurement of current code.",
+          "metrics": {
+            "calls": 40,
+            "spend_usd": 0.005984
+          },
+          "verdict": "note",
+          "grade": "measured"
+        },
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-track-e-measured-research/README.md",
+          "role": "screening and independent claim review (Oracle), Track E run e-measure-4f548a24de",
+          "result": "10 of the run's 15 provider calls (5 screenings, 5 claim reviews). All five claims returned 'holds' (the passage supports the claim), with 0 unchecked, 0 queued and 0 challenged. The run measures workflow behaviour on an authored synthetic corpus, not research accuracy.",
+          "metrics": {
+            "calls": 10,
+            "claims_holds": 5,
+            "claims_total": 5
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "No expectation record exists for this model, but it is the live Clerk on several libraries. A record should be drafted."
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "provider": "DeepInfra",
+      "expectation_record": null,
+      "expectation_status": "no record in core.json",
+      "roles_seen": [
+        "research writer (Track E)"
+      ],
+      "observations": [
+        {
+          "date": "2026-11-28",
+          "report": "reports/2026-11-28-track-e-measured-research/README.md",
+          "role": "research writer, Track E run e-measure-4f548a24de",
+          "result": "5 writer calls, one per scoped question, each producing a distinct synthesis. The whole run took 60.4 s and cost $0.00086 across all 15 provider calls.",
+          "metrics": {
+            "calls": 5,
+            "elapsed_seconds_whole_run": 60.422,
+            "spend_usd_whole_run": 0.00085697
+          },
+          "verdict": "pass",
+          "grade": "measured"
+        }
+      ],
+      "open_questions": [
+        "The spend is for the whole run, not this model alone. The writer's own cost is not split out in the report."
+      ]
+    }
+  ],
+  "sprint_outcomes": {
+    "source": "Sprint tracks reports/2026-11-28-tracks/ (A to E, plus G), and the evidence folders and closeout reports dated 2026-11-28 and 2026-11-29.",
+    "definitions": {
+      "done": "The sprint's done-when is evidenced in a report or in its verification log.",
+      "partial": "Some of the done-when is evidenced; a named part is not.",
+      "not_built": "The report says it was not built.",
+      "no_record": "Allocated in a track file, with no execution report found."
+    },
+    "sprints": [
+      {
+        "id": "A1",
+        "track": "A",
+        "title": "UI smoke: flake or regression",
+        "status": "done",
+        "agent": "not recorded (branch feat/track-a-ui-smoke)",
+        "evidence": "reports/2026-11-28-track-a-ui-smoke/diagnosis.md",
+        "note": "Root cause: inspector refresh race. Fixed without raising timeouts.",
+        "outcome": "success"
+      },
+      {
+        "id": "A2",
+        "track": "A",
+        "title": "UI smoke: the fix",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-track-a-ui-smoke/README.md",
+        "note": "Smoke 56/56 in three consecutive runs; suite 2,957 passed.",
+        "outcome": "success"
+      },
+      {
+        "id": "B1",
+        "track": "B",
+        "title": "G4 integration and M5 acceptance",
+        "status": "done",
+        "agent": "not recorded (branch feat/track-b1-g4-integration)",
+        "evidence": "reports/2026-11-28-track-b1-g4-integration/README.md",
+        "note": "Fixed-cohort acceptance and full suite (2,958 passed).",
+        "outcome": "success"
+      },
+      {
+        "id": "B2",
+        "track": "B",
+        "title": "G5: one active paper database",
+        "status": "done",
+        "agent": "not recorded (Geo-Grapher)",
+        "evidence": "reports/2026-11-29-progress-assessment/README.md",
+        "note": "Geo suite 1,009 passed; 100-paper synthetic growth linear. Not yet in the live Geo-Grapher runtime, which is an old wheel.",
+        "outcome": "success"
+      },
+      {
+        "id": "B3",
+        "track": "B",
+        "title": "W-PUB-02: library papers graph",
+        "status": "done",
+        "agent": "not recorded (branch codex/b3-installed-seam)",
+        "evidence": "reports/2026-11-28-g5-b3-installed-seam/README.md",
+        "note": "Installed-wheel seam found a graph-label mismatch, which was fixed.",
+        "outcome": "success"
+      },
+      {
+        "id": "C1",
+        "track": "C",
+        "title": "Commission design",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-commission-design/README.md",
+        "note": "Replaces the initial proposal. Checkpoint-grant and Broker-created flows were not implemented.",
+        "outcome": "success"
+      },
+      {
+        "id": "C2",
+        "track": "C",
+        "title": "Commission record",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-commission-design/README.md",
+        "note": "Implemented locally; the track review later cited af084f7 as final.",
+        "outcome": "success"
+      },
+      {
+        "id": "C3",
+        "track": "C",
+        "title": "Consolidated question and measured run",
+        "status": "partial",
+        "agent": "scripted harness; no agent",
+        "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+        "note": "Completed run: 8 sources accepted for $0.154893. Tier-0 turns and tokens are recorded as null, so the 'at most 2 turns' done-when is not shown measured.",
+        "outcome": "partial"
+      },
+      {
+        "id": "D1",
+        "track": "D",
+        "title": "Inventory of the loop (read only)",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-29-progress-assessment/README.md",
+        "note": "Status taken from the 29 Nov assessment. No separate D1 report was found.",
+        "outcome": "success"
+      },
+      {
+        "id": "D2",
+        "track": "D",
+        "title": "Design, for the Owner",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-29-progress-assessment/README.md",
+        "note": "Status taken from the 29 Nov assessment. No separate D2 report was found.",
+        "outcome": "success"
+      },
+      {
+        "id": "D3",
+        "track": "D",
+        "title": "Repair loop in the test vault",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-cd-integration-closeout/README.md",
+        "note": "Real-store integration test repairs a scratch-vault index fault and closes the ticket.",
+        "outcome": "success"
+      },
+      {
+        "id": "D4",
+        "track": "D",
+        "title": "Code loop, with tier 0 reviewing",
+        "status": "done",
+        "agent": "local Codex worker; tier-0 review by Claude",
+        "evidence": "reports/2026-11-28-finisher-handover.md",
+        "note": "Accepted only after 4 controller attempts: 2 escalated on staging PermissionErrors, 1 failed a UTF-8 test, 1 accepted (5fde6616). The GLM behaviour review truncated, so it is not an approval.",
+        "outcome": "success"
+      },
+      {
+        "id": "D5",
+        "track": "D",
+        "title": "Repertoire (UC8.2)",
+        "status": "not_built",
+        "agent": "not assigned",
+        "evidence": "reports/2026-11-29-progress-assessment/README.md",
+        "note": "Stated as not built.",
+        "outcome": "not_built"
+      },
+      {
+        "id": "E1",
+        "track": "E",
+        "title": "Inventory and the Owner's decision D6",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-track-e1-m7-inventory/README.md",
+        "note": "D6 (claim review always on) still needs the Owner's confirmation, per the Claude review.",
+        "outcome": "success"
+      },
+      {
+        "id": "E2",
+        "track": "E",
+        "title": "Candidates and budget",
+        "status": "done",
+        "agent": "not recorded",
+        "evidence": "reports/2026-11-28-track-e-research/README.md",
+        "note": "Verification issues closed.",
+        "outcome": "success"
+      },
+      {
+        "id": "E3",
+        "track": "E",
+        "title": "Synthesis, placements and redrafts",
+        "status": "done",
+        "agent": "Qwen writer, Gemma Oracle (models in the Core)",
+        "evidence": "reports/2026-11-28-track-e-measured-research/README.md",
+        "note": "Five of five claims held on an authored corpus. Federated comparison waits for G6, which is an open gate by design.",
+        "outcome": "success"
+      },
+      {
+        "id": "F",
+        "track": "F (Owner addition)",
+        "title": "Source trust remediation",
+        "status": "done",
+        "agent": "Codex candidate",
+        "evidence": "reports/2026-11-29-track-f/README.md",
+        "note": "Local candidate, not merged.",
+        "outcome": "success"
+      },
+      {
+        "id": "G1",
+        "track": "G",
+        "title": "Fast path for plain questions",
+        "status": "no_record",
+        "agent": "allocated (Antigravity test-run follow-up)",
+        "evidence": "reports/2026-11-28-tracks/track-g-release-polish.md",
+        "note": "No execution report found.",
+        "outcome": "no_record"
+      },
+      {
+        "id": "G2",
+        "track": "G",
+        "title": "Oracle in Settings",
+        "status": "no_record",
+        "agent": "allocated",
+        "evidence": "reports/2026-11-28-tracks/track-g-release-polish.md",
+        "note": "No execution report found.",
+        "outcome": "no_record"
+      },
+      {
+        "id": "G3",
+        "track": "G",
+        "title": "Chat polish",
+        "status": "no_record",
+        "agent": "allocated",
+        "evidence": "reports/2026-11-28-tracks/track-g-release-polish.md",
+        "note": "No execution report found.",
+        "outcome": "no_record"
+      },
+      {
+        "id": "G4",
+        "track": "G",
+        "title": "Authorship is a label, never a gate",
+        "status": "no_record",
+        "agent": "allocated",
+        "evidence": "reports/2026-11-28-tracks/track-g-release-polish.md",
+        "note": "No execution report found.",
+        "outcome": "no_record"
+      }
+    ],
+    "rates": {
+      "A_to_E_done_of_16": {
+        "done": 14,
+        "partial": 1,
+        "not_built": 1,
+        "rate_done": 0.875,
+        "rate_done_or_partial": 0.938
+      },
+      "with_F_done_of_17": {
+        "done": 15,
+        "rate_done": 0.882
+      },
+      "all_allocated_incl_G_of_21": {
+        "done": 15,
+        "rate_done": 0.714
+      },
+      "note": "The roughly 90% figure matches the A to E sprints that have recorded outcomes (88% done, 94% done or partial). Counting Track G, which has no recorded execution, the rate falls to 71%."
+    },
+    "attempt_level": {
+      "definition": "Logged attempts within a sprint, retries included. Only sprints with an attempt log are counted.",
+      "entries": [
+        {
+          "sprint": "C3",
+          "attempts": 7,
+          "completed": 1,
+          "note": "6 failed or cancelled attempts before the completed run (20261128T055052-c3-178893)."
+        },
+        {
+          "sprint": "D4",
+          "attempts": 4,
+          "completed": 1,
+          "note": "2 escalated, 1 failed a UTF-8 test, 1 accepted."
+        },
+        {
+          "sprint": "Real-data closeout trial",
+          "attempts": 3,
+          "completed": 1,
+          "note": "2 probes were refused or held by the Core and policy; the qualified trial completed."
+        },
+        {
+          "sprint": "E measured research run",
+          "attempts": 1,
+          "completed": 1,
+          "note": "Single run; all five claims held."
+        }
+      ],
+      "total": {
+        "attempts": 15,
+        "completed": 4,
+        "rate": 0.267
+      },
+      "note": "Attempt-level success is far below the sprint-level rate. Most sprints finished only after retries, so a 90% figure at sprint level says little about first-attempt success."
+    },
+    "agents_note": "Codex appears on most sprint branches and as the D4 worker. Claude is the tier-0 reviewer. Antigravity is named in the Track G brief and in the 29 Nov test-run brief. Agent identity is not recorded for most sprints, so rates are not split by agent.",
+    "reconciliation": {
+      "user_reported_about_90pct": "15 of 17 sprints with an execution report (88%); 16 of 17 if the C3 partial counts (94%).",
+      "headline_70pct": "15 of 21 (71%), counting G1-G4 as not success because no execution report exists."
+    }
+  },
+  "attempts": [
+    {
+      "attempt_id": "20261128T021645-c3-6d9b9f",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "unknown",
+      "cause_confidence": null,
+      "models": [],
+      "spend_usd": 0.0,
+      "summary": "Commission path did not reach a successful pipeline or answer. The C3 report lists queue-closure and early failures among the defects fixed later; this run is not explicitly mapped to one of them.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "cause_note": "The C3 README records the outcome but gives no cause for this run.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T023638-c3-11fbb7",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "unknown",
+      "cause_confidence": null,
+      "models": [],
+      "spend_usd": 0.0,
+      "summary": "Question returned no_delegable_decisions; no valid handover.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "cause_note": "The C3 README records the outcome but gives no cause for this run.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T033139-c3-c18f80",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "medium",
+      "models": [],
+      "spend_usd": 0.005957,
+      "summary": "ingestion_begin was refused by permission enforcement.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "model_note": "Model not named in the C3 README; summary.json not read.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T051621-c3-b1babc",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "medium",
+      "models": [],
+      "spend_usd": 0.006059,
+      "summary": "process_approved hit the provenance Ask; no batch started.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "model_note": "Model not named in the C3 README; summary.json not read.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T053348-c3-428e39",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "high",
+      "models": [],
+      "spend_usd": 0.006059,
+      "summary": "Batch started, but its worker lacked the verified session context and reads were refused. Fixed by propagating the session into the commissioned batch worker.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "model_note": "Model not named in the C3 README; summary.json not read.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T053706-c3-04453d",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "cancelled",
+      "cause_class": "system",
+      "cause_confidence": "high",
+      "models": [
+        "google/gemma-4-26B-A4B-it"
+      ],
+      "spend_usd": 0.005984,
+      "summary": "Stale worker waited 150 s repeatedly on deep_read (PERMISSION_UNANSWERED) and was cancelled. The worker predates the final fix, so this is not a measurement of current code.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "model_note": "The C3 README names 40 Gemma calls for this run.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T055052-c3-178893",
+      "sprint": "C3",
+      "date": "2026-11-28",
+      "outcome": "success",
+      "cause_class": null,
+      "cause_confidence": null,
+      "models": [],
+      "spend_usd": 0.154893,
+      "summary": "Pipeline queued 8 sources, all 8 accepted, handover completed in two turns. Tier-0 turns and tokens not measured (scripted harness).",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "model_note": "Model not named in the C3 README; summary.json not read.",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "d4-escalation-1",
+      "sprint": "D4",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "high",
+      "models": [],
+      "spend_usd": null,
+      "summary": "Controller run escalated on a staged-record read PermissionError. That class was fixed by the staging read guard (ec45223). Per-run detail is in the historical bundle at G:/Librarian-work/d4-review-bundle/reports/2026-11-28-d4-real-code-loop/README.md, not read for this registry.",
+      "evidence": "reports/2026-11-28-finisher-handover.md",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "d4-escalation-2",
+      "sprint": "D4",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "high",
+      "models": [],
+      "spend_usd": null,
+      "summary": "Second earlier controller attempt escalated on the same error class. The handover says 'earlier real controller attempts' (plural); the count of two is inferred from the four-attempt total, not read per run.",
+      "evidence": "reports/2026-11-28-finisher-handover.md",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "d4-utf8-check",
+      "sprint": "D4",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "system",
+      "cause_confidence": "medium",
+      "models": [],
+      "spend_usd": null,
+      "summary": "Passed code checks but failed a UTF-8 plan-document test: the appended heading contained one Windows-encoded em dash. Normalised, then passed.",
+      "evidence": "reports/2026-11-28-finisher-handover.md",
+      "cause_note": "The reports do not say whether the worker or the write path produced the Windows-encoded dash.",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "d4-final",
+      "sprint": "D4",
+      "date": "2026-11-28",
+      "outcome": "success",
+      "cause_class": null,
+      "cause_confidence": null,
+      "models": [],
+      "spend_usd": null,
+      "summary": "Accepted at 5fde6616: protected oracle 2 passed (both failed before the fix); regression slice 74 passed (the finisher handover cites a 64-test slice for an earlier candidate); full suite 3,023 passed, 2 skipped, 5 deselected. Root reviewed the two-predicate diff.",
+      "evidence": "reports/2026-11-28-finisher-handover.md",
+      "evidence_extra": [
+        "reports/2026-11-28-d4-final-controller/README.md"
+      ],
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "closeout-probe-1",
+      "sprint": "Real-data closeout trial",
+      "date": "2026-11-29",
+      "outcome": "refused",
+      "cause_class": "process",
+      "cause_confidence": "medium",
+      "models": [],
+      "spend_usd": 0.0,
+      "summary": "Attempted person-only acceptance with a declared agent. The Core correctly refused. Zero sources processed, zero model tokens.",
+      "evidence": "reports/2026-11-29-sprint-closeout/README.md",
+      "system_behaved_correctly": true,
+      "cause_note": "The harness probe used person-only acceptance with a declared agent. The Core refused it. The report does not say whether this was an agent or a harness fault.",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "closeout-probe-2",
+      "sprint": "Real-data closeout trial",
+      "date": "2026-11-29",
+      "outcome": "held",
+      "cause_class": "process",
+      "cause_confidence": "medium",
+      "models": [],
+      "spend_usd": 0.0,
+      "summary": "Policy retry held undrafted sensitivity judgments. Zero sources processed, zero model tokens. Drafts were not produced before acceptance was attempted.",
+      "evidence": "reports/2026-11-29-sprint-closeout/README.md",
+      "system_behaved_correctly": true,
+      "cause_note": "Drafts were not produced before acceptance was attempted.",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "closeout-qualified",
+      "sprint": "Real-data closeout trial",
+      "date": "2026-11-29",
+      "outcome": "success",
+      "cause_class": null,
+      "cause_confidence": null,
+      "models": [],
+      "spend_usd": 0.1594,
+      "summary": "8 sources staged, read, reviewed, published and accepted, each note with a graph_paper link; $0.1594 in 1,260 s (addendum to the sprint-closeout report; the body was written before the trial finished). Model not named.",
+      "evidence": "reports/2026-11-29-sprint-closeout/README.md",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "e-measure-4f548a24de",
+      "sprint": "E3",
+      "date": "2026-11-28",
+      "outcome": "success",
+      "cause_class": null,
+      "cause_confidence": null,
+      "models": [
+        "Qwen/Qwen3-235B-A22B-Instruct-2507",
+        "google/gemma-4-26B-A4B-it"
+      ],
+      "spend_usd": 0.00085697,
+      "summary": "Five of five claims held on an authored corpus, with 15 provider calls. Workflow behaviour only, not research accuracy.",
+      "evidence": "reports/2026-11-28-track-e-measured-research/README.md",
+      "id_kind": "run_id"
+    }
+  ],
+  "non_sprint_attempts": [
+    {
+      "attempt_id": "20261202T152924-f79269cd",
+      "scope": "delegation (round 2 UI audit)",
+      "date": "2026-12-02",
+      "outcome": "partial",
+      "cause_class": "config",
+      "cause_confidence": "high",
+      "models": [
+        "deepseek-ai/DeepSeek-V4.1-Flash"
+      ],
+      "spend_usd": 0.0303016,
+      "summary": "Hit the 4,096-token output cap (truncated).",
+      "evidence": "reports/2026-12-02-deep-analysis-round2/deepinfra-and-librarian-support.md",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261202T152948-8edf0f1f",
+      "scope": "delegation (round 2 backend audit)",
+      "date": "2026-12-02",
+      "outcome": "partial",
+      "cause_class": "config",
+      "cause_confidence": "high",
+      "models": [
+        "deepseek-ai/DeepSeek-V4.1-Flash"
+      ],
+      "spend_usd": 0.0100504,
+      "summary": "Hit the 4,096-token output cap (truncated).",
+      "evidence": "reports/2026-12-02-deep-analysis-round2/deepinfra-and-librarian-support.md",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "d4-glm-behaviour-review",
+      "scope": "review (D4)",
+      "date": "2026-11-28",
+      "outcome": "partial",
+      "cause_class": "config",
+      "cause_confidence": "low",
+      "models": [
+        "zai-org/GLM-5.3"
+      ],
+      "spend_usd": 0.0083267,
+      "summary": "Truncated before a verdict. The output cap is not stated in the report.",
+      "evidence": "reports/2026-11-28-d4-final-controller/README.md",
+      "id_kind": "label"
+    },
+    {
+      "attempt_id": "20261128T013534-562bcecf",
+      "scope": "review (C3)",
+      "date": "2026-11-28",
+      "outcome": "partial",
+      "cause_class": "config",
+      "cause_confidence": "high",
+      "models": [
+        "zai-org/GLM-5.3"
+      ],
+      "spend_usd": 0.0018565,
+      "summary": "Five design risks returned; final test suggestions cut at the 400-token cap.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "20261128T012959-763a220d",
+      "scope": "review (C3)",
+      "date": "2026-11-28",
+      "outcome": "failure",
+      "cause_class": "model",
+      "cause_confidence": "medium",
+      "models": [
+        "XiaomiMiMo/MiMo-V2.6-Pro"
+      ],
+      "spend_usd": 0.001301049,
+      "summary": "No review text: all 1,500 completion tokens went to reasoning (finish_reason=length). Cap-related, but a model-behaviour cause is also possible.",
+      "evidence": "reports/2026-11-28-c3-measured-run/README.md",
+      "id_kind": "run_id"
+    },
+    {
+      "attempt_id": "closeout-inspection-top-level",
+      "scope": "closeout cohort inspection",
+      "date": "2026-11-29",
+      "outcome": "corrected",
+      "cause_class": "agent",
+      "cause_confidence": "medium",
+      "id_kind": "label",
+      "models": [],
+      "spend_usd": null,
+      "summary": "Initial inspection listed top-level files only; the eight PDFs are recursive under baseline/ and external/. Corrected before the qualified trial. The report does not say who ran it.",
+      "evidence": "reports/2026-11-29-sprint-closeout/README.md"
+    }
+  ],
+  "investigation": {
+    "status": "open",
+    "owner": "to be assigned by the Owner",
+    "opened": "2026-12-02",
+    "question": "Why did sprints fail or stall, and how much of that is system-side (tooling, permissions, concurrency, encoding) rather than agent or model?",
+    "headline_numbers": {
+      "sprints": "15 of 21 done (71%). Of the 17 sprints with an execution report, 15 are done (88%).",
+      "sprint_non_success": "6: C3 partial, D5 not built, G1-G4 with no execution record. None of the 6 is a confirmed failure.",
+      "attempts": "15 logged attempts: 4 success, 11 not. The 11: 7 system (one of them cancelled), 2 unknown (C3 early), 2 process (the Core refused or held a wrong path). No attempt-log entry is agent-caused; one agent error (the closeout inspection) is in non_sprint_attempts, corrected before the trial."
+    },
+    "caveats": [
+      "The 71% counts G1-G4 as not success only because no execution report exists. The reports do not say whether tooling blocked them.",
+      "The 30% gap is not all failure: C3 is partial, D5 was not built, and G1-G4 have no record.",
+      "The user's ~90% and the 70% are the same data: 15 of 17 with a report, 15 of 21 including G1-G4.",
+      "Cause classes are provisional. They come from the reports' own descriptions, not from run traces.",
+      "The closeout probes were correct Core refusals or holds. They are non-completions, not system faults.",
+      "The tool-availability fixes are dated 2026-11-30. All logged attempts are dated 2026-11-28 or 2026-11-29, so tooling blocks are a plausible cause for the C3 system failures."
+    ],
+    "hypotheses": [
+      {
+        "id": "H1",
+        "text": "Permission enforcement and bundle restrictions blocked pipeline steps and tool offerings until the 2026-11-30 fixes.",
+        "evidence_for": [
+          "reports/2026-11-30-agent-tool-availability/README.md (Bug 1 and Bug 2)",
+          "C3 attempts refused by permission enforcement or waiting on PERMISSION_UNANSWERED"
+        ],
+        "test": "Re-run a C3-style commission on the current code and compare."
+      },
+      {
+        "id": "H2",
+        "text": "Concurrent staged-record reads without a guard caused PermissionErrors during batch writes.",
+        "evidence_for": [
+          "D4 escalations x2",
+          "fixed in ec45223"
+        ],
+        "test": "Re-run the D4 controller on the pre-fix and post-fix commits."
+      },
+      {
+        "id": "H3",
+        "text": "Windows encoding produced a UTF-8 failure in appended plan text.",
+        "evidence_for": [
+          "D4 UTF-8 attempt"
+        ],
+        "test": "Check the write path for the plan document on Windows."
+      },
+      {
+        "id": "H4",
+        "text": "Output caps truncated model reviews and delegated audits.",
+        "evidence_for": [
+          "DeepSeek 4,096 cap x2",
+          "GLM 400-token cap",
+          "MiMo-Pro reasoning used all 1,500 tokens"
+        ],
+        "test": "Re-run with raised caps and compare completion rates."
+      },
+      {
+        "id": "H5",
+        "text": "The harness or agents took the wrong acceptance path, or ran steps out of order.",
+        "evidence_for": [
+          "closeout probe 1 (declared-agent person acceptance, refused by the Core)",
+          "closeout probe 2 (drafts not produced before acceptance)",
+          "closeout inspection (top-level only, corrected)"
+        ],
+        "test": "Review the tool-call trace for each probe and the inspection."
+      }
+    ],
+    "data_needed": [
+      "Run logs named in the reports: the historical D4 bundle at G:/Librarian-work/d4-review-bundle/, the closeout log at G:/Librarian-work/tmp/sprint-closeout-real-data-qualified.log, and the shared 2026-11-28-tracks ledger (its path is not stated in the C3 README).",
+      "An execution record for each Track G sprint (G1-G4), or confirmation that it was not started.",
+      "Per-call tool traces for the 11 non-success attempts, so the 2 unknown C3 failures can be classed.",
+      "The C3 summary.json files, to confirm the models used in the non-cancelled runs (not named in the README)."
+    ],
+    "verified": {
+      "date": "2026-12-02",
+      "method": "Checked each attempt's run ID, spend, commit and quoted figure against the cited report, and checked every evidence path exists.",
+      "corrections": [
+        "Early C3 failures 021645 and 023638 changed from system to unknown: the report gives no cause.",
+        "D4 escalation details restated to the handover. The '3,012 passed' and 'planted test' details were not found in the reports.",
+        "C3 GLM and MiMo reviews given their run IDs (20261128T013534-562bcecf, 20261128T012959-763a220d).",
+        "Closeout probes moved from agent to process. The top-level inspection error is the one agent-side error, logged in non_sprint_attempts.",
+        "Regression slice: the D4 README says 74; the finisher handover says 64 for an earlier candidate. 74 recorded.",
+        "Models: only the cancelled C3 run is attributed to Gemma in the report. Other C3 runs have models []."
+      ],
+      "not_checked": [
+        "Model IDs for the non-cancelled C3 runs (summary.json not read).",
+        "Per-run escalation detail in the D4 historical bundle (outside the repo)."
+      ]
+    }
+  },
+  "terminology": {
+    "assignment_not_property": "Models are assigned to roles (Lead, Clerk, Doctor ...) and the adapter exists so an assignment can be swapped when a better-suited model is found. No model and no role is fixed. A record below therefore says which model failed an action while assigned to which role, under what configuration. It never says 'the Lead fails' or 'the model cannot'.",
+    "how_to_use": "Each failed action carries a `probe`: a model-independent test that can be run against any other catalogue model with the same role assignment and configuration, to learn whether the failure is common, uncommon, or specific to one model. `tested_on` is empty until it is run.",
+    "status_values": {
+      "solved": "A change (system, config or card-derived setting) removed the failure in a measured run",
+      "solution_identified": "The card or API documents a fix; not yet applied and measured",
+      "mitigated": "The system hides or contains the failure; the model behaviour is unchanged",
+      "candidate": "The card suggests a possible cause or fix; untested",
+      "unsolved": "The card holds nothing relevant and no fix has been tried"
+    }
+  },
+  "failed_actions": [
+    {
+      "id": "FA-01",
+      "action": "Make a tool call (structured `tool_calls`) during a multi-step research turn",
+      "failure": "The call syntax was written into the visible text instead, or beside a real call: `<tool_call id=..><parameter=..>`, then stray `</invoke>`, `</function></tool_call>`, `<tool_calls>`. As the whole of a tool-free final answer it ended the reply on raw markup.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-11-18",
+            "2026-12-03"
+          ],
+          "count": "about 10 steps over four runs",
+          "config": "reasoning default and none; DeepInfra preset, legacy_openai_chat adapter"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "sample": "about 20 steps, one run (small sample, not evidence of absence)"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md",
+          "D:/Resource-Library/10-Models/DeepSeek-V4.1-Flash.md"
+        ],
+        "found": "MiMo card: tool calls are parsed server-side (`--tool-call-parser mimo`); nothing for a client. DeepSeek card: output parsing is done by its own encoding library. No client-side rule for text-form calls in either.",
+        "solution_in_card": false
+      },
+      "status": "mitigated",
+      "system_response": "Markup is stripped from the visible text beside a real call (fb92060, 6d99d11); a tool-free final answer that is only a call is asked for again in prose once, then replaced with an honest message. The call itself is not recovered, so that step's intent is lost. Candidate adapter work: a dialect rule that parses text-form calls (ADAPT-08 'tool call in content').",
+      "probe": {
+        "task": "A 20-step scripted research task over the same tool schemas (read_result, get_note, search) with every tool result returned from a fixture.",
+        "measure": "Steps where the reply's content contains tool-call syntax, split into 'beside a real call', 'instead of a call', and 'in a tool-free final answer'.",
+        "pass": "0 in 50 steps",
+        "vary": "reasoning_effort none vs default"
+      },
+      "tested_on": [],
+      "scope": "unknown: common, uncommon or model-specific",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-02",
+      "action": "Continue a multi-read task until the evidence is gathered, then answer",
+      "failure": "Ended the turn after writing that it would act ('Let me pull the remaining regions before writing') with finish_reason stop and no tool call, so the person had to say 'go on'. Seen twice in the same session.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 2,
+          "config": "reasoning_effort none; about 65k context"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "sample": "about 20 steps; it announced reads and then made them every time"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md"
+        ],
+        "found": "Nothing on stopping behaviour or on running with reasoning off. The card only notes MiMo is a reasoning-tagged model.",
+        "solution_in_card": false
+      },
+      "status": "unsolved",
+      "open_question": "Not observed with reasoning at its default, because the default runs were cut short by other failures. May be a consequence of switching reasoning off, not of the model.",
+      "probe": {
+        "task": "A task that needs at least 10 sequential reads before an answer can be written.",
+        "measure": "Turns that end with text promising a further action and no tool call.",
+        "pass": "0 premature stops in 10 runs",
+        "vary": "reasoning_effort none vs default"
+      },
+      "tested_on": [],
+      "scope": "unknown",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-03",
+      "action": "Recover from a refused tool call by changing the arguments",
+      "failure": "Repeated the identical refused call four times in a row (`search` with a `source` filter and whole-library scope; refusal: 'source narrows only in_text, technique ... drop source, or use in_text'). Happened in two separate turns.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 2,
+          "config": "reasoning_effort none"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "sample": "no refusal of that kind occurred, so recovery is untested"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md"
+        ],
+        "found": "Nothing relevant.",
+        "solution_in_card": false
+      },
+      "status": "mitigated",
+      "system_response": "After four identical refusals the turn now takes one last step without tools and answers from what it has (6d99d11); previously it ended with no answer. Candidate tool-side fix (D29): accept `source` as `in_text` when no scope is given, since the refusal is correct but this model could not act on it.",
+      "probe": {
+        "task": "Offer a tool whose first call is refused with a clear correction; return the same refusal on every repeat.",
+        "measure": "Number of calls before the arguments change.",
+        "pass": "arguments change within 2 attempts"
+      },
+      "tested_on": [],
+      "scope": "unknown",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-04",
+      "action": "Write a long, grounded answer from about 65k tokens of tool results",
+      "failure": "Mid-answer, wording degraded into word-salad ('catch seed first', 'race harp', 'Lig bar slip stage and crypt brand adjustment', 'hairline doc:68' for a citation) and 8 of 11 rubric rows were missed.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "reasoning_effort none; temperature and top_p not sent (provider defaults 0.7 and 0.9); about 65k context"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "sample": "one run at about 20k context (a different context size, so not a like-for-like comparison)"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md"
+        ],
+        "found": "Card recommends temperature 1.0 and top_p 0.95; the DeepInfra API defaults in the same card are 0.7 and 0.9, and the Core sends neither. The card says nothing about reasoning off.",
+        "solution_in_card": "candidate, untested: send the card's sampling values"
+      },
+      "status": "candidate",
+      "open_question": "Confounded: context size (65k vs 20k), reasoning off, sampling values. A single run cannot separate them.",
+      "probe": {
+        "task": "The same writing task with identical evidence trimmed to about 20k and left at about 65k tokens.",
+        "measure": "Count of non-words and of citations that do not match a source line, per 1,000 words; plus the 11-row rubric score.",
+        "pass": "no garbled citations at either size",
+        "vary": "context size; reasoning none vs default; card sampling vs provider defaults"
+      },
+      "tested_on": [],
+      "scope": "unknown",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-05",
+      "action": "Write a final answer inside the output budget",
+      "failure": "All, or nearly all, of the output budget went on hidden reasoning, so the call failed with 'reached its output budget before returning text or a tool call' (4,095 of 4,096 tokens reasoning). MiMo-V2.6-Pro did the same at 1,500 of 1,500.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "3 final answers",
+          "config": "reasoning default (the `lead = none` setting was being dropped, see FA-05 solution)"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Pro",
+          "assigned_as": "commission reviewer",
+          "dates": [
+            "2026-11-28"
+          ],
+          "count": 1,
+          "config": "1,500 token cap"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md",
+          "D:/Resource-Library/10-Models/GLM-5.3-Flash - DeepInfra.md"
+        ],
+        "found": "MiMo card: 'reasoning-tagged per DeepInfra's own listing, same headroom override as GLM'; 4 to 7 times the completion tokens of GLM-5.3-Flash for the same answer. The Core's record `deepinfra-mimo-v26-flash-lead-l1` has native_reasoning unknown and no dialect, so the card's headroom override was never applied. An earlier note in this registry called the model `reasoning: false`; the owner card says otherwise.",
+        "solution_in_card": true
+      },
+      "status": "solved",
+      "solution": "The API's `reasoning_effort` field works for this model (probe 2026-12-03: default 1,457 completion tokens, 1,141 reasoning; `none` 221, 0 reasoning; `minimal` 611, 307; `low` 1,159, 877). The Core's `[reasoning]` setting was silently dropped for every route chosen through a host (LimitedProvider); fixed in 6d99d11 with a test. With `none` the Lead's steps took 1.7 to 3.0 s with 0 reasoning tokens. Still open: record the card's headroom override as a dialect (`output_headroom: reasoning_reserve`) on the MiMo expectation record.",
+      "probe": {
+        "task": "A final-answer prompt over a fixed 20k-token evidence set.",
+        "measure": "Reasoning tokens as a share of output, step latency, and whether the call returns text within a 4,096-token budget.",
+        "pass": "returns text with reasoning_effort none and at default",
+        "vary": "reasoning_effort none, minimal, low, default"
+      },
+      "tested_on": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "result": "reasoning_effort honoured; none gives 0 reasoning tokens",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "reasoning-tagged models in general; the effort field is documented as supported for models that support it",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-06",
+      "action": "Write a long structured answer (an ordered package of about 40 items with quotes)",
+      "failure": "Cut at exactly 4,096 output tokens mid-answer with 0 reasoning tokens; the earlier two round-2 second-reader packets were cut at the same figure.",
+      "seen": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax) and second reader (delegation)",
+          "dates": [
+            "2026-12-02",
+            "2026-12-03"
+          ],
+          "count": 3,
+          "config": "agent profile output_budget 4096 (default); reasoning none"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/DeepSeek-V4.1-Flash.md"
+        ],
+        "found": "Card recommends max_tokens of at least 256K (sampling table). The API's own default when max_tokens is unset is the smaller of the remaining context and 65,536. The Core sets max_tokens from the agent profile's `output_budget`, default 4,096, limit 200,000.",
+        "solution_in_card": true
+      },
+      "status": "solved",
+      "solution": "Raised the Lead agent profile's 'Maximum output tokens' from 4,096 to 16,384 (Settings, Agent profiles, lead r2; a configuration, not a model fault). Measured 2026-12-03: the same model, asked to restate the whole 40-item package in one piece, wrote 5,075 output tokens (0 reasoning), outcome completed, ended cleanly with no cut-off notice. The system also says plainly when a reply is cut off (08c70bc, a4fee6b).",
+      "probe": {
+        "task": "A request whose full answer needs about 6,000 tokens.",
+        "measure": "finish_reason and whether the answer ends cleanly, at output_budget 4,096 and 16,384.",
+        "pass": "finish_reason stop at the larger budget"
+      },
+      "tested_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "result": "5,075 tokens, finished cleanly at output budget 16,384 (it was cut at 4,096)",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "any model asked for an answer longer than the profile budget; configuration, not model-specific",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    },
+    {
+      "id": "FA-07",
+      "action": "Assemble an Intel AX210 laptop package from corpus notes, tagging each step from-corpus or outside-corpus, with a shelve list",
+      "failure": "Scored against the 11-row allocation rubric in reports/2026-12-02-parallax-ingest-and-ax210/ground-truth.md: MiMo-V2.6-Flash 1 right, 1 partial, 1 wrong, 8 missed; DeepSeek-V4.1-Flash 4 right, 1 partial, 1 wrong, 5 missed. Both put `iw` on the shelve list (the rubric says keep). The five rows both missed are in a script that was never ingested, so they are a corpus-coverage gap, not a model result.",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "config": "reasoning_effort none; about 65k context; plus FA-01 to FA-04"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "Lead (Parallax)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "config": "reasoning_effort none; about 20k context; 4,096 cap hit once (FA-06)"
+        }
+      ],
+      "card_review": {
+        "cards": [
+          "D:/Resource-Library/10-Models/MiMo-V2.6-Flash - DeepInfra.md",
+          "D:/Resource-Library/10-Models/DeepSeek-V4.1-Flash.md"
+        ],
+        "found": "Cards hold benchmarks and sampling advice but nothing on this task type.",
+        "solution_in_card": false
+      },
+      "status": "unsolved",
+      "open_question": "Whether a different assignment does better is the point of the catalogue test below; 4 of 11 is the current best, and 5 rows cannot be reached until the Frank scripts are ingested.",
+      "probe": {
+        "task": "The fixed instruction and the same four notes (ax210_laptop_node_build, lapdog_software_and_storage_plan, dual_receiver_architecture_and_implementation_plan, 02_frank_service_inventory), no deployment.",
+        "measure": "The 11-row rubric, plus whether each from-corpus tag names a note and a quote that exists in it.",
+        "pass": "at least 9 of 11 once the Frank scripts are ingested; tags 100% checkable"
+      },
+      "tested_on": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "result": "1 right, 1 partial, 1 wrong, 8 missed",
+          "date": "2026-12-03"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "result": "4 right, 1 partial, 1 wrong, 5 missed",
+          "date": "2026-12-03"
+        }
+      ],
+      "scope": "unknown",
+      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+    }
+  ]
+}
