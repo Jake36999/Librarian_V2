@@ -365,8 +365,10 @@ class FolderReview:
                         'excluded' if decision.get('purpose') == 'exclude' else 'unclassified')
             card['description'].setdefault('authorship', 'generated')
             from . import provenance
+            # No prose, no claims to check: reading each card's evidence first made the overview of
+            # 15,543 undrafted cards (Parallax, 2026-12-03) take over ten minutes.
             claims = provenance.check_sections(self.vault, {'Description': card['description']['text']},
-                {'evidence': [e['id'] for e in card.get('evidence', [])]})
+                {'evidence': [e['id'] for e in card.get('evidence', [])]}) if card['description']['text'].strip() else []
             if any(r['outcome'] == 'contradicted' for r in claims):
                 card['description'] = dict(state='provenance_refused', text='', draft=True,
                     authorship='generated', provenance=claims)

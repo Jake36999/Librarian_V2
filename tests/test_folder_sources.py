@@ -206,6 +206,24 @@ def test_authorship_lookup_does_not_validate_presentation_descriptions(vault, mo
     assert decision_for(vault, vault.root / "papers/a.pdf") == decision
 
 
+def test_listing_checks_provenance_only_for_cards_that_have_a_description(vault, monkeypatch):
+    """2026-12-03: 15,488 undrafted cards each read their evidence for nothing; the overview took
+    over ten minutes. A card with prose is still checked."""
+    from resource_librarian.folder_review import FolderReview
+    from resource_librarian.staging import StagingStore
+    from resource_librarian import provenance
+    store = StagingStore(vault)
+    for name, text in (("empty", ""), ("drafted", "A survey of 3 files")):
+        store.add({"id": f"folder-{name}", "kind": "folder", "source_root": str(vault.root), "path": name,
+                   "status": "staged", "description": {"text": text}, "evidence": []})
+    seen = []
+    real = provenance.check_sections
+    monkeypatch.setattr(provenance, "check_sections", lambda v, s, fm: seen.append(s["Description"]) or real(v, s, fm))
+    rows = FolderReview(vault).list()
+    assert {r["id"] for r in rows} >= {"folder-empty", "folder-drafted"}
+    assert seen == ["A survey of 3 files"]
+
+
 @pytest.mark.parametrize("handle", ["https://example.org/paper", "file:3820cc3f43198421", "conversion:abc123"])
 def test_evidence_handles_are_not_treated_as_local_paths(vault, monkeypatch, handle):
     from types import SimpleNamespace
