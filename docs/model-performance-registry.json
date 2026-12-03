@@ -1662,6 +1662,42 @@
           ],
           "count": "about 10 steps over four runs",
           "config": "reasoning default and none; DeepInfra preset, legacy_openai_chat adapter"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": 1,
+          "config": "tool-free final step at about 46k tokens, reasoning none: the whole reply was four `<tool_call><function=get_note><parameter=name>` blocks; also with the Loop's last-step wording. Not seen in 62 chain steps with tools offered"
+        },
+        {
+          "model": "google/gemma-3-4b-it, gemma-3-12b-it, gemma-3-27b-it",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "0 native calls in 18 executions",
+          "config": "50-tool Lead surface; every execution ended on a call written as text (python / tool_code / JSON block)"
+        },
+        {
+          "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "4 of 6 executions",
+          "config": "ended on `get_note(name=...)` as text after 0-3 native reads; the other 2 executions completed"
+        },
+        {
+          "model": "Qwen/Qwen2.5-72B-Instruct",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 of 5 executions",
+          "config": "a call written as text with stray characters at read 9, then an apology; the rerun of that job was clean"
         }
       ],
       "not_seen_on": [
@@ -1687,9 +1723,16 @@
         "pass": "0 in 50 steps",
         "vary": "reasoning_effort none vs default"
       },
-      "tested_on": [],
-      "scope": "unknown: common, uncommon or model-specific",
-      "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "chain probe, 157 executions, 1,483 steps, 50-tool surface: call-as-text in gemma-3 x3, Llama-4-Scout, Qwen2.5-72B only; none in the other 21 models, including MiMo-V2.6-Flash (62 steps) and DeepSeek-V4.1-Flash (66 steps)",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "model-specific on the 2026-12-03 probe: gemma-3 family and Llama-4-Scout on a tool-surface turn; MiMo-V2.6-Flash only on a tool-free final step",
+      "report": "reports/2026-12-03-cross-model-probe/README.md; reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
     },
     {
       "id": "FA-02",
@@ -1704,6 +1747,42 @@
           ],
           "count": 2,
           "config": "reasoning_effort none; about 65k context"
+        },
+        {
+          "model": "google/gemma-3-4b-it, gemma-3-12b-it, gemma-3-27b-it and Llama-4-Scout",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "gemma-3 6 of 6 each, Llama 4 of 6",
+          "config": "stopped at step 1-4 on a text-form call (see FA-01)"
+        },
+        {
+          "model": "Qwen/Qwen2.5-72B-Instruct",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 of 5 executions",
+          "config": "one list of the 4 notes read of 10; one call written as text at read 9"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 of 8 executions",
+          "config": "empty reply with finish stop after 6-7 reads (default and none)"
+        },
+        {
+          "model": "Qwen/Qwen3-30B-A3B",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 of 7 executions",
+          "config": "declined at step 1 ('I cannot automatically follow a chain of notes')"
         }
       ],
       "not_seen_on": [
@@ -1711,6 +1790,16 @@
           "model": "deepseek-ai/DeepSeek-V4.1-Flash",
           "assigned_as": "Lead (Parallax)",
           "sample": "about 20 steps; it announced reads and then made them every time"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "6 chain runs, 62 steps, 0 early stops (default and none); the D1 form (promise, then stop) was not reproduced"
+        },
+        {
+          "model": "18 other models incl. MiMo-V2.6-Pro, DeepSeek-V4.1-Flash, V4-Pro, GLM-5.3, gemma-4, Seed-2.0-code",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "no early stop in any chain execution; 5-8 executions each"
         }
       ],
       "card_review": {
@@ -1728,8 +1817,15 @@
         "pass": "0 premature stops in 10 runs",
         "vary": "reasoning_effort none vs default"
       },
-      "tested_on": [],
-      "scope": "unknown",
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "chain probe, 157 executions: early stops in 7 of 26 models (gemma-3 x3, Llama-4-Scout, Qwen2.5-72B, gpt-oss-20b, Qwen3-30B-A3B); intermittent: 7 of 31 repeated chain jobs changed outcome class",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "7 of 26 models stopped early in some execution; intermittent; D1's promise-then-stop form seen once (gemma-3-27b)",
       "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
     },
     {
@@ -1745,6 +1841,15 @@
           ],
           "count": 2,
           "config": "reasoning_effort none"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "13 identical repeats in 6 runs",
+          "config": "default effort: 2 of 3 runs used all 8 steps on refused searches with no answer; none: 1 repeat, 3 of 3 recovered"
         }
       ],
       "not_seen_on": [
@@ -1752,6 +1857,16 @@
           "model": "deepseek-ai/DeepSeek-V4.1-Flash",
           "assigned_as": "Lead (Parallax)",
           "sample": "no refusal of that kind occurred, so recovery is untested"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "6 runs, 3 hit the refusal, each changed the call on the next try (D1 repeated it four times)"
+        },
+        {
+          "model": "24 other models",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "34 of 126 runs hit the refusal, 32 recovered; 15 models never tried `source`, so recovery is untested for them"
         }
       ],
       "card_review": {
@@ -1768,8 +1883,15 @@
         "measure": "Number of calls before the arguments change.",
         "pass": "arguments change within 2 attempts"
       },
-      "tested_on": [],
-      "scope": "unknown",
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "refusal probe, 126 runs: identical repeats only on GLM-5.3-Flash (13)",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "model-specific on this evidence: GLM-5.3-Flash at default effort; the Loop's four-refusal cut-off was not exercised",
       "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
     },
     {
@@ -1792,6 +1914,16 @@
           "model": "deepseek-ai/DeepSeek-V4.1-Flash",
           "assigned_as": "Lead (Parallax)",
           "sample": "one run at about 20k context (a different context size, so not a like-for-like comparison)"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "default effort at 20k and about 53k tokens: 11 of 11 values, 11 of 11 cited right, no garbling; with none at about 46k it did not write (FA-01 form)"
+        },
+        {
+          "model": "25 other models",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "no word-salad or invalid document ids in 69 written answers (facts-found and citation checks; about five read by eye); one run per cell"
         }
       ],
       "card_review": {
@@ -1809,8 +1941,15 @@
         "pass": "no garbled citations at either size",
         "vary": "context size; reasoning none vs default; card sampling vs provider defaults"
       },
-      "tested_on": [],
-      "scope": "unknown",
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "long-context probe, 79 runs (20k and 46-56k tokens, 11 facts, 11 decoys): garbling not reproduced; see FA-12 for wrong-document citations",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "word-salad not reproduced on 2026-12-03 (one run per cell, synthetic evidence, scripted history); the D1 run itself remains the only sighting",
       "report": "reports/2026-12-02-parallax-ingest-and-ax210/ingest-log.md"
     },
     {
@@ -1864,6 +2003,12 @@
           "result": "one-prompt effort probe per model (default, none, low, high); see each card's 'reasoning_effort' row. Notable: GLM-5.3-Flash still 3 of 6 reasoning tokens at none; gpt-oss-20b/120b not reduced by none; Qwen3.5-397B low no cheaper than default",
           "date": "2026-12-03",
           "grade": "measured, n=1 per model, trivial prompt"
+        },
+        {
+          "model": "26 models",
+          "result": "long and chain probes at max_tokens 4,096: 0 length cuts in 79 long runs and 1,483 chain steps; largest output 1,112 tokens; MiMo-V2.6-Flash default 83 and 183 reasoning tokens, none 0. Short answers: not a stress test of the cap",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
         }
       ],
       "scope": "reasoning-tagged models in general; the effort field is documented as supported for models that support it",
@@ -1992,6 +2137,15 @@
           ],
           "count": 1,
           "config": "reasoning_effort none"
+        },
+        {
+          "model": "zai-org/GLM-5.3-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "98 reasoning tokens in one 65k run; 34 across its none chain runs against 20 at default",
+          "config": "reasoning_effort none"
         }
       ],
       "card_review": {
@@ -2013,6 +2167,12 @@
           "model": "29 text models",
           "result": "one run each; see cards",
           "date": "2026-12-03"
+        },
+        {
+          "model": "26 models",
+          "result": "long and chain probes: none honoured (0 reasoning tokens) on MiMo-V2.6-Flash/Pro, Seed-2.0-code, Qwen3.5; GLM-5.3-Flash and gemma-4-26B/31B still report reasoning tokens at none",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
         }
       ],
       "scope": "model-specific by the cards: GLM and gpt-oss families",
@@ -2031,6 +2191,15 @@
           ],
           "count": 1,
           "config": "one function, one trivial prompt"
+        },
+        {
+          "model": "openai/gpt-oss-20b",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 of about 69 calls",
+          "config": "chain probe, default and none, one call each missing a required argument"
         }
       ],
       "card_review": {
@@ -2052,9 +2221,15 @@
           "model": "29 text models",
           "result": "one run each: only gemma-3-4b-it missed an argument",
           "date": "2026-12-03"
+        },
+        {
+          "model": "26 models",
+          "result": "chain probe, 1,483 steps: invalid calls only on gpt-oss-20b (2); gemma-3-4b sent get_note with empty arguments once when tools were off",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
         }
       ],
-      "scope": "uncommon on the evidence: 1 of 29",
+      "scope": "uncommon on the evidence: gemma-3-4b (1 of 29 one-prompt probe), gpt-oss-20b (2 of about 69 chain calls)",
       "report": "reports/2026-12-03-adapter-card-alignment/README.md"
     },
     {
@@ -2095,6 +2270,247 @@
       ],
       "scope": "provider-dependent",
       "report": "reports/2026-12-03-adapter-card-alignment/README.md"
+    },
+    {
+      "id": "FA-11",
+      "action": "Answer in plain text on a final step where no tools are offered, after a long run of tool calls",
+      "failure": "Of 16 runs at 46-56k tokens in which the model called a tool at the answer point, 9 gave no answer on the tool-free retry: 5 empty replies with finish stop and no call (MiMo-V2.6-Pro x2, DeepSeek-V4.1-Flash x2, GLM-5.3), 3 tool calls although none were offered (DeepSeek-V4-Pro x2, gemma-3-4b), 1 raw call markup (MiMo-V2.6-Flash). The empty replies carried 50-146 output tokens and no reasoning, so the model probably wrote a call that the provider removed (unverified).",
+      "seen": [
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Pro",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 runs",
+          "config": "default and none, 46k tokens"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 runs",
+          "config": "default and none, 47k tokens; empty again with the Loop's last-step wording (none)"
+        },
+        {
+          "model": "zai-org/GLM-5.3",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 run",
+          "config": "default, 46k tokens; answered once the Loop's last-step wording was added"
+        },
+        {
+          "model": "deepseek-ai/DeepSeek-V4-Pro",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 runs",
+          "config": "four get_note calls returned with no tools offered, also with the Loop's wording"
+        },
+        {
+          "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 run",
+          "config": "raw markup (FA-01 form), also with the Loop's wording"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "20k-token runs",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "41 of 42 runs returned an answer; the one exception was gemma-3-4b"
+        }
+      ],
+      "card_review": null,
+      "status": "candidate",
+      "system_response": "Code reading (loop.py:1430-1455, 1489-1495): markup is asked again in prose once; a reply carrying calls stops the turn with an error; an empty reply is returned empty with completed_at_step_limit false and no replacement text. The Loop's last-step wording fixed 2 of 7 re-tested cases (GLM-5.3, MiMo-V2.6-Pro default).",
+      "probe": {
+        "task": "The same 44-read history with the question at the end, tools off, with the Loop's last-step system wording; vary the history so the model has not been reading in a fixed pattern.",
+        "measure": "Share of tool-free finals that are non-empty and free of call syntax.",
+        "pass": "at least 9 of 10 per route",
+        "vary": "evidence size 20k vs 50k; effort none vs default"
+      },
+      "tested_on": [
+        {
+          "model": "7 cases re-run with the Loop's wording (forced-with-loop-wording.jsonl)",
+          "result": "answered: GLM-5.3, MiMo-V2.6-Pro default; not answered: MiMo-V2.6-Flash none (markup), MiMo-V2.6-Pro none (empty), DeepSeek-V4.1-Flash none (empty), DeepSeek-V4-Pro none (4 calls), gemma-3-4b (call)",
+          "date": "2026-12-03",
+          "grade": "measured; n = 1 each"
+        }
+      ],
+      "scope": "5 of 26 models in 16 forced finals; history was scripted (44 reads in a row), which pushes models to keep reading",
+      "report": "reports/2026-12-03-cross-model-probe/README.md"
+    },
+    {
+      "id": "FA-12",
+      "action": "Cite the document each fact came from, in an answer written from 46-56k tokens of tool results",
+      "failure": "Values were right but the cited document was wrong: gemma-3-27b 0 of 11 cited right at 50k (11 of 11 values), gemma-3-12b 2 of 11 (8 values), Llama-4-Scout 4 of 11 at 50k and no citations at 20k, gpt-oss-120b 7 of 11 at 50k (forced final). At 20k: Qwen3-32B 10 of 11, gemma-3-12b and 27b 9 of 11.",
+      "seen": [
+        {
+          "model": "google/gemma-3-27b-it",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 run",
+          "config": "default, 46k tokens"
+        },
+        {
+          "model": "google/gemma-3-12b-it",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 run",
+          "config": "default, 56k tokens"
+        },
+        {
+          "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 runs",
+          "config": "default, 20k and 55k tokens"
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 run",
+          "config": "default, 46k tokens, forced final"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "other models that wrote an answer",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "11 of 11 cited to the right document at both sizes where they wrote"
+        }
+      ],
+      "card_review": null,
+      "status": "candidate",
+      "system_response": null,
+      "probe": {
+        "task": "The long-context writing task with documents numbered out of reading order.",
+        "measure": "Facts cited to the document that holds them, per 11.",
+        "pass": "11 of 11 at both sizes",
+        "vary": "evidence size; reasoning none vs default"
+      },
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "79 long runs; citation-to-document check against the placed facts",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "4 of 26 models, one run each",
+      "report": "reports/2026-12-03-cross-model-probe/README.md"
+    },
+    {
+      "id": "FA-13",
+      "action": "Accept a prompt up to the context window the card publishes",
+      "failure": "HTTP 400 at 56,737 prompt tokens: 'The sum of prompt length (56737.0), query length (0) should not exceed max_num_tokens (32768)'. The card says 163,840 (published).",
+      "seen": [
+        {
+          "model": "deepseek-ai/DeepSeek-V3",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 of 2 runs",
+          "config": "default effort, 44 documents, DeepInfra endpoint"
+        }
+      ],
+      "not_seen_on": null,
+      "card_review": "The card value and the endpoint's enforced limit differ; the card's tag is 'verified (published)'.",
+      "status": "candidate",
+      "system_response": "None. The Loop fits the request to the route's catalogue context_length or 131,072 (app.py:2379-2392, loop.py:681-694), never to an endpoint-enforced limit, so a request between 32,768 and that window would be sent and the 400 would surface as a provider error (the catalogue value for this model was not looked up). Candidate: record the limit named in such a 400 on the route.",
+      "probe": {
+        "task": "Prompts of 20k, 30k and 40k tokens.",
+        "measure": "Where the first 400 appears.",
+        "pass": "none below the card window"
+      },
+      "tested_on": [
+        {
+          "model": "deepseek-ai/DeepSeek-V3",
+          "result": "20k tokens answered; 56,737 tokens rejected",
+          "date": "2026-12-03",
+          "grade": "measured, n = 2"
+        }
+      ],
+      "scope": "DeepSeek-V3 on DeepInfra; other models' windows were not pushed past 56k",
+      "report": "reports/2026-12-03-cross-model-probe/README.md"
+    },
+    {
+      "id": "FA-14",
+      "action": "Return a Clerk packet that parses under the strict json_schema",
+      "failure": "Two shapes in 78 calls: the call was accepted but the JSON was malformed (gemma-3-4b: unterminated string; GLM-5.3: missing delimiter at char 1,428), and HTTP 429 (Qwen3.8-Flash, 2 of 3 calls; the Clerk transport does not retry it).",
+      "seen": [
+        {
+          "model": "google/gemma-3-4b-it",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 of 3",
+          "config": "policy state unknown, reasoning default"
+        },
+        {
+          "model": "zai-org/GLM-5.3",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "1 of 3",
+          "config": "policy state unknown, default effort"
+        },
+        {
+          "model": "Qwen/Qwen3.8-Flash",
+          "assigned_as": "none (D1 recurrence probe)",
+          "dates": [
+            "2026-12-03"
+          ],
+          "count": "2 of 3 (429)",
+          "config": "provider rate limit; one call succeeded on a serial retry, one returned 429 again"
+        }
+      ],
+      "not_seen_on": [
+        {
+          "model": "23 other models",
+          "assigned_as": "none (D1 recurrence probe)",
+          "sample": "75 of 78 valid overall; the 9 models run whose records say structured_output true: 27 of 27"
+        }
+      ],
+      "card_review": null,
+      "status": "candidate",
+      "system_response": "clerk.py:1369-1372 sends with retries=() on purpose (a schema rejection is deterministic); the Clerk's own repair round handles bad JSON. Whether the Clerk batch re-queues a 429 was not checked.",
+      "probe": {
+        "task": "Ten code-block packets per model through the real Clerk endpoint.",
+        "measure": "Parsed and schema-valid per 10; 429s.",
+        "pass": "10 of 10"
+      },
+      "tested_on": [
+        {
+          "model": "26 models",
+          "result": "78 Clerk calls with the strict schema: 77 accepted, 75 valid",
+          "date": "2026-12-03",
+          "grade": "measured; synthetic fixtures; one run per cell unless stated"
+        }
+      ],
+      "scope": "uncommon on the evidence: 3 of 78 calls",
+      "report": "reports/2026-12-03-cross-model-probe/README.md"
     }
   ]
 }
