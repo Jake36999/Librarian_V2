@@ -40,6 +40,28 @@ def test_stages_folder_cards_with_shared_fingerprint_and_group_suggestion(librar
     assert third[0]['suggested_graph'] == 'library-third-party'
 
 
+def test_a_folder_named_twice_by_the_planner_gets_one_card_and_the_survey_completes(library):
+    """2026-12-03: surveying F:\\network_management\\docs failed with `IntegrityError: UNIQUE constraint
+    failed: note.path`: two proposals for one folder gave two cards with one id, and the duplicate check
+    keys its table by that id."""
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+
+    def twice(surveyed):
+        plan = fake_planner(surveyed)
+        plan['excluded'] = [dict(rel='docs', reason='looks generated')]       # same folder, second proposal
+        return plan
+    out = FolderReview(vault, planner=twice).survey(source)
+    ids = [c['id'] for c in out['cards']]
+    assert len(ids) == len(set(ids)) == 4
+
+
+def test_the_duplicate_check_tolerates_a_repeated_card_id():
+    from resource_librarian import folder_intake
+    card = {'id': 'folder-1', 'path': 'a', 'inventory_metadata': [{'path': 'a/x.md', 'bytes': 3}]}
+    assert folder_intake.duplicates([card, dict(card)])['groups'] == []
+
+
 def test_accept_is_person_only_and_attached_roots_stay_readonly(library):
     from resource_librarian.folder_review import FolderReview
     vault, source = library; applied = []

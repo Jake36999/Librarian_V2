@@ -449,11 +449,17 @@ class FolderReview:
             proposals.append(dict(key=rel, subtrees=[rel], file_counts=counts, bytes=sum(r[1] for r in children),
                 suggestion=suggestion))
             by_subtree.setdefault(rel, []).append((len(proposals) - 1, proposals[-1]))
+        named = set()                                    # one card per folder, whoever proposed it
         for part in proposals:
             rel = (part.get('subtrees') or ['.'])[0] or '.'
             if credential_path(rel) or generated_path(rel): continue
             selected = subtrees.rows(rel)
             fp = digest(selected); item_id = 'folder-' + digest([str(root), rel])[:24]
+            # A folder can be proposed twice (a partition and an exclusion naming it): the second
+            # card had the first's id, and the duplicate check, keyed by id, failed the whole survey
+            # (2026-12-03, `F:\network_management\docs`).
+            if item_id in named: continue
+            named.add(item_id)
             old = existing.get(item_id)
             decided = bool(old and (old.get('status') == 'accepted' or old.get('decision')))
             change = None

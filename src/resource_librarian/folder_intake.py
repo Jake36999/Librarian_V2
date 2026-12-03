@@ -100,8 +100,10 @@ def validate_card(vault, card, selected):
 def duplicates(cards):
     import json
     from .document_identity import folder_inventory_duplicates
-    inventories = []
+    inventories, seen = [], set()
     for card in cards:
+        if card['id'] in seen: continue               # one inventory per card id
+        seen.add(card['id'])
         prefix = '' if card['path'] == '.' else card['path'].rstrip('/') + '/'
         rows = [dict(path=r['path'].removeprefix(prefix), bytes=r['bytes'])
                 for r in card.get('inventory_metadata', [])]
