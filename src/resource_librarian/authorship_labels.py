@@ -24,7 +24,8 @@ LABELS = ("owner_created", "third_party")
 
 
 def _key(path: str | Path) -> str:
-    return os.path.normcase(str(Path(path).resolve()))
+    from .coordination import resolved
+    return os.path.normcase(str(resolved(path)))
 
 
 def _file(vault: Any) -> Path:

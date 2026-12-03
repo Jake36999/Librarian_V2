@@ -1,6 +1,8 @@
 """Central authorship/result boundary and session-scoped publication provenance."""
 from __future__ import annotations
 
+import contextlib
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -176,23 +178,57 @@ def _native_authorship(ctx, value):
         if resolved in AUTHORSHIP:
             return resolved
         return None  # a child purpose overrides its parent, even when unclassified
-    from .content_roots import load
-    manifest = load(ctx.vault.root) or {}
     declared = []
-    for root in manifest.get('roots', []):
-        base = Path(root['path'])
-        base = base if base.is_absolute() else ctx.vault.root / base
-        if path.resolve().is_relative_to(base.resolve()):
-            declared.append((len(base.parts), root.get('authorship')))
+    from .coordination import resolved as resolve_path
+    here = resolve_path(path)
+    for depth, base, authorship in _declared_roots(ctx):
+        if here.is_relative_to(base):
+            declared.append((depth, authorship))
     if declared:
         resolved = max(declared, key=lambda item: item[0])[1]
         if resolved in AUTHORSHIP:
             return resolved
-    if path.is_file() and path.suffix.lower() == '.md' and path.resolve().is_relative_to(ctx.vault.root.resolve()):
+    if path.is_file() and path.suffix.lower() == '.md' and here.is_relative_to(resolve_path(ctx.vault.root)):
         resolved = notes.load(path).frontmatter.get('authorship')
         if resolved in AUTHORSHIP:
             return resolved
     return None
+
+
+_ROOTS_HELD = threading.local()
+
+
+def _read_declared_roots(ctx):
+    from .content_roots import load
+    manifest = load(ctx.vault.root) or {}
+    rows = []
+    for root in manifest.get('roots', []):
+        base = Path(root['path'])
+        base = base if base.is_absolute() else ctx.vault.root / base
+        rows.append((len(base.parts), base.resolve(), root.get('authorship')))
+    return rows
+
+
+def _declared_roots(ctx):
+    """The content roots as (depth, resolved folder, authorship). Resolving every root for every path a
+    result names made Parallax's 15,543-card folder_overview take over ten minutes (2026-12-03), so a
+    walk of one result reads them once (`_roots_snapshot`)."""
+    held = getattr(_ROOTS_HELD, 'rows', None)
+    if held is not None and held[0] == str(ctx.vault.root):
+        return held[1]
+    return _read_declared_roots(ctx)
+
+
+@contextlib.contextmanager
+def _roots_snapshot(ctx):
+    if getattr(_ROOTS_HELD, 'rows', None) is not None:
+        yield
+        return
+    _ROOTS_HELD.rows = (str(ctx.vault.root), _read_declared_roots(ctx))
+    try:
+        yield
+    finally:
+        _ROOTS_HELD.rows = None
 
 
 def _provenance_access(spec, arguments, result, ctx):
@@ -233,6 +269,16 @@ def _provenance_access(spec, arguments, result, ctx):
         sources = [{'handle': handle, 'authorship': 'third_party'}]
     else:
         sources = []
+        by_stem: dict[str, list] = {}          # note stem -> paths, walked once per result, not per name
+
+        def notes_named(handle):
+            if not by_stem:
+                from . import notes
+                for p in notes.iter_paths(ctx.vault.root):
+                    by_stem.setdefault(p.stem.casefold(), []).append(p)
+                by_stem.setdefault('', [])     # marks the walk as done even for an empty vault
+            return by_stem.get(handle.casefold(), [])
+
         def visit(value):
             if isinstance(value, dict):
                 for key in ['path', 'source', 'source_path', 'note', 'name', 'project']:
@@ -240,9 +286,9 @@ def _provenance_access(spec, arguments, result, ctx):
                     if isinstance(handle, str):
                         authorship = _native_authorship(ctx, handle)
                         if authorship is None and key in {'name', 'note', 'source', 'project'} and ctx.vault:
-                            from . import notes
-                            matches = [p for p in notes.iter_paths(ctx.vault.root)
-                                       if p.stem.casefold() == handle.casefold()]
+                            # 2026-12-03: one full walk of every content root per card made Parallax's
+                            # 15,543-card folder_overview take over ten minutes (the Folders view stayed blank).
+                            matches = notes_named(handle)
                             if len(matches) == 1:
                                 authorship = _native_authorship(ctx, str(matches[0]))
                         if authorship:
@@ -252,8 +298,15 @@ def _provenance_access(spec, arguments, result, ctx):
             elif isinstance(value, list):
                 for child in value:
                     visit(child)
-        visit(arguments)
-        visit(result)
+        if ctx.vault:
+            from .coordination import resolve_cache
+            from .folder_review import decision_snapshot
+            with resolve_cache(), decision_snapshot(ctx.vault), _roots_snapshot(ctx):
+                visit(arguments)
+                visit(result)
+        else:
+            visit(arguments)
+            visit(result)
         if spec.name == 'read_project' and ctx.session and ctx.vault:
             from .session import SessionStore
             from .tools.sessions import _project_root

@@ -53,6 +53,24 @@ def test_search_snippet_resolves_note_authorship_and_trusted_geo_json_wrapper(va
     assert out['taint_sources'] == []
 
 
+def test_labelling_a_long_result_walks_the_vault_once_not_once_per_name(vault, monkeypatch):
+    """2026-12-03: every named card in Parallax's 15,543-card folder_overview walked every note in
+    every content root (and re-resolved every root), so the call took over ten minutes."""
+    from resource_librarian import notes
+    from resource_librarian.access import result_access
+    p = vault.root / 'Sources/ref.md'
+    p.parent.mkdir(exist_ok=True)
+    p.write_text('---\nauthorship: third_party\n---\n\n# Ref\nText.', encoding='utf-8')
+    walks = []
+    real = notes.iter_paths
+    monkeypatch.setattr(notes, 'iter_paths', lambda root: walks.append(root) or real(root))
+    spec = ToolSpec('folder_overview', lambda ctx: {}, 'consult', 'read', Card('Overview'))
+    cards = [{'name': f'folder-{n}', 'path': f'nowhere/{n}'} for n in range(50)] + [{'name': 'ref'}]
+    out = result_access(spec, {}, {'cards': cards}, Context(vault=vault))
+    assert len(walks) == 1
+    assert out['provenance_sources'] == ['ref']          # the one name that is a note keeps its label
+
+
 def test_connector_trust_is_acceptance_bound_and_unknown_server_is_open_world(tmp_path):
     from resource_librarian.mcp_client import McpManager, digest
     from resource_librarian.registry import REGISTRY

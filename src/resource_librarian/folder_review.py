@@ -1,15 +1,17 @@
 """Folder decisions in the existing staging airlock; source trees are never written."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 from . import content_roots, deploy_survey
-from .coordination import atomic_write_text
+from .coordination import atomic_write_text, resolved
 from .credentials import credential_path, generated_path
 from .staging import StagingStore
 from .vault import now_iso
@@ -847,13 +849,10 @@ class FolderReview:
         content_roots._write_json(content_roots.manifest_path(self.vault.root), data)
 
 
-def decision_for(vault, path):
-    """Deepest accepted folder decision wins. Stale/failed read barriers stay conservative.
+_DECISION_SNAPSHOT = threading.local()
 
-    Read from the cached card summaries and looked up through the path's own parents: loading and
-    resolving every card on each call (12,722 in Resource-Library) made every access check, and the
-    index refresh before each search, slow (2026-11-18)."""
-    path = Path(path).resolve()
+
+def _decisions_by_root(vault):
     by_root = {}
     for card in StagingStore(vault).summaries('folder'):
         decision = card.get('decision_record')
@@ -861,6 +860,34 @@ def decision_for(vault, path):
             continue
         root = Path(card['source_root']); root = root if card['path'] in ('.', None, '') else root / card['path']
         by_root[os.path.normcase(str(root))] = decision
+    return by_root
+
+
+@contextlib.contextmanager
+def decision_snapshot(vault):
+    """Read the folder decisions once for a run of `decision_for` calls on this thread.
+
+    Labelling a result's provenance asks for the decision on every path it names; for the 15,543-card
+    folder_overview that rebuilt the map 15,543 times (2026-12-03: the call took over ten minutes)."""
+    if getattr(_DECISION_SNAPSHOT, 'held', None) is not None:
+        yield                                          # an outer snapshot already covers this one
+        return
+    _DECISION_SNAPSHOT.held = (os.path.normcase(str(vault.root)), _decisions_by_root(vault))
+    try:
+        yield
+    finally:
+        _DECISION_SNAPSHOT.held = None
+
+
+def decision_for(vault, path):
+    """Deepest accepted folder decision wins. Stale/failed read barriers stay conservative.
+
+    Read from the cached card summaries and looked up through the path's own parents: loading and
+    resolving every card on each call (12,722 in Resource-Library) made every access check, and the
+    index refresh before each search, slow (2026-11-18)."""
+    path = resolved(path)
+    snapshot = getattr(_DECISION_SNAPSHOT, 'held', None)
+    by_root = snapshot[1] if snapshot and snapshot[0] == os.path.normcase(str(vault.root)) else _decisions_by_root(vault)
     for candidate in (path, *path.parents):
         decision = by_root.get(os.path.normcase(str(candidate)))
         if decision is not None:

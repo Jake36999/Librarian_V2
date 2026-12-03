@@ -400,6 +400,37 @@ def exclusive_file_lock(path: Path, timeout: float = 10.0) -> Iterator[None]:
         guard.release()
 
 
+_RESOLVE_HELD = threading.local()
+
+
+@contextlib.contextmanager
+def resolve_cache() -> Iterator[None]:
+    """Remember each path's resolution for one walk of a result on this thread.
+
+    Labelling the provenance of a 15,543-card folder_overview resolved the same paths three times
+    each, 60 s of file-system calls (2026-12-03). Within one walk a path does not change."""
+    if getattr(_RESOLVE_HELD, "cache", None) is not None:
+        yield
+        return
+    _RESOLVE_HELD.cache = {}
+    try:
+        yield
+    finally:
+        _RESOLVE_HELD.cache = None
+
+
+def resolved(path: Any) -> Path:
+    """`Path(path).resolve()`, remembered while a `resolve_cache` is open."""
+    given = Path(path)
+    cache = getattr(_RESOLVE_HELD, "cache", None)
+    if cache is None:
+        return given.resolve()
+    key = str(given)
+    if key not in cache:
+        cache[key] = given.resolve()
+    return cache[key]
+
+
 def atomic_write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
     """Atomically replace a text file in its own directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
