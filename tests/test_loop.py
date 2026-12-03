@@ -671,3 +671,44 @@ def test_the_no_progress_guard_sees_errors_long_details_and_cycles():
     c = sig("search", {"refused": "BUDGET_SPENT", "detail": "c"})
     assert not _no_progress([a, b, c, a, b, c, a, b])     # three answers: still searching
     assert sig("search", {"hits": []}) == ""
+
+
+def test_a_turn_stopped_for_repeated_refusals_still_answers_from_what_it_found(tmp_path):
+    """2026-12-03: the Lead read a dozen notes, was refused the same search four times, and the
+    reply ended with the refusal and no answer. The last step now answers without tools."""
+    vault = library(tmp_path / "v")
+    offered = []
+
+    class Model:
+        name = "scripted"
+        calls = 0
+
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            self.calls += 1
+            offered.append(bool(tools))
+            if not tools:
+                return Reply(text="From what I read: step 1 is from the build note; I could not search further.")
+            if self.calls == 1:
+                return Reply(tool_calls=[ToolCall("c1", "open_session", {"purpose": "explore", "question": "q"})])
+            return Reply(tool_calls=[ToolCall(f"c{self.calls}", "advance", {})])
+    events = []
+    turn = Loop(vault, Model(), max_steps=40, on_event=events.append,
+                extras={"use_tool_bundles": False}).send("Explore host state.")
+    assert turn.stopped == "no_progress" and offered[-1] is False
+    assert turn.reply.startswith("From what I read") and "advance" in turn.error
+
+
+def test_stray_call_tags_beside_a_real_call_are_not_shown(tmp_path):
+    vault = library(tmp_path / "v")
+    shown = []
+    script = [Reply(text="Reading.\n<tool_calls>\n\n</function></tool_call>\n</invoke>\nnext",
+                    tool_calls=[ToolCall("c", "search", {"query": "x"})]), Reply(text="Done.")]
+
+    class Model:
+        name = "scripted"
+
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            return script.pop(0)
+    Loop(vault, Model(), on_event=shown.append).send("hello")
+    said = " ".join(e.get("text", "") for e in shown if e.get("type") == "text")
+    assert "</" not in said and "Reading." in said

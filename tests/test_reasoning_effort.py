@@ -109,3 +109,31 @@ def test_ocr_request_sends_reasoning_effort_only_when_given():
     tuned, _ = ocr_request("deepinfra", "Qwen/Qwen3.5-397B-A17B", "p", "data:image/png;base64,AA",
                            reasoning_effort="none")
     assert tuned["reasoning_effort"] == "none"
+
+
+def test_a_route_chosen_through_a_host_still_gets_the_library_setting(vault, monkeypatch):
+    """2026-12-03: host-registered routes sit behind LimitedProvider, which dropped the setting, so
+    `[reasoning] lead = "none"` changed nothing and MiMo kept reasoning on every step."""
+    from resource_librarian import providers
+    from resource_librarian.app import App
+    from resource_librarian.hosts import Host, HostLimiter, LimitedProvider
+    from resource_librarian.keys import KeyStore
+    sent = []
+    monkeypatch.setattr(providers, "_request", lambda method, url, headers, body, *a, **k:
+                        sent.append(body) or {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]})
+    vault.set_setting("reasoning", "lead", "none")
+    shared = OpenAICompatible("http://x", "lead-m")
+
+    def wrapped(choice):
+        host = Host(id="h", display_name="h", protocol="openai_chat", base_url="http://x", concurrency_limit=4)
+        return LimitedProvider(shared, host, HostLimiter())
+    app = App(vault, keys=KeyStore(use_keyring=False), coordinate=True, provider_for=wrapped)
+    try:
+        app.set_tiers([{"provider": "deepinfra", "model": "lead-m"}, {"provider": "deepinfra", "model": "notes-m"},
+                       {"provider": "deepinfra", "model": "bulk-m"}], override="test")
+        lead = app.role_provider("lead")
+        assert isinstance(lead, LimitedProvider) and shared.reasoning_effort == ""     # shared copy untouched
+        lead.chat("s", [{"role": "user", "content": "q"}], [])
+        assert sent and sent[-1].get("reasoning_effort") == "none"
+    finally:
+        app.close_runtime()

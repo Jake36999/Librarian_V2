@@ -151,6 +151,9 @@ OLD_ARGUMENT_CHARS = 300
 # characters / 4), with a margin for tokenizers that count more densely.
 # A tool call a model wrote into its prose: closed, or cut off at the end of the text.
 _TEXT_TOOL_CALL = re.compile(r"<tool_call\b[\s\S]*?(?:</tool_call>|\Z)")
+# Closing or half tags left behind when only part of a model's own call syntax reached the text
+# (2026-12-03: `</function></tool_call>` and `</invoke>` stood alone in the chat beside real calls).
+_STRAY_CALL_TAG = re.compile(r"</?(?:tool_calls?|function|invoke|parameter)\b[^>\n]*>")
 DEFAULT_CONTEXT_TOKENS = 131_072
 CONTEXT_MARGIN = 0.20
 CONTEXT_METHOD = "canonical JSON characters / 4, with a 20% margin"
@@ -1347,11 +1350,14 @@ class Loop:
             runtime = self._private_runtime
         binding = runtime.binding_for(walk_provider)
         failures: list[str] = []          # consecutive failed calls' signatures
+        forced_final = ""                 # why the next step must answer without tools
         while self.max_steps > 0:
             # The final tool-free iteration always returns; a changed effort
             # may have reduced the limit below the number already taken.
             at_step_limit = turn.steps >= self.max_steps
             limit_reason = "max_steps"
+            if forced_final:
+                at_step_limit, limit_reason = True, forced_final
             if self.turn_seconds and turn.steps and \
                     time.monotonic() - started - self._person_waited() > self.turn_seconds:
                 # Out of time is handled like out of steps: one last step with no tools that answers
@@ -1367,7 +1373,10 @@ class Loop:
             system, view = self.system_prompt(), self.view()
             tools = [] if at_step_limit else self.tools()
             if at_step_limit:
-                system += (f"\nThe {'time' if limit_reason == 'time_limit' else 'tool-step'} limit is reached. Answer from the evidence already gathered; "
+                kind = {"time_limit": "The time limit is reached.",
+                        "no_progress": "The same refusal came back again and again, so tools are switched off."
+                        }.get(limit_reason, "The tool-step limit is reached.")
+                system += (f"\n{kind} Answer from the evidence already gathered; "
                            "say what is missing or uncertain. Use only citations present in that evidence, "
                            "never invent citations, and do not request or claim further tool actions.")
             preflight = None if at_step_limit else self._workflow_preflight(tools)
@@ -1413,11 +1422,11 @@ class Loop:
                 turn.stopped = "cancelled"
                 self.on_event({"type": "stopped", "reason": "cancelled"})
                 return turn
-            if reply.tool_calls and reply.text and "<tool_call" in reply.text:
+            if reply.tool_calls and reply.text and ("<tool_call" in reply.text or _STRAY_CALL_TAG.search(reply.text)):
                 # A model that mixes its own call syntax into the prose (MiMo wrote
                 # `<tool_call id="c2"><parameter=handle>...`) leaves that markup in the visible text
                 # beside the call that did parse; the person saw raw tags (2026-12-03, twice).
-                reply.text = _TEXT_TOOL_CALL.sub("", reply.text).strip()
+                reply.text = _STRAY_CALL_TAG.sub("", _TEXT_TOOL_CALL.sub("", reply.text)).strip()
             if at_step_limit and not reply.tool_calls and recovery is None:
                 # With tools switched off, some models still write a tool call as plain text
                 # (2026-12-03: MiMo wrote `<tool_call><function=read_result>...` as its "answer" and the
@@ -1440,7 +1449,8 @@ class Loop:
                 # A permissive/scripted adapter may still propose tools. Never
                 # execute them or leave unmatched calls in the next turn.
                 turn.stopped = limit_reason
-                turn.error = "The final answer requested tools although tools were disabled."
+                turn.error = ((turn.error + " " if limit_reason == "no_progress" and turn.error else "")
+                              + "The final answer requested tools although tools were disabled.")
                 self.on_event({"type": "stopped", "reason": limit_reason, "error": turn.error})
                 return turn
             invalid_final_request=False
@@ -1540,12 +1550,22 @@ class Loop:
                 failures = failures + [signature] if signature else []
                 why = _no_progress(failures)
                 if why:
-                    turn.stopped = "no_progress"
                     turn.error = (f"{call.name} {why}, so this turn stopped instead of "
                                   f"repeating it: {signature.split('|')[1][:300]}")
-                    self.on_event({"type": "stopped", "reason": "no_progress",
-                                   "error": turn.error})
-                    return turn
+                    if forced_final or at_step_limit:
+                        turn.stopped = "no_progress"
+                        self.on_event({"type": "stopped", "reason": "no_progress",
+                                       "error": turn.error})
+                        return turn
+                    # Like the time limit: one last step with no tools that answers from what was
+                    # gathered. On 2026-12-03 the Lead read a dozen notes, was refused a search four
+                    # times, and the reply ended with the refusal and no answer at all.
+                    forced_final = "no_progress"
+                    for later in reply.tool_calls[reply.tool_calls.index(call) + 1:]:
+                        self.messages.append({"role": "tool", "tool_call_id": later.id, "name": later.name,
+                                              "content": json.dumps({"error": "not_run", "detail":
+                                                  "this turn is stopping; this call was not run"})})
+                    break
                 # A successful session/write tool can have moved the phase or
                 # opened a session.  Recompute the compact surface now rather
                 # than spending a second model completion only to discover a

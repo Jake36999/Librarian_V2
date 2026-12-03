@@ -397,6 +397,25 @@ def ELIGIBLE_LEADS() -> list[dict[str, Any]]:            # noqa: N802 - a read-o
         return []
 
 
+def _with_reasoning_effort(provider: Any, effort: str) -> Any:
+    """A copy of `provider` that sends `effort`, looking through a host's facade.
+
+    A route chosen through a host is wrapped in `LimitedProvider`, which has no `reasoning_effort`
+    of its own; the setting was silently dropped there, so `[reasoning] lead = "none"` changed
+    nothing (2026-12-03: MiMo kept reasoning 76% of its output and a final answer spent its whole
+    4096 tokens thinking). Never alters a shared instance."""
+    import copy
+    inner = getattr(provider, "provider", None)
+    if inner is not None and not hasattr(provider, "reasoning_effort"):
+        facade = copy.copy(provider)
+        facade.provider = _with_reasoning_effort(inner, effort)
+        return facade
+    if hasattr(provider, "reasoning_effort"):
+        provider = copy.copy(provider)
+        provider.reasoning_effort = effort
+    return provider
+
+
 # --------------------------------------------------------------------- app
 
 class App:
@@ -2290,15 +2309,13 @@ class App:
     def role_provider(self, role: str) -> Provider | None:
         route = self._role_choice(role)
         provider = self._provider_for(route) if route is not None else None
-        if provider is not None and hasattr(provider, "reasoning_effort"):
+        if provider is not None:
             # [reasoning] in the library's config: per role, per model; unset leaves the
             # model's default (owner, 2026-11-16: model behaviour is configuration).
             from .providers import reasoning_effort_for
             effort = reasoning_effort_for(self.vault.config(), role, str(route.get("model") or ""))
             if effort:
-                import copy
-                provider = copy.copy(provider)            # never alter a shared instance
-                provider.reasoning_effort = effort
+                provider = _with_reasoning_effort(provider, effort)
         return provider
 
     def _helper_provider(self, tier: int) -> Provider | None:
