@@ -149,6 +149,8 @@ OLD_ARGUMENT_CHARS = 300
 # the common window of current hosted models - a smaller local model should
 # declare its own. The estimate is the budget check's (canonical JSON
 # characters / 4), with a margin for tokenizers that count more densely.
+# A tool call a model wrote into its prose: closed, or cut off at the end of the text.
+_TEXT_TOOL_CALL = re.compile(r"<tool_call\b[\s\S]*?(?:</tool_call>|\Z)")
 DEFAULT_CONTEXT_TOKENS = 131_072
 CONTEXT_MARGIN = 0.20
 CONTEXT_METHOD = "canonical JSON characters / 4, with a 20% margin"
@@ -1405,6 +1407,11 @@ class Loop:
                 turn.stopped = "cancelled"
                 self.on_event({"type": "stopped", "reason": "cancelled"})
                 return turn
+            if reply.tool_calls and reply.text and "<tool_call" in reply.text:
+                # A model that mixes its own call syntax into the prose (MiMo wrote
+                # `<tool_call id="c2"><parameter=handle>...`) leaves that markup in the visible text
+                # beside the call that did parse; the person saw raw tags (2026-12-03, twice).
+                reply.text = _TEXT_TOOL_CALL.sub("", reply.text).strip()
             if at_step_limit and not reply.tool_calls and recovery is None:
                 # With tools switched off, some models still write a tool call as plain text
                 # (2026-12-03: MiMo wrote `<tool_call><function=read_result>...` as its "answer" and the

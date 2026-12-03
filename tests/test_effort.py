@@ -104,6 +104,17 @@ def test_a_last_answer_written_as_a_tool_call_is_asked_for_again_in_prose(librar
     assert len(nudges) == 2 and "plain prose" in nudges[1]
 
 
+def test_tool_call_markup_beside_a_real_call_is_not_shown_to_the_person(library):
+    """2026-12-03: raw `<tool_call id="c2"><parameter=...>` text appeared in the chat, twice."""
+    shown = []
+    replies = [Reply(text='Checking.\n' + LEAK + '\nmore', tool_calls=[ToolCall("c", "search", {"query": "x"})]),
+               Reply(text="Done.")]
+    lp = Loop(library, Scripted(replies), tier="contribute", on_event=shown.append)
+    lp.send("hello")
+    said = " ".join(e.get("text", "") for e in shown if e.get("type") == "text")
+    assert "<tool_call" not in said and "Checking." in said and "Done." in said
+
+
 def test_a_last_answer_that_is_still_a_tool_call_becomes_an_honest_message(library):
     import time
 
