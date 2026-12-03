@@ -89,6 +89,9 @@ class UsageLog:
                     or (plan.get("route") or {}).get("requested_model", ""),
                     "outcome": result.get("outcome", ""), "ms": result.get("elapsed_ms"),
                     "in": tokens_in, "out": tokens_out}
+            think = usage.get("reasoning_tokens") if isinstance(usage, dict) else None
+            if isinstance(think, int) and not isinstance(think, bool):
+                line["think"] = think          # inside "out", not on top of it
             cost = usage.get("estimated_cost_usd") if isinstance(usage, dict) else None
             if isinstance(cost, (int, float)) and not isinstance(cost, bool):
                 line["usd"] = round(float(cost), 6)

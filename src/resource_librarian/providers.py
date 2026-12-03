@@ -139,6 +139,15 @@ def _safe_usage(value: Any) -> dict[str, int]:
         total_tokens = input_tokens + output_tokens
     if total_tokens is not None:
         usage["total_tokens"] = total_tokens
+    # Hidden "thinking" tokens, where the provider reports them (OpenAI-style
+    # `completion_tokens_details.reasoning_tokens`, or a flat field). Kept so a slow step can be told
+    # apart from a long answer; they are already inside output_tokens, not an addition (2026-12-03).
+    details = value.get("completion_tokens_details")
+    reasoning = first("reasoning_tokens")
+    if reasoning is None and isinstance(details, Mapping):
+        reasoning = _safe_token_count(details.get("reasoning_tokens"))
+    if reasoning is not None:
+        usage["reasoning_tokens"] = reasoning
     # The provider's own dollar figure for this reply (DeepInfra: `estimated_cost`), so a
     # library's budget ceiling sees Clerk and lead spend, not only OCR (2026-11-16).
     # Normalising twice (adapter, then the runtime's evidence) must keep it: accept both names.

@@ -168,6 +168,26 @@ def test_provider_reported_cost_survives_both_normalisations():
     assert "estimated_cost_usd" not in providers._safe_usage({"prompt_tokens": 1, "estimated_cost": -1})
 
 
+def test_reasoning_tokens_are_kept_and_logged_when_the_provider_reports_them(vault):
+    """2026-12-03: a model step took 8-40 s and the log could not say whether it was thinking or writing."""
+    import copy
+    from resource_librarian import providers, usage_log
+    nested = providers._safe_usage({"prompt_tokens": 10, "completion_tokens": 50,
+                                    "completion_tokens_details": {"reasoning_tokens": 40}})
+    assert nested["reasoning_tokens"] == 40
+    assert providers._safe_usage({"prompt_tokens": 1, "reasoning_tokens": 7})["reasoning_tokens"] == 7
+    assert providers._safe_usage(nested)["reasoning_tokens"] == 40          # survives a second pass
+    for bad in (True, -3, "9"):
+        assert "reasoning_tokens" not in providers._safe_usage({"prompt_tokens": 1, "reasoning_tokens": bad})
+    row = copy.deepcopy(ROW)
+    row["result"]["telemetry"]["usage"]["reasoning_tokens"] = 120
+    log = usage_log.UsageLog(vault)
+    log.record(row)
+    log.record(ROW)
+    lines = [json.loads(t) for t in log.today_path().read_text(encoding="utf-8").splitlines()]
+    assert lines[0]["think"] == 120 and "think" not in lines[1]
+
+
 def test_a_runtime_row_with_a_reported_cost_counts_toward_the_ceiling(vault):
     import copy
     from resource_librarian import usage_log

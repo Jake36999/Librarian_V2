@@ -47,6 +47,30 @@ MAX_ITEM_TEXT = 2_000
 PERSON_WAIT = "_person_wait"
 POST_WRITE = "_post_write"
 
+
+def _log_tool_failure(name: str, exc: BaseException, ctx: Any) -> None:
+    """Keep an unexpected tool failure's traceback in the library's own log (2026-12-03).
+
+    The caller still gets only `Type: message` (no tracebacks reach a model), which left
+    `IntegrityError: UNIQUE constraint failed: note.path` from `folder_survey` with no way to say
+    where it came from. The file is diagnostics only; writing it can never fail a call."""
+    try:
+        import traceback
+        from datetime import datetime, timezone
+        vault = getattr(ctx, "vault", None)
+        folder = getattr(vault, "librarian", None)
+        if folder is None:
+            return
+        logs = folder / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))[-6000:]
+        with open(logs / "tool-failures.log", "a", encoding="utf-8") as handle:
+            handle.write(f"--- {stamp} {name}\n{trace}\n")
+    except Exception:                                       # noqa: BLE001 - diagnostics only
+        pass
+
+
 @dataclass(frozen=True)
 class Card:
     """What a tool is for, in a few dozen tokens: enough to choose by."""
@@ -769,6 +793,7 @@ class Registry:
         except Exception as exc:                            # noqa: BLE001
             result = {"error": "failed", "tool": name,
                       "detail": f"{type(exc).__name__}: {clip(exc, 400)}"}
+            _log_tool_failure(name, exc, ctx)
         if not isinstance(result, dict):
             result = {"result": result}
         if adjusted:

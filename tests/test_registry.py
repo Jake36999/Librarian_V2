@@ -51,6 +51,16 @@ def test_exceptions_become_structured_errors(reg):
     assert out["error"] == "failed" and "kaput" in out["detail"]
 
 
+def test_an_unexpected_failure_keeps_its_traceback_in_the_library_log_not_in_the_result(reg, tmp_path):
+    """2026-12-03: `IntegrityError: UNIQUE constraint failed: note.path` left no way to find its source."""
+    from types import SimpleNamespace
+    ctx = Context(vault=SimpleNamespace(librarian=tmp_path / ".librarian"))
+    out = reg.call("boom", {}, ctx)
+    assert "Traceback" not in str(out) and "kaput" in out["detail"]
+    logged = (tmp_path / ".librarian" / "logs" / "tool-failures.log").read_text(encoding="utf-8")
+    assert " boom\n" in logged and "RuntimeError: kaput" in logged and "in boom" in logged
+
+
 def test_unknown_arguments_are_refused_not_dropped(reg):
     out = reg.call("echo", {"text": "hi", "limt": 3}, Context())
     assert out["error"] == "invalid_arguments" and "limt" in out["detail"]
