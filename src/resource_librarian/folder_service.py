@@ -78,6 +78,10 @@ class FolderService:
         from .folder_sources import SOURCE_PURPOSES
         data = self._review().overview()
         for card in data.get("cards", []):
+            # The per-folder file listing is 161 of Parallax's 196 MB overview (each folder repeats its
+            # subfolders' files) and no surface reads it from here; the count says what was there. The
+            # card on disk keeps the listing for duplicate checks (2026-12-03).
+            card["inventory_files"] = len(card.pop("inventory_metadata", None) or [])
             # One eligibility rule on every surface: the UI shows "Queue documents as Sources"
             # exactly where `queue` accepts the folder (own-docs included).
             purpose = (card.get("decision") or {}).get("purpose")

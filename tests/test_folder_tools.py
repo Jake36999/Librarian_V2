@@ -56,6 +56,15 @@ def test_an_agent_surveys_a_connected_folder_and_reads_its_cards(library):
     assert {c["state_label"] for c in cards} == {"Waiting for a decision"}
 
 
+def test_the_overview_counts_a_folders_files_instead_of_listing_them(library):
+    """2026-12-03: the listing was 161 of Parallax's 196 MB overview and nothing read it there."""
+    vault, source, service, _ = library
+    REGISTRY.call("folder_survey", {"path": str(source)}, agent(vault, service))
+    cards = REGISTRY.call("folder_overview", {}, agent(vault, service, tier="consult"))["cards"]
+    assert all("inventory_metadata" not in c for c in cards)
+    assert {c["path"]: c["inventory_files"] for c in cards}["docs"] == 2
+
+
 def test_accepting_one_folder_stays_the_persons(library):
     vault, source, service, applied = library
     REGISTRY.call("folder_survey", {"path": str(source)}, agent(vault, service))
