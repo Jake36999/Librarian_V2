@@ -509,10 +509,13 @@ class Registry:
             # actions can verify the same capability without copying it into
             # their own arguments or run inputs.
             raw_arguments = arguments if isinstance(arguments, dict) else {}
-            if name in {"run_pipeline", "run_workflow", "commission_question", "commission_answer"} \
+            if name in {"run_pipeline", "run_workflow", "commission_question", "commission_answer",
+                        "work_prepare", "work_approve", "work_resume", "work_cancel", "work_update"} \
                     and raw_arguments.get("commission_id"):
                 ctx = replace(ctx, extras={**ctx.extras,
                                            "commission_id": str(raw_arguments["commission_id"])})
+            if name.startswith("work_") and raw_arguments.get("ticket_id"):
+                ctx = replace(ctx, extras={**ctx.extras, "work_ticket_id": str(raw_arguments["ticket_id"])})
             effective = _profile_tier(ctx)
             commission = None
             commission_auth = None

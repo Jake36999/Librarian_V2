@@ -89,6 +89,16 @@ class UsageLog:
                     or (plan.get("route") or {}).get("requested_model", ""),
                     "outcome": result.get("outcome", ""), "ms": result.get("elapsed_ms"),
                     "in": tokens_in, "out": tokens_out}
+            if scope.get("task_id") and str(scope["task_id"]).startswith("work_"):
+                line["work_ticket_id"] = scope["task_id"]
+            if scope.get("phase"):
+                line["attempt_id"] = scope["phase"]
+            if result.get("effective_request"):
+                line["effective_request"] = result["effective_request"]
+            if isinstance(usage, dict):
+                for key in ("cached_tokens", "service_tier"):
+                    if key in usage:
+                        line[key] = usage[key]
             think = usage.get("reasoning_tokens") if isinstance(usage, dict) else None
             if isinstance(think, int) and not isinstance(think, bool):
                 line["think"] = think          # inside "out", not on top of it

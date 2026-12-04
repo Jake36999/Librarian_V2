@@ -52,6 +52,9 @@ def _run_task(ctx, tier, packet):
     if result.get('error') or result.get('stopped'):
         raise ValueError('HELPER_FAILED: ' + str(result.get('error') or result.get('stopped')))
     text = result.get('answer', '').strip()
+    if result.get('answer_reference', '').startswith('work:'):
+        from ..work_context import Artifacts
+        text = Artifacts(ctx.vault).get(result['answer_reference'])['answer'].strip()
     if text.startswith('```') and text.endswith('```'):
         text = text.split('\n', 1)[1].rsplit('```', 1)[0].strip()
     return json.loads(text), {k:result[k] for k in ('model','tools','steps') if k in result}
@@ -230,7 +233,9 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
                     upstream.append(rec)
                 packet = _call_external(ctx, server, 'compile_task_packet', dict(graph_id=t['graph_id'], anchors=t['anchors'], instruction=t['instruction'], profile=PROFILES[t['tier']], upstream=upstream))
                 if packet.get('packet_version') != 'task-packet-v1' or packet.get('graph_id') != t['graph_id'] or not isinstance(packet.get('snapshot_id'), str): raise ValueError('INVALID_TASK_PACKET')
-                if not any(a.get('ref') == t['anchors'][0] for a in packet.get('anchors', [])): raise ValueError('ANCHOR_OMITTED')
+                if set(t['anchors']) - {a.get('ref') for a in packet.get('anchors', [])}: raise ValueError('ANCHOR_OMITTED')
+                expected = ctx.extras.get('work_expected_snapshots', {}).get(t['graph_id'])
+                if expected is not None and packet['snapshot_id'] != expected: raise ValueError('APPROVED_SNAPSHOT_CHANGED')
                 packets[tid] = packet; ready.append(tid)
             except Exception as exc:
                 results[tid] = dict(state='failed', snapshot_id=None, error=str(exc)[:700])

@@ -132,6 +132,81 @@ class FakeWorker:
         return controller.WorkerResult(f"run-{round_no}", reply, 0, "")
 
 
+def test_packaged_controller_accepts_hash_verified_patch(toy, tmp_path):
+    import difflib
+    from resource_librarian.development import controller as native
+    path = package(toy, tmp_path)
+    value = json.loads(path.read_text(encoding="utf-8"))
+    value.update(schema_version=2, context_artifact="work:" + "a" * 64, output_mode="patch_v1")
+    path.write_text(json.dumps(value), encoding="utf-8")
+    before = CALC
+    after = CALC + "\n\ndef triple(x):\n    return 3 * x\n"
+    patch = "diff --git a/src/toy/calc.py b/src/toy/calc.py\n" + "".join(difflib.unified_diff(
+        before.splitlines(keepends=True), after.splitlines(keepends=True),
+        fromfile="a/src/toy/calc.py", tofile="b/src/toy/calc.py"))
+    def worker(*args):
+        return native.WorkerResult("core-attempt", json.dumps({
+            "bases": {"src/toy/calc.py": hashlib.sha256((args[2] / "src/toy/calc.py").read_bytes()).hexdigest()},
+            "patch": patch}), 0, "")
+    brief = tmp_path / "brief.txt"
+    brief.write_text("Add triple")
+    result = native.run_package(path, brief, worker=worker, repository=toy,
+                                venv_python=VENV_PYTHON, out_dir=tmp_path / "native-run",
+                                max_reply_tokens=1, output_mode="patch_v1")
+    assert result["completion"]["proposed_disposition"] == "accept", result
+    assert result["completion"]["protected_targets_intact"]
+    assert result["completion"]["artifact"]["kind"] == "commit"
+
+
+def test_patch_wrong_base_and_outside_scope_never_apply(toy):
+    from resource_librarian.development.controller import patch_files
+    patch = "diff --git a/src/toy/calc.py b/src/toy/calc.py\n--- a/src/toy/calc.py\n+++ b/src/toy/calc.py\n@@ -1,2 +1,2 @@\n def double(x):\n-    return x + x\n+    return 2 * x\n"
+    value = {"admission": {"write_targets": ["src/toy/calc.py"], "forbidden_targets": ["tests/"],
+                            "protected_targets": []}}
+    with pytest.raises(ValueError, match="base hash"):
+        patch_files(json.dumps({"bases": {"src/toy/calc.py": "0" * 64}, "patch": patch}), value, toy)
+    assert (toy / "src/toy/calc.py").read_text() == CALC
+
+
+def test_work_ticket_uses_core_invocation_checks_review_and_local_landing(toy, tmp_path):
+    import difflib
+    from test_work_service import configured, spec as work_spec, wait, Worker
+    from resource_librarian.init import init
+    from resource_librarian.vault import Vault
+    from resource_librarian.providers import Reply
+    init(tmp_path / "work-vault", name="Work")
+    vault = Vault(tmp_path / "work-vault")
+    service, ctx, workers = configured(vault)
+    class PatchWorker(Worker):
+        def chat_cancellable(self, system, messages, tools, **kwargs):
+            self.calls += 1
+            payload = json.loads(messages[0]["content"])
+            after = CALC + "\n\ndef triple(x):\n    return 3 * x\n"
+            patch = "diff --git a/src/toy/calc.py b/src/toy/calc.py\n" + "".join(difflib.unified_diff(
+                CALC.splitlines(keepends=True), after.splitlines(keepends=True),
+                fromfile="a/src/toy/calc.py", tofile="b/src/toy/calc.py"))
+            return Reply(model=self.model, text=json.dumps({"bases": {"src/toy/calc.py":
+                payload["files"]["src/toy/calc.py"]["base_sha256"]}, "patch": patch}),
+                usage={"input_tokens": 100, "output_tokens": 100, "estimated_cost_usd": .001})
+    workers["clerk"] = PatchWorker("worker-test", [])
+    package_path = package(toy, tmp_path, roles={"drafter_model": "worker-test", "reviewer_model": "oracle-test", "merge_owner": "person"})
+    request = {**work_spec(), "type": "implementation", "completion_target": "landed",
+               "repository": str(toy), "python": str(VENV_PYTHON),
+               "target_branch": git(toy, "branch", "--show-current").strip(),
+               "target_head": git(toy, "rev-parse", "HEAD").strip(),
+               "work_package": json.loads(package_path.read_text()),
+               "budget": {"usd": 1, "seconds": 120, "calls": 10, "output_tokens": 2048}}
+    ticket = service.create(ctx, request, "new")
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "awaiting_approval", ticket
+    service.approve(ctx, ticket["id"], ticket["version"], ticket["proposal"]["sha256"], "approve")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "completed" and ticket["outcome"] == "landed", ticket
+    assert workers["clerk"].calls == 1
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["candidate"]
+
+
 def run(toy, tmp_path, worker, **admission):
     brief = tmp_path / "brief.txt"
     brief.write_text("Add triple(x) returning three times x.", encoding="utf-8")

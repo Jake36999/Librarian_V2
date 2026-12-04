@@ -354,3 +354,7 @@ bundles:
   clerk:
     purpose: Submit and inspect small asynchronous work
     tools: [clerk_submit, clerk_next, session_status]
+  work:
+    purpose: Plan and coordinate bounded development or research tickets
+    tools: [work_contract, work_create, work_update, work_prepare, work_approve, work_get, work_list,
+            work_events, work_cancel, work_resume, read_result]

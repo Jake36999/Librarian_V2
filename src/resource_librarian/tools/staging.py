@@ -166,6 +166,7 @@ def clerk_endpoint(ctx: Context) -> clerk.Endpoint | None:
         endpoint = clerk.from_config(ctx.vault.config().get("clerk") or {})
     if endpoint is None:
         endpoint = ctx.extras.get("clerk_fallback")
+    clerk.bind_invocation_runtime(endpoint, ctx.extras.get("invocation_runtime"), "clerk")
     if "effort" in ctx.extras:                 # the person's effort: the clerk's parallel calls
         effort.apply_concurrency(endpoint, effort.of(ctx)["tier3_agents"])
     return _profile_endpoint(ctx, "clerk", endpoint, 3)
@@ -182,6 +183,7 @@ def scribe_endpoint(ctx: Context) -> clerk.Endpoint | None:
             endpoint = None
     if endpoint is None:
         endpoint = ctx.extras.get("scribe_fallback") or ctx.extras.get("clerk_fallback")
+    clerk.bind_invocation_runtime(endpoint, ctx.extras.get("invocation_runtime"), "scribe")
     if "effort" in ctx.extras:
         from .. import effort
         effort.apply_concurrency(endpoint, effort.of(ctx)["tier2_agents"])

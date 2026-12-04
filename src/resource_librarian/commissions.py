@@ -50,6 +50,9 @@ def inputs_digest(value: dict[str, Any]) -> str:
 
 def process_manifest_digest(ctx: Any, process: str, *, include_batch_stages: bool = False) -> str:
     """Digest the process, nested action closure, and optional batch stage contract."""
+    if process == "work-ticket":
+        from .work_service import CONTRACT
+        return _digest(_canonical(CONTRACT))
     from . import manifests
     from .tools.workflows import _library
     manifest = manifests.compile_process(process, _library(ctx))
@@ -172,6 +175,13 @@ class CommissionStore:
             "baseline_unpriced_calls": baseline_unpriced_calls,
             "created_at": now_iso(), "revoked_at": "", "revoke_reason": "", "handover": {},
         }
+        if process == "work-ticket":
+            from .work_service import WorkService
+            from .work_ledger import digest
+            ticket = WorkService(self.vault).get(str(inputs.get("ticket_id", "")))
+            if inputs.get("spec_sha256") != digest(ticket["spec"]):
+                raise ValueError("work commission must pin the ticket's current specification")
+            record["work_ticket_id"] = ticket["id"]
         with lock_for(self.path):
             data = self._load()
             data["commissions"].append(record)
@@ -220,9 +230,12 @@ class CommissionStore:
             if runtime_kind != row.get("caller_kind"):
                 raise Refusal("COMMISSION_CALLER", "the commission is bound to another transport")
             session = str(getattr(ctx, "session", "") or "")
-            if row.get("session_id") and row["session_id"] != session:
+            work_bound = bool(row.get("work_ticket_id"))
+            if work_bound and (extras.get("work_ticket_id") != row["work_ticket_id"]):
+                raise Refusal("COMMISSION_WORK", "the commission is bound to another work ticket")
+            if not work_bound and row.get("session_id") and row["session_id"] != session:
                 raise Refusal("COMMISSION_SESSION", "the commission is bound to another session")
-            if not row.get("session_id"):
+            if not work_bound and not row.get("session_id"):
                 if not session:
                     raise Refusal("COMMISSION_SESSION", "the first commissioned call must use a Core session")
                 row["session_id"] = session
@@ -278,7 +291,8 @@ class CommissionStore:
                 raise Refusal("COMMISSION_STEP_BUDGET", "the commissioned step budget is exhausted")
             return self._public(row)
 
-    def consume(self, commission_id: str, *, steps: int = 1, spent_usd: float = 0.0) -> dict[str, Any]:
+    def consume(self, commission_id: str, *, steps: int = 1, spent_usd: float = 0.0,
+                request_id: str = "") -> dict[str, Any]:
         if not isinstance(steps, int) or isinstance(steps, bool) or steps < 1:
             raise ValueError("steps must be a positive integer")
         spend = float(spent_usd)
@@ -287,6 +301,10 @@ class CommissionStore:
         with lock_for(self.path):
             data = self._load()
             row = self._row(data, commission_id)
+            if request_id and request_id in row.get("consumed_requests", {}):
+                if row["consumed_requests"][request_id] != [steps, spend]:
+                    raise ValueError("commission request id was reused with different consumption")
+                return self._public(row)
             if row.get("status") != "active":
                 raise Refusal("COMMISSION_REVOKED", "only an active commission can be consumed")
             try:
@@ -304,6 +322,8 @@ class CommissionStore:
                 raise Refusal("COMMISSION_SPEND", "the commissioned spend ceiling would be exceeded")
             row["steps_used"] = int(row.get("steps_used", 0)) + steps
             row["spent_usd"] = float(row.get("spent_usd", 0)) + spend
+            if request_id:
+                row.setdefault("consumed_requests", {})[request_id] = [steps, spend]
             self._save(data)
             return self._public(row)
 
@@ -367,6 +387,8 @@ def _tool_consumes_commission_step(tool: str) -> bool:
     """Reads do not consume the commission's action budget."""
     if not tool:
         return False
+    if tool.startswith("work_"):
+        return False  # Work reserves/consumes each model attempt, not each API retry.
     try:
         from .registry import REGISTRY
         spec = REGISTRY.get(tool)

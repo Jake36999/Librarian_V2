@@ -1,0 +1,238 @@
+"""Native, revision-accounted context artifacts, without a ToolSet dependency."""
+from __future__ import annotations
+
+import ast
+from dataclasses import replace
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+from typing import Any
+
+from .coordination import atomic_write_text
+from .registry import REGISTRY
+from .work_ledger import WorkError, canonical, digest
+
+SOURCE_TOOLS = {"read_file", "get_note", "read_project", "read_source_file", "read_source_section"}
+SECRET_NAME = re.compile(r"^(?:\.env(?:\..*)?|id_rsa.*|.*\.(?:pem|key|token|p12))$", re.I)
+SECRET_VALUE = re.compile(r"(?im)((?:api[_-]?key|password|secret|access[_-]?token)\s*[:=]\s*)[^\s,;]+")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def redact(text: str) -> str:
+    return SECRET_VALUE.sub(r"\1[REDACTED]", text)
+
+
+def private_write(path: Path, text: str) -> None:
+    """Restrict the empty temporary file before writing source or capability data."""
+    from .file_access import file_access, replace as replace_file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name("." + path.name + "." + secrets.token_hex(8) + ".tmp")
+    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.close(descriptor)
+    try:
+        if os.name == "nt":
+            from .keys import _owner_only
+            if not _owner_only(temp):
+                raise WorkError("private work state could not be restricted to its owner")
+        with temp.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        with file_access(path):
+            replace_file(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def git(root: Path, *args: str) -> str:
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                            text=True, encoding="utf-8", errors="replace", timeout=30)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def discover(root: Path) -> list[str]:
+    """Git's own ignore semantics, including tracked and untracked sources."""
+    result = subprocess.run(["git", "-C", str(root), "ls-files", "-co", "--exclude-standard", "-z"],
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise WorkError("automatic discovery requires a Git root; select non-Git files explicitly")
+    return sorted(set(p for p in result.stdout.decode("utf-8").split("\0") if p))
+
+
+class Artifacts:
+    def __init__(self, vault: Any):
+        self.vault = vault
+        self.folder = vault.librarian / "work" / "private"
+
+    def put(self, value: Any, access_sources: list | None = None) -> str:
+        from .work_ledger import WorkLedger
+        ledger = WorkLedger(self.vault)
+        with ledger.freeze():
+            ledger._ignore_runtime()
+        if access_sources is not None and isinstance(value, dict):
+            value = {**value, "_access_sources": access_sources}
+        text = canonical(value)
+        key = sha(text.encode("utf-8"))
+        path = self.folder / f"{key}.json"
+        if not path.exists():
+            private_write(path, text)
+        return "work:" + key
+
+    def get(self, reference: str) -> Any:
+        if not re.fullmatch(r"work:[a-f0-9]{64}", reference):
+            raise WorkError("invalid work artifact reference")
+        data = (self.folder / f"{reference[5:]}.json").read_bytes()
+        if sha(data) != reference[5:]:
+            raise WorkError("WORK_ARTIFACT_INTEGRITY: artifact bytes changed")
+        return json.loads(data)
+
+
+def _content(result: dict) -> str:
+    if result.get("oversized_result") or result.get("truncated") or result.get("error_detail"):
+        raise WorkError("source exceeds this read: select bounded sections or a smaller task")
+    for key in ("content", "text", "body", "markdown", "code"):
+        if isinstance(result.get(key), str):
+            return result[key]
+    return canonical(result)
+
+
+def assemble(ctx: Any, sources: list[dict]) -> dict:
+    """Every acquisition goes through Registry: artifacts never grant read authority."""
+    if not isinstance(sources, list) or not 1 <= len(sources) <= 100:
+        raise WorkError("select between 1 and 100 explicit sources")
+    entries, gaps, identities = [], [], set()
+    for source in sources:
+        identity = source.get("id", "")
+        if not identity or identity in identities or not source.get("reason"):
+            raise WorkError("every source needs a unique id and inclusion reason")
+        identities.add(identity)
+        entry = {"id": identity, "required": source.get("required", True),
+                 "reason": source["reason"], "tool": source.get("tool", "read_file"),
+                 "arguments": source.get("arguments", {}), "status": "missing"}
+        try:
+            tool, args = entry["tool"], entry["arguments"]
+            allowed = tool in SOURCE_TOOLS or (tool.startswith("mcp__") and
+                                               tool.endswith("__compile_task_packet"))
+            if not allowed:
+                raise WorkError("source tool is not an approved read surface")
+            if REGISTRY.get(tool).effect != "read":
+                raise WorkError("context admission never executes a writing tool")
+            path = Path(str(args.get("path", "")))
+            if SECRET_NAME.match(path.name):
+                raise WorkError("secret-bearing file excluded from context")
+            if tool == "read_file":
+                target = (ctx.vault.root / path).resolve()
+                if not target.is_relative_to(ctx.vault.root.resolve()):
+                    raise WorkError("filesystem source escapes the library; use read_project for registered roots")
+                relative = target.relative_to(ctx.vault.root.resolve()).as_posix()
+                ignored = bool(git(ctx.vault.root, "check-ignore", "--", relative))
+                if ignored and not source.get("ignored_override"):
+                    raise WorkError("ignored source needs an explicit ignored_override reason")
+                entry["ignored_override"] = source.get("ignored_override", "")
+                entry["revision"] = git(ctx.vault.root, "rev-parse", "HEAD")
+                before_stat = target.stat()
+            child = replace(ctx, extras={**ctx.extras, "active_bundle": [tool]})
+            result = REGISTRY.call(tool, args, child)
+            if (not isinstance(result, dict) or result.get("error") or result.get("is_error")
+                    or result.get("structured_result_withheld")):
+                raise WorkError("source read refused or unavailable")
+            pages = []
+            if tool == "read_file" and not result.get("error"):
+                while result.get("truncated") and result.get("next_offset") is not None:
+                    pages.append(result.get("text", ""))
+                    if sum(map(len, pages)) > 2_000_000:
+                        raise WorkError("source exceeds assembly bound; select sections")
+                    following = REGISTRY.call(tool, {**args, "offset": result["next_offset"]}, child)
+                    if following.get("error") or following.get("offset", 0) <= result.get("offset", -1):
+                        raise WorkError("source paging failed")
+                    result = following
+            content = "".join(pages) + _content(result)
+            if source.get("start_line") is not None or source.get("end_line") is not None:
+                start, end = source.get("start_line", 1), source.get("end_line", len(content.splitlines()))
+                if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(content.splitlines()):
+                    raise WorkError("selected line range is outside the source")
+                content = "\n".join(content.splitlines()[start - 1:end])
+                entry["selected_lines"] = {"start": start, "end": end}
+            if tool.endswith("__compile_task_packet"):
+                packet = json.loads(content) if isinstance(result.get("content"), str) else result
+                requested = set(args.get("anchors", []))
+                supplied = {a.get("ref", a.get("id", a.get("entity_id"))) for a in packet.get("anchors", [])}
+                if requested - supplied:
+                    raise WorkError("Geo packet omitted required anchors: " + str(sorted(requested - supplied)))
+                entry["snapshot"] = packet.get("snapshot_id", packet.get("snapshot"))
+            supplied = redact(content)
+            entry.update(status="supplied", text=supplied,
+                         delivered_sha256=sha(supplied.encode("utf-8")),
+                         original_sha256=result.get("sha256"),
+                         locator=result.get("path", args), redacted=supplied != content,
+                         parse_status="text_available; structure_not_requested")
+            if tool == "read_file" and target.is_file():
+                # The registered call above admitted this read. Retain the original-byte
+                # identity without substituting original bytes for its bounded delivery.
+                raw = target.read_bytes()
+                after_stat = target.stat()
+                if (before_stat.st_mtime_ns, before_stat.st_size) != (after_stat.st_mtime_ns, after_stat.st_size):
+                    raise WorkError("source changed while context was assembled; prepare again")
+                entry["original_sha256"] = sha(raw)
+                entry["dirty"] = bool(git(ctx.vault.root, "status", "--porcelain", "--", relative))
+                if target.suffix == ".py":
+                    try:
+                        ast.parse(raw.decode("utf-8-sig"))
+                        entry["parse_status"] = "parsed_python"
+                    except (SyntaxError, UnicodeError):
+                        entry["parse_status"] = "parse_failed; original_text_available"
+        except (ValueError, OSError, TypeError) as exc:
+            entry["gap"] = str(exc)[:300]
+            entry["status"] = "missing"
+            if entry["required"]:
+                gaps.append(identity)
+        entries.append(entry)
+    artifact = {"schema_version": 1, "assembler_version": "librarian-native-1",
+                "sources": entries, "required_gaps": gaps,
+                "complete": not gaps, "source_count": len(entries)}
+    artifact["manifest_sha256"] = digest(artifact)
+    artifact["reference"] = Artifacts(ctx.vault).put(artifact, [
+        {"tool": s["tool"], "arguments": s["arguments"]} for s in entries if s["status"] == "supplied"])
+    return artifact
+
+
+def check_extracts(context: dict, result: dict) -> list[str]:
+    """Quotation presence is checked here; relevance/support belong to Oracle."""
+    supplied = {s["id"]: s for s in context["sources"] if s["status"] == "supplied"}
+    covered, errors = set(), []
+    for item in result.get("extracts", []):
+        source = supplied.get(item.get("source_id"))
+        quote = item.get("quote", "")
+        if not source or not quote or quote not in source["text"]:
+            errors.append("extract is not present in its supplied source")
+        elif not item.get("locator"):
+            errors.append("extract has no locator")
+        else:
+            position = source["text"].find(quote)
+            claimed = item["locator"]
+            line = re.fullmatch(r"lines?\s+(\d+)(?:\s*[-–:]\s*(\d+))?", str(claimed), re.I)
+            if line:
+                start, end = int(line[1]), int(line[2] or line[1])
+                origin = source.get("selected_lines", {}).get("start", 1)
+                lines = source["text"].splitlines()
+                if start < origin or quote not in "\n".join(lines[start - origin:end - origin + 1]):
+                    errors.append("extract line locator does not contain its quote")
+                    continue
+            item["claimed_locator"] = claimed
+            item["locator"] = {"source_id": source["id"],
+                "delivered_sha256": source.get("delivered_sha256"),
+                "start_char": position, "end_char": position + len(quote),
+                "source_locator": source.get("locator"), "representation": "supplied_text"}
+            item["locator_verified"] = True
+            covered.add(item["source_id"])
+    for source in context["sources"]:
+        if source["required"] and source["id"] not in covered:
+            errors.append("missing useful extract: " + source["id"])
+    return errors

@@ -454,6 +454,68 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "canvas_compile",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/canvas.py",
+        "line": 30,
+        "symbol": "canvas_compile"
+      },
+      "fingerprint": {
+        "source_sha256": "92188580e0c3e1405cc81032e0fc25e9a0bcd9df27c5cc363b2a683079228fe4",
+        "schema_sha256": "39b714704935190561ed407980480b9a4a0b346b97346e0bff71fb9ace820194",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns YAML compiled from a vault canvas: no explicit owner_created/generated/third_party contract on its text (like show_workflow)."
+    },
+    {
+      "tool": "canvas_draw_workflow",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/canvas.py",
+        "line": 55,
+        "symbol": "canvas_draw_workflow"
+      },
+      "fingerprint": {
+        "source_sha256": "7ac6ffd7442026cbf000c4ffa3de26bd351f9b234644e6f4a7375af501448a13",
+        "schema_sha256": "57490982684581573ad788525e20fec2af7faaa70d7ed59c0e55598fdad7df00",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Control/receipt: returns the canvas path, revision, proposal hash and change counts; not counted as a content-access pass."
+    },
+    {
       "tool": "capabilities",
       "minimum_tier": "consult",
       "actors": [
@@ -656,6 +718,32 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "clear_session_taint",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 2737,
+        "symbol": "clear_session_taint"
+      },
+      "fingerprint": {
+        "source_sha256": "ba9743e50ca890377a68c4aadd13d3ec33aa94edef47cfce1fa2abc43f41d737",
+        "schema_sha256": "ce3840e908efde03b96fe8f008e3c4476894a4144a29afea0db00ff7077a005b",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Person-only scoped provenance checkpoint; not a content read."
+    },
+    {
       "tool": "clerk_next",
       "minimum_tier": "contribute",
       "actors": [
@@ -835,6 +923,74 @@
         "sessionless": false
       },
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "commission_answer",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 218,
+        "symbol": "commission_answer"
+      },
+      "fingerprint": {
+        "source_sha256": "dcbbc923f8e258be599be1af2266fcc8b734de8ff536d6d92ae2c0cc59c513cc",
+        "schema_sha256": "6a17f2cbd8860ed080a3844e23298f0eac70a3c4389e4d38581a0b2dd4eb831c",
+        "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "commission_question",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 196,
+        "symbol": "commission_question"
+      },
+      "fingerprint": {
+        "source_sha256": "5b00ea35b4bfcd4808f2b1975da5ab582db94bb855ae8ee2870afc2230425d66",
+        "schema_sha256": "7494969af25ecd9b0a5d9742e214c5452b01592a5bb7382805a5760bc260db42",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns source identity, coverage, sensitivity and folder metadata; no source body. Bind answers to exact staged-record digests.",
+      "data_classification": "source_decision_metadata"
     },
     {
       "tool": "community_disagreements",
@@ -1113,11 +1269,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/delegate.py",
-        "line": 37,
+        "line": 40,
         "symbol": "delegate"
       },
       "fingerprint": {
-        "source_sha256": "80eda963a7fdcf3dcbc4ca0617a609bdd332f25fd9c7548d372a0c301d31dfba",
+        "source_sha256": "aacf844a03c4a9cc031f08737023fa9e13564375e2025882d60708a831cc61bf",
         "schema_sha256": "29da0f88185e5c362a0183a8482604d26732d766d7f8e21b3cc84c3d225547bd",
         "effect": "read",
         "open_world": true,
@@ -1303,7 +1459,7 @@
         "symbol": "dispatch_plan"
       },
       "fingerprint": {
-        "source_sha256": "6875560e46a49ab8468e138bf0f42c24f80a1ec91b379d8badfac0844499ebdf",
+        "source_sha256": "e11b173601852600cf0abda266fbf373eb6287d732d1548f797c47d6a0ab74e9",
         "schema_sha256": "014df559b96d6adaf47447027fb013e5c988b9c0787e1e99f4e9a8685ef333ee",
         "effect": "read",
         "open_world": true,
@@ -1807,6 +1963,245 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "folder_accept",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 172,
+        "symbol": "folder_accept"
+      },
+      "fingerprint": {
+        "source_sha256": "f77738d74991e1105019437de6b492b656e1f6f90a669134b8b07f3fdac5e75a",
+        "schema_sha256": "a3c8d631cbbb1a0ea2aa2b4b71b001bc8b533fb9eb7499056d9209f8a6b305b1",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_accept_policy",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 190,
+        "symbol": "folder_accept_policy"
+      },
+      "fingerprint": {
+        "source_sha256": "958b3e239731a559c75973d5a3258975b22d9e5302bd3ed51f2684370e4b980c",
+        "schema_sha256": "1c754deb13a40befe281ea08e9fda9be717d3f8a3cfa318f4b6b6ba163d38bd9",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_approve_batch",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 208,
+        "symbol": "folder_approve_batch"
+      },
+      "fingerprint": {
+        "source_sha256": "f6c0e396b1b071610ae9cf63bb1680327b9e4ebd68fcdc9d3011530540284a99",
+        "schema_sha256": "05f62551923077d9c48f07d8777df3ad07e0eb25c2961f6906aad03bd2e4ecbc",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_draft",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 111,
+        "symbol": "folder_draft"
+      },
+      "fingerprint": {
+        "source_sha256": "714516418f25b8709b79175433310347faef8166b807f4bf1be7e2be0d9cf8d3",
+        "schema_sha256": "cf0154e1ef915a8a24e71675ac4d151b675ed9c6c45c989d114a5fb8d8df340c",
+        "effect": "write",
+        "open_world": true,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_draft_pending",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 136,
+        "symbol": "folder_draft_pending"
+      },
+      "fingerprint": {
+        "source_sha256": "cfd1bb65b68d732d8d9fac6d076e0d81f607e5a4456a476e30ff7af327be00b7",
+        "schema_sha256": "366e5122b26be06c09ea935329f9b8df0cfa65431072fbc09bc8bb6c54976a07",
+        "effect": "write",
+        "open_world": true,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_overview",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 90,
+        "symbol": "folder_overview"
+      },
+      "fingerprint": {
+        "source_sha256": "f49162f88102e1a370e8a366df00fc265f5b91e65a0cdbf517cb15040b6905c5",
+        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_queue_accepted",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 235,
+        "symbol": "folder_queue_accepted"
+      },
+      "fingerprint": {
+        "source_sha256": "2d6552dc490f2465cc2111e43df1c558a0851ceeffbf2dca52da014d15b9fba3",
+        "schema_sha256": "5d4e20c4c1eb862e61bda8dff78b72393ebdaf90d0f703cfdbc5c489cf2c3cdf",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_queue_sources",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 218,
+        "symbol": "folder_queue_sources"
+      },
+      "fingerprint": {
+        "source_sha256": "3491ff0208c55d475e5b9fff44bd9c1f3eb2f18f45b9035aa88317142faf1b80",
+        "schema_sha256": "7f132f5dce8ca690a4b216bdf5668bb2e8d7318cc5991de33784422f0293513c",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "folder_survey",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 100,
+        "symbol": "folder_survey"
+      },
+      "fingerprint": {
+        "source_sha256": "e635a7aca3558758c3a4b61982f0c835e5227934e477db743eb0fff5629d279b",
+        "schema_sha256": "39b714704935190561ed407980480b9a4a0b346b97346e0bff71fb9ace820194",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "freshness_check",
       "minimum_tier": "contribute",
       "actors": [
@@ -1907,6 +2302,31 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "grant_commission",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 71,
+        "symbol": "grant_commission"
+      },
+      "fingerprint": {
+        "source_sha256": "064d19c71c5b100687c4dce7aa304c21a274ea20105ee2c3375ecc9f40bd1e4d",
+        "schema_sha256": "7878e0bc638951938b4937721bde9a5e18b8ccdb6ac0b39423bb6c57ebe48251",
+        "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "index",
       "minimum_tier": "contribute",
       "actors": [
@@ -1996,6 +2416,60 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
+    },
+    {
+      "tool": "ingestion_begin",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 269,
+        "symbol": "ingestion_begin"
+      },
+      "fingerprint": {
+        "source_sha256": "a56fd66e2ed388a7033cec807fa93aacf8e285beb3e54b0187bc0aad3be4cc3b",
+        "schema_sha256": "6ca2cad19c00a567c940f37f9152227f89cc975138708bc1138e113554e0b93b",
+        "effect": "write",
+        "open_world": true,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "ingestion_ledger",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 330,
+        "symbol": "ingestion_ledger"
+      },
+      "fingerprint": {
+        "source_sha256": "e08d65f24667a65bbed7645979f596e03c34bff83ba19735ee312f5fb96c365d",
+        "schema_sha256": "1c754deb13a40befe281ea08e9fda9be717d3f8a3cfa318f4b6b6ba163d38bd9",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     },
     {
       "tool": "intake_run",
@@ -2320,6 +2794,35 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
+    },
+    {
+      "tool": "list_commissions",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 138,
+        "symbol": "list_commissions"
+      },
+      "fingerprint": {
+        "source_sha256": "f8498ad062f324f2b08ada44f562a1a5e5c0a4361262bdc8b7ab7294390ac340",
+        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns authorization scope/status metadata only; never returns the bearer token.",
+      "data_classification": "authorization_metadata"
     },
     {
       "tool": "list_files",
@@ -2892,6 +3395,33 @@
         "sessionless": false
       },
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "process_manifest",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/workflows.py",
+        "line": 51,
+        "symbol": "process_manifest"
+      },
+      "fingerprint": {
+        "source_sha256": "ecf133357e6a76b36f4e678a59caa9be29ab22ed772d21253522fcfc58e1de9e",
+        "schema_sha256": "dcc6fe33abe647cce6e2cba074186460c00c2c8d40800244c9f955f29d77a081",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     },
     {
       "tool": "project_edit",
@@ -3517,7 +4047,7 @@
         "symbol": "read_result"
       },
       "fingerprint": {
-        "source_sha256": "45f1ca1283b59afb08ebfc2b8c30db42056f0706426cd95eaae5257ba4045cf0",
+        "source_sha256": "fa095e18e9120700d1e0e9df8ef97a1314394280c8a8b7cbefb0c218ed1b28a8",
         "schema_sha256": "d0b0e1b764449a6e155c99adb5691e84c3869e98fa6d98df948cebbdae7ffb34",
         "effect": "read",
         "open_world": false,
@@ -3561,6 +4091,40 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps. Raw content is available at registry consult tier without the new catalogue/graph/target grant."
+    },
+    {
+      "tool": "read_source_section",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)",
+        "research helper (read-only allow-list)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": true,
+      "status": "diverges",
+      "fixes": [
+        "S4"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_reading.py",
+        "line": 87,
+        "symbol": "read_source_section"
+      },
+      "fingerprint": {
+        "source_sha256": "4a563d3b74ef71cce1ac3728ba131e285d630306ff67e54eec2205be7e83faa3",
+        "schema_sha256": "407ec3cbf8870ee7de2ae2033d12a430ff1d0355f0abf45e209bb771a7b32f15",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     },
     {
       "tool": "read_url",
@@ -3861,6 +4425,87 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "repair_install_remedy",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 21,
+        "symbol": "repair_install_remedy"
+      },
+      "fingerprint": {
+        "source_sha256": "21302639af0fba3bb75d7a16f338807763feb612740a9e9c976ab1b886e80091",
+        "schema_sha256": "8de11bb61b47148735ba8dbc3bb8a8523361109fe137fbf5073231f70bd6ffde",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "repair_remedies",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 14,
+        "symbol": "repair_remedies"
+      },
+      "fingerprint": {
+        "source_sha256": "af90e2739035df1a06bc44b6724285d03fb189d76f57c2a107905dd4e477b5a3",
+        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "repair_ticket",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/repair.py",
+        "line": 34,
+        "symbol": "repair_ticket"
+      },
+      "fingerprint": {
+        "source_sha256": "93abf1dc45463deecdb5981f663d52bc38b3d2bc0ef6e4d71d2b53c39d7c132f",
+        "schema_sha256": "44f4c6d003518f857a78e4c17d25d8b326773154d0477ace2c0bcf2a843df06c",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "request_budget",
       "minimum_tier": "consult",
       "actors": [
@@ -3889,6 +4534,33 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "request_envelope",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 23,
+        "symbol": "request_envelope"
+      },
+      "fingerprint": {
+        "source_sha256": "1087400a15c9c25d13107c7c9e2f77a0e0973ff9c1b0461179c482d8a3f7c623",
+        "schema_sha256": "54e1fb6fd6d6ea2ae1854a0165c0cef91e42cff1e5a1be46805a3213d0574dd0",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "request_evidence",
       "minimum_tier": "curate",
       "actors": [
@@ -3913,6 +4585,33 @@
         "sessionless": false
       },
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "request_raw_source_access",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_reading.py",
+        "line": 13,
+        "symbol": "request_raw_source_access"
+      },
+      "fingerprint": {
+        "source_sha256": "db1bf3360bdfc16b629ba2a26d38aa25512c663563c338b3df6946d3369afd19",
+        "schema_sha256": "ea14d1dd80ad2be77c225969c2ecb1f99b3728a0d2836c1178d64485d4f587f6",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     },
     {
       "tool": "research_round",
@@ -4011,6 +4710,33 @@
         "sessionless": false
       },
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "revoke_commission",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/envelope.py",
+        "line": 147,
+        "symbol": "revoke_commission"
+      },
+      "fingerprint": {
+        "source_sha256": "edafbaec800e4f9a0243437b08212c997f5732cedda5c484c60b708db8687ebb",
+        "schema_sha256": "b89a84b15964aa03a544aaf18c30382397247fdabc6d2550684630cf43d1131b",
+        "effect": "vault_write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Revocation metadata only; person-only Core action.",
+      "data_classification": "authorization_metadata"
     },
     {
       "tool": "rewind_session",
@@ -4728,6 +5454,86 @@
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
     },
     {
+      "tool": "source_label",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_label.py",
+        "line": 40,
+        "symbol": "source_label"
+      },
+      "fingerprint": {
+        "source_sha256": "69bd38f291e2c20bec17d7a69f7afcba35bc092c4f0ee653660b4b0a58f5ec0f",
+        "schema_sha256": "636735809bc732e5f6b1bb4a35b3d583bebcaaddf596dbf30152cd3a5fca74c5",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "source_review_request",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_review.py",
+        "line": 10,
+        "symbol": "source_review_request"
+      },
+      "fingerprint": {
+        "source_sha256": "c2eb4f91dcdef1bc893850ad08ec75861a5fa5c47d8768219f5efe0b0cb2abe0",
+        "schema_sha256": "b3f0bd5522bdc67d30307ce37dcb38df8d5eef0d9a0b828ad0971b79bc7a9233",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "source_verification_plan",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_reading.py",
+        "line": 22,
+        "symbol": "source_verification_plan"
+      },
+      "fingerprint": {
+        "source_sha256": "e1e30300953b04a7a1e00843f672d50b8425fdc299003c61d510d3ebd04b74f0",
+        "schema_sha256": "3ffb7089cc58c3858b474258c0d376ca04566212cdba5ae3679836e00f7bc81b",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "stage_artifact",
       "minimum_tier": "contribute",
       "actors": [
@@ -5082,6 +5888,85 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "ticket_close",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/tickets.py",
+        "line": 45,
+        "symbol": "ticket_close"
+      },
+      "fingerprint": {
+        "source_sha256": "d1501ae4b33e50efb7212e269cd1ee8a636d256f313b532018a887c723b13b62",
+        "schema_sha256": "c08e7d50f0e19497c735a1c20045f27d9d8dc1f44c0a5c83e412de228ac7bb49",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "ticket_note",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/tickets.py",
+        "line": 33,
+        "symbol": "ticket_note"
+      },
+      "fingerprint": {
+        "source_sha256": "af734960339a2371e06898ddda81f4437516ed7b6f7eb678c8fcffaf8fc6c29c",
+        "schema_sha256": "c35f602167d785f070ef46f588a1f8f776081bc48bcf3321a90579a4d202d699",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "tickets",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/tickets.py",
+        "line": 21,
+        "symbol": "tickets"
+      },
+      "fingerprint": {
+        "source_sha256": "c8529a370ad73f237ef15dae2d90e8cad6fd1c50310152f6acbcc7e8d128a7fd",
+        "schema_sha256": "ccbfb486db1a6e3a6917aa5971e88b27df49c1ab061fe49898bd4b16999a76de",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "topic_propose",
       "minimum_tier": "contribute",
       "actors": [
@@ -5431,7 +6316,7 @@
         "symbol": "vault_commit"
       },
       "fingerprint": {
-        "source_sha256": "e6c37d69fa4bc9aad252877380b1bc313349e7b25376fe8a7727b17a1d62c59e",
+        "source_sha256": "cd57842e3be7fcf789a2c2c9347746865c6e0df1dbb445639a1347c608089d7d",
         "schema_sha256": "84dd2557aeddb7f13dd570feb30ab5b4a5fbc875b9eb2cb4d9fcd4f44d7bf425",
         "effect": "vault_write",
         "open_world": false,
@@ -5559,6 +6444,40 @@
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
     },
     {
+      "tool": "verify_source_pages",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)",
+        "research helper (read-only allow-list)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": true,
+      "status": "diverges",
+      "fixes": [
+        "S4"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/source_reading.py",
+        "line": 62,
+        "symbol": "verify_source_pages"
+      },
+      "fingerprint": {
+        "source_sha256": "30f4fe3f4722d5216fae2597ed8b2539483553bf7082e5f3ac7159ac9998f824",
+        "schema_sha256": "16858898976e948230136d990641cc204b0156b28b35401bfeeef328192c8814",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "views_refresh",
       "minimum_tier": "contribute",
       "actors": [
@@ -5650,6 +6569,258 @@
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
     },
     {
+      "tool": "work_approve",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 32,
+        "symbol": "work_approve"
+      },
+      "fingerprint": {
+        "source_sha256": "865af2023386956c26f28737ae14bded01a426eb02e102cee2ae6f832cefec57",
+        "schema_sha256": "6276bb91af6ae0be3fec20496d41610eda4278f0a529184c85bfa16791968a99",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_cancel",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 57,
+        "symbol": "work_cancel"
+      },
+      "fingerprint": {
+        "source_sha256": "341c1db1c59f3228ea0fc6f2373752e546589bfdf37e004452b99f53bf1804cb",
+        "schema_sha256": "bf6ea7e74264b7035a4df3f1c3df1e2f2eb25f465f0aa2309c17cd21327d05a9",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_create",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 12,
+        "symbol": "work_create"
+      },
+      "fingerprint": {
+        "source_sha256": "e645affcd56351f6600ca5dc27eecd16f5644bf1ec901b89823c259ab2d8dde9",
+        "schema_sha256": "34d147af3f3b897be532e49592d1f185d3ab8e156c0c083a0895232117a59cfe",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_events",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 51,
+        "symbol": "work_events"
+      },
+      "fingerprint": {
+        "source_sha256": "0d7280397f9c10928df5b695327af71e4550a153d15bcfd1781fc34d89a1a17a",
+        "schema_sha256": "939ff6f9212adee6134293427bd69ef5190bcf64393582cfda5de95d65ac8733",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_get",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 39,
+        "symbol": "work_get"
+      },
+      "fingerprint": {
+        "source_sha256": "3ce05e3f231417d70a08e578a36178ea47d56bf8fca10e01d4354ef7286dd2ac",
+        "schema_sha256": "939d0f252824f58876fc50bd6e4d36e96f3e27b2e3f36b52a8e5142c473b8ed3",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_list",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 45,
+        "symbol": "work_list"
+      },
+      "fingerprint": {
+        "source_sha256": "c64819476c73a40bb5bc89aace94a9236f5e6389c012f99d80d604c072741f8b",
+        "schema_sha256": "d658dc8f094b53121632cb85febe9e7df2f651758d90365199303496d1c97c08",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_prepare",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 25,
+        "symbol": "work_prepare"
+      },
+      "fingerprint": {
+        "source_sha256": "8d524262ef481ab8a8ecc6beac04b996f2ae3b4e67ada8e5d60cc77a23968439",
+        "schema_sha256": "2388d1bbefd957815db1366f7da28f559aa90bd84c80392a741a0101f7bf3817",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_resume",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 64,
+        "symbol": "work_resume"
+      },
+      "fingerprint": {
+        "source_sha256": "e63b32a7998a295db6e4a8f4c78f01bfafa5f52de0546294faa1df9022ab2e20",
+        "schema_sha256": "352fa02ad5feb72176efed6967a8bf9107072912da2d2badc9af6d266c432d93",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
+      "tool": "work_update",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 18,
+        "symbol": "work_update"
+      },
+      "fingerprint": {
+        "source_sha256": "5727a2c411b34849d90e09539230f5a67c0c196a458f8f77527020875b7acb00",
+        "schema_sha256": "2885754b69c635e8a6e9faacda7c0f4c4daf10580ccbb04a04652aef75bf92ce",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Work assignment metadata and artifact references; source bodies are retrieved through read_result."
+    },
+    {
       "tool": "write_note",
       "minimum_tier": "contribute",
       "actors": [
@@ -5682,925 +6853,6 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
-    },
-    {
-      "tool": "clear_session_taint",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/sessions.py",
-        "line": 2737,
-        "symbol": "clear_session_taint"
-      },
-      "fingerprint": {
-        "source_sha256": "ba9743e50ca890377a68c4aadd13d3ec33aa94edef47cfce1fa2abc43f41d737",
-        "schema_sha256": "ce3840e908efde03b96fe8f008e3c4476894a4144a29afea0db00ff7077a005b",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Person-only scoped provenance checkpoint; not a content read."
-    },
-    {
-      "tool": "read_source_section",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)",
-        "research helper (read-only allow-list)"
-      ],
-      "returns_content": true,
-      "authorship_may_return": [
-        "owner_created",
-        "generated",
-        "third_party"
-      ],
-      "authorship_explicit": true,
-      "status": "diverges",
-      "fixes": [
-        "S4"
-      ],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 87,
-        "symbol": "read_source_section"
-      },
-      "fingerprint": {
-        "source_sha256": "4a563d3b74ef71cce1ac3728ba131e285d630306ff67e54eec2205be7e83faa3",
-        "schema_sha256": "407ec3cbf8870ee7de2ae2033d12a430ff1d0355f0abf45e209bb771a7b32f15",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "verify_source_pages",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)",
-        "research helper (read-only allow-list)"
-      ],
-      "returns_content": true,
-      "authorship_may_return": [
-        "owner_created",
-        "generated",
-        "third_party"
-      ],
-      "authorship_explicit": true,
-      "status": "diverges",
-      "fixes": [
-        "S4"
-      ],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 62,
-        "symbol": "verify_source_pages"
-      },
-      "fingerprint": {
-        "source_sha256": "30f4fe3f4722d5216fae2597ed8b2539483553bf7082e5f3ac7159ac9998f824",
-        "schema_sha256": "16858898976e948230136d990641cc204b0156b28b35401bfeeef328192c8814",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "request_raw_source_access",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 13,
-        "symbol": "request_raw_source_access"
-      },
-      "fingerprint": {
-        "source_sha256": "db1bf3360bdfc16b629ba2a26d38aa25512c663563c338b3df6946d3369afd19",
-        "schema_sha256": "ea14d1dd80ad2be77c225969c2ecb1f99b3728a0d2836c1178d64485d4f587f6",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "source_verification_plan",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_reading.py",
-        "line": 22,
-        "symbol": "source_verification_plan"
-      },
-      "fingerprint": {
-        "source_sha256": "e1e30300953b04a7a1e00843f672d50b8425fdc299003c61d510d3ebd04b74f0",
-        "schema_sha256": "3ffb7089cc58c3858b474258c0d376ca04566212cdba5ae3679836e00f7bc81b",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "canvas_compile",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": true,
-      "authorship_may_return": [
-        "owner_created",
-        "generated",
-        "third_party"
-      ],
-      "authorship_explicit": false,
-      "status": "diverges",
-      "fixes": [
-        "S1"
-      ],
-      "evidence": {
-        "path": "src/resource_librarian/tools/canvas.py",
-        "line": 30,
-        "symbol": "canvas_compile"
-      },
-      "fingerprint": {
-        "source_sha256": "92188580e0c3e1405cc81032e0fc25e9a0bcd9df27c5cc363b2a683079228fe4",
-        "schema_sha256": "39b714704935190561ed407980480b9a4a0b346b97346e0bff71fb9ace820194",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Returns YAML compiled from a vault canvas: no explicit owner_created/generated/third_party contract on its text (like show_workflow)."
-    },
-    {
-      "tool": "canvas_draw_workflow",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/canvas.py",
-        "line": 55,
-        "symbol": "canvas_draw_workflow"
-      },
-      "fingerprint": {
-        "source_sha256": "7ac6ffd7442026cbf000c4ffa3de26bd351f9b234644e6f4a7375af501448a13",
-        "schema_sha256": "57490982684581573ad788525e20fec2af7faaa70d7ed59c0e55598fdad7df00",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Control/receipt: returns the canvas path, revision, proposal hash and change counts; not counted as a content-access pass."
-    },
-    {
-      "tool": "folder_accept",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 172,
-        "symbol": "folder_accept"
-      },
-      "fingerprint": {
-        "source_sha256": "f77738d74991e1105019437de6b492b656e1f6f90a669134b8b07f3fdac5e75a",
-        "schema_sha256": "a3c8d631cbbb1a0ea2aa2b4b71b001bc8b533fb9eb7499056d9209f8a6b305b1",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_accept_policy",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 190,
-        "symbol": "folder_accept_policy"
-      },
-      "fingerprint": {
-        "source_sha256": "958b3e239731a559c75973d5a3258975b22d9e5302bd3ed51f2684370e4b980c",
-        "schema_sha256": "1c754deb13a40befe281ea08e9fda9be717d3f8a3cfa318f4b6b6ba163d38bd9",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_approve_batch",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 208,
-        "symbol": "folder_approve_batch"
-      },
-      "fingerprint": {
-        "source_sha256": "f6c0e396b1b071610ae9cf63bb1680327b9e4ebd68fcdc9d3011530540284a99",
-        "schema_sha256": "05f62551923077d9c48f07d8777df3ad07e0eb25c2961f6906aad03bd2e4ecbc",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_draft",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 111,
-        "symbol": "folder_draft"
-      },
-      "fingerprint": {
-        "source_sha256": "714516418f25b8709b79175433310347faef8166b807f4bf1be7e2be0d9cf8d3",
-        "schema_sha256": "cf0154e1ef915a8a24e71675ac4d151b675ed9c6c45c989d114a5fb8d8df340c",
-        "effect": "write",
-        "open_world": true,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_draft_pending",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 136,
-        "symbol": "folder_draft_pending"
-      },
-      "fingerprint": {
-        "source_sha256": "cfd1bb65b68d732d8d9fac6d076e0d81f607e5a4456a476e30ff7af327be00b7",
-        "schema_sha256": "366e5122b26be06c09ea935329f9b8df0cfa65431072fbc09bc8bb6c54976a07",
-        "effect": "write",
-        "open_world": true,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "ingestion_begin",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 269,
-        "symbol": "ingestion_begin"
-      },
-      "fingerprint": {
-        "source_sha256": "a56fd66e2ed388a7033cec807fa93aacf8e285beb3e54b0187bc0aad3be4cc3b",
-        "schema_sha256": "6ca2cad19c00a567c940f37f9152227f89cc975138708bc1138e113554e0b93b",
-        "effect": "write",
-        "open_world": true,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_overview",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 90,
-        "symbol": "folder_overview"
-      },
-      "fingerprint": {
-        "source_sha256": "f49162f88102e1a370e8a366df00fc265f5b91e65a0cdbf517cb15040b6905c5",
-        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_queue_sources",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 218,
-        "symbol": "folder_queue_sources"
-      },
-      "fingerprint": {
-        "source_sha256": "3491ff0208c55d475e5b9fff44bd9c1f3eb2f18f45b9035aa88317142faf1b80",
-        "schema_sha256": "7f132f5dce8ca690a4b216bdf5668bb2e8d7318cc5991de33784422f0293513c",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_survey",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 100,
-        "symbol": "folder_survey"
-      },
-      "fingerprint": {
-        "source_sha256": "e635a7aca3558758c3a4b61982f0c835e5227934e477db743eb0fff5629d279b",
-        "schema_sha256": "39b714704935190561ed407980480b9a4a0b346b97346e0bff71fb9ace820194",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "process_manifest",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/workflows.py",
-        "line": 51,
-        "symbol": "process_manifest"
-      },
-      "fingerprint": {
-        "source_sha256": "ecf133357e6a76b36f4e678a59caa9be29ab22ed772d21253522fcfc58e1de9e",
-        "schema_sha256": "dcc6fe33abe647cce6e2cba074186460c00c2c8d40800244c9f955f29d77a081",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "request_envelope",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 23,
-        "symbol": "request_envelope"
-      },
-      "fingerprint": {
-        "source_sha256": "1087400a15c9c25d13107c7c9e2f77a0e0973ff9c1b0461179c482d8a3f7c623",
-        "schema_sha256": "54e1fb6fd6d6ea2ae1854a0165c0cef91e42cff1e5a1be46805a3213d0574dd0",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "ticket_close",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/tickets.py",
-        "line": 45,
-        "symbol": "ticket_close"
-      },
-      "fingerprint": {
-        "source_sha256": "d1501ae4b33e50efb7212e269cd1ee8a636d256f313b532018a887c723b13b62",
-        "schema_sha256": "c08e7d50f0e19497c735a1c20045f27d9d8dc1f44c0a5c83e412de228ac7bb49",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "ticket_note",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/tickets.py",
-        "line": 33,
-        "symbol": "ticket_note"
-      },
-      "fingerprint": {
-        "source_sha256": "af734960339a2371e06898ddda81f4437516ed7b6f7eb678c8fcffaf8fc6c29c",
-        "schema_sha256": "c35f602167d785f070ef46f588a1f8f776081bc48bcf3321a90579a4d202d699",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "tickets",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/tickets.py",
-        "line": 21,
-        "symbol": "tickets"
-      },
-      "fingerprint": {
-        "source_sha256": "c8529a370ad73f237ef15dae2d90e8cad6fd1c50310152f6acbcc7e8d128a7fd",
-        "schema_sha256": "ccbfb486db1a6e3a6917aa5971e88b27df49c1ab061fe49898bd4b16999a76de",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "folder_queue_accepted",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 235,
-        "symbol": "folder_queue_accepted"
-      },
-      "fingerprint": {
-        "source_sha256": "2d6552dc490f2465cc2111e43df1c558a0851ceeffbf2dca52da014d15b9fba3",
-        "schema_sha256": "5d4e20c4c1eb862e61bda8dff78b72393ebdaf90d0f703cfdbc5c489cf2c3cdf",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "ingestion_ledger",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/folders.py",
-        "line": 330,
-        "symbol": "ingestion_ledger"
-      },
-      "fingerprint": {
-        "source_sha256": "e08d65f24667a65bbed7645979f596e03c34bff83ba19735ee312f5fb96c365d",
-        "schema_sha256": "1c754deb13a40befe281ea08e9fda9be717d3f8a3cfa318f4b6b6ba163d38bd9",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "grant_commission",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 71,
-        "symbol": "grant_commission"
-      },
-      "fingerprint": {
-        "source_sha256": "21a9f9a104dcce880b6a19f05f74c60df121fb9c5c9101bbeba677723525b3cf",
-        "schema_sha256": "7878e0bc638951938b4937721bde9a5e18b8ccdb6ac0b39423bb6c57ebe48251",
-        "effect": "vault_write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "list_commissions",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 138,
-        "symbol": "list_commissions"
-      },
-      "fingerprint": {
-        "source_sha256": "f8498ad062f324f2b08ada44f562a1a5e5c0a4361262bdc8b7ab7294390ac340",
-        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Returns authorization scope/status metadata only; never returns the bearer token.",
-      "data_classification": "authorization_metadata"
-    },
-    {
-      "tool": "revoke_commission",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 147,
-        "symbol": "revoke_commission"
-      },
-      "fingerprint": {
-        "source_sha256": "edafbaec800e4f9a0243437b08212c997f5732cedda5c484c60b708db8687ebb",
-        "schema_sha256": "b89a84b15964aa03a544aaf18c30382397247fdabc6d2550684630cf43d1131b",
-        "effect": "vault_write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Revocation metadata only; person-only Core action.",
-      "data_classification": "authorization_metadata"
-    },
-    {
-      "tool": "commission_question",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": true,
-      "authorship_may_return": [
-        "owner_created",
-        "generated",
-        "third_party"
-      ],
-      "authorship_explicit": false,
-      "status": "diverges",
-      "fixes": [
-        "S1"
-      ],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 196,
-        "symbol": "commission_question"
-      },
-      "fingerprint": {
-        "source_sha256": "5b00ea35b4bfcd4808f2b1975da5ab582db94bb855ae8ee2870afc2230425d66",
-        "schema_sha256": "7494969af25ecd9b0a5d9742e214c5452b01592a5bb7382805a5760bc260db42",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Returns source identity, coverage, sensitivity and folder metadata; no source body. Bind answers to exact staged-record digests.",
-      "data_classification": "source_decision_metadata"
-    },
-    {
-      "tool": "commission_answer",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": true,
-      "authorship_may_return": [
-        "owner_created",
-        "generated",
-        "third_party"
-      ],
-      "authorship_explicit": false,
-      "status": "diverges",
-      "fixes": [
-        "S1"
-      ],
-      "evidence": {
-        "path": "src/resource_librarian/tools/envelope.py",
-        "line": 218,
-        "symbol": "commission_answer"
-      },
-      "fingerprint": {
-        "source_sha256": "dcbbc923f8e258be599be1af2266fcc8b734de8ff536d6d92ae2c0cc59c513cc",
-        "schema_sha256": "6a17f2cbd8860ed080a3844e23298f0eac70a3c4389e4d38581a0b2dd4eb831c",
-        "effect": "vault_write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "repair_install_remedy",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/repair.py",
-        "line": 21,
-        "symbol": "repair_install_remedy"
-      },
-      "fingerprint": {
-        "source_sha256": "21302639af0fba3bb75d7a16f338807763feb612740a9e9c976ab1b886e80091",
-        "schema_sha256": "8de11bb61b47148735ba8dbc3bb8a8523361109fe137fbf5073231f70bd6ffde",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "repair_remedies",
-      "minimum_tier": "consult",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/repair.py",
-        "line": 14,
-        "symbol": "repair_remedies"
-      },
-      "fingerprint": {
-        "source_sha256": "af90e2739035df1a06bc44b6724285d03fb189d76f57c2a107905dd4e477b5a3",
-        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
-        "effect": "read",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "repair_ticket",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/repair.py",
-        "line": 34,
-        "symbol": "repair_ticket"
-      },
-      "fingerprint": {
-        "source_sha256": "93abf1dc45463deecdb5981f663d52bc38b3d2bc0ef6e4d71d2b53c39d7c132f",
-        "schema_sha256": "44f4c6d003518f857a78e4c17d25d8b326773154d0477ace2c0bcf2a843df06c",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
-    },
-    {
-      "tool": "source_label",
-      "minimum_tier": "curate",
-      "actors": [
-        "person"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_label.py",
-        "line": 40,
-        "symbol": "source_label"
-      },
-      "fingerprint": {
-        "source_sha256": "69bd38f291e2c20bec17d7a69f7afcba35bc092c4f0ee653660b4b0a58f5ec0f",
-        "schema_sha256": "636735809bc732e5f6b1bb4a35b3d583bebcaaddf596dbf30152cd3a5fca74c5",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      },
-      "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
-    },
-    {
-      "tool": "source_review_request",
-      "minimum_tier": "contribute",
-      "actors": [
-        "person",
-        "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)"
-      ],
-      "returns_content": false,
-      "authorship_may_return": [],
-      "authorship_explicit": null,
-      "status": "n/a",
-      "fixes": [],
-      "evidence": {
-        "path": "src/resource_librarian/tools/source_review.py",
-        "line": 10,
-        "symbol": "source_review_request"
-      },
-      "fingerprint": {
-        "source_sha256": "c2eb4f91dcdef1bc893850ad08ec75861a5fa5c47d8768219f5efe0b0cb2abe0",
-        "schema_sha256": "b3f0bd5522bdc67d30307ce37dcb38df8d5eef0d9a0b828ad0971b79bc7a9233",
-        "effect": "write",
-        "open_world": false,
-        "external": false,
-        "sessionless": false
-      }
     }
   ]
 }

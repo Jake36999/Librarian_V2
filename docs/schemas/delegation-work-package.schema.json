@@ -11,7 +11,10 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ]
     },
     "admission": {
       "$ref": "#/$defs/admission"
@@ -27,6 +30,16 @@
     },
     "resume": {
       "$ref": "#/$defs/resume"
+    },
+    "context_artifact": {
+      "type": "string",
+      "pattern": "^work:[a-f0-9]{64}$"
+    },
+    "output_mode": {
+      "enum": [
+        "whole_file",
+        "patch_v1"
+      ]
     }
   },
   "$defs": {
@@ -553,5 +566,38 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "context_artifact",
+          "output_mode"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "context_artifact"
+              ]
+            },
+            {
+              "required": [
+                "output_mode"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

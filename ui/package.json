@@ -6,7 +6,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
-    "smoke": "node run-smoke.mjs"
+    "smoke": "node run-smoke.mjs",
+    "smoke:work": "node run-smoke.mjs --work"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

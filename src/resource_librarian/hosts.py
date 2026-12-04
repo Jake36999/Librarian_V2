@@ -534,7 +534,8 @@ class LimitedProvider(Provider):
         # Providers with a native HTTP adapter generally retried before this
         # point.  A single, bounded facade retry covers custom endpoints while
         # preserving the selected route; it never silently changes models.
-        attempts = 2 if self.retry_policy == "bounded" else 1
+        from .providers import transport_retry_override
+        attempts = 2 if self.retry_policy == "bounded" and not transport_retry_override() else 1
         for attempt in range(attempts):
             try:
                 return self.limiter.run(self.host, lambda: self.provider.chat_cancellable(

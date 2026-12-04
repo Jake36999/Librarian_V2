@@ -1343,6 +1343,8 @@ class OpenAICompatible(Endpoint):
         self.min_tokens = int(min_tokens)
         self.timeout = timeout
         self.models = models or {}
+        self.invocation_runtime = None
+        self.invocation_role = "clerk"
         # The legacy clerk config calls a provider ``deepinfra`` while the
         # normal route registry calls it ``preset-deepinfra``.  Keep this
         # identifier declarative: it selects a policy record, never a key or
@@ -1362,14 +1364,22 @@ class OpenAICompatible(Endpoint):
         headers: dict[str, str] = {}
         if self.key_env:
             headers["Authorization"] = f"Bearer {key}"
-        from .adapters.openai_chat import chat_url
-        # Lazy import to avoid a potential cycle (providers may import clerk).
-        from .providers import ProviderError, _request
+        from .providers import ProviderError, OpenAICompatible as ChatProvider
+        from .model_invocation import InvocationRuntime, InvocationPayload, InvocationScope, TaskContract
+        class PreparedProvider(ChatProvider):
+            def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
+                return self._send_rendered({**body, "max_tokens": max_tokens}, cancel)
+        provider = PreparedProvider(base_url=self.base_url, model=body["model"], key_env=self.key_env,
+                                    name=self.provider_id or "legacy-clerk", timeout=self.timeout)
+        runtime = self.invocation_runtime or InvocationRuntime()
         try:
-            # No transport retries: a schema rejection is deterministic, and
-            # complete() owns the fallback, exactly as before ADAPT-06.
-            reply = _request("POST", chat_url(self.base_url), headers, body, self.timeout,
-                             retries=())
+            # Transport retries apply only to transient statuses. Schema rejection
+            # remains a separate, explicit attempt owned by complete().
+            parsed = runtime.invoke(provider, InvocationPayload.from_legacy(
+                "", body["messages"], [], max_tokens=body["max_tokens"], temperature=body.get("temperature")),
+                scope=InvocationScope(role=self.invocation_role, task=TaskContract(kind="clerk", output_contract="prompted_json")))
+            reply = {"model": parsed.model or body["model"], "usage": parsed.usage,
+                     "choices": [{"message": {"content": parsed.text, "reasoning_content": parsed.reasoning_content}}]}
         except ProviderError as exc:
             msg = str(exc)
             # ProviderError messages from _request have the shape
@@ -1494,6 +1504,17 @@ def from_config(settings: dict[str, Any]) -> Endpoint | None:
     if not routes:
         return default
     return Router(default, routes)
+
+
+def bind_invocation_runtime(endpoint: Endpoint | None, runtime: Any, role: str = "clerk") -> None:
+    """Core binds legacy endpoints, including per-task routes, to its receipt sink."""
+    if isinstance(endpoint, OpenAICompatible):
+        endpoint.invocation_runtime = runtime
+        endpoint.invocation_role = role
+    elif isinstance(endpoint, Router):
+        bind_invocation_runtime(endpoint.default, runtime, role)
+        for selected in endpoint.routes.values():
+            bind_invocation_runtime(selected, runtime, role)
 
 
 def task_routes(settings: dict[str, Any]) -> dict[str, "Endpoint"]:

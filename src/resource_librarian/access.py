@@ -232,6 +232,9 @@ def _roots_snapshot(ctx):
 
 
 def _provenance_access(spec, arguments, result, ctx):
+    if spec.name == "read_result" and str(arguments.get("handle", "")).startswith("work:"):
+        sources = result.get("work_provenance", [])
+        return {"sources": sources, "taint_sources": [s["handle"] for s in sources]}
     if not spec.external and 'error' in result:
         # Do not open a denied/refused source merely to decorate its error.
         return {'sources': [{'handle': 'native:' + spec.name, 'authorship': 'generated'}], 'taint_sources': []}

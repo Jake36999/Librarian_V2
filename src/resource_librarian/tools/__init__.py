@@ -8,6 +8,7 @@ from . import source_reading  # noqa: F401,E402  (bounded original/conversion pa
 from . import folders  # noqa: F401,E402  (folder review on every surface, M1a)
 from . import envelope  # noqa: F401,E402  (the permission envelope, asked once, M2)
 from . import tickets  # noqa: F401,E402  (tickets for failures and misalignments, M3)
+from . import work  # noqa: F401,E402  (durable development and research assignments)
 from . import repair  # noqa: F401,E402  (supervised ticket repair loop, M6 / Track D)
 
 from . import source_review  # noqa: F401 (source uncertainty, separate from provenance)

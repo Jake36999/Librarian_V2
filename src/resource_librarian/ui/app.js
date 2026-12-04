@@ -473,7 +473,9 @@ Result: ${info.result}` : info.does : "";
     "checkpoint_resolved",
     "route_health_changed",
     "workflow_preflight",
-    "resync_required"
+    "resync_required",
+    "work_changed",
+    "work_result"
   ];
 
   // src/attach.ts
@@ -1413,13 +1415,6 @@ Result: ${info.result}` : info.does : "";
               "Stopped after the step limit for one turn. ",
               "Say \u201Ccontinue\u201D to carry on, or ask for a summary of where it got to."
             ));
-          } else if (event.stopped === "time_limit") {
-            this.append(h(
-              "div",
-              { class: "error" },
-              "Stopped at the time limit for one reply. ",
-              "Say “continue” to carry on, or raise the effort setting for bigger questions."
-            ));
           } else if (event.stopped === "provider_error") {
             const copy = providerFailureCopy(event);
             this.append(h(
@@ -1964,14 +1959,7 @@ Result: ${info.result}` : info.does : "";
       if (existing && existing.isConnected) return;
       const args = event.arguments ?? {};
       const preview = event.preview ?? null;
-      const detail = preview ? `${preview.path ?? ""}` : null;
-      // Every argument, one per line, in a box that scrolls: the first three joined on one line hid a
-      // `rows` list from the person approving the write (2026-12-03). Long values arrive clipped by the
-      // Core with their full length; a list or object arrives as JSON text.
-      const argLines = !preview && event.tool !== "sandbox_output" && Object.keys(args).length
-        ? h("pre", { class: "args", style: "max-height:14em;overflow:auto;white-space:pre-wrap;margin:.3em 0" },
-            Object.entries(args).map(([k, v]) => `${k}: ${v}`).join("\n"))
-        : null;
+      const detail = preview ? `${preview.path ?? ""}` : Object.entries(args).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(" \xB7 ");
       const diff = preview?.diff ? h("pre", { class: "diff" }, String(preview.diff).split("\n").map((line) => h("span", { class: line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : "" }, line + "\n"))) : null;
       const answer = (value) => async () => {
         try {
@@ -1995,15 +1983,14 @@ Result: ${info.result}` : info.does : "";
           h("p", {}, "Destination: ", String(args.writes_to ?? "unreported")),
           h("p", {}, "During execution: ", String(args.while_running ?? "unreported")),
           h("p", {}, "After execution: ", String(args.after_the_run ?? "unreported"))
-        ) : detail ? h("div", { class: "dim" }, detail) : argLines,
+        ) : detail ? h("div", { class: "dim" }, detail) : null,
         diff,
         event.always_ask ? h("div", { class: "dim" }, "Asked before every change: allowing it applies this one only.") : null,
         h(
           "div",
           { class: "row" },
           h("button", { onclick: answer("allow_once") }, event.always_ask ? "Apply this change" : "Allow once"),
-          // With no session open there is no session to allow it for: the grant lasts until Librarian stops.
-          event.always_ask ? null : h("button", { onclick: answer("allow_session") }, event.session ? "Allow for this session" : "Allow until Librarian stops"),
+          event.always_ask ? null : h("button", { onclick: answer("allow_session") }, "Allow for this session"),
           h("button", { onclick: answer("deny") }, "Deny")
         )
       );
@@ -6452,6 +6439,7 @@ ${fence}
         e.preventDefault();
         e.stopPropagation();
       };
+      this.workNotice = h("span", { class: "dim", role: "status", "aria-live": "polite" });
       /** Set by the host: the chat takes a quoted line range from the viewer. */
       this.onAskLines = () => void 0;
       this.menuButton.onclick = () => this.toggleMenu();
@@ -6460,9 +6448,10 @@ ${fence}
         if (view === "Note" && this.recent.length) void this.open(this.recent[0].path);
         else if (view === "Plan") this.showPlan();
         else if (view === "This week") void this.showAgenda();
+        else if (view === "Work") void this.showWork();
         else void this.showBrowse();
       };
-      for (const view of ["Note", "Browse", "Plan", "This week"]) {
+      for (const view of ["Note", "Browse", "Plan", "This week", "Work"]) {
         this.switcher.append(h("button", { class: "ghost", onclick: () => change(view) }, view));
         this.compact.append(h("option", { value: view }, view));
       }
@@ -6501,6 +6490,163 @@ ${fence}
     }
     get showingPlan() {
       return this.current.kind === "plan";
+    }
+    get showingWork() {
+      return this.current.kind === "work";
+    }
+    workChanged() {
+      if (this.showingWork) this.workNotice.textContent = "Work updated. Refresh for the latest status.";
+    }
+    async showWork() {
+      this.mark("Work");
+      this.current = { kind: "work" };
+      const version = this.version;
+      this.speakButton.hidden = this.runButton.hidden = true;
+      clear(
+        this.crumbs,
+        h("span", { class: "crumb-here" }, "Work"),
+        h("span", { class: "dim" }, ` \xB7 ${this.vaultName()}`),
+        this.workNotice
+      );
+      this.workNotice.textContent = "";
+      clear(this.body, h("p", { class: "pad", role: "status" }, "Loading work\u2026"));
+      try {
+        const rows = [];
+        let after = "";
+        do {
+          const out = await this.api.tool("work_list", { after, limit: 100 });
+          if (out.error) throw new Error(out.detail || out.error);
+          rows.push(...out.tickets);
+          after = out.next_cursor;
+        } while (after && version === this.version);
+        if (version !== this.version) return;
+        const groups = [
+          ["Planning", ["draft", "planning"]],
+          ["Awaiting approval", ["awaiting_approval"]],
+          ["Queued", ["queued"]],
+          ["Active", ["running", "validating"]],
+          ["Needs attention", ["blocked"]],
+          ["Finished", ["completed", "failed", "cancelled"]]
+        ];
+        clear(this.body, h(
+          "div",
+          { class: "pad work-board" },
+          h(
+            "div",
+            { class: "work-toolbar" },
+            h("p", { class: "dim" }, "Assignments are created through agent tools. Approve the plan once; Librarian coordinates the work."),
+            h("button", { class: "ghost", onclick: () => void this.showWork() }, "Refresh")
+          ),
+          rows.length ? h("div", { class: "work-columns" }, groups.map(([title, states]) => {
+            const tickets = rows.filter((t) => states.includes(t.status));
+            return h(
+              "section",
+              { class: "work-column", "aria-label": title },
+              h("h3", {}, `${title} (${tickets.length})`),
+              tickets.map((t) => h(
+                "button",
+                {
+                  class: "work-card",
+                  onclick: () => void this.openWork(t.id)
+                },
+                h("strong", {}, t.objective),
+                h("span", {}, `${t.type.replace(/_/g, " ")} \xB7 ${t.owner}`),
+                h("span", { class: "dim" }, `Target: ${t.completion_target.replace(/_/g, " ")}`),
+                t.outcome ? h("span", {}, `Outcome: ${t.outcome}`) : null,
+                t.reason ? h("small", {}, t.reason) : null
+              ))
+            );
+          })) : h("p", {}, "No work tickets in this library.")
+        ));
+      } catch (error) {
+        if (version === this.version) clear(this.body, h(
+          "div",
+          { class: "pad" },
+          h("p", { class: "error", role: "alert" }, `Work could not be loaded: ${error.message}`),
+          h("button", { onclick: () => void this.showWork() }, "Retry")
+        ));
+      }
+    }
+    async openWork(id) {
+      const version = ++this.version;
+      try {
+        const ticket = await this.api.tool("work_get", { ticket_id: id });
+        if (ticket.error) throw new Error(ticket.detail || ticket.error);
+        if (version !== this.version) return;
+        const errorBox = h("p", { class: "error", role: "alert" });
+        const actions = h("div", { class: "work-toolbar" });
+        const perform = async (name, args = {}) => {
+          actions.querySelectorAll("button").forEach((b) => b.disabled = true);
+          try {
+            const out = await this.api.tool(name, {
+              ticket_id: id,
+              version: ticket.version,
+              request_key: crypto.randomUUID(),
+              ...args
+            });
+            if (out.error) throw new Error(out.detail || out.error);
+            if (version === this.version) await this.showWork();
+          } catch (error) {
+            errorBox.textContent = `${error.message} Refresh this ticket before deciding again.`;
+          }
+        };
+        if (["draft", "planning", "blocked"].includes(ticket.status) && !ticket.approval)
+          actions.append(h("button", { onclick: () => void perform("work_prepare") }, "Prepare plan"));
+        const approve = h("button", { disabled: true, onclick: () => void perform("work_approve", {
+          proposal_sha256: ticket.proposal?.sha256
+        }) }, "Approve and run");
+        if (ticket.status === "awaiting_approval") actions.append(approve);
+        if (ticket.status === "blocked" && ticket.approval)
+          actions.append(h("button", { onclick: () => void perform("work_resume", { resolution: "Resolved the displayed blocker" }) }, "Resume"));
+        if (!["completed", "cancelled", "failed"].includes(ticket.status))
+          actions.append(h("button", { class: "ghost", onclick: () => void perform("work_cancel", { reason: "Cancelled from Work" }) }, "Cancel"));
+        const plan = h("pre", { class: "work-evidence" });
+        const result = h("div", {});
+        clear(this.body, h(
+          "div",
+          { class: "pad" },
+          h("button", { class: "ghost", onclick: () => void this.showWork() }, "\u2190 All work"),
+          h("h2", {}, ticket.spec.objective),
+          h("p", {}, `${ticket.status} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
+          ticket.outcome ? h("p", {}, `Recorded outcome: ${ticket.outcome}`) : null,
+          ticket.reason ? h("p", { role: "status" }, ticket.reason) : null,
+          h("h3", {}, "Acceptance"),
+          h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),
+          h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; $${Number(ticket.usage.reserved_usd).toFixed(4)} reserved. Calls ${ticket.usage.calls}/${ticket.spec.budget.calls}.`),
+          ticket.proposal ? h("section", {}, h("h3", {}, "Plan to approve"), plan) : null,
+          actions,
+          errorBox,
+          result
+        ));
+        const preview = async (reference, target) => {
+          let offset = 0, text = "";
+          do {
+            const out = await this.api.tool("read_result", { handle: reference, offset, max_chars: 2e4 });
+            if (out.error) throw new Error(out.detail || out.error);
+            if (version !== this.version) return false;
+            text += out.text;
+            if (out.complete) {
+              const value = JSON.parse(text);
+              target.textContent = value.plan ?? JSON.stringify(value, null, 2);
+              return true;
+            }
+            offset = out.next_offset;
+          } while (text.length < 2e6);
+          target.textContent = "This artifact is too large to display here; retrieve its bounded sections through agent tools.";
+          return false;
+        };
+        if (ticket.proposal) approve.disabled = !await preview(ticket.proposal.reference, plan);
+        for (const [label, reference] of [["Context and source coverage", ticket.context], ["Completion evidence", ticket.result]]) {
+          if (!reference) continue;
+          result.append(h("button", { class: "ghost", onclick: () => {
+            const pre = h("pre", { class: "work-evidence" });
+            result.append(pre);
+            void preview(reference, pre).catch((e) => errorBox.textContent = e.message);
+          } }, label));
+        }
+      } catch (error) {
+        if (version === this.version) clear(this.body, h("p", { class: "error", role: "alert" }, error.message));
+      }
     }
     /** Browse the library to choose one file for the chat. The pane opens on Browse with `prompt`
      *  as its hint; a click on a file (or "Link this folder") hands back its reference instead of
@@ -7616,12 +7762,7 @@ ${fence}
           const out = await this.api.tool("ingest", { ref });
           if (out.error) throw new Error(String(out.detail ?? out.refused ?? out.error));
           const failed = out.state === "failed" || out.status === "failed";
-          // Already held is not a staging: say so, with where the held copy is (2026-12-03: four
-          // different manifest.md files each reported "Staged manifest." and none was staged).
-          const held = out.status === "already_held";
-          addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).`
-            : held ? `Not added: ${out.name ?? label} is already held${out.path ? ` (${out.path})` : out.detail ? ` (${out.detail})` : ""}.`
-            : `Staged ${out.name ?? label}.`;
+          addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).` : `Staged ${out.name ?? label}.`;
           addRef.value = "";
           this.kind = "source";
           this.status = this.statuses.value = failed ? "failed" : "staged";
@@ -10006,6 +10147,10 @@ ${fence}
         case "action_dismissed":
           this.state.actions = (this.state.actions ?? []).filter((a) => a.id !== event.id);
           this.paintChips();
+          break;
+        case "work_changed":
+        case "work_result":
+          this.pane.workChanged();
           break;
         case "person_acted":
           if (event.session) this.setSession(event.session);

@@ -79,6 +79,30 @@ def grant_commission(ctx: Context, process: str, inputs: dict, permitted_decisio
                      expires_at: str, step_budget: int = 0, spend_ceiling_usd: float = 0.0,
                      caller_kind: str = "mcp", caller_label: str = "Tier 0 overseer",
                      folder_root: str = "") -> dict:
+    if process == "work-ticket":
+        from ..commissions import CommissionStore, process_manifest_digest
+        from ..work_service import CONTRACT
+        from ..work_context import SOURCE_TOOLS
+        from ..work_service import WorkService
+        wanted = set(CONTRACT["tools"]) | SOURCE_TOOLS | {
+            "work_get", "work_list", "work_events", "work_update", "read_result"}
+        ticket = WorkService(ctx.vault).get(str(inputs.get("ticket_id", "")))
+        for source in ticket["spec"]["sources"]:
+            name = source.get("tool", "read_file")
+            if name in REGISTRY and REGISTRY.get(name).effect == "read":
+                wanted.add(name)
+        if ticket["spec"].get("execution_path") == "dag":
+            server = ticket["spec"]["tasks"]["plan"].get("server", "")
+            for suffix in ("list_graphs", "compile_task_packet", "paper_get_section"):
+                name = f"mcp__{server}__{suffix}"
+                if name in REGISTRY and REGISTRY.get(name).effect == "read":
+                    wanted.add(name)
+        return CommissionStore(ctx.vault).create(ctx, process=process, inputs=inputs,
+            permitted_decisions=permitted_decisions,
+            allowed_tools=sorted(wanted),
+            expires_at=expires_at, step_budget=step_budget or 100,
+            spend_ceiling_usd=spend_ceiling_usd, caller_kind=caller_kind, caller_label=caller_label,
+            manifest_digest=process_manifest_digest(ctx, process))
     from .. import manifests
     from ..commissions import CommissionStore, process_manifest_digest, process_tool_closure
     from .workflows import _library

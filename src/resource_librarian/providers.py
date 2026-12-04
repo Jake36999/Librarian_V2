@@ -22,6 +22,10 @@ The neutral message shape:
 from __future__ import annotations
 
 import http.client
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import os
 import re
@@ -35,6 +39,22 @@ import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable
+
+_TRANSPORT_RETRIES: ContextVar[tuple[float, ...] | None] = ContextVar("transport_retries", default=None)
+
+
+@contextmanager
+def transport_retry_policy(pauses: tuple[float, ...]):
+    """A durable caller owns attempt accounting; ordinary callers retain their policy."""
+    token = _TRANSPORT_RETRIES.set(pauses)
+    try:
+        yield
+    finally:
+        _TRANSPORT_RETRIES.reset(token)
+
+
+def transport_retry_override() -> bool:
+    return _TRANSPORT_RETRIES.get() is not None
 
 PRESETS: dict[str, dict[str, str]] = {
     "openai": {"protocol": "openai", "base_url": "https://api.openai.com/v1",
@@ -161,6 +181,16 @@ def _safe_usage(value: Any) -> dict[str, int]:
     cost = value.get("estimated_cost", value.get("estimated_cost_usd"))
     if isinstance(cost, (int, float)) and not isinstance(cost, bool) and 0 <= cost < 1e6:
         usage["estimated_cost_usd"] = float(cost)
+    cached = value.get("cached_tokens")
+    prompt_details = value.get("prompt_tokens_details")
+    if cached is None and isinstance(prompt_details, Mapping):
+        cached = prompt_details.get("cached_tokens")
+    cached = _safe_token_count(cached)
+    if cached is not None:
+        usage["cached_tokens"] = cached
+    tier = value.get("service_tier")
+    if isinstance(tier, str) and tier in {"default", "priority", "flex", "auto"}:
+        usage["service_tier"] = tier
     return usage
 
 
@@ -203,9 +233,10 @@ class _ResponsePayload(dict):
 
     __slots__ = ("request_id",)
 
-    def __init__(self, body: dict[str, Any], request_id: str = "") -> None:
+    def __init__(self, body: dict[str, Any], request_id: str = "", transport_attempts: int = 1) -> None:
         super().__init__(body)
         self.request_id = _safe_request_id(request_id)
+        self.transport_attempts = transport_attempts
 
 
 class OutputBudgetError(ProviderError):
@@ -339,6 +370,14 @@ class Reply:
     usage: dict[str, int] = field(default_factory=dict)
     request_id: str = ""
     reasoning_content: str = ""
+
+    @property
+    def effective_request(self) -> dict[str, Any]:
+        return getattr(self, "_effective_request", {})
+
+    @effective_request.setter
+    def effective_request(self, value: dict[str, Any]) -> None:
+        self._effective_request = dict(value)
 
     def message(self) -> dict[str, Any]:
         out: dict[str, Any] = {"role": "assistant", "content": self.text}
@@ -664,7 +703,9 @@ def _request(method: str, url: str, headers: dict[str, str], body: Any = None,
              cancel: threading.Event | None = None) -> dict[str, Any]:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     # A caller with its own recovery (Clerk's schema fallback) passes ().
-    pauses = list(TRANSIENT_RETRIES if retries is None else retries)
+    selected_retries = _TRANSPORT_RETRIES.get()
+    pauses = list(selected_retries if selected_retries is not None else
+                  TRANSIENT_RETRIES if retries is None else retries)
     attempts = 0
     while True:
         attempts += 1
@@ -697,7 +738,7 @@ def _request(method: str, url: str, headers: dict[str, str], body: Any = None,
                 settle(None, decoded)
                 if isinstance(decoded, dict):
                     return _ResponsePayload(decoded, _response_request_id(
-                        getattr(response, "headers", None)))
+                        getattr(response, "headers", None)), attempts)
                 return decoded
         except ProviderCancelledError as exc:
             settle(exc)
@@ -712,8 +753,21 @@ def _request(method: str, url: str, headers: dict[str, str], body: Any = None,
             if exc.code in TRANSIENT_HTTP and pauses:
                 _retry_pause(pauses.pop(0), sleep, cancel)
                 continue
-            raise ProviderError(f"HTTP {exc.code} from {url}: {detail}",
-                                category=_http_failure_category(exc.code)) from exc
+            error = ProviderError(f"HTTP {exc.code} from {url}: {detail}",
+                                  category=_http_failure_category(exc.code))
+            error.status_code = exc.code
+            error.transport_attempts = attempts
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            if retry_after:
+                try:
+                    error.retry_after = max(0, float(retry_after))
+                except ValueError:
+                    try:
+                        error.retry_after = max(0, (parsedate_to_datetime(retry_after) -
+                                                   datetime.now(timezone.utc)).total_seconds())
+                    except (ValueError, TypeError):
+                        pass
+            raise error from exc
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             settle(exc)
             # A refused connection is a server that is not running (a local model): asking
@@ -877,13 +931,35 @@ class OpenAICompatible(Provider):
                                         max_tokens=max_tokens, temperature=temperature,
                                         reasoning_effort=getattr(self, "reasoning_effort", "") or None,
                                         no_replacement=deepinfra)
+        return self._send_rendered(body, cancel)
+
+    def _send_rendered(self, body: dict[str, Any], cancel: threading.Event | None = None) -> Reply:
+        """The shared transport seam for normal chat and legacy Clerk schema bodies."""
+        from .adapters.openai_chat import OpenAIChatAdapter
+        if is_deepinfra(self.base_url):
+            body = {**body, "max_tokens": clamp_output_tokens(body["max_tokens"], "deepinfra", body["model"]),
+                    "no_replacement": True}
         from .adapters.openai_chat import chat_url
-        if cancel is None:
-            reply = _request("POST", chat_url(self.base_url), self._headers(), body, self.timeout)
-        else:
+        summary = {key: body[key] for key in
+                   ("model", "max_tokens", "reasoning_effort", "no_replacement") if key in body}
+        summary["thinking_enabled"] = body.get("chat_template_kwargs", {}).get("enable_thinking")
+        summary["structured_output"] = "response_format" in body
+        try:
+            kwargs = {"cancel": cancel} if cancel is not None else {}
             reply = _request("POST", chat_url(self.base_url), self._headers(), body,
-                             self.timeout, cancel=cancel)
-        return OpenAIChatAdapter.parse(reply)
+                             self.timeout, **kwargs)
+            if hasattr(reply, "transport_attempts"):
+                summary["transport_attempts"] = reply.transport_attempts
+            if isinstance(reply.get("usage"), dict) and reply.get("service_tier"):
+                reply["usage"]["service_tier"] = reply["service_tier"]
+            parsed = OpenAIChatAdapter.parse(reply)
+            parsed.effective_request = summary
+            return parsed
+        except ProviderError as exc:
+            if hasattr(exc, "transport_attempts"):
+                summary["transport_attempts"] = exc.transport_attempts
+            exc.effective_request = summary
+            raise
 
 
 # ------------------------------------------------------------------ Anthropic

@@ -991,6 +991,7 @@ class InvocationResult:
     usage: dict[str, int] = field(default_factory=dict)
     request_id: str = ""
     model_identity: str = ""
+    effective_request: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.outcome not in OUTCOMES:
@@ -1026,6 +1027,7 @@ class InvocationResult:
             "requested_model": self.requested_model, "observed_model": self.observed_model,
             "model_identity": self.model_identity,
             "conformance": {"model_identity": self.model_identity},
+            "effective_request": dict(self.effective_request),
             "outcome": self.outcome, "stop_reason": self.stop_reason,
             "elapsed_ms": self.elapsed_ms,
             "tool_calls": [call.trace() for call in self.tool_calls],
@@ -1132,6 +1134,7 @@ class LegacyProviderAdapter(ProtocolAdapter):
                 usage=_safe_usage(getattr(error, "usage", {})),
                 request_id=_safe_request_id(getattr(error, "request_id", "")),
                 failure=failure,
+                effective_request=dict(getattr(error, "effective_request", {})),
             )
             # Preserve the original error/message/category for current UX and
             # host retry logic.  The attachment is private and safe-only.
@@ -1149,6 +1152,7 @@ class LegacyProviderAdapter(ProtocolAdapter):
             "tool_calls" if calls else "completed", _bounded(reply.stop, 160),
             round((time.monotonic() - started) * 1_000), calls,
             usage=_safe_usage(reply.usage), request_id=_safe_request_id(reply.request_id),
+            effective_request=dict(getattr(reply, "effective_request", {})),
         )
         return reply, result
 

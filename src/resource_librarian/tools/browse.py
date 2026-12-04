@@ -92,7 +92,7 @@ def read_url(ctx: Context, url: str, max_chars: int = 8000) -> dict:
                 "before deciding whether to ingest it",
                 "pdf, docx, pptx, odt, odp, html, txt and md; a scanned page with no text is "
                 "counted, not guessed"))
-def read_file(ctx: Context, path: str, max_chars: int = 20000) -> dict:
+def read_file(ctx: Context, path: str, max_chars: int = 20000, offset: int = 0) -> dict:
     target = _inside(ctx, path)
     if not target.is_file():
         raise TypeError(f"no file {path!r}; list_files shows what is there")
@@ -102,9 +102,12 @@ def read_file(ctx: Context, path: str, max_chars: int = 20000) -> dict:
     body = "\n\n".join(f"[page {i}]\n{p}" if len(got.pages) > 1 else p
                        for i, p in enumerate(got.pages, 1))
     limit = max(500, min(int(max_chars), 60_000))
+    offset = max(0, int(offset))
+    end = min(len(body), offset + limit)
     return {"path": (target.relative_to(ctx.vault.root.resolve()).as_posix() if target.is_relative_to(ctx.vault.root.resolve()) else target.as_posix()),
             "pages": len(got.pages), "empty_pages": got.empty_pages,
-            "text": body[:limit], "truncated": len(body) > limit}
+            "text": body[offset:end], "truncated": end < len(body),
+            "offset": offset, "next_offset": end if end < len(body) else None}
 
 
 @tool("list_files", tier="consult", effect="read", returns=("folder", "entries"),

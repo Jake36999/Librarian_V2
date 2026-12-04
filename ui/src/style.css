@@ -658,3 +658,10 @@ dialog.lib-dialog .lib-settings-footer { border-top: 1px solid var(--line); padd
 .lib-app .lib-tok-key { color: var(--tok-key); }
 .lib-app .lib-tok-typ { color: var(--tok-typ); }
 .lib-app .lib-tok-fn { color: var(--tok-fn); }
+.lib-work-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-block: .7rem; }
+.lib-work-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; align-items: start; }
+.lib-work-column { min-width: 0; padding: .6rem; border: 1px solid var(--border, #8885); border-radius: .5rem; }
+.lib-work-column h3 { font-size: 1rem; margin: 0 0 .7rem; }
+.lib-work-card { display: flex; flex-direction: column; gap: .4rem; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: .7rem; margin-bottom: .6rem; }
+.lib-work-card:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lib-work-evidence { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto; padding: .7rem; border: 1px solid var(--border, #8885); }

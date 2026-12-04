@@ -23,6 +23,32 @@ def read_result(ctx: Context, handle: str, offset: int = 0,
     store = ctx.extras.get("_result_handles")
     store = store if isinstance(store, ResultHandleStore) else None
     handle = str(handle).strip()
+    if handle.startswith("work:"):
+        from ..work_context import Artifacts, canonical
+        from ..registry import REGISTRY
+        from dataclasses import replace
+        from ..rules import Refusal
+        value = Artifacts(ctx.vault).get(handle)
+        provenance = []
+        for source in value.get("_access_sources", []) if isinstance(value, dict) else []:
+            name = source["tool"]
+            spec = REGISTRY.get(name)
+            if spec.effect != "read" or name == "read_result":
+                raise Refusal("WORK_ARTIFACT_ACCESS", "artifact contains an invalid source read")
+            child = replace(ctx, extras={**ctx.extras, "reference_rehydration": name})
+            checked = REGISTRY.call(name, source["arguments"], child)
+            if checked.get("error") or checked.get("structured_result_withheld"):
+                raise Refusal("WORK_ARTIFACT_ACCESS", "current source access does not permit this artifact")
+            from ..access import result_access
+            provenance.extend(result_access(spec, source["arguments"], checked, child)["sources"])
+        if not provenance:
+            provenance = [{"handle": handle, "authorship": "generated"}]
+        text = canonical(value)
+        offset = max(0, offset)
+        chunk = text[offset:offset + max(1, min(max_chars, RESULT_CHUNK_CHARS))]
+        end = offset + len(chunk)
+        return {"offset": offset, "text": chunk, "next_offset": end if end < len(text) else None,
+                "complete": end >= len(text), "characters": len(text), "work_provenance": provenance}
     if handle.startswith(REFERENCE_PREFIX):
         return read_reference(ctx, handle, offset, max_chars, store=store)
     if store is None:

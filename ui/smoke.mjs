@@ -216,6 +216,7 @@ await page.click(".lib-pane .lib-agenda details.lib-agenda-ticket > summary");
 await expect(page.isVisible(".lib-pane .lib-agenda >> text=held for a decision"), "a ticket shows its summary");
 step("This week scans every note's checkboxes and buckets them by due date");
 
+
 await paneView("Plan");
 await page.waitForSelector(".lib-pane .lib-plan >> text=Frame");
 await expect(page.evaluate(() => {

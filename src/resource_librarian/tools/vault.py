@@ -17,9 +17,9 @@ SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "*.token", "*.p12", "id_r
 PATTERN = re.compile(r"^[A-Za-z0-9_.*/\-\[\] ]{1,200}$")
 
 
-def _git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+def _git(root: Path, *args: str, check: bool = True, stdin: str | None = None) -> subprocess.CompletedProcess:
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                            timeout=120)
+                            input=stdin, encoding="utf-8", errors="replace", timeout=120)
     if check and result.returncode != 0:
         raise RuntimeError(f"git {args[0]}: {(result.stderr or result.stdout).strip()[:400]}")
     return result
@@ -56,11 +56,28 @@ def gitignore_ensure(ctx: Context, patterns: list[str]) -> dict:
       card=Card("Commit every change in the vault", "after a batch of work",
                 "Refuses when a file that looks like a secret would be committed"))
 def vault_commit(ctx: Context, message: str) -> dict:
+    from ..work_ledger import WorkLedger
+    with WorkLedger(ctx.vault).freeze():
+        return _vault_commit(ctx, message)
+
+
+def _vault_commit(ctx: Context, message: str) -> dict:
     repo = _repo(ctx)
     scope = str(ctx.vault.root)
+    excluded = [(ctx.vault.librarian / name).relative_to(repo).as_posix() for name in
+                ("runtime", "derived", "work/private", "work/worktrees")]
     message = "".join(c for c in message if c >= " ")[:200].strip() or "librarian: update"
-    status = _git(repo, "status", "--porcelain", "--untracked-files=all", "--", scope).stdout
-    changed = [line[3:].strip().strip('"') for line in status.splitlines() if line.strip()]
+    status = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all", "--", scope).stdout
+    records = iter(status.split("\0"))
+    changed = []
+    for record in records:
+        if not record:
+            continue
+        names = [record[3:]]
+        if "R" in record[:2] or "C" in record[:2]:
+            names.append(next(records))
+        changed.extend(name for name in names if not any(name == prefix or name.startswith(prefix + "/") for prefix in excluded))
+    changed = list(dict.fromkeys(changed))
     if not changed:
         return {"committed": False, "commit": "", "files": 0}
     secrets = [c for c in changed if any(fnmatch.fnmatch(Path(c).name, pat)
@@ -68,8 +85,9 @@ def vault_commit(ctx: Context, message: str) -> dict:
     if secrets:
         raise Refusal("NO_ARBITRARY_SHELL", f"refusing to commit what looks like a secret: "
                                             f"{secrets[:5]}; add it to .gitignore first")
-    _git(repo, "add", "-A", "--", scope)
-    _git(repo, "commit", "-m", message, "--", scope)
+    paths = "".join(":(literal)" + name + "\0" for name in changed)
+    _git(repo, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", stdin=paths)
+    _git(repo, "commit", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul", stdin=paths)
     sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
     return {"committed": True, "commit": sha[:12], "files": len(changed)}
 

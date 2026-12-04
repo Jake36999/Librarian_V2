@@ -23,6 +23,9 @@ INFRASTRUCTURE = {
 }
 # Separate SQLite stores, not the vault index.  Reviewed under INDEX-05.
 OTHER_STORES = {("desk.py", "sqlite3.connect"): 1, ("lenses.py", "sqlite3.connect"): 1,
+                # WorkLedger alone owns a rebuildable work-event projection under its
+                # cross-process writer lock. Approvals/dispatch live in JSONL, never here.
+                ("work_ledger.py", "sqlite3.connect"): 2,
                 # Phase 8 R: a disposable :memory: view over folder metadata inventories
                 # (folder_inventory_duplicates); never the vault index, never persisted.
                 ("document_identity.py", "sqlite3.connect"): 1,

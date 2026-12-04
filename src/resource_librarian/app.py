@@ -593,6 +593,8 @@ class App:
             self.mcp.reserve(GEO_SERVER)
             self.mcp.use_library(vault.librarian)
             threading.Thread(target=self.mcp.sync, daemon=True, name="mcp-sync").start()
+        if (vault.librarian / "work" / "events.jsonl").exists():
+            self._work_service()
 
     def _geo_for_agents(self, definition: dict[str, Any] | None) -> None:
         """This library's agents reach its own running Geo-Grapher (owner, 2026-11-18:
@@ -614,6 +616,7 @@ class App:
         from: a chat turn, workflows mid-run, questions waiting on a person."""
         actions = [a.public() for a in self.actions.values() if a.status == "running"]
         return {k: v for k, v in {"turn": self.busy, "actions": actions,
+                                  "work": getattr(self, "work_service", None).active() if getattr(self, "work_service", None) else [],
                                   "batch": batch.live(self.vault),
                                   "mcp_calls": self._calls["mcp"],
                                   "person_calls": self._calls["person"],
@@ -628,7 +631,8 @@ class App:
         silence is never approval. Then drop the conversation. Outside servers
         are shared with the library that replaced this one, so they stay up."""
         deadline = time.monotonic() + patience
-        while (self.busy or batch.live(self.vault) or any(a.status == "running" for a in self.actions.values())) \
+        while (self.busy or batch.live(self.vault) or any(a.status == "running" for a in self.actions.values())
+               or (getattr(self, "work_service", None) is not None and self.work_service.active())) \
                 and time.monotonic() < deadline:
             time.sleep(poll)
         self.hub.publish({"type": "library_closed", "vault": self.vault.root.name})
@@ -782,6 +786,9 @@ class App:
                 # Include it in explicit-stop draining, including a reservation
                 # made just before admission closed.
                 batch.cancel(self.vault)
+                work = getattr(self, "work_service", None)
+                if work is not None:
+                    work.close()
                 # Re-scan each pass: an action registered just before admission
                 # closed may only now be visible as running.
                 for action in list(self.actions.values()):
@@ -2791,6 +2798,8 @@ class App:
         # to render enough state for the person to repair it.
         profile_id = str(self.settings.data.get("agent_profile") or "lead")
         extras: dict[str, Any] = {"broker": self.broker, "waiters": self.waiters,
+                                  "work_service": self._work_service(),
+                                  "work_route": self._work_route,
                                   "mcp": self.mcp,
                                   # the person's effort setting, and the tiers a delegate runs on
                                   # (a ceiling: the lead may choose less with set_effort)
@@ -2859,6 +2868,38 @@ class App:
             extras["lead_status"] = lead["status"] + (f": {lead.get('reason', '')}"
                                                       if lead["status"] == "override" else "")
         return extras
+
+    def _work_service(self):
+        from .work_service import WorkService
+        with self._lock:
+            service = getattr(self, "work_service", None)
+            if service is None:
+                service = WorkService(self.vault,
+                    context_factory=lambda: Context(tier="contribute", vault=self.vault, extras=self._extras()),
+                    publish=self.hub.publish,
+                    admit=lambda: self._begin_mutation("work executor"), release=self._end_mutation)
+                self.work_service = service
+                if service.ledger.path.exists():
+                    threading.Thread(target=service.recover, daemon=True, name="work-recover").start()
+            return service
+
+    def _work_route(self, role: str, context: Any) -> dict[str, Any]:
+        profile = self.profiles.get(role)
+        provider = self._provider_for_profile(role)
+        if provider is None:
+            raise ValueError(f"assign and qualify the {role} route before starting work")
+        route = self._role_choice(self._profile_binding_role(profile))
+        rate_card = self._background_profile_guard(profile,
+            ProviderEndpoint(provider, invocation_runtime=self.invocation_runtime, role=role), route, context)
+        if role in {"oracle", "repair"}:
+            from .work_qualification import require
+            from .providers import reasoning_effort_for
+            require(self.qualifications, host_id=route["host_id"], model=route["model"], role=role,
+                    fingerprints=self._qualification_fingerprints(route["host_id"], route["model"], role),
+                    effort=reasoning_effort_for(self.vault.config(), role, route["model"]))
+        return {"provider": provider, "profile": profile, "rate_card": rate_card,
+                "context_tokens": self._route_context_limit(route, profile),
+                "output_tokens": profile.output_budget}
 
     def _loop(self) -> Loop:
         profile = self._active_agent_profile()

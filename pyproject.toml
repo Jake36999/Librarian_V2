@@ -13,7 +13,7 @@ requires-python = ">=3.11,<3.14"
 # is a runtime dependency rather than an optional extra so the secure default
 # is actually present in a production Core; KeyStore still reports a
 # structured fallback only when the OS/backend is unavailable.
-dependencies = ["PyYAML>=6", "keyring>=25,<27"]
+dependencies = ["PyYAML>=6", "keyring>=25,<27", "jsonschema>=4"]
 
 [project.optional-dependencies]
 search = ["numpy>=1.26"]
@@ -35,6 +35,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 resource_librarian = ["starter/**/*", "starter/*", "standard/**/*", "ui/*"]
+"resource_librarian.development" = ["*.schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

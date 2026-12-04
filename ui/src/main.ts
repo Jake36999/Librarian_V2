@@ -597,6 +597,10 @@ class App {
         this.state.actions = ((this.state.actions ?? []) as any[]).filter((a) => a.id !== (event as any).id);
         this.paintChips();
         break;
+      case "work_changed": case "work_result":
+        // Explicit Refresh preserves an open plan and keyboard focus while agents report.
+        this.pane.workChanged();
+        break;
       case "person_acted":
         if (event.session) this.setSession(event.session);
         if (this.view === "staging") void this.staging.load();
