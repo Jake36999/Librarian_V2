@@ -66,6 +66,38 @@ def grade_oracle(text: str) -> bool:
         return False
 
 
+EXPECTED_ORACLE = {"accepted": False, "supported": {"C1", "C4"}, "unsupported": {"C2", "C3"},
+                   "omitted_sources": {"S6"}}
+
+
+def diagnose_oracle(text: str) -> dict:
+    """Why an answer passed or failed: format (not the requested JSON) or substance
+    (which field differs). The pass predicate itself is grade_oracle, unchanged."""
+    stripped = text.strip()
+    try:
+        value = json.loads(stripped)
+    except ValueError:
+        fenced = stripped.startswith("```")
+        return {"kind": "format", "detail": "fenced JSON" if fenced else "not JSON",
+                "starts_with": stripped[:40]}
+    if not isinstance(value, dict):
+        return {"kind": "format", "detail": "JSON that is not an object"}
+    differences = {}
+    for key, expected in EXPECTED_ORACLE.items():
+        if key not in value:
+            differences[key] = "missing"
+            continue
+        got = value[key]
+        if isinstance(expected, set):
+            got = set(got) if isinstance(got, list) else got
+            if got != expected:
+                differences[key] = {"expected": sorted(expected),
+                                    "got": sorted(got) if isinstance(got, set) else got}
+        elif got != expected:
+            differences[key] = {"expected": expected, "got": got}
+    return {"kind": "substance" if differences else "pass", "differences": differences}
+
+
 def grade_doctor(text: str) -> bool:
     try:
         value = json.loads(text)
@@ -104,6 +136,10 @@ def main() -> int:
     parser.add_argument("--budget-usd", required=True, type=float)
     parser.add_argument("--confirm-spend", action="store_true")
     parser.add_argument("--roles", choices=("all", "oracle", "repair"), default="all")
+    parser.add_argument("--oracle-model", default="zai-org/GLM-5.3",
+                        help="the Oracle candidate (the Owner's fallback is Qwen/Qwen3.5-397B-A17B)")
+    parser.add_argument("--add", action="store_true",
+                        help="add evidence to an existing pilot; earlier evidence is kept, never overwritten")
     args = parser.parse_args()
     if not args.confirm_spend or not 0 < args.budget_usd <= 2:
         parser.error("qualification requires --confirm-spend and a positive budget no greater than $2")
@@ -113,27 +149,35 @@ def main() -> int:
         print("No configured DeepInfra credential; no calls made.")
         return 2
     pilot = args.pilot.resolve()
-    if (pilot / "vault").exists():
-        parser.error("use a fresh pilot directory; old evidence is never overwritten")
     private_config = pilot / "config"
-    private_config.mkdir(parents=True)
-    for filename in ("hosts.json", "model-profiles.json"):
-        path = original_config / filename
-        if path.exists():
-            shutil.copyfile(path, private_config / filename)
+    if (pilot / "vault").exists() and not args.add:
+        parser.error("use a fresh pilot directory, or --add to add evidence to this one")
+    if not (pilot / "vault").exists():
+        private_config.mkdir(parents=True)
+        for filename in ("hosts.json", "model-profiles.json"):
+            path = original_config / filename
+            if path.exists():
+                shutil.copyfile(path, private_config / filename)
     os.environ["LIBRARIAN_CONFIG_DIR"] = str(private_config)
-    init(pilot / "vault", name="Work ticket qualification pilot")
+    if not (pilot / "vault").exists():
+        init(pilot / "vault", name="Work ticket qualification pilot")
     vault = Vault(pilot / "vault")
+    from datetime import datetime, timezone
+    report_path = pilot / ("qualification-" + args.roles + "-" +
+                           datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".json")
     config = vault.config()
     config["reasoning"] = {"oracle": "high"}
     config.setdefault("budget", {})["ceiling_usd"] = args.budget_usd
     vault.config_path.write_text(render_config(config), encoding="utf-8")
-    report = {"kind": "work-ticket-qualification", "budget_usd": args.budget_usd, "l1": [], "probes": [], "assignments": {}}
+    report = {"kind": "work-ticket-qualification", "budget_usd": args.budget_usd, "l1": [], "probes": [],
+              "assignments": {}, "oracle_model": args.oracle_model}
     app = App(vault, keys=keys, coordinate=True)
     assignments = {"lead": "deepseek-ai/DeepSeek-V4.1-Flash",
                    "research_helper": "google/gemma-4-26B-A4B-it",
                    "clerk": "google/gemma-4-26B-A4B-it",
-                   "oracle": "zai-org/GLM-5.3", "repair": "ByteDance/Seed-2.0-code"}
+                   "oracle": args.oracle_model, "repair": "ByteDance/Seed-2.0-code"}
+    configured_effort = {"oracle": config["reasoning"]["oracle"], "repair": ""}
+    spent_before = app.usage_log.spent()
     selected_roles = ("oracle", "repair") if args.roles == "all" else (args.roles,)
     try:
         for role, model in assignments.items():
@@ -143,8 +187,8 @@ def main() -> int:
             app.run_qualification("preset-deepinfra", model, role, level="L0")
             result = app.run_qualification("preset-deepinfra", model, role, level="L1", confirm_spend=True)
             report["l1"].append({"role": role, "model": model, "result": result})
-            (pilot / "qualification.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
-            if app.usage_log.spent() >= args.budget_usd:
+            report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+            if app.usage_log.spent() - spent_before >= args.budget_usd:
                 raise RuntimeError("qualification budget exhausted")
 
         for role in selected_roles:
@@ -159,7 +203,7 @@ def main() -> int:
                     selected = provider
                 for repeat in range(3):
                     # Each call is a Core qualification invocation, before role binding.
-                    if app.usage_log.spent() + .15 > args.budget_usd:
+                    if app.usage_log.spent() - spent_before + .15 > args.budget_usd:
                         raise RuntimeError("insufficient budget for the next qualification reservation")
                     prompt = ORACLE_PROMPT if role == "oracle" else DOCTOR_PROMPT
                     print("Nontrivial probe:", role, effort or "default", repeat + 1, flush=True)
@@ -173,7 +217,8 @@ def main() -> int:
                         passed = passed and reply.effective_request.get("reasoning_effort") == "minimal"
                     measured = {"role": role, "configured_effort": effort,
                         "repeat": repeat + 1, "passed": passed, "effective_request": reply.effective_request,
-                        "usage": reply.usage, "model": reply.model}
+                        "usage": reply.usage, "model": reply.model, "response": reply.text,
+                        **({"diagnosis": diagnose_oracle(reply.text)} if role == "oracle" else {})}
                     reference = Artifacts(vault).put({"qualification": measured, "response": reply.text,
                         "prompt_sha256": __import__("hashlib").sha256(prompt.encode()).hexdigest()})
                     fp = app._qualification_fingerprints("preset-deepinfra", model, role)
@@ -184,25 +229,32 @@ def main() -> int:
                         artifact=str(Artifacts(vault).folder / (reference[5:] + ".json")))
                     measured["evidence_run"] = run.id
                     report["probes"].append(measured)
-                    (pilot / "qualification.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
-        expected = sum(6 if role == "oracle" else 3 for role in selected_roles)
-        report["passed"] = (len(report["probes"]) == expected and all(p["passed"] for p in report["probes"])
-                            and all(p["result"]["run"]["outcome"] == "pass" for p in report["l1"]))
+                    report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+        # The assignment gate is the Core's own (work_qualification.require): three passing
+        # runs at the effort the role is configured to use. Other efforts are reported only.
+        l1_passed = {p["role"] for p in report["l1"] if p["result"]["run"]["outcome"] == "pass"}
         for role in selected_roles:
-            rows = [p for p in report["probes"] if p["role"] == role]
-            if rows and all(p["passed"] for p in rows):
+            rows = [p for p in report["probes"] if p["role"] == role
+                    and p["configured_effort"] == configured_effort[role]]
+            if role in l1_passed and len(rows) == 3 and all(p["passed"] for p in rows):
                 app.set_role_route(role, {"host_id": "preset-deepinfra", "model": assignments[role]})
                 report["assignments"][role] = assignments[role]
-        report["spent_usd"] = app.usage_log.spent()
+        # Contributor roles need a passing L1 only; assigned in this pilot alone.
+        for row in report["l1"]:
+            if row["role"] not in ("oracle", "repair") and row["role"] in l1_passed:
+                app.set_role_route(row["role"], {"host_id": "preset-deepinfra", "model": row["model"]})
+                report["assignments"][row["role"]] = row["model"]
+        report["passed"] = all(role in report["assignments"] for role in selected_roles)
+        report["spent_usd"] = app.usage_log.spent() - spent_before
         return 0 if report["passed"] else 1
     except Exception as exc:
         report["error"] = type(exc).__name__ + ": " + str(exc)[:500]
         report["passed"] = False
-        report["spent_usd"] = app.usage_log.spent()
+        report["spent_usd"] = app.usage_log.spent() - spent_before
         print("Qualification stopped:", report["error"], flush=True)
         return 1
     finally:
-        (pilot / "qualification.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+        report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
         app.close_runtime()
 
 

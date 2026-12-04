@@ -10,7 +10,12 @@ import statistics
 CONDITIONS = ("direct", "interactive", "prepared_cold", "prepared_reused")
 
 
-def plan(workloads: list[dict]) -> dict:
+def plan(workloads: list[dict], *, study_usd: float = 15, qualification_usd: float = 2,
+         demonstrations_usd: float = 3, total_usd: float = 20) -> dict:
+    """Budgets are the Owner's (2026-12-04: study $15, total $20). The study stops at its
+    cap; runs it cannot afford stay not_run and are never extrapolated."""
+    if not 0 < study_usd <= total_usd or qualification_usd + demonstrations_usd + study_usd > total_usd:
+        raise ValueError("the study, qualification and demonstration caps must fit inside the total")
     if (len(workloads) != 6 or len({w["id"] for w in workloads}) != 6 or
             any(sum(w["kind"] == kind for w in workloads) != 3 for kind in ("development", "research"))):
         raise ValueError("select three development and three research workloads with unique ids")
@@ -22,9 +27,10 @@ def plan(workloads: list[dict]) -> dict:
             for condition in (*CONDITIONS[start:], *CONDITIONS[:start]):
                 runs.append({"id": f"{task['id']}:{condition}:{repeat + 1}", "task_id": task["id"],
                              "kind": task["kind"], "condition": condition, "repeat": repeat + 1,
-                             "provider_budget_usd": 25 / 72, "status": "not_run"})
+                             "provider_budget_usd": round(study_usd / 72, 6), "status": "not_run"})
     return {"schema_version": 1, "workload_sha256": digest, "workloads": workloads, "runs": runs,
-            "budgets_usd": {"qualification": 2, "demonstrations": 3, "study": 25, "total": 30},
+            "budgets_usd": {"qualification": qualification_usd, "demonstrations": demonstrations_usd,
+                            "study": study_usd, "total": total_usd},
             "outside_tier0_cost": "separate; unknown unless measured"}
 
 
@@ -70,9 +76,12 @@ def main():
     parser.add_argument("--study", type=Path)
     parser.add_argument("--receipts", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--study-usd", type=float, default=15)
+    parser.add_argument("--total-usd", type=float, default=20)
     args = parser.parse_args()
     if args.workloads:
-        result = plan(json.loads(args.workloads.read_text(encoding="utf-8")))
+        result = plan(json.loads(args.workloads.read_text(encoding="utf-8")),
+                      study_usd=args.study_usd, total_usd=args.total_usd)
     elif args.study and args.receipts:
         result = summarize(json.loads(args.study.read_text(encoding="utf-8")),
                            [json.loads(p.read_text(encoding="utf-8")) for p in args.receipts.glob("*.json")])
