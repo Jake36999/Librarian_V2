@@ -5,17 +5,28 @@ Ticket execution uses resource_librarian.development.controller with a Core-owne
 worker. The retained CLI factory below is only the explicit historical pilot.
 """
 from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+
 _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS.parent / "src") not in sys.path:
     sys.path.insert(0, str(_SCRIPTS.parent / "src"))
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
-from resource_librarian.development import controller as _native
-for _name in dir(_native):
-    if not _name.startswith("__"):
-        globals()[_name] = getattr(_native, _name)
+
+# The controller's public surface, re-exported by name for the historical entry
+# point and its callers (the same names the script defined before packaging).
+from resource_librarian.development.common import (  # noqa: E402,F401
+    MAX_OUTPUT_TOKENS, SECRET_PATTERNS, atomic_json, atomic_text, sha256)
+from resource_librarian.development.controller import (  # noqa: E402,F401
+    FILE_BLOCK, CheckRun, Worker, WorkerResult, environment_identity, log_tail,
+    parse_files, patch_files, run_check, run_package, venv_command)
 
 def runner_worker(
     *,

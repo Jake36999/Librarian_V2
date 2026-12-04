@@ -231,7 +231,7 @@ class _ResponsePayload(dict):
     :func:`_request`.
     """
 
-    __slots__ = ("request_id",)
+    __slots__ = ("request_id", "transport_attempts")
 
     def __init__(self, body: dict[str, Any], request_id: str = "", transport_attempts: int = 1) -> None:
         super().__init__(body)

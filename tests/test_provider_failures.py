@@ -89,6 +89,8 @@ def test_request_keeps_only_a_safe_explicit_header_request_id(monkeypatch):
 
     assert response == {"id": "chatcmpl-not-a-request-id", "model": "m"}
     assert response.request_id == "req_123:okay"
+    # The payload carries its attempt count for receipts (a slot, not a dict key).
+    assert response.transport_attempts == 1 and "transport_attempts" not in response
 
 
 def test_safe_response_metadata_rejects_arbitrary_values():

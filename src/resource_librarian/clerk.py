@@ -1359,27 +1359,30 @@ class OpenAICompatible(Endpoint):
             key = os.environ.get(self.key_env, "")
             if not key:
                 raise ClerkUnavailable(f"{self.key_env} is not set")
-        # Build headers – only Authorization is needed because _request adds
-        # Content-Type itself.
-        headers: dict[str, str] = {}
-        if self.key_env:
-            headers["Authorization"] = f"Bearer {key}"
-        from .providers import ProviderError, OpenAICompatible as ChatProvider
-        from .model_invocation import InvocationRuntime, InvocationPayload, InvocationScope, TaskContract
-        class PreparedProvider(ChatProvider):
-            def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
-                return self._send_rendered({**body, "max_tokens": max_tokens}, cancel)
-        provider = PreparedProvider(base_url=self.base_url, model=body["model"], key_env=self.key_env,
-                                    name=self.provider_id or "legacy-clerk", timeout=self.timeout)
+        # The prepared body goes through the Core's invocation boundary and the
+        # provider's shared send path (clamp, no_replacement, effective-request
+        # receipt), so Clerk calls are metered like every other role.
+        from .providers import ProviderError
+        from .model_invocation import (InvocationCompatibilityError, InvocationRuntime,
+                                       InvocationPayload, InvocationScope, TaskContract)
+        provider = _prepared_provider_class()(base_url=self.base_url, model=body["model"],
+                                              key_env=self.key_env, timeout=self.timeout,
+                                              name=self.provider_id or "legacy-clerk")
+        provider.prepared_body = body
         runtime = self.invocation_runtime or InvocationRuntime()
+        contract = "native_json" if "response_format" in body else "prompted_json"
         try:
-            # Transport retries apply only to transient statuses. Schema rejection
-            # remains a separate, explicit attempt owned by complete().
+            # The plain attempt retries transient statuses (429/5xx); the strict
+            # schema attempt is sent once (see _prepared_provider_class).
             parsed = runtime.invoke(provider, InvocationPayload.from_legacy(
                 "", body["messages"], [], max_tokens=body["max_tokens"], temperature=body.get("temperature")),
-                scope=InvocationScope(role=self.invocation_role, task=TaskContract(kind="clerk", output_contract="prompted_json")))
+                scope=InvocationScope(role=self.invocation_role, task=TaskContract(kind="clerk", output_contract=contract)))
             reply = {"model": parsed.model or body["model"], "usage": parsed.usage,
                      "choices": [{"message": {"content": parsed.text, "reasoning_content": parsed.reasoning_content}}]}
+        except InvocationCompatibilityError as exc:
+            # A route that served another model, or broke its declared contract, did
+            # answer: say what happened instead of calling it unreachable.
+            raise ClerkUnavailable(f"{self.base_url} answered outside its contract: {exc}") from exc
         except ProviderError as exc:
             msg = str(exc)
             # ProviderError messages from _request have the shape
@@ -1395,9 +1398,7 @@ class OpenAICompatible(Endpoint):
             # Any other ProviderError (unreachable, timeout, transient) becomes
             # ClerkUnavailable with the legacy wording.
             raise ClerkUnavailable(f"{self.base_url} is not reachable: {exc}") from exc
-        # _request returns a _ResponsePayload (dict subclass) when the
-        # response is a dict; cast to plain dict to match the old behaviour.
-        return dict(reply)
+        return reply
 
     def complete(self, payload: dict[str, Any], repair: str = "") -> tuple[str, str]:
         model = self.models.get(payload["task"].split(":")[0], self.model)
@@ -1504,6 +1505,33 @@ def from_config(settings: dict[str, Any]) -> Endpoint | None:
     if not routes:
         return default
     return Router(default, routes)
+
+
+_PREPARED_PROVIDER: type | None = None
+
+
+def _prepared_provider_class() -> type:
+    """A chat provider that sends a body the Clerk already rendered (built once, lazily:
+    providers imports this module, so the subclass cannot be defined at import time)."""
+    global _PREPARED_PROVIDER
+    if _PREPARED_PROVIDER is None:
+        from .providers import OpenAICompatible as ChatProvider
+
+        class PreparedClerkProvider(ChatProvider):
+            prepared_body: dict[str, Any] = {}
+
+            def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
+                body = {**self.prepared_body, "max_tokens": max_tokens}
+                if "response_format" not in body:
+                    return self._send_rendered(body, cancel)
+                # Some providers reject a schema with a 5xx: deterministic, so the strict
+                # attempt is sent once and complete() owns the fallback (as before ADAPT-06).
+                from .providers import transport_retry_policy
+                with transport_retry_policy(()):
+                    return self._send_rendered(body, cancel)
+
+        _PREPARED_PROVIDER = PreparedClerkProvider
+    return _PREPARED_PROVIDER
 
 
 def bind_invocation_runtime(endpoint: Endpoint | None, runtime: Any, role: str = "clerk") -> None:

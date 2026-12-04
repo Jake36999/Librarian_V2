@@ -17,8 +17,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import jsonschema
-
 
 REPOSITORY = Path.cwd()  # CLI default only; Core admission passes repository checks explicitly.
 SCHEMA = Path(__file__).parent / "delegation-work-package.schema.json"
@@ -41,6 +39,7 @@ def model_family(model: str) -> str:
 
 
 def schema_errors(package: Any) -> list[str]:
+    import jsonschema   # declared dependency; imported here so loading the Core never needs it
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     validator = jsonschema.Draft202012Validator(schema)
     return [f"schema: {'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"

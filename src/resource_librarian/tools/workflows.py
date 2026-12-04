@@ -26,6 +26,8 @@ def _router(ctx: Context) -> workflows.Router:
             endpoint = clerk.from_config(routing)
         except clerk.ClerkUnavailable:
             endpoint = None
+        # Metered like the library's Clerk (clerk_endpoint binds the same runtime).
+        clerk.bind_invocation_runtime(endpoint, ctx.extras.get("invocation_runtime"), "clerk")
     if endpoint is None:
         from .staging import clerk_endpoint
         try:
