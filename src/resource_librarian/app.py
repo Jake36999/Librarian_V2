@@ -397,6 +397,12 @@ def ELIGIBLE_LEADS() -> list[dict[str, Any]]:            # noqa: N802 - a read-o
         return []
 
 
+# L1 screen output budgets: a model that reasons before acting needs room (2026-12-04, H5: 64 and 256
+# left Qwen3.5-397B no room; the dialect's reasoning reserve still adds on top where the record says so).
+L1_TOOL_STEP_TOKENS = 512
+L1_ANSWER_STEP_TOKENS = 1024
+
+
 def _with_reasoning_effort(provider: Any, effort: str) -> Any:
     """A copy of `provider` that sends `effort`, looking through a host's facade.
 
@@ -2087,7 +2093,7 @@ class App:
                 "reply in plain text with the token it returns.")}]
             probe_payload = InvocationPayload.from_legacy(
                 "You are a qualification probe.", probe_prompt, probe_tools,
-                max_tokens=64, temperature=0)
+                max_tokens=L1_TOOL_STEP_TOKENS, temperature=0)
             probe_scope = InvocationScope(
                 role=role,
                 task=TaskContract(id="l1-tool-probe", kind="qualification",
@@ -2102,7 +2108,7 @@ class App:
                 # tool result back and require a final answer that uses it.
                 continuation_payload = InvocationPayload.from_legacy(
                     "You are a qualification probe.", continuation_messages(probe_prompt, reply),
-                    probe_tools, max_tokens=256, temperature=0)
+                    probe_tools, max_tokens=L1_ANSWER_STEP_TOKENS, temperature=0)
                 continuation_scope = InvocationScope(
                     role=role,
                     task=TaskContract(id="l1-tool-continuation", kind="qualification",
@@ -2111,7 +2117,8 @@ class App:
                     behavior_mode="provider_default")
                 final_reply = self.invocation_runtime.invoke(provider, continuation_payload,
                                                              scope=continuation_scope)
-                continuation = validate_l1_continuation(reply, final_reply, model)
+                sent = (getattr(final_reply, "effective_request", None) or {}).get("reasoning_content_sent")
+                continuation = validate_l1_continuation(reply, final_reply, model, reasoning_sent=sent)
                 probe_validation["continuation"] = continuation
                 probe_validation["passed"] = bool(probe_validation["passed"] and continuation["passed"])
                 probe_validation["failure_codes"] = list(probe_validation["failure_codes"]) + [
@@ -2323,6 +2330,11 @@ class App:
             effort = reasoning_effort_for(self.vault.config(), role, str(route.get("model") or ""))
             if effort:
                 provider = _with_reasoning_effort(provider, effort)
+            # [timeouts] per role: the role's setting, then the host's, then 120.
+            from .providers import role_timeout_for, with_timeout
+            seconds = role_timeout_for(self.vault.config(), role)
+            if seconds:
+                provider = with_timeout(provider, seconds)
         return provider
 
     def _helper_provider(self, tier: int) -> Provider | None:
@@ -2903,6 +2915,10 @@ class App:
             effort = reasoning_effort_for(self.vault.config(), role, route["model"])
             if effort:
                 provider = _with_reasoning_effort(provider, effort)
+            from .providers import role_timeout_for, with_timeout
+            seconds = role_timeout_for(self.vault.config(), role)
+            if seconds:
+                provider = with_timeout(provider, seconds)
             if role not in {"oracle", "repair"} and not any(
                     run.level == "L1" and run.outcome == "pass"
                     for run in self.qualifications.runs_for(route["host_id"], route["model"], role)):
@@ -2915,9 +2931,11 @@ class App:
             require(self.qualifications, host_id=route["host_id"], model=route["model"], role=role,
                     fingerprints=self._qualification_fingerprints(route["host_id"], route["model"], role),
                     effort=reasoning_effort_for(self.vault.config(), role, route["model"]))
+        from .providers import provider_timeout
         return {"provider": provider, "profile": profile, "rate_card": rate_card,
                 "context_tokens": self._route_context_limit(route, profile),
-                "output_tokens": profile.output_budget}
+                "output_tokens": profile.output_budget,
+                "timeout_seconds": provider_timeout(provider)}
 
     def _loop(self) -> Loop:
         profile = self._active_agent_profile()
@@ -3986,7 +4004,28 @@ class App:
         self.hub.publish({"type": "tiers_changed", "role": role})
         qualification = self.qualification_status(saved["host_id"], saved["model"], role)
         return {"role": role, "route": saved, "qualification": qualification,
-                "usable": bool((qualification.get("qualification") or {}).get("fresh"))}
+                "usable": bool((qualification.get("qualification") or {}).get("fresh")),
+                "warnings": self.route_warnings(role, saved["host_id"], saved["model"])}
+
+    def route_warnings(self, role: str, host_id: str, model: str) -> list[dict[str, Any]]:
+        """Visible warnings for an assignment; never a block. A route whose recorded runs have a
+        median latency above half the role's timeout will lose attempts to it (H2, 2026-12-04)."""
+        from .hosts import latency_near_timeout
+        from .providers import provider_timeout, role_timeout_for
+        warnings: list[dict[str, Any]] = []
+        try:
+            seconds = role_timeout_for(self.vault.config(), role)
+            if not seconds:
+                try:
+                    seconds = provider_timeout(self._configured_provider({"host_id": host_id, "model": model}))
+                except Exception:                           # noqa: BLE001 - a warning never fails assignment
+                    seconds = 120.0
+            found = latency_near_timeout(self.qualifications.runs_for(host_id, model, role), seconds)
+        except Exception:                                   # noqa: BLE001
+            return warnings
+        if found:
+            warnings.append({"role": role, "model": model, **found})
+        return warnings
 
     def role_slots(self) -> dict[str, Any]:
         """The oracle and repair slots for Settings: the assignment, its own qualification, and whether

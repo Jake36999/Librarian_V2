@@ -223,10 +223,17 @@ def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     # The Lead is not assigned here: selecting a Lead without the lead qualification suite
     # needs the person's own override (a host_model_override checkpoint). It is reported.
     lead = chosen.pop("lead", None)
+    warnings = []
     for role, model in chosen.items():
-        app.set_role_route(role, {"host_id": "preset-deepinfra", "model": model})
+        assigned = app.set_role_route(role, {"host_id": "preset-deepinfra", "model": model})
+        # A route whose recorded runs are slow against the role's timeout is a warning, never a block (H2).
+        warnings += (assigned or {}).get("warnings") or [] if isinstance(assigned, dict) else []
+    for warning in warnings:
+        print("WARNING:", json.dumps(warning), flush=True)
     if lead:
         chosen["lead_needs_person_override"] = lead
+    if warnings:
+        chosen["warnings"] = warnings
     return chosen
 
 

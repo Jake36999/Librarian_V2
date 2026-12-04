@@ -15,7 +15,8 @@ from .commissions import CommissionStore, inputs_digest
 from .access import person
 from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
 from .reply_format import is_format_rejection, reply_format_for, runtime_forbids_json
-from .providers import ProviderError, ProviderCancelledError, Provider, Reply, ToolCall
+from .providers import (ProviderError, ProviderCancelledError, Provider, Reply, ToolCall,
+                        provider_timeout)
 from .registry import Context
 from .work_context import Artifacts, assemble, check_extracts, coverage_ledger, redact, private_write
 from .work_ledger import WorkError, WorkLedger, canonical, digest
@@ -152,6 +153,7 @@ class WorkService:
                  admit: Callable[[], None] | None = None, release: Callable[[], None] | None = None):
         self.vault, self.context_factory = vault, context_factory
         self.ledger, self.artifacts = WorkLedger(vault), Artifacts(vault)
+        self._peak_lock = threading.Lock()
         self.publish = publish or (lambda event: None)
         self._threads: dict[str, threading.Thread] = {}
         self._cancels: dict[str, threading.Event] = {}
@@ -225,6 +227,42 @@ class WorkService:
         self.publish({"type": "work_changed", "ticket_id": ticket_id,
                       "version": result["version"], "status": result["status"]})
         return result
+
+    # -- observed output peaks per route (H3) -----------------------------------------
+    @staticmethod
+    def _peak_key(provider: Any) -> str:
+        host = getattr(provider, "host", None)
+        return str(getattr(host, "id", "") or getattr(provider, "name", "") or "") + "|" + str(
+            getattr(provider, "model", "") or "")
+
+    def _peaks_path(self):
+        return self.vault.librarian / "work" / "route-output-peaks.json"
+
+    def _read_peaks(self) -> dict:
+        try:
+            data = json.loads(self._peaks_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        rows = data.get("peaks") if isinstance(data, dict) else None
+        return rows if isinstance(rows, dict) else {}
+
+    def _route_peak(self, key: str) -> int:
+        row = self._read_peaks().get(key)
+        value = row.get("output_tokens") if isinstance(row, dict) else None
+        return int(value) if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+    def _remember_peak(self, key: str, observed: int) -> None:
+        """Keep the largest output this route has emitted, durably; a lower figure never replaces it."""
+        from .coordination import atomic_write_text
+        with self._peak_lock:
+            rows = self._read_peaks()
+            current = rows.get(key)
+            if isinstance(current, dict) and int(current.get("output_tokens") or 0) >= observed:
+                return
+            rows[key] = {"output_tokens": int(observed), "at": now_iso()}
+            self._peaks_path().parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_text(self._peaks_path(), json.dumps({"schema_version": 1, "peaks": rows},
+                                                             indent=2, sort_keys=True))
 
     def note(self, ticket_id: str, event: dict) -> None:
         """Record a visible event on its own (it changes no ticket field)."""
@@ -494,7 +532,12 @@ class WorkService:
                      "output_per_1m": card.get("output_per_1m", card.get("price_output_per_1m"))}
             if rates["input_per_1m"] is None or rates["output_per_1m"] is None:
                 raise WorkError("WORK_ROUTE_REQUIRED: the route has no input and output price")
-            cost = (input_bound * rates["input_per_1m"] + (output + reserve) * rates["output_per_1m"]) / 1e6
+            # Priced at the larger of the usual output bound and the peak this route has really
+            # emitted: DeepInfra let Seed-2.0-code run past max_tokens (H3, 2026-12-04).
+            sent_tokens = output + reserve
+            peak_key = self._peak_key(route["provider"])
+            reserved_output = max(sent_tokens, self._route_peak(peak_key))
+            cost = (input_bound * rates["input_per_1m"] + reserved_output * rates["output_per_1m"]) / 1e6
             if not math.isfinite(cost) or cost < 0:
                 raise WorkError("route cost cannot be reserved")
             # How this role's reply is requested (reply_format.py); a refusal of it may be resent once.
@@ -516,7 +559,7 @@ class WorkService:
                     profile = route.get("profile")
                     role_attempts = [a for a in ticket["attempts"] if a["role"] == role]
                     tokens_reserved = sum(a.get("input_bound", 0) + a.get("output_bound", 0) for a in role_attempts)
-                    if profile and profile.token_budget and tokens_reserved + input_bound + output + reserve > profile.token_budget:
+                    if profile and profile.token_budget and tokens_reserved + input_bound + reserved_output > profile.token_budget:
                         raise WorkError("WORK_PROFILE_TOKEN_BUDGET")
                     spent = sum(a.get("cost_usd") if a.get("cost_usd") is not None else a["reservation_usd"] for a in role_attempts)
                     if profile and profile.cost_budget_usd and spent + cost > profile.cost_budget_usd:
@@ -529,7 +572,7 @@ class WorkService:
                         "call_id": call_id, "round_id": call_id + (":recovery" if empty_recovery else ""),
                         "input_sha256": prompt_sha256, "route_index": route_index,
                         "transport_attempt": transport_attempt, "started_at": now_iso(),
-                        "input_bound": input_bound, "output_bound": output + reserve,
+                        "input_bound": input_bound, "output_bound": reserved_output,
                         "context_limit": route["context_tokens"], "reasoning_reserve": reserve,
                         "rate_card": {k: rates[k] for k in ("input_per_1m", "output_per_1m", "as_of", "source") if k in rates}})
                 gate = ctx.extras.get("profile_gate")
@@ -549,6 +592,11 @@ class WorkService:
                 deadline = time.monotonic() + remaining
                 timer = threading.Timer(remaining, cancel.set)
                 timer.daemon = True
+                # The role's timeout (role setting, host, 120). The deadline timer above cancels the call
+                # at `remaining`, so a role timeout longer than that never outlives the ticket; the
+                # figure recorded is the tighter one.
+                role_timeout = float(route.get("timeout_seconds") or provider_timeout(route["provider"]))
+                call_timeout = min(role_timeout, remaining)
                 try:
                     from .providers import transport_retry_policy
                     try:
@@ -582,7 +630,9 @@ class WorkService:
                                 or (json_reply and is_format_rejection(failure)
                                     and not isinstance(failure, ModelIdentityMismatchError)
                                     and isinstance(failure, ProviderError)))   # refused before generating
-                effective = getattr(reply if reply is not None else failure, "effective_request", {})
+                effective = dict(getattr(reply if reply is not None else failure, "effective_request", None) or {})
+                effective.update(timeout_seconds=round(call_timeout, 3), role_timeout_seconds=round(role_timeout, 3),
+                                 timeout_bounded_by_ticket=call_timeout < role_timeout)
                 served = getattr(reply, "model", "") if reply is not None else str(
                     getattr(getattr(failure, "invocation_result", None), "observed_model", "") or "")
                 mismatch = ((reply is not None and served != route["provider"].model)
@@ -590,6 +640,18 @@ class WorkService:
                 response_ref = self.artifact(ticket_id, {"text": redact(reply.text),
                     "tool_calls": [call.to_dict() for call in reply.tool_calls]}) if reply is not None else None
                 notes = []
+                observed_out = telemetry.get("output_tokens")
+                if (isinstance(observed_out, int) and not isinstance(observed_out, bool)
+                        and observed_out > sent_tokens):
+                    over = {"type": "provider_output_over_limit", "role": role, "model": route["provider"].model,
+                            "attempt_id": attempt_id, "sent_max_tokens": sent_tokens,
+                            "observed_output_tokens": observed_out,
+                            "reservation_usd": round(cost, 6),
+                            "cost_usd": round(actual, 6) if actual is not None else None}
+                    if actual is not None and cost > 0:
+                        over["cost_over_reservation_pct"] = round((actual - cost) / cost * 100, 1)
+                    notes.append(over)
+                    self._remember_peak(peak_key, observed_out)
                 if mismatch:
                     notes.append({"type": "model_mismatch", "role": role, "attempt_id": attempt_id,
                                   "requested": route["provider"].model, "served": served})

@@ -95,6 +95,9 @@ DEFAULT_CONFIG: dict[str, dict[str, Any]] = {
     # the capability; this holds the use. See reply_format.py.
     "structured_output": {"clerk": "preferred", "scribe": "preferred", "research_helper": "preferred",
                           "oracle": "preferred", "repair": "preferred", "lead": "off"},
+    # Seconds a call may run, per role: the role's setting, then the host's timeout, then 120.
+    # Empty ships: nothing changes until a person sets one (a slow model as Doctor needs more).
+    "timeouts": {},
 }
 
 

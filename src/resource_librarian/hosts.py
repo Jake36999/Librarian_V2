@@ -624,12 +624,19 @@ def validate_l1_probe(reply: Reply, requested_model: str) -> dict[str, Any]:
 CONTINUATION_TOKEN = "L1-CONT-7F3A"
 
 
-def validate_l1_continuation(first: Reply, final: Reply, requested_model: str) -> dict[str, Any]:
+def validate_l1_continuation(first: Reply, final: Reply, requested_model: str,
+                             reasoning_sent: bool | None = None) -> dict[str, Any]:
     """Validate the second step of the tool-continuation probe.
 
     The first reply must have proposed a tool call; the final reply must
     contain the continuation token in plain text and *no* further tool calls.
-    """
+
+    ``reasoning_content_returned`` says the model returned reasoning on the first step.
+    ``reasoning_replayed`` says whether the continuation request *carried* it after the route's
+    dialect ran (``never_replay`` strips it): ``reasoning_sent``, taken from the runtime's
+    ``effective_request["reasoning_content_sent"]``. Records before 2026-12-04 copied the
+    returned flag into this field, so it was true for every reasoning model whatever was sent;
+    it is None when the sender did not report (unknown, never a guess)."""
     first_calls = list(first.tool_calls) if isinstance(getattr(first, "tool_calls", None), list) else []
     final_calls = list(final.tool_calls) if isinstance(getattr(final, "tool_calls", None), list) else []
 
@@ -673,7 +680,7 @@ def validate_l1_continuation(first: Reply, final: Reply, requested_model: str) -
         "failure_codes": failures,
         "observed_model": observed,
         "reasoning_content_returned": bool(getattr(first, "reasoning_content", None)),
-        "reasoning_replayed": bool(getattr(first, "reasoning_content", None)),
+        "reasoning_replayed": None if reasoning_sent is None else bool(reasoning_sent),
     }
 
 
@@ -713,6 +720,25 @@ class EvaluationRun:
     # Structured proof for strict L1 rows.  Empty is deliberately not treated
     # as a pass, preserving the distinction from historical name-only probes.
     probe_validation: dict[str, Any] = field(default_factory=dict)
+
+
+def latency_near_timeout(runs: list[EvaluationRun], timeout_seconds: float) -> dict[str, Any] | None:
+    """A warning when a route's recorded runs are typically slow against the role's timeout.
+
+    Median of the runs that recorded a duration; above half the timeout is a warning, never a
+    block (2026-12-04: Seed-2.0-code as Doctor had a median 87.5 s under a 120 s timeout and
+    6 of 28 attempts timed out). Returns None with no timed runs or a comfortable median."""
+    seconds = sorted(r.duration_ms / 1000.0 for r in runs if r.duration_ms and r.duration_ms > 0)
+    if not seconds or timeout_seconds <= 0:
+        return None
+    middle = len(seconds) // 2
+    median = seconds[middle] if len(seconds) % 2 else (seconds[middle - 1] + seconds[middle]) / 2
+    if median <= timeout_seconds / 2:
+        return None
+    return {"code": "latency_near_timeout", "median_seconds": round(median, 1),
+            "max_seconds": round(seconds[-1], 1), "runs": len(seconds),
+            "timeout_seconds": round(float(timeout_seconds), 1),
+            "advice": "set [timeouts] for this role higher, or choose a faster model"}
 
 
 def _strict_l1_pass(run: EvaluationRun) -> bool:

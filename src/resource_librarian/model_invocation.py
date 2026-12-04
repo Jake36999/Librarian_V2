@@ -1122,6 +1122,9 @@ class LegacyProviderAdapter(ProtocolAdapter):
                 False, "incompatible", ("adapter contract does not match the invocation plan",)))
         # The route's reviewed dialect shapes the request (ADAPT-08).
         payload = apply_dialect(plan, payload)
+        # What the request actually carries after the dialect ran, reported back in
+        # effective_request (the L1 screen's `reasoning_replayed` reads it).
+        reasoning_sent = payload_replays_reasoning(payload)
         started = time.monotonic()
         try:
             # Do not send ``temperature=None``.  Existing custom/test
@@ -1153,7 +1156,8 @@ class LegacyProviderAdapter(ProtocolAdapter):
                     raise ProviderCancelledError()
         except ProviderError as error:
             failure = AdapterFailure.from_error(error)
-            setattr(error, "effective_request", _with_expectation(plan, getattr(error, "effective_request", {})))
+            setattr(error, "effective_request", _with_sent(
+                _with_expectation(plan, getattr(error, "effective_request", {})), reasoning_sent))
             result = InvocationResult(
                 plan.plan_id, plan.config_hash, plan.adapter_id, plan.adapter_version,
                 plan.model_id, _bounded(getattr(error, "observed_model", ""), 300),
@@ -1176,7 +1180,8 @@ class LegacyProviderAdapter(ProtocolAdapter):
             "decoded" if isinstance(getattr(call, "arguments", None), dict) else "unavailable",
         ) for call in reply.tool_calls)
         try:
-            reply.effective_request = _with_expectation(plan, getattr(reply, "effective_request", {}))
+            reply.effective_request = _with_sent(
+                _with_expectation(plan, getattr(reply, "effective_request", {})), reasoning_sent)
         except AttributeError:          # a duck-typed reply without attribute storage
             pass
         result = InvocationResult(
@@ -1188,6 +1193,19 @@ class LegacyProviderAdapter(ProtocolAdapter):
             effective_request=dict(getattr(reply, "effective_request", {})),
         )
         return reply, result
+
+
+def payload_replays_reasoning(payload: InvocationPayload) -> bool:
+    """Whether any assistant message still carries ``reasoning_content`` (after the dialect)."""
+    return any(isinstance(m, dict) and m.get("role") == "assistant" and m.get("reasoning_content")
+               for m in payload.messages)
+
+
+def _with_sent(effective: dict[str, Any], reasoning_sent: bool) -> dict[str, Any]:
+    """Record whether reasoning content travelled in the request (2026-12-04, H4)."""
+    value = dict(effective)
+    value["reasoning_content_sent"] = bool(reasoning_sent)
+    return value
 
 
 def _with_expectation(plan: InvocationPlan, effective: Any) -> dict[str, Any]:

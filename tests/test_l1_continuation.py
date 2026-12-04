@@ -66,7 +66,9 @@ class TestValidateL1Continuation:
     def test_reasoning_returned_informational(self):
         first = _reply(tool_calls=[_tool_call()], reasoning_content="deep thought")
         final = _reply(text=CONTINUATION_TOKEN)
-        result = validate_l1_continuation(first, final, "test-model")
+        # Changed expectation (2026-12-04, H4): `reasoning_replayed` is what the request carried, not a
+        # copy of what the model returned; the sender reports it.
+        result = validate_l1_continuation(first, final, "test-model", reasoning_sent=True)
         assert result["passed"] is True
         assert result["reasoning_content_returned"] is True
         assert result["reasoning_replayed"] is True
@@ -74,7 +76,7 @@ class TestValidateL1Continuation:
     def test_reasoning_not_returned(self):
         first = _reply(tool_calls=[_tool_call()])
         final = _reply(text=CONTINUATION_TOKEN)
-        result = validate_l1_continuation(first, final, "test-model")
+        result = validate_l1_continuation(first, final, "test-model", reasoning_sent=False)
         assert result["passed"] is True
         assert result["reasoning_content_returned"] is False
         assert result["reasoning_replayed"] is False

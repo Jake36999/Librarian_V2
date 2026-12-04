@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
 import os
+import math
 import re
 import secrets
 import select
@@ -835,6 +836,55 @@ def reasoning_effort_for(config: dict[str, Any], role: str, model: str) -> str:
     if isinstance(models, dict) and str(models.get(model) or "").strip():
         return checked_reasoning_effort(models.get(model), f"[reasoning.models] {model!r}")
     return checked_reasoning_effort(section.get(role), f"[reasoning] {role}")
+
+
+DEFAULT_TIMEOUT_SECONDS = 120.0
+
+
+def role_timeout_for(config: dict[str, Any], role: str) -> float | None:
+    """The library's per-role call timeout in seconds, or None when the role has no setting.
+
+        [timeouts]
+        repair = 240     # seconds; a slow model as Doctor (Seed-2.0-code median 87.5 s, 2026-12-04)
+
+    Precedence everywhere it is used: this setting, then the host's timeout, then 120. Unset
+    changes nothing, so a role's behaviour is the host's until a person sets it."""
+    section = (config or {}).get("timeouts")
+    if not isinstance(section, dict) or section.get(role) in (None, ""):
+        return None
+    try:
+        seconds = float(section[role])
+    except (TypeError, ValueError):
+        raise ValueError(f"[timeouts] {role} is a number of seconds") from None
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError(f"[timeouts] {role} is a number of seconds above zero")
+    return max(1.0, min(seconds, 3600.0))
+
+
+def provider_timeout(provider: Any) -> float:
+    """The timeout a provider will use, looking through a host's facade; 120 when it has none."""
+    while provider is not None:
+        value = getattr(provider, "timeout", None)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+            return float(value)
+        provider = getattr(provider, "provider", None)
+    return DEFAULT_TIMEOUT_SECONDS
+
+
+def with_timeout(provider: Any, seconds: float) -> Any:
+    """A copy of ``provider`` with this call timeout, looking through a host's facade.
+    Never alters a shared instance; a provider with no timeout is returned as it is."""
+    import copy
+    seconds = max(1.0, float(seconds))
+    inner = getattr(provider, "provider", None)
+    if inner is not None and not hasattr(provider, "timeout"):
+        facade = copy.copy(provider)
+        facade.provider = with_timeout(inner, seconds)
+        return facade
+    if hasattr(provider, "timeout"):
+        provider = copy.copy(provider)
+        provider.timeout = seconds
+    return provider
 
 
 def is_deepinfra(base_url: str) -> bool:

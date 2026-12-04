@@ -77,6 +77,28 @@ def test_assignment_follows_the_cores_status_not_an_older_report(tmp_path):
     assert app.assigned == {"oracle": "new"}
 
 
+def test_assignment_carries_the_latency_warning_through(tmp_path, capsys):
+    trial = load("work_ticket_trial")
+    report = {"l1": [{"role": "oracle", "model": "slow", "result": {"run": {"outcome": "pass"}}}],
+              "probes": [{"role": "oracle", "model": "slow", "configured_effort": "high", "passed": True}] * 3}
+    (tmp_path / "qualification-oracle-1.json").write_text(json.dumps(report), encoding="utf-8")
+    warning = {"code": "latency_near_timeout", "role": "oracle", "median_seconds": 88.0}
+
+    class Q:
+        status = "screened"
+
+    class App:
+        class qualifications:
+            @staticmethod
+            def get(host, model, role):
+                return Q()
+        def set_role_route(self, role, route): return {"role": role, "warnings": [warning]}
+
+    assigned = trial.assign_from_reports(App(), tmp_path, {"oracle": "high"})
+    assert assigned == {"oracle": "slow", "warnings": [warning]}      # visible, and nothing was blocked
+    assert "latency_near_timeout" in capsys.readouterr().out
+
+
 def clerk_reply(trial, content, header=True):
     import difflib
     import hashlib
