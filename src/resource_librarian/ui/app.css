@@ -667,3 +667,20 @@ dialog.lib-dialog .lib-settings-footer { border-top: 1px solid var(--line); padd
 .lib-work-evidence { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto; padding: .7rem; border: 1px solid var(--border, #8885); }
 .lib-work-label { display: inline-block; width: fit-content; font-weight: 600; padding: .05rem .45rem; border: 1px solid currentColor; border-radius: .3rem; }
 .lib-work-integrity { padding: .7rem; margin-bottom: .8rem; border: 2px solid currentColor; border-radius: .5rem; }
+
+/* Ticket tiles share the library palette; status remains written as text. */
+.lib-app .lib-work-host { min-width: 0; }
+.lib-app .lib-work-board { padding: 0; }
+.lib-app .lib-work-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px; }
+.lib-app .lib-work-column { background: var(--panel); border-color: var(--line); min-height: 150px; }
+.lib-app .lib-work-column h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lib-app .lib-work-count { color: var(--muted); font-weight: normal; font-variant-numeric: tabular-nums; }
+.lib-app .lib-work-empty { color: var(--muted); font-size: 12px; padding-block: 16px; }
+.lib-app .lib-work-card { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 5px; box-shadow: 0 2px 4px #0001; padding: 12px; font-size: 12px; }
+.lib-app .lib-work-card:hover { border-color: var(--accent); }
+.lib-app .lib-work-card strong { font-size: 14px; line-height: 1.4; }
+.lib-app .lib-work-card[data-status="awaiting_approval"] { border-top-color: var(--accent); }
+.lib-app .lib-work-card[data-status="running"], .lib-app .lib-work-card[data-status="validating"] { border-top-color: #728fb8; }
+.lib-app .lib-work-card[data-status="blocked"], .lib-app .lib-work-card[data-status="failed"] { border-top-color: #bd765d; }
+.lib-app .lib-work-card[data-status="completed"] { border-top-color: #769c80; }
+.lib-app .lib-work-status { text-transform: capitalize; color: var(--muted); }

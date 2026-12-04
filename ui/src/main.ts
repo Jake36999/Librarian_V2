@@ -163,7 +163,8 @@ class App {
         const tiers = this.state.tiers ?? [], route = tiers[2] ?? tiers[1] ?? tiers[0];
         return "Library: " + this.libraryName() + ". " + (route ? "Chat small-task selection: " + route.provider + " / " + route.model + ". Individual steps can use other routes." : "No chat model selected.");
       }, () => String(this.state.vault_path || this.state.vault || ""),
-      (query) => { this.show("search"); this.search.searchFor(query); });
+      (query) => { this.show("search"); this.search.searchFor(query); },
+      () => this.showPane(false));
     this.search = new Search(this.api, openNote,
       (kind, id, status) => { this.show("staging", false); void this.staging.focusItem(kind, id, status); },
       (id) => { void this.attach(id); });
@@ -597,9 +598,10 @@ class App {
         this.state.actions = ((this.state.actions ?? []) as any[]).filter((a) => a.id !== (event as any).id);
         this.paintChips();
         break;
-      case "work_changed": case "work_result":
+      case "work_changed": case "work_result": case "work_integrity": case "work_reconciled":
         // Explicit Refresh preserves an open plan and keyboard focus while agents report.
         this.pane.workChanged();
+        this.staging.workChanged();
         break;
       case "person_acted":
         if (event.session) this.setSession(event.session);

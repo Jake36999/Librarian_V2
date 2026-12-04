@@ -475,7 +475,9 @@ Result: ${info.result}` : info.does : "";
     "workflow_preflight",
     "resync_required",
     "work_changed",
-    "work_result"
+    "work_result",
+    "work_integrity",
+    "work_reconciled"
   ];
 
   // src/attach.ts
@@ -6044,6 +6046,253 @@ Result: ${info.result}` : info.does : "";
     }
   };
 
+  // src/work.ts
+  var _WorkBoard = class _WorkBoard {
+    constructor(api) {
+      this.api = api;
+      this.el = h("section", { class: "work-host", "aria-label": "Work tickets" });
+      this.body = this.el;
+      this.version = 0;
+      this.workNotice = h("span", { class: "dim", role: "status", "aria-live": "polite" });
+    }
+    dispose() {
+      ++this.version;
+    }
+    workChanged() {
+      this.workNotice.textContent = "Work updated. Refresh for the latest status.";
+    }
+    /** What was delivered, said plainly: a kept candidate is never presented as landed. */
+    static workDelivery(t) {
+      if (t.outcome === "landed") return "Landed";
+      if (t.outcome === "candidate" && t.completion_target === "landed")
+        return t.status === "completed" ? "Candidate only (not landed)" : "Candidate kept (not landed)";
+      if (t.outcome === "candidate") return "Candidate ready (not landed)";
+      if (t.outcome) return `Delivered: ${String(t.outcome).replace(/_/g, " ")}`;
+      return t.completion_target === "landed" ? "Not landed yet" : "Nothing delivered yet";
+    }
+    /** The reason in plain words, with the recorded code kept beside it. */
+    static workReason(t, brief = false) {
+      const reason = String(t.reason || "");
+      const code = reason.match(/^(WORK_[A-Z_]+)/)?.[1] ?? "";
+      const plain = _WorkBoard.workBlockers[code];
+      return plain ? brief ? plain : `${plain}. ${reason}` : reason;
+    }
+    /** The one thing to do next, from the ticket's status. */
+    static workNext(t) {
+      switch (t.status) {
+        case "draft":
+          return "Next: prepare the plan.";
+        case "planning":
+          return "Next: wait while the plan is prepared.";
+        case "awaiting_approval":
+          return "Next: read the plan, then approve it or edit the work.";
+        case "queued":
+        case "running":
+        case "validating":
+          return "Next: nothing; the work is running.";
+        case "blocked":
+          return t.approval ? "Next: resolve the blocker shown, then Resume (approval still stands)." : "Next: prepare the plan again; the earlier approval no longer applies.";
+        case "failed":
+          return "Next: the result was refused. Revise the work to try again; the evidence is kept.";
+        case "completed":
+          return t.outcome === "candidate" ? "Next: review the candidate commit and land it yourself if you accept it." : "Next: nothing; the work is finished.";
+        case "cancelled":
+          return "Next: nothing; the work was cancelled.";
+        default:
+          return "";
+      }
+    }
+    async load() {
+      const version = ++this.version;
+      this.workNotice.textContent = "";
+      clear(this.body, h("p", { class: "pad", role: "status" }, "Loading work\u2026"));
+      try {
+        const rows = [];
+        let after = "", integrity = "";
+        do {
+          const out = await this.api.tool("work_list", { after, limit: 100 });
+          if (out.error) throw new Error(out.detail || out.error);
+          rows.push(...out.tickets);
+          after = out.next_cursor;
+          integrity = out.integrity || integrity;
+        } while (after && version === this.version);
+        if (version !== this.version) return;
+        const groups = [
+          ["Planning", ["draft", "planning"]],
+          ["Awaiting approval", ["awaiting_approval"]],
+          ["Active", ["queued", "running", "validating"]],
+          ["Needs attention", ["blocked"]],
+          ["Finished", ["completed", "failed", "cancelled"]]
+        ];
+        const reconcileError = h("p", { class: "error", role: "alert" });
+        const reconcile = async () => {
+          if (!confirm("Reconcile the work records? A damaged tail is set aside (kept, not deleted). After a restored or copied library, approvals are withdrawn and each ticket needs a fresh decision.")) return;
+          const out = await this.api.tool("work_reconcile", { reason: `Reconciled from the Work board: ${integrity}` });
+          if (out.error) reconcileError.textContent = out.detail || out.error;
+          else if (version === this.version) await this.load();
+        };
+        clear(this.body, h(
+          "div",
+          { class: "pad work-board" },
+          integrity ? h(
+            "div",
+            { class: "work-integrity", role: "alert" },
+            h(
+              "p",
+              {},
+              h("strong", {}, "Work records need reconciliation. "),
+              "Tickets can be read, but no work can change or run until this is resolved."
+            ),
+            h("p", { class: "dim" }, integrity),
+            h("button", { onclick: () => void reconcile() }, "Reconcile work records"),
+            reconcileError
+          ) : null,
+          h(
+            "div",
+            { class: "work-toolbar" },
+            this.workNotice,
+            h("p", { class: "dim" }, "Ask Librarian to create a ticket. Open a tile to review its plan, progress or result."),
+            h("button", { class: "ghost", onclick: () => void this.load() }, "Refresh")
+          ),
+          !rows.length ? h("p", { class: "dim" }, "No work tickets in this library.") : null,
+          h("div", { class: "work-columns" }, groups.map(([title, states]) => {
+            const tickets = rows.filter((t) => states.includes(t.status));
+            return h(
+              "section",
+              { class: "work-column", "aria-label": title },
+              h("h3", {}, title, h("span", { class: "work-count" }, String(tickets.length))),
+              !tickets.length ? h("p", { class: "work-empty" }, "No tickets") : null,
+              tickets.map((t) => h(
+                "button",
+                {
+                  class: "work-card",
+                  "data-status": t.status,
+                  onclick: () => void this.openWork(t.id)
+                },
+                h("strong", {}, t.objective),
+                h("span", {}, `${t.type.replace(/_/g, " ")} \xB7 ${t.owner}`),
+                h("small", { class: "work-status" }, String(t.status).replace(/_/g, " ")),
+                h("span", { class: "dim" }, `Target: ${t.completion_target.replace(/_/g, " ")}`),
+                h("span", { class: "work-label" }, _WorkBoard.workDelivery(t)),
+                t.reason ? h("small", { class: "work-card-reason" }, _WorkBoard.workReason(t, true)) : null,
+                h("small", { class: "dim" }, _WorkBoard.workNext(t))
+              ))
+            );
+          }))
+        ));
+      } catch (error) {
+        if (version === this.version) clear(this.body, h(
+          "div",
+          { class: "pad" },
+          h("p", { class: "error", role: "alert" }, `Work could not be loaded: ${error.message}`),
+          h("button", { onclick: () => void this.load() }, "Retry")
+        ));
+      }
+    }
+    async openWork(id) {
+      const version = ++this.version;
+      try {
+        const ticket = await this.api.tool("work_get", { ticket_id: id });
+        if (ticket.error) throw new Error(ticket.detail || ticket.error);
+        if (version !== this.version) return;
+        const errorBox = h("p", { class: "error", role: "alert" });
+        const actions = h("div", { class: "work-toolbar" });
+        const perform = async (name, args = {}) => {
+          actions.querySelectorAll("button").forEach((b) => b.disabled = true);
+          try {
+            const out = await this.api.tool(name, {
+              ticket_id: id,
+              version: ticket.version,
+              request_key: crypto.randomUUID(),
+              ...args
+            });
+            if (out.error) throw new Error(out.detail || out.error);
+            if (version === this.version) await this.load();
+          } catch (error) {
+            errorBox.textContent = `${error.message} Refresh this ticket before deciding again.`;
+          }
+        };
+        if (["draft", "planning", "blocked"].includes(ticket.status) && !ticket.approval)
+          actions.append(h("button", { onclick: () => void perform("work_prepare") }, "Prepare plan"));
+        const approve = h("button", { disabled: true, onclick: () => void perform("work_approve", {
+          proposal_sha256: ticket.proposal?.sha256
+        }) }, "Approve and run");
+        if (ticket.status === "awaiting_approval") actions.append(approve);
+        if (ticket.status === "blocked" && ticket.approval)
+          actions.append(h("button", { onclick: () => void perform("work_resume", { resolution: "Resolved the displayed blocker" }) }, "Resume"));
+        if (!["completed", "cancelled", "failed"].includes(ticket.status))
+          actions.append(h("button", { class: "ghost", onclick: () => void perform("work_cancel", { reason: "Cancelled from Work" }) }, "Cancel"));
+        const plan = h("pre", { class: "work-evidence" });
+        const result = h("div", {});
+        clear(this.body, h(
+          "div",
+          { class: "pad" },
+          h("button", { class: "ghost", onclick: () => void this.load() }, "\u2190 All work"),
+          h("h2", {}, ticket.spec.objective),
+          h("p", {}, `${ticket.status.replace(/_/g, " ")} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
+          h(
+            "p",
+            {},
+            h("span", { class: "work-label" }, _WorkBoard.workDelivery({ ...ticket, completion_target: ticket.spec.completion_target })),
+            ticket.candidate ? h("span", { class: "dim" }, ` commit ${String(ticket.candidate).slice(0, 12)}`) : null
+          ),
+          ticket.reason ? h("p", { role: "status" }, _WorkBoard.workReason(ticket)) : null,
+          h("p", { class: "dim" }, _WorkBoard.workNext(ticket)),
+          h("h3", {}, "Acceptance"),
+          h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),
+          h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; $${Number(ticket.usage.reserved_usd).toFixed(4)} reserved. Calls ${ticket.usage.calls}/${ticket.spec.budget.calls}.`),
+          ticket.proposal ? h("section", {}, h("h3", {}, "Plan to approve"), plan) : null,
+          actions,
+          errorBox,
+          result
+        ));
+        const preview = async (reference, target) => {
+          let offset = 0, text = "";
+          do {
+            const out = await this.api.tool("read_result", { handle: reference, offset, max_chars: 2e4 });
+            if (out.error) throw new Error(out.detail || out.error);
+            if (version !== this.version) return false;
+            text += out.text;
+            if (out.complete) {
+              const value = JSON.parse(text);
+              target.textContent = value.plan ?? JSON.stringify(value, null, 2);
+              return true;
+            }
+            offset = out.next_offset;
+          } while (text.length < 2e6);
+          target.textContent = "This artifact is too large to display here; retrieve its bounded sections through agent tools.";
+          return false;
+        };
+        if (ticket.proposal) approve.disabled = !await preview(ticket.proposal.reference, plan);
+        for (const [label, reference] of [["Context and source coverage", ticket.context], ["Completion evidence", ticket.result]]) {
+          if (!reference) continue;
+          result.append(h("button", { class: "ghost", onclick: () => {
+            const pre = h("pre", { class: "work-evidence" });
+            result.append(pre);
+            void preview(reference, pre).catch((e) => errorBox.textContent = e.message);
+          } }, label));
+        }
+      } catch (error) {
+        if (version === this.version) clear(this.body, h("p", { class: "error", role: "alert" }, error.message));
+      }
+    }
+  };
+  _WorkBoard.workBlockers = {
+    WORK_LANDING_BLOCKED: "Landing blocked",
+    WORK_PREREQUISITES: "Role assignments missing or not independent",
+    WORK_BUDGET_EXHAUSTED: "Spending budget used up",
+    WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",
+    WORK_ROUTE_CHANGED: "A model assignment changed since approval",
+    WORK_CONTEXT_GAPS: "Required sources could not be read",
+    WORK_CONTROLLER_BLOCKED: "The implementation run needs a decision",
+    WORK_CONTROLLER_REJECTED: "Checks still failed after the last repair round",
+    WORK_REVIEW_FAILED: "The Oracle refused the result",
+    WORK_RESULT_REPAIRS_EXHAUSTED: "No acceptable result within the repair rounds",
+    WORK_ATTEMPTS_EXHAUSTED: "The provider kept failing",
+    WORK_MODEL_IDENTITY: "A provider answered with a different model"
+  };
+  var WorkBoard = _WorkBoard;
+
   // src/catalogue.ts
   function renderCatalogue(data, openOriginal) {
     const status = h("p", { role: "status" });
@@ -6389,7 +6638,7 @@ ${fence}
 
   // src/pane.ts
   var RECENT = 8;
-  var _DocPane = class _DocPane {
+  var DocPane = class {
     /** `onMoved`: a note was renamed, so links to it elsewhere (the chat) can follow.
      *  `currentProject`: the open session's pursuit, if any - drives the ⋮ menu's Desk
      *  section and which pursuit a note opened here is touched against. */
@@ -6456,9 +6705,9 @@ ${fence}
         e.preventDefault();
         e.stopPropagation();
       };
-      this.workNotice = h("span", { class: "dim", role: "status", "aria-live": "polite" });
       /** Set by the host: the chat takes a quoted line range from the viewer. */
       this.onAskLines = () => void 0;
+      this.workBoard = new WorkBoard(this.api);
       this.menuButton.onclick = () => this.toggleMenu();
       const change = (view) => {
         this.showMenu(false);
@@ -6502,6 +6751,7 @@ ${fence}
       this.showPlan();
     }
     dispose() {
+      this.workBoard.dispose();
       document.removeEventListener("click", this.onDocumentClick);
       document.removeEventListener("keydown", this.onDocumentKey);
     }
@@ -6512,227 +6762,19 @@ ${fence}
       return this.current.kind === "work";
     }
     workChanged() {
-      if (this.showingWork) this.workNotice.textContent = "Work updated. Refresh for the latest status.";
-    }
-    /** What was delivered, said plainly: a kept candidate is never presented as landed. */
-    static workDelivery(t) {
-      if (t.outcome === "landed") return "Landed";
-      if (t.outcome === "candidate" && t.completion_target === "landed")
-        return t.status === "completed" ? "Candidate only (not landed)" : "Candidate kept (not landed)";
-      if (t.outcome === "candidate") return "Candidate ready (not landed)";
-      if (t.outcome) return `Delivered: ${String(t.outcome).replace(/_/g, " ")}`;
-      return t.completion_target === "landed" ? "Not landed yet" : "Nothing delivered yet";
-    }
-    /** The reason in plain words, with the recorded code kept beside it. */
-    static workReason(t) {
-      const reason = String(t.reason || "");
-      const code = reason.match(/^(WORK_[A-Z_]+)/)?.[1] ?? "";
-      const plain = _DocPane.workBlockers[code];
-      return plain ? `${plain}. ${reason}` : reason;
-    }
-    /** The one thing to do next, from the ticket's status. */
-    static workNext(t) {
-      switch (t.status) {
-        case "draft":
-          return "Next: prepare the plan.";
-        case "planning":
-          return "Next: wait while the plan is prepared.";
-        case "awaiting_approval":
-          return "Next: read the plan, then approve it or edit the work.";
-        case "queued":
-        case "running":
-        case "validating":
-          return "Next: nothing; the work is running.";
-        case "blocked":
-          return t.approval ? "Next: resolve the blocker shown, then Resume (approval still stands)." : "Next: prepare the plan again; the earlier approval no longer applies.";
-        case "failed":
-          return "Next: the result was refused. Revise the work to try again; the evidence is kept.";
-        case "completed":
-          return t.outcome === "candidate" ? "Next: review the candidate commit and land it yourself if you accept it." : "Next: nothing; the work is finished.";
-        case "cancelled":
-          return "Next: nothing; the work was cancelled.";
-        default:
-          return "";
-      }
+      if (this.showingWork) this.workBoard.workChanged();
     }
     async showWork() {
       this.mark("Work");
       this.current = { kind: "work" };
-      const version = this.version;
       this.speakButton.hidden = this.runButton.hidden = true;
       clear(
         this.crumbs,
         h("span", { class: "crumb-here" }, "Work"),
-        h("span", { class: "dim" }, ` \xB7 ${this.vaultName()}`),
-        this.workNotice
+        h("span", { class: "dim" }, ` \xB7 ${this.vaultName()}`)
       );
-      this.workNotice.textContent = "";
-      clear(this.body, h("p", { class: "pad", role: "status" }, "Loading work\u2026"));
-      try {
-        const rows = [];
-        let after = "", integrity = "";
-        do {
-          const out = await this.api.tool("work_list", { after, limit: 100 });
-          if (out.error) throw new Error(out.detail || out.error);
-          rows.push(...out.tickets);
-          after = out.next_cursor;
-          integrity = out.integrity || integrity;
-        } while (after && version === this.version);
-        if (version !== this.version) return;
-        const groups = [
-          ["Planning", ["draft", "planning"]],
-          ["Awaiting approval", ["awaiting_approval"]],
-          ["Queued", ["queued"]],
-          ["Active", ["running", "validating"]],
-          ["Needs attention", ["blocked"]],
-          ["Finished", ["completed", "failed", "cancelled"]]
-        ];
-        const reconcileError = h("p", { class: "error", role: "alert" });
-        const reconcile = async () => {
-          if (!confirm("Reconcile the work records? A damaged tail is set aside (kept, not deleted). After a restored or copied library, approvals are withdrawn and each ticket needs a fresh decision.")) return;
-          const out = await this.api.tool("work_reconcile", { reason: `Reconciled from the Work board: ${integrity}` });
-          if (out.error) reconcileError.textContent = out.detail || out.error;
-          else if (version === this.version) await this.showWork();
-        };
-        clear(this.body, h(
-          "div",
-          { class: "pad work-board" },
-          integrity ? h(
-            "div",
-            { class: "work-integrity", role: "alert" },
-            h(
-              "p",
-              {},
-              h("strong", {}, "Work records need reconciliation. "),
-              "Tickets can be read, but no work can change or run until this is resolved."
-            ),
-            h("p", { class: "dim" }, integrity),
-            h("button", { onclick: () => void reconcile() }, "Reconcile work records"),
-            reconcileError
-          ) : null,
-          h(
-            "div",
-            { class: "work-toolbar" },
-            h("p", { class: "dim" }, "Assignments are created through agent tools. Approve the plan once; Librarian coordinates the work."),
-            h("button", { class: "ghost", onclick: () => void this.showWork() }, "Refresh")
-          ),
-          rows.length ? h("div", { class: "work-columns" }, groups.map(([title, states]) => {
-            const tickets = rows.filter((t) => states.includes(t.status));
-            return h(
-              "section",
-              { class: "work-column", "aria-label": title },
-              h("h3", {}, `${title} (${tickets.length})`),
-              tickets.map((t) => h(
-                "button",
-                {
-                  class: "work-card",
-                  onclick: () => void this.openWork(t.id)
-                },
-                h("strong", {}, t.objective),
-                h("span", {}, `${t.type.replace(/_/g, " ")} \xB7 ${t.owner}`),
-                h("span", { class: "dim" }, `Target: ${t.completion_target.replace(/_/g, " ")}`),
-                h("span", { class: "work-label" }, _DocPane.workDelivery(t)),
-                t.reason ? h("small", {}, _DocPane.workReason(t)) : null,
-                h("small", { class: "dim" }, _DocPane.workNext(t))
-              ))
-            );
-          })) : h("p", {}, "No work tickets in this library.")
-        ));
-      } catch (error) {
-        if (version === this.version) clear(this.body, h(
-          "div",
-          { class: "pad" },
-          h("p", { class: "error", role: "alert" }, `Work could not be loaded: ${error.message}`),
-          h("button", { onclick: () => void this.showWork() }, "Retry")
-        ));
-      }
-    }
-    async openWork(id) {
-      const version = ++this.version;
-      try {
-        const ticket = await this.api.tool("work_get", { ticket_id: id });
-        if (ticket.error) throw new Error(ticket.detail || ticket.error);
-        if (version !== this.version) return;
-        const errorBox = h("p", { class: "error", role: "alert" });
-        const actions = h("div", { class: "work-toolbar" });
-        const perform = async (name, args = {}) => {
-          actions.querySelectorAll("button").forEach((b) => b.disabled = true);
-          try {
-            const out = await this.api.tool(name, {
-              ticket_id: id,
-              version: ticket.version,
-              request_key: crypto.randomUUID(),
-              ...args
-            });
-            if (out.error) throw new Error(out.detail || out.error);
-            if (version === this.version) await this.showWork();
-          } catch (error) {
-            errorBox.textContent = `${error.message} Refresh this ticket before deciding again.`;
-          }
-        };
-        if (["draft", "planning", "blocked"].includes(ticket.status) && !ticket.approval)
-          actions.append(h("button", { onclick: () => void perform("work_prepare") }, "Prepare plan"));
-        const approve = h("button", { disabled: true, onclick: () => void perform("work_approve", {
-          proposal_sha256: ticket.proposal?.sha256
-        }) }, "Approve and run");
-        if (ticket.status === "awaiting_approval") actions.append(approve);
-        if (ticket.status === "blocked" && ticket.approval)
-          actions.append(h("button", { onclick: () => void perform("work_resume", { resolution: "Resolved the displayed blocker" }) }, "Resume"));
-        if (!["completed", "cancelled", "failed"].includes(ticket.status))
-          actions.append(h("button", { class: "ghost", onclick: () => void perform("work_cancel", { reason: "Cancelled from Work" }) }, "Cancel"));
-        const plan = h("pre", { class: "work-evidence" });
-        const result = h("div", {});
-        clear(this.body, h(
-          "div",
-          { class: "pad" },
-          h("button", { class: "ghost", onclick: () => void this.showWork() }, "\u2190 All work"),
-          h("h2", {}, ticket.spec.objective),
-          h("p", {}, `${ticket.status.replace(/_/g, " ")} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
-          h(
-            "p",
-            {},
-            h("span", { class: "work-label" }, _DocPane.workDelivery({ ...ticket, completion_target: ticket.spec.completion_target })),
-            ticket.candidate ? h("span", { class: "dim" }, ` commit ${String(ticket.candidate).slice(0, 12)}`) : null
-          ),
-          ticket.reason ? h("p", { role: "status" }, _DocPane.workReason(ticket)) : null,
-          h("p", { class: "dim" }, _DocPane.workNext(ticket)),
-          h("h3", {}, "Acceptance"),
-          h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),
-          h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; $${Number(ticket.usage.reserved_usd).toFixed(4)} reserved. Calls ${ticket.usage.calls}/${ticket.spec.budget.calls}.`),
-          ticket.proposal ? h("section", {}, h("h3", {}, "Plan to approve"), plan) : null,
-          actions,
-          errorBox,
-          result
-        ));
-        const preview = async (reference, target) => {
-          let offset = 0, text = "";
-          do {
-            const out = await this.api.tool("read_result", { handle: reference, offset, max_chars: 2e4 });
-            if (out.error) throw new Error(out.detail || out.error);
-            if (version !== this.version) return false;
-            text += out.text;
-            if (out.complete) {
-              const value = JSON.parse(text);
-              target.textContent = value.plan ?? JSON.stringify(value, null, 2);
-              return true;
-            }
-            offset = out.next_offset;
-          } while (text.length < 2e6);
-          target.textContent = "This artifact is too large to display here; retrieve its bounded sections through agent tools.";
-          return false;
-        };
-        if (ticket.proposal) approve.disabled = !await preview(ticket.proposal.reference, plan);
-        for (const [label, reference] of [["Context and source coverage", ticket.context], ["Completion evidence", ticket.result]]) {
-          if (!reference) continue;
-          result.append(h("button", { class: "ghost", onclick: () => {
-            const pre = h("pre", { class: "work-evidence" });
-            result.append(pre);
-            void preview(reference, pre).catch((e) => errorBox.textContent = e.message);
-          } }, label));
-        }
-      } catch (error) {
-        if (version === this.version) clear(this.body, h("p", { class: "error", role: "alert" }, error.message));
-      }
+      clear(this.body, this.workBoard.el);
+      await this.workBoard.load();
     }
     /** Browse the library to choose one file for the chat. The pane opens on Browse with `prompt`
      *  as its hint; a click on a file (or "Link this folder") hands back its reference instead of
@@ -6768,6 +6810,7 @@ ${fence}
       this.body.scrollTop = 0;
     }
     mark(view) {
+      if (view !== "Work") this.workBoard.dispose();
       this.version++;
       if (view !== "Browse") this.pick = null;
       this.compact.value = view;
@@ -7426,21 +7469,6 @@ ${fence}
       void paintPicker();
     }
   };
-  _DocPane.workBlockers = {
-    WORK_LANDING_BLOCKED: "Landing blocked",
-    WORK_PREREQUISITES: "Role assignments missing or not independent",
-    WORK_BUDGET_EXHAUSTED: "Spending budget used up",
-    WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",
-    WORK_ROUTE_CHANGED: "A model assignment changed since approval",
-    WORK_CONTEXT_GAPS: "Required sources could not be read",
-    WORK_CONTROLLER_BLOCKED: "The implementation run needs a decision",
-    WORK_CONTROLLER_REJECTED: "Checks still failed after the last repair round",
-    WORK_REVIEW_FAILED: "The Oracle refused the result",
-    WORK_RESULT_REPAIRS_EXHAUSTED: "No acceptable result within the repair rounds",
-    WORK_ATTEMPTS_EXHAUSTED: "The provider kept failing",
-    WORK_MODEL_IDENTITY: "A provider answered with a different model"
-  };
-  var DocPane = _DocPane;
 
   // src/folders.ts
   var purposes = [
@@ -7701,6 +7729,7 @@ ${fence}
     }, openModels = () => {
     }, onBatch = () => {
     }, routeHint = () => "", libraryKey = () => "", findInSearch = () => {
+    }, onWorkOpen = () => {
     }) {
       this.api = api;
       this.openNote = openNote;
@@ -7711,6 +7740,7 @@ ${fence}
       this.routeHint = routeHint;
       this.libraryKey = libraryKey;
       this.findInSearch = findInSearch;
+      this.onWorkOpen = onWorkOpen;
       this.el = h("div", { class: "view staging" });
       this.list = h("div", { class: "items", role: "listbox", "aria-label": "Staged items" });
       this.detail = h("div", { class: "detail" });
@@ -7774,6 +7804,10 @@ ${fence}
       this.evidenceMode = h("select", { "aria-label": "Review evidence layout" }, h("option", { value: "beside" }, "Evidence beside draft"), h("option", { value: "demand" }, "Evidence on demand"));
       this.stopped = false;
       this.pending = "";
+      this.workBoard = new WorkBoard(this.api);
+      this.workBoard.el.hidden = true;
+      const heading = h("strong", {}, "Staging review");
+      const intro = h("p", { class: "note" });
       const kinds = h("div", { class: "seg", role: "group", "aria-label": "Kind" });
       const statuses = h("select", { "aria-label": "Which sources", onchange: () => {
         this.status = statuses.value;
@@ -7798,21 +7832,24 @@ ${fence}
       this.el.addEventListener("scroll", () => this.savePosition(), { passive: true });
       const sourceWaiting = () => Object.entries(this.counts?.source ?? {}).filter(([status]) => ["queued", "staged", "approved", "partial", "enriched", "failed", "deferred"].includes(status)).reduce((n, [, count]) => n + count, 0);
       const paint = () => {
+        heading.textContent = this.kind === "work" ? "Work tickets" : "Staging review";
+        intro.textContent = this.kind === "work" ? "Plan, review and follow development and research work." : "Review captured material before adding it to this library.";
         const focusedKind = kinds.contains(document.activeElement) ? document.activeElement.dataset.kind : "";
-        clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"]].map(([v, label]) => h("button", { "data-kind": v, "aria-pressed": String(this.kind === v), onclick: () => {
+        clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"], ["work", "Work"]].map(([v, label]) => h("button", { "data-kind": v, "aria-label": v === "work" ? "Work" : void 0, "aria-pressed": String(this.kind === v), onclick: () => {
           this.selected = "";
           this.kind = v;
+          if (v === "work") this.onWorkOpen();
           this.listLimit = 50;
           this.savePosition();
           paint();
           void this.load(true);
-        } }, label, h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "\u2026" : this.counts ? v === "source" ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "\u2026")))));
+        } }, label, v === "work" ? null : h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "\u2026" : this.counts ? v === "source" ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "\u2026")))));
         if (focusedKind) kinds.querySelector(`[data-kind="${focusedKind}"]`)?.focus({ preventScroll: true });
         scan.style.display = this.kind === "concept" ? "" : "none";
         propose.style.display = this.kind === "topic" ? "" : "none";
         statuses.style.display = this.kind === "source" ? "" : "none";
         add.style.display = this.kind === "source" ? "" : "none";
-        this.evidenceMode.style.display = this.kind === "folder" ? "none" : "";
+        this.evidenceMode.style.display = ["folder", "work"].includes(this.kind) ? "none" : "";
         if (this.kind !== "source") {
           addForm.hidden = true;
           add.setAttribute("aria-expanded", "false");
@@ -7934,8 +7971,8 @@ ${fence}
       };
       this.splitEl = h("div", { class: "split" }, this.list, this.detail);
       this.el.append(
-        h("div", { class: "view-head" }, h("strong", {}, "Staging review"), kinds),
-        h("p", { class: "note" }, "Review captured material before adding it to this library."),
+        h("div", { class: "view-head" }, heading, kinds),
+        intro,
         h(
           "div",
           { class: "view-head review-toolbar" },
@@ -7950,9 +7987,13 @@ ${fence}
         this.banner,
         this.bulk,
         this.splitEl,
-        this.folderHost
+        this.folderHost,
+        this.workBoard.el
       );
       this.bulk.hidden = true;
+    }
+    workChanged() {
+      if (this.kind === "work") this.workBoard.workChanged();
     }
     savePosition() {
       if (!this.restoredLibrary || this.resumeScroll !== null) return;
@@ -7973,7 +8014,7 @@ ${fence}
       if (this.pending) return;
       try {
         const saved = JSON.parse(sessionStorage.getItem("librarian.queue." + key) ?? "null");
-        if (!saved || !["source", "lens", "concept", "topic", "offering", "import", "folder"].includes(saved.kind) || !Array.from(this.statuses.options).some((option) => option.value === saved.status)) return;
+        if (!saved || !["source", "lens", "concept", "topic", "offering", "import", "folder", "work"].includes(saved.kind) || !Array.from(this.statuses.options).some((option) => option.value === saved.status)) return;
         this.kind = saved.kind;
         this.statuses.value = this.status = saved.status;
         this.selected = String(saved.selected ?? "");
@@ -7993,6 +8034,7 @@ ${fence}
       this.el.scrollTop = scroll;
     }
     dispose() {
+      this.workBoard.dispose();
       this.stopped = true;
       window.clearTimeout(this.poll);
     }
@@ -8089,6 +8131,18 @@ ${fence}
      * stream) refreshes the list without wiping a just-shown outcome message. */
     async load(reset = false) {
       this.restorePosition();
+      this.workBoard.el.hidden = this.kind !== "work";
+      this.el.querySelector(".lib-review-toolbar").hidden = this.kind === "work";
+      this.banner.hidden = this.kind === "work";
+      if (this.kind === "work") {
+        ++this.listRequest;
+        this.splitEl.hidden = true;
+        this.folderHost.hidden = true;
+        this.bulk.hidden = true;
+        await this.workBoard.load();
+        return;
+      }
+      this.workBoard.dispose();
       const request = ++this.listRequest;
       if (reset) this.detailLocked = false;
       clear(this.list, h("p", { class: "dim" }, "Loading\u2026"));
@@ -9747,7 +9801,8 @@ ${fence}
         (query) => {
           this.show("search");
           this.search.searchFor(query);
-        }
+        },
+        () => this.showPane(false)
       );
       this.search = new Search(
         this.api,
@@ -10252,7 +10307,10 @@ ${fence}
           break;
         case "work_changed":
         case "work_result":
+        case "work_integrity":
+        case "work_reconciled":
           this.pane.workChanged();
+          this.staging.workChanged();
           break;
         case "person_acted":
           if (event.session) this.setSession(event.session);

@@ -41,6 +41,15 @@ configure or qualify missing models, bypass denied tools or confer person-only p
 
 ## Lifecycle and UI behavior
 
+Open **Staging → Work** in the library window. The board groups tickets into
+Planning, Awaiting approval, Active (including queued work), Needs attention and
+Finished. Open a tile for its acceptance criteria, plan, budget, blocker and evidence.
+Ask Librarian to create assignments through the existing work tools. Columns reflect
+the service's lifecycle; moving a tile is not a substitute for approval or execution.
+Selecting Work gives the board the document pane's space; the document pane can
+still be reopened alongside it and retains its own Work view. Narrow windows wrap
+the columns. Refresh brings in agent updates without interrupting an open review.
+
 | State | Meaning and action |
 | --- | --- |
 | `draft` | Stored; prepare under a valid planning mandate. |

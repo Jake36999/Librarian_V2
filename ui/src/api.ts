@@ -118,5 +118,5 @@ export const EVENT_TYPES = [
   "action_started", "action_progress", "action_done", "action_dismissed", "library_switched", "reply_reviewed",
   "checkpoint_created", "checkpoint_resolved",
   "route_health_changed", "workflow_preflight", "resync_required",
-  "work_changed", "work_result",
+  "work_changed", "work_result", "work_integrity", "work_reconciled",
 ];

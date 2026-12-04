@@ -4,6 +4,7 @@ import { preference, remember } from "./commands";
 // call at their tier.
 
 import type { Api } from "./api";
+import { WorkBoard } from "./work";
 import { clear, h, cls, sel } from "./dom";
 import { inline, render } from "./markdown";
 import { folderReview } from './folders';
@@ -31,6 +32,8 @@ export class Staging {
   private detail = h("div", { class: "detail" });
   private splitEl!: HTMLElement;
   private folderHost = h("section", { class: "folder-host", "aria-label": "Folder purposes", hidden: true });
+  private workBoard: WorkBoard;
+  workChanged(): void { if (this.kind === "work") this.workBoard.workChanged(); }
   private kind = "source";
   private status = "staged";                  // sources only: which part of their lifecycle
   private selected = "";
@@ -86,7 +89,7 @@ export class Staging {
     if (this.pending) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem("librarian.queue." + key) ?? "null");
-      if (!saved || !["source","lens","concept","topic","offering","import","folder"].includes(saved.kind) ||
+      if (!saved || !["source","lens","concept","topic","offering","import","folder","work"].includes(saved.kind) ||
           !Array.from(this.statuses.options).some(option => option.value === saved.status)) return;
       this.kind = saved.kind;
       this.statuses.value = this.status = saved.status;
@@ -114,7 +117,7 @@ export class Staging {
   private paintKinds: () => void = () => {};
   private evidenceMode = h("select", {"aria-label":"Review evidence layout"}, h("option",{value:"beside"},"Evidence beside draft"), h("option",{value:"demand"},"Evidence on demand")) as HTMLSelectElement;
   private stopped = false;
-  dispose(): void { this.stopped = true; window.clearTimeout(this.poll); }
+  dispose(): void { this.workBoard.dispose(); this.stopped = true; window.clearTimeout(this.poll); }
 
   /** Authorship is a label, never a gate: a file is third_party unless a person says it is theirs. Setting
    *  it moves the label, the paper's graph and its link; the original is never edited (Track G4). */
@@ -142,7 +145,12 @@ export class Staging {
               private onSessionUpdate: (session: Record<string, any>) => void = () => {},
               private openModels: () => void = () => {}, private onBatch: (event: "start" | "finish") => void = () => {},
               private routeHint: () => string = () => "", private libraryKey: () => string = () => "",
-              private findInSearch: (query: string) => void = () => {}) {
+              private findInSearch: (query: string) => void = () => {},
+              private onWorkOpen: () => void = () => {}) {
+    this.workBoard = new WorkBoard(this.api);
+    this.workBoard.el.hidden = true;
+    const heading = h("strong", {}, "Staging review");
+    const intro = h("p", {class:"note"});
     const kinds = h("div", { class: "seg", role: "group", "aria-label": "Kind" });
     const statuses = h("select", { "aria-label": "Which sources", onchange: () => {
       this.status = statuses.value; this.selected = ""; this.listLimit = 50; this.savePosition(); void this.load(true);
@@ -159,15 +167,17 @@ export class Staging {
     const sourceWaiting = () => Object.entries(this.counts?.source ?? {}).filter(([status]) =>
       ['queued','staged','approved','partial','enriched','failed','deferred'].includes(status)).reduce((n,[,count])=>n+count,0);
     const paint = () => {
+      heading.textContent = this.kind === "work" ? "Work tickets" : "Staging review";
+      intro.textContent = this.kind === "work" ? "Plan, review and follow development and research work." : "Review captured material before adding it to this library.";
       const focusedKind = kinds.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.kind : "";
-      clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"]].map(([v, label]) =>
-        h("button", { "data-kind": v, "aria-pressed": String(this.kind === v), onclick: () => { this.selected = ""; this.kind = v; this.listLimit = 50; this.savePosition(); paint(); void this.load(true); } }, label, h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "…" : this.counts ? v === 'source' ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "…")))));
+      clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"], ["work", "Work"]].map(([v, label]) =>
+        h("button", { "data-kind": v, "aria-label": v === "work" ? "Work" : undefined, "aria-pressed": String(this.kind === v), onclick: () => { this.selected = ""; this.kind = v; if (v === "work") this.onWorkOpen(); this.listLimit = 50; this.savePosition(); paint(); void this.load(true); } }, label, v === "work" ? null : h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "…" : this.counts ? v === 'source' ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "…")))));
       if (focusedKind) kinds.querySelector<HTMLButtonElement>(`[data-kind="${focusedKind}"]`)?.focus({preventScroll:true});
       scan.style.display = this.kind === "concept" ? "" : "none";
       propose.style.display = this.kind === "topic" ? "" : "none";
       statuses.style.display = this.kind === "source" ? "" : "none";
       add.style.display = this.kind === "source" ? "" : "none";
-      this.evidenceMode.style.display = this.kind === "folder" ? "none" : "";
+      this.evidenceMode.style.display = ["folder", "work"].includes(this.kind) ? "none" : "";
       if (this.kind !== "source") { addForm.hidden = true; add.setAttribute("aria-expanded", "false"); }
     };
     const propose = h("button", { class: "ghost", title: "Group the library's sources into topics, staged here for you to accept",
@@ -261,12 +271,12 @@ export class Staging {
       if (evidence) evidence.open = this.evidenceMode.value === "beside";
     };
     this.splitEl = h("div", { class: "split" }, this.list, this.detail);
-    this.el.append(h("div", { class: "view-head" }, h("strong", {}, "Staging review"), kinds),
-      h("p", { class: "note" }, "Review captured material before adding it to this library."),
+    this.el.append(h("div", { class: "view-head" }, heading, kinds),
+      intro,
       h("div", { class: "view-head review-toolbar" }, statuses, this.evidenceMode,
       h("button", { class: "ghost", onclick: () => void this.load(true) }, "Refresh"), scan, propose, add),
       addForm, this.banner, this.bulk,
-      this.splitEl, this.folderHost);
+      this.splitEl, this.folderHost, this.workBoard.el);
     this.bulk.hidden = true;
   }
 
@@ -336,6 +346,14 @@ export class Staging {
    * stream) refreshes the list without wiping a just-shown outcome message. */
   async load(reset = false): Promise<void> {
     this.restorePosition();
+    this.workBoard.el.hidden = this.kind !== "work";
+    this.el.querySelector<HTMLElement>(".lib-review-toolbar")!.hidden = this.kind === "work";
+    this.banner.hidden = this.kind === "work";
+    if (this.kind === "work") {
+      ++this.listRequest; this.splitEl.hidden = true; this.folderHost.hidden = true; this.bulk.hidden = true;
+      await this.workBoard.load(); return;
+    }
+    this.workBoard.dispose();
     const request = ++this.listRequest;
     if (reset) this.detailLocked = false;
     clear(this.list, h("p", { class: "dim" }, "Loading…"));

@@ -12,16 +12,18 @@ const tool=(name,args)=>page.evaluate(async ({name,args})=>{
   const out=await response.json(); if(out.error)throw new Error(out.detail||out.error); return out;
 },{name,args});
 async function openWork(){
-  await page.evaluate(()=>{const pane=document.querySelector(".lib-pane");
-    if(pane&&getComputedStyle(pane).display==="none")document.querySelector("button[aria-label='Show the document pane']")?.click();});
-  const compact=page.locator(".lib-pane select[aria-label='Pane view']");
-  if(await compact.isVisible())await compact.selectOption("Work");
-  else await page.locator(".lib-pane-views").getByRole("button",{name:"Work",exact:true}).click();
+  await page.getByRole("tab",{name:"Staging",exact:true}).click();
+  await page.getByRole("group",{name:"Kind",exact:true}).getByRole("button",{name:"Work",exact:true}).click();
 }
+
 try {
   await page.goto(url);
   await openWork();
   await page.getByText("No work tickets in this library.",{exact:true}).waitFor();
+  assert(await page.locator(".lib-staging .lib-work-column").count()===5,"an empty board still shows five columns");
+  await page.getByRole("group",{name:"Kind",exact:true}).getByRole("button",{name:/^Sources/}).click();
+  await page.getByRole("button",{name:"Add source",exact:true}).waitFor();
+  await openWork();
   const spec={objective:"Compare the repository evidence",type:"research_extraction",owner:"person",
     acceptance:["An exact extract from each required source"],
     sources:[{id:"source",reason:"required",tool:"get_note",arguments:{name:"osquery"}}],
@@ -50,7 +52,7 @@ try {
   const attention=page.locator(".lib-work-column[aria-label='Needs attention']");
   await attention.getByText("Check role prerequisites",{exact:true}).waitFor();
   // The blocker is said plainly with its next action; nothing undelivered looks delivered.
-  await attention.getByText(/^Role assignments missing or not independent\. WORK_PREREQUISITES/).waitFor();
+  await attention.getByText("Role assignments missing or not independent",{exact:true}).waitFor();
   await attention.getByText("Next: prepare the plan again; the earlier approval no longer applies.",{exact:true}).waitFor();
   await attention.getByText("Nothing delivered yet",{exact:true}).waitFor();
   assert(await page.getByText(/^Landed$/).count()===0,"no ticket may claim to be landed");
@@ -62,7 +64,18 @@ try {
   await page.getByRole("button",{name:"Retry",exact:true}).click();
   await page.getByText(spec.objective,{exact:true}).waitFor();
   await page.setViewportSize({width:390,height:800});
+  await attention.scrollIntoViewIfNeeded();
+  assert(await page.locator(".lib-staging .lib-work-host").isVisible(),"the board stays visible on a phone");
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=391),"Work must fit phone width");
+  await page.screenshot({path:process.env.LIBRARIAN_WORK_SCREENSHOT || "work-board-phone.png",fullPage:true});
+  await page.setViewportSize({width:1200,height:820});
+  await page.locator(".lib-staging").evaluate(el=>el.scrollTop=0);
+  await page.screenshot({path:process.env.LIBRARIAN_WORK_SCREENSHOT_WIDE || "work-board-desktop.png",fullPage:true});
   assert(!errors.length,"page errors: "+errors.join("\n"));
   console.log("Work browser checks passed: persistence, cancellation, readiness, disconnect, and phone width.");
+} catch(error) {
+  console.error("Page errors", errors);
+  console.error((await page.locator("body").innerText()).slice(0,1600));
+  await page.screenshot({path:"G:/Librarian-work/work-board-failure-20261204.png",fullPage:true});
+  throw error;
 } finally {await browser.close();}
