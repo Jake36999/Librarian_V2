@@ -59,7 +59,7 @@ def wait(service, ticket_id: str, timeout: float = 900, until=SETTLED) -> dict:
     raise TimeoutError(f"{ticket_id} did not settle within {timeout}s")
 
 
-def open_pilot(pilot: Path, budget: float):
+def open_pilot(pilot: Path, budget: float, takeover: bool = False):
     """The pilot's own library ceiling becomes spent-so-far plus this invocation's cap, so the
     Core itself refuses the next call past it (a backstop to the per-ticket budgets)."""
     os.environ["LIBRARIAN_CONFIG_DIR"] = str(pilot / "config")
@@ -69,7 +69,7 @@ def open_pilot(pilot: Path, budget: float):
     from resource_librarian.vault import Vault, render_config
     keys = KeyStore()
     vault = Vault(pilot / "vault")
-    app = App(vault, keys=keys, coordinate=True)
+    app = App(vault, keys=keys, coordinate=True, takeover=takeover)
     try:
         config = vault.config()
         config.setdefault("budget", {})["ceiling_usd"] = round(app.usage_log.spent() + budget, 4)
@@ -394,7 +394,8 @@ def restart(pilot: Path, budget: float) -> int:
         print("the Core was not caught between the worker call and completion; no restart evidence")
         return 1
     print("killed the Core:", killed_at, flush=True)
-    app, ctx, service = open_pilot(pilot, budget)   # a new Core process state: recovery runs on start
+    # We killed the child ourselves, so its lease is known stale: the Core's explicit takeover recovers it.
+    app, ctx, service = open_pilot(pilot, budget, takeover=True)   # a new Core: recovery runs on start
     try:
         done = wait(service, ticket_id, timeout=600, until={"completed", "blocked", "failed", "cancelled"})
         workers = [a for a in done["attempts"] if a["role"] == "research_helper"]
