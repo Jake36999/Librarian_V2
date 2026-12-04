@@ -563,15 +563,19 @@ def test_r6_commission_authority_is_resolved_through_the_commission_store(vault,
 
 # -- the probes in the Core -------------------------------------------------------------
 
-def test_run_probe_asks_in_the_works_format_and_records_an_l2_contract_run(vault):
+def test_run_probe_asks_in_the_works_format_and_records_an_l2_contract_run(vault, monkeypatch):
     from resource_librarian.work_qualification import run_probe
     reply = json.dumps({"accepted": False, "supported": ["C1", "C4"], "unsupported": ["C2", "C3"],
                         "omitted_sources": ["S6"]})
     sent, recorded = [], []
 
+    class FakeProvider:
+        model = "m/x"
+        timeout = 45.0
+
     class Runtime:
         def invoke(self, provider, payload, scope=None, cancel=None):
-            sent.append((payload, scope))
+            sent.append((provider, payload, scope))
             return SimpleNamespace(text=reply, effective_request={"structured_output": True}, usage={},
                                    model="m/x")
 
@@ -580,12 +584,20 @@ def test_run_probe_asks_in_the_works_format_and_records_an_l2_contract_run(vault
             recorded.append(kwargs)
             return SimpleNamespace(id="run1")
 
-    app = SimpleNamespace(vault=vault, invocation_runtime=Runtime(), qualifications=Store(),
-                          _provider_for=lambda route: object(),
+    fake_provider = FakeProvider()
+    monkeypatch.setattr(type(vault), "config", lambda _self: {
+        "timeouts": {"oracle": 240}, "structured_output": {"oracle": "preferred"}})
+    app = SimpleNamespace(vault=vault,
+                          invocation_runtime=Runtime(), qualifications=Store(),
+                          _provider_for=lambda route: fake_provider,
                           _qualification_fingerprints=lambda host, model, role: {"compatibility": "c", "behavior": "b"})
     measured = run_probe(app, "oracle", "m/x", 2, effort="")
     assert measured["passed"] and measured["evidence_run"] == "run1" and measured["repeat"] == 2
-    payload, scope = sent[0]
+    provider, payload, scope = sent[0]
+    assert provider.timeout == 240.0
+    assert fake_provider.timeout == 45.0                   # the configured provider is not mutated
+    assert measured["effective_request"]["timeout_seconds"] == 240.0
+    assert measured["effective_request"]["role_timeout_seconds"] == 240.0
     assert payload.json_reply is True                          # [structured_output] oracle = preferred
     assert scope.role == "oracle" and scope.task.interaction == "qualification_probe"
     row = recorded[0]

@@ -231,7 +231,8 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
     (`reply_format_for`), with the one-time fallback for a preferred role."""
     import hashlib
     from .model_invocation import InvocationPayload, InvocationScope, TaskContract
-    from .providers import reasoning_effort_for
+    from .providers import (provider_timeout, reasoning_effort_for,
+                            role_timeout_for, with_timeout)
     from .reply_format import reply_format_for, send_with_format, runtime_forbids_json
     config = app.vault.config()
     if effort is None:
@@ -242,6 +243,9 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
         if effort:
             from .app import _with_reasoning_effort
             provider = _with_reasoning_effort(provider, effort)
+    role_timeout = role_timeout_for(config, role)
+    if role_timeout:
+        provider = with_timeout(provider, role_timeout)
     prompt = probe_prompt(role)
     wanted = reply_format_for(role, route, config)
     if wanted.mode == "required" and runtime_forbids_json(app.invocation_runtime, provider):
@@ -254,8 +258,13 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
         scope=InvocationScope(role=role, task=TaskContract(id=f"{task_prefix}-{role}-{effort}-{repeat}",
                               kind="qualification", interaction="qualification_probe"))))
     passed = grade_probe(role, reply.text)
+    effective_request = dict(reply.effective_request or {})
+    effective_timeout = provider_timeout(provider)
+    effective_request.update(timeout_seconds=effective_timeout,
+                             role_timeout_seconds=effective_timeout,
+                             timeout_bounded_by_ticket=False)
     measured = {"role": role, "configured_effort": effort, "repeat": repeat, "passed": passed,
-                "effective_request": reply.effective_request, "usage": reply.usage, "model": reply.model,
+                "effective_request": effective_request, "usage": reply.usage, "model": reply.model,
                 "response": reply.text, "structured_output_fallback": fell_back,
                 **({"diagnosis": diagnose_oracle(reply.text)} if role == "oracle" else {})}
     artifacts = Artifacts(app.vault)
