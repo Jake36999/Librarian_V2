@@ -139,6 +139,22 @@ def stage_research_sources(vault_root: Path) -> list[dict]:
     return sources
 
 
+def approve_current(service, ctx, planned: dict) -> dict:
+    """Approve the proposal the person was shown, at the ticket's current version (the version can
+    move once more after planning settles; the proposal's own digest is what approval binds)."""
+    for _ in range(5):
+        current = service.get(planned["id"])
+        if current["status"] != "awaiting_approval" or current["proposal"]["sha256"] != planned["proposal"]["sha256"]:
+            raise RuntimeError("the proposal changed before approval")
+        try:
+            return service.approve(ctx, current["id"], current["version"], planned["proposal"]["sha256"], "approve")
+        except Exception as exc:
+            if "WORK_VERSION_CONFLICT" not in str(exc):
+                raise
+            time.sleep(1)
+    raise RuntimeError("the ticket version kept moving")
+
+
 def research_spec(sources: list[dict]) -> dict:
     return {"objective": OBJECTIVE, "owner": "person", "type": "research_extraction",
             "acceptance": ["one useful exact extract from every source, with a verified locator",
@@ -162,7 +178,7 @@ def research(pilot: Path, budget: float, runs: int) -> int:
             service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
             planned = wait(service, ticket["id"])
             if planned["status"] == "awaiting_approval":
-                service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+                approve_current(service, ctx, planned)
                 done = wait(service, ticket["id"])
             else:
                 done = planned
@@ -316,7 +332,7 @@ def development(pilot: Path, budget: float, python: Path) -> int:
                     git(repo, "add", "NOTICE.txt")
                     git(repo, "commit", "-qm", "the target moves before landing")
                     moved_head = git(repo, "rev-parse", "HEAD")
-                service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+                approve_current(service, ctx, planned)
                 done = wait(service, ticket["id"])
             else:
                 done = planned
@@ -358,7 +374,7 @@ def restart_child(pilot: Path, budget: float) -> int:
             print(json.dumps({"ticket_id": ticket["id"], "status": planned["status"]}), flush=True)
             return 1
         print(json.dumps({"ticket_id": ticket["id"], "status": "approving"}), flush=True)
-        service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+        approve_current(service, ctx, planned)
         wait(service, ticket["id"], timeout=900)
         return 0  # normally killed before this
     finally:
