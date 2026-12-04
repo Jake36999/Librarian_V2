@@ -17,6 +17,7 @@ from resource_librarian.tickets import TicketStore
 from resource_librarian.work_ledger import WorkError
 from resource_librarian.work_qualification import CONTRACT
 from resource_librarian.work_service import WorkService
+from resource_librarian.providers import OpenAICompatible
 
 HOST = "preset-deepinfra"
 GEMMA = "google/gemma-4-26B-A4B-it"
@@ -121,8 +122,9 @@ def test_the_ticket_class_and_the_remedy_are_catalogued(vault):
     assert remedy["scope_prefix"] == "role:" and remedy["ticket_class"] == "unsuitable_role_model"
     mandate = remedy["mandate"]
     assert (mandate["max_tier"], mandate["effects"], mandate["changes"]) == ("curate", ["read", "write"], ["config"])
-    assert mandate["open_world"] is False and mandate["writes_originals"] is False
+    assert mandate["open_world"] is True and mandate["writes_originals"] is False
     assert mandate["max_paid_calls"] == 15 and remedy["workflow_inputs"]["budget_usd"] == 0.5
+    assert remedy["budget_seconds"] == 3600 and mandate["max_seconds"] == 3600
     assert "set_role_route" in remedy["compensation"]
     # R5 is untouched.
     r5 = repair.match_remedy({"class": "mapped_shortfall", "scope": "findability:x"})
@@ -408,10 +410,144 @@ def test_assign_refuses_the_lead_and_a_model_that_breaks_independence(vault):
 def test_the_actions_are_registered_and_refuse_without_the_core(vault):
     spec = REGISTRY.get("role_assign")
     assert spec.tier == "curate" and spec.effect == "write" and spec.open_world is False
-    assert REGISTRY.get("role_requalify").tier == "contribute"
+    requalify_spec = REGISTRY.get("role_requalify")
+    assert requalify_spec.tier == "contribute" and requalify_spec.open_world is True
     ctx = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
     refused = REGISTRY.call("role_assign", {"role": "clerk", "model": QCODER, "evidence_runs": ["x"]}, ctx)
     assert refused["error"] == "failed" and "WORK_CORE_REQUIRED" in refused["detail"]
+
+
+class BudgetProvider(OpenAICompatible):
+    """Fake OpenAI-compatible provider for the shared R6 WorkService account tests."""
+
+    def __init__(self, model, answers):
+        super().__init__(model=model, name="r6-test", base_url="https://example.invalid/v1")
+        self.answers, self.calls = list(answers), 0
+
+    def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
+        from resource_librarian.providers import Reply
+        self.calls += 1
+        answer = self.answers.pop(0) if self.answers else "ok"
+        if isinstance(answer, BaseException):
+            raise answer
+        text, output_tokens, cost = answer if isinstance(answer, tuple) else (answer, 10, 0.001)
+        return Reply(text=text, model=self.model,
+                     usage={"input_tokens": 100, "output_tokens": output_tokens,
+                            "estimated_cost_usd": cost})
+
+
+def r6_budget(vault, *, usd=0.5, seconds=120, calls=15, rate=1.0, answers=None):
+    from resource_librarian.model_invocation import InvocationRuntime
+
+    provider = BudgetProvider("test/r6-model", answers or [])
+    profile = SimpleNamespace(role="clerk", route_policy={}, token_budget=0, cost_budget_usd=0)
+    ctx = Context(tier="contribute", vault=vault, extras={"caller_kind": "person"})
+    service = WorkService(vault)
+    app = SimpleNamespace(
+        vault=vault, profiles={"clerk": profile, "oracle": SimpleNamespace(
+            role="oracle", route_policy={}, token_budget=0, cost_budget_usd=0)},
+        invocation_runtime=InvocationRuntime(), _work_service=lambda: service,
+        _profile_binding_role=lambda selected: selected.role,
+        _role_choice=lambda role: {"host_id": HOST, "provider": HOST, "model": provider.model},
+        _route_rate_card=lambda route, selected: {"input_per_1m": rate, "output_per_1m": rate},
+        _route_context_limit=lambda route, selected: 100_000)
+    budget = role_requalify.R6InvocationBudget(app, ctx, usd=usd, seconds=seconds, calls=calls)
+    return budget, service, provider
+
+
+def invoke_budgeted(budget, provider, role="clerk", *, max_tokens=100, json_reply=False):
+    from resource_librarian.model_invocation import InvocationPayload, InvocationScope, TaskContract
+    payload = InvocationPayload.from_legacy("test system", [{"role": "user", "content": "test prompt"}],
+                                            [], max_tokens=max_tokens, json_reply=json_reply)
+    scope = InvocationScope(role=role, task=TaskContract(id="r6-budget-test", kind="qualification"))
+    return budget.runtime.invoke(provider, payload, scope=scope)
+
+
+def test_r6_shared_work_budget_stops_call_sixteen_before_provider(vault):
+    budget, service, provider = r6_budget(vault, calls=15)
+    for _ in range(15):
+        invoke_budgeted(budget, provider)
+    with pytest.raises(WorkError, match="WORK_PAID_CALLS_EXHAUSTED"):
+        invoke_budgeted(budget, provider)
+    ticket = service.get(budget.ticket_id)
+    assert provider.calls == ticket["usage"]["calls"] == 15
+    budget.finish(status="blocked", reason="WORK_PAID_CALLS_EXHAUSTED")
+
+
+def test_parent_usd_limit_is_kept_and_stops_before_a_paid_call(vault):
+    narrowed = repair._narrow_mandate({"max_usd": 0.5}, {"max_usd": 0.01})
+    assert narrowed["max_usd"] == pytest.approx(0.01)
+    budget, service, provider = r6_budget(vault, usd=narrowed["max_usd"], rate=1000)
+    with pytest.raises(WorkError, match="WORK_BUDGET_EXHAUSTED"):
+        invoke_budgeted(budget, provider, max_tokens=4096)
+    assert provider.calls == service.get(budget.ticket_id)["usage"]["calls"] == 0
+    budget.finish(status="blocked", reason="WORK_BUDGET_EXHAUSTED")
+
+
+def test_r6_over_limit_reply_settles_actual_cost_and_next_reservation_uses_peak(vault):
+    budget, service, provider = r6_budget(
+        vault, calls=3, answers=[("large", 20_000, 0.02), ("ok", 10, 0.001)])
+    invoke_budgeted(budget, provider, max_tokens=100)
+    invoke_budgeted(budget, provider, max_tokens=100)
+    attempts = service.get(budget.ticket_id)["attempts"]
+    assert attempts[0]["status"] == "settled" and attempts[0]["cost_usd"] == pytest.approx(0.02)
+    assert attempts[0]["output_over_limit"] is True
+    assert attempts[1]["output_bound"] == 20_000
+    budget.finish(status="completed")
+
+
+def test_r6_uncertain_provider_call_keeps_its_reservation(vault):
+    from resource_librarian.providers import ProviderError
+    error = ProviderError("HTTP 503: upstream unavailable", category="provider_transient")
+    error.status_code, error.retry_after = 503, 0
+    budget, service, provider = r6_budget(vault, calls=1, answers=[error])
+    with pytest.raises(WorkError, match="WORK_PAID_CALLS_EXHAUSTED"):
+        invoke_budgeted(budget, provider)
+    ticket = service.get(budget.ticket_id)
+    assert provider.calls == ticket["usage"]["calls"] == 1
+    assert ticket["attempts"][0]["status"] == "uncertain"
+    assert ticket["usage"]["reserved_usd"] == pytest.approx(ticket["attempts"][0]["reservation_usd"])
+    budget.finish(status="blocked", reason="WORK_PAID_CALLS_EXHAUSTED")
+
+
+def test_r6_deadline_and_cancellation_reach_workservice_before_provider_dispatch(vault):
+    from threading import Event
+    from resource_librarian.providers import ProviderCancelledError
+
+    budget, service, provider = r6_budget(vault, seconds=0.000001)
+    with pytest.raises(WorkError, match="WORK_TIME_BUDGET_EXHAUSTED"):
+        invoke_budgeted(budget, provider)
+    assert provider.calls == service.get(budget.ticket_id)["usage"]["calls"] == 0
+    budget.finish(status="blocked", reason="WORK_TIME_BUDGET_EXHAUSTED")
+
+    budget, service, provider = r6_budget(vault)
+    cancel = Event()
+    cancel.set()
+    budget.ctx.extras["cancel"] = cancel
+    with pytest.raises(ProviderCancelledError):
+        invoke_budgeted(budget, provider)
+    ticket = service.get(budget.ticket_id)
+    assert provider.calls == 0 and ticket["usage"]["calls"] == 1
+    assert ticket["attempts"][0]["status"] == "settled" and ticket["attempts"][0]["cost_usd"] == 0
+    budget.finish(status="blocked", reason="WORK_CANCELLED")
+
+
+def test_r6_json_fallback_and_oracle_checks_share_the_same_call_total(vault):
+    from resource_librarian.providers import ProviderError
+    from resource_librarian.reply_format import reply_format_for, send_with_format
+    rejected = ProviderError("HTTP 400: response_format is not supported")
+    budget, service, provider = r6_budget(vault, calls=4, answers=[rejected, "ok", "oracle pre", "oracle post"])
+    reply, fell_back = send_with_format(
+        reply_format_for("oracle", {}, vault.config()), "oracle", provider.model,
+        lambda json_mode: invoke_budgeted(budget, provider, "oracle", json_reply=json_mode))
+    assert reply.text == "ok" and fell_back is True
+    invoke_budgeted(budget, provider, "oracle")
+    invoke_budgeted(budget, provider, "oracle")
+    ticket = service.get(budget.ticket_id)
+    assert provider.calls == ticket["usage"]["calls"] == 4
+    assert ticket["attempts"][0]["status"] == "settled" and ticket["attempts"][0]["cost_usd"] == 0
+    assert all(attempt["role"] == "oracle" for attempt in ticket["attempts"])
+    budget.finish(status="completed")
 
 
 # -- R6 under the repair loop -------------------------------------------------------------

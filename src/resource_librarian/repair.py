@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+from datetime import datetime, timezone
+from dataclasses import replace
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
@@ -85,6 +88,9 @@ def _narrow_mandate(base: Mapping[str, Any], override: Mapping[str, Any] | None)
         # (DOCTOR_MAX_PAID_CALLS) is what a remedy that names none gets (load_catalogue). A parent
         # override below can only narrow it.
         "max_paid_calls": int(base.get("max_paid_calls", DOCTOR_MAX_PAID_CALLS)),
+        "max_usd": base.get("max_usd"),
+        "max_seconds": base.get("max_seconds"),
+        "deadline_at": base.get("deadline_at") or base.get("deadline"),
         "writes_originals": bool(base.get("writes_originals", False)),
     }
     if not override:
@@ -108,6 +114,24 @@ def _narrow_mandate(base: Mapping[str, Any], override: Mapping[str, Any] | None)
         out["max_steps"] = min(out["max_steps"], int(override["max_steps"]))
     if "max_paid_calls" in override:
         out["max_paid_calls"] = min(out["max_paid_calls"], int(override["max_paid_calls"]))
+    if "max_usd" in override:
+        value = float(override["max_usd"])
+        if not math.isfinite(value) or value < 0:
+            raise ValueError("parent mandate max_usd must be finite and nonnegative")
+        out["max_usd"] = value if out["max_usd"] is None else min(float(out["max_usd"]), value)
+    if "max_seconds" in override:
+        value = float(override["max_seconds"])
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("parent mandate max_seconds must be finite and positive")
+        out["max_seconds"] = value if out["max_seconds"] is None else min(float(out["max_seconds"]), value)
+    parent_deadline = override.get("deadline_at") or override.get("deadline")
+    if parent_deadline:
+        prior = out.get("deadline_at")
+        if prior:
+            from .commissions import _expiry
+            out["deadline_at"] = min(_expiry(str(prior)), _expiry(str(parent_deadline))).isoformat()
+        else:
+            out["deadline_at"] = str(parent_deadline)
     return out
 
 
@@ -213,7 +237,11 @@ def resolve_authority(
                 return {"authorized": False, "mode": "commission_refused",
                         "reason": "commission is bound to a different workflow manifest"}
             return {"authorized": True, "mode": "commission", "commission_ref": grant.get("commission_ref"),
-                    "steps_used": int(grant.get("steps_used", 0))}
+                    "steps_used": int(grant.get("steps_used", 0)),
+                    "step_budget": int(grant.get("step_budget", 0)),
+                    "spend_ceiling_usd": float(grant.get("spend_ceiling_usd", 0.0)),
+                    "spent_usd": float(grant.get("spent_usd", 0.0)),
+                    "expires_at": str(grant.get("expires_at") or "")}
         except Exception as exc:  # noqa: BLE001 - invalid/unavailable grants fail closed
             return {"authorized": False, "mode": "commission_refused",
                     "reason": f"Core commission authorization refused: {exc}"}
@@ -523,6 +551,7 @@ def _run_role_oracle_check(
     worker_role: str = "repair",
     oracle_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
     repair_receipt: Mapping[str, Any] | None = None,
+    call_budget: Any = None,
 ) -> dict[str, Any]:
     """R6's isolated pre- or post-repair check, under the same SEPARATE Oracle route as R5's.
 
@@ -571,6 +600,10 @@ def _run_role_oracle_check(
         try:
             from .tools.staging import _profile_endpoint
             endpoint = _profile_endpoint(ctx, "oracle", endpoint, 3)
+            if call_budget is not None:
+                from .loop import ProviderEndpoint
+                endpoint = ProviderEndpoint(endpoint.provider, invocation_runtime=call_budget.runtime,
+                                            role="oracle")
             schema = {"type": "object", "required": ["verdict", "reason"],
                       "properties": {"verdict": {"type": "string", "enum": ["pass", "fail"]},
                                      "reason": {"type": "string", "maxLength": 1200}},
@@ -602,6 +635,8 @@ def _run_role_oracle_check(
             tier_b = {"verdict": verdict, "reason": str(verdict_data.get("reason") or ""),
                       "model": actual_model, "mode": "oracle_endpoint"}
         except Exception as exc:  # noqa: BLE001 - Oracle failures keep the ticket open
+            if _r6_policy_stop(exc):
+                raise
             return {"ok": False, "status": "oracle_unavailable", "phase": phase,
                     "independence": {**indep, "reason": f"Oracle invocation failed: {type(exc).__name__}: {exc}"[:400]}}
     passed = tier_a_ok and tier_b["verdict"] == "pass"
@@ -609,6 +644,47 @@ def _run_role_oracle_check(
             "note": f"{role}:{failing}", "note_sha256": "",
             "tier_a": {"ok": tier_a_ok, "missed": problems}, "tier_b": tier_b, "role": role,
             "failing_model": failing}
+
+
+def _r6_policy_stop(value: Any) -> str:
+    """Return the policy-stop code carried by a WorkService or workflow failure, if any."""
+    text = str(value or "")
+    candidates = ("WORK_PAID_CALLS_EXHAUSTED", "WORK_BUDGET_EXHAUSTED", "WORK_TIME_BUDGET_EXHAUSTED",
+                  "WORK_CANCELLED", "WORK_CANCEL", "COMMISSION_STEP_BUDGET", "COMMISSION_SPEND",
+                  "COMMISSION_EXPIRED", "COMMISSION_REVOKED", "COMMISSION_INVALID", "COMMISSION_SCOPE")
+    for code in candidates:
+        if code in text:
+            return code
+    if getattr(value, "category", "") == "cancelled":
+        return "WORK_CANCELLED"
+    return ""
+
+
+def _r6_call_limits(workflow_inputs: Mapping[str, Any], mandate: Mapping[str, Any],
+                    authority: Mapping[str, Any], *, remedy_seconds: Any = None) -> dict[str, Any]:
+    """Narrow R6 action limits to its remedy, parent mandate and commission."""
+    from .commissions import _expiry
+
+    usd = float(workflow_inputs.get("budget_usd", 0.5))
+    configured_seconds = mandate.get("max_seconds")
+    seconds = float(3600 if configured_seconds is None else configured_seconds)
+    calls = int(mandate.get("max_paid_calls", 0))
+    if not math.isfinite(usd) or usd < 0 or not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("R6 mandate limits must be finite and nonnegative")
+    if mandate.get("max_usd") is not None:
+        usd = min(usd, float(mandate["max_usd"]))
+    if mandate.get("max_seconds") is not None:
+        seconds = min(seconds, float(mandate["max_seconds"]))
+    if remedy_seconds is not None:
+        seconds = min(seconds, float(remedy_seconds))
+    deadlines = [str(value) for value in (mandate.get("deadline_at"), authority.get("expires_at")) if value]
+    for value in deadlines:
+        seconds = min(seconds, (_expiry(value) - datetime.now(timezone.utc)).total_seconds())
+    if authority.get("mode") == "commission":
+        usd = min(usd, float(authority.get("spend_ceiling_usd", 0.0)) -
+                  float(authority.get("spent_usd", 0.0)))
+        calls = min(calls, int(authority.get("step_budget", 0)) - int(authority.get("steps_used", 0)))
+    return {"usd": max(0.0, usd), "seconds": max(0.0, seconds), "calls": max(0, calls)}
 
 
 def _open_critical_on_error(vault: Any, ticket_id: str, exc: BaseException) -> dict[str, Any]:
@@ -664,6 +740,16 @@ def run_ticket_repair(
     if ticket["status"] != "open":
         raise ValueError(f"ticket {ticket_id} is already {ticket['status']}")
 
+    role_remedy = False
+    call_budget = None
+    budget_closed = False
+
+    def finish_r6_budget(status: str, reason: str = "") -> None:
+        nonlocal budget_closed
+        if call_budget is not None and not budget_closed:
+            call_budget.finish(status=status, reason=reason)
+            budget_closed = True
+
     try:
         remedy = match_remedy(ticket)
         if remedy is None:
@@ -707,15 +793,34 @@ def run_ticket_repair(
         if not auth["authorized"]:
             return {"status": auth["mode"], "ticket_status": "open", "authority": auth}
 
+        if role_remedy:
+            limits = _r6_call_limits(workflow_inputs, blast["effective_mandate"], auth,
+                                     remedy_seconds=remedy.get("budget_seconds"))
+            if limits["usd"] <= 0:
+                return {"status": "WORK_BUDGET_EXHAUSTED", "ticket_status": "open",
+                        "reason": "WORK_BUDGET_EXHAUSTED"}
+            if limits["calls"] <= 0:
+                return {"status": "WORK_PAID_CALLS_EXHAUSTED", "ticket_status": "open",
+                        "reason": "WORK_PAID_CALLS_EXHAUSTED"}
+            if limits["seconds"] <= 0:
+                return {"status": "WORK_TIME_BUDGET_EXHAUSTED", "ticket_status": "open",
+                        "reason": "WORK_TIME_BUDGET_EXHAUSTED"}
+            from .role_requalify import R6InvocationBudget
+            role_app = ctx.extras.get("role_app")
+            if getattr(role_app, "invocation_runtime", None) is not None:
+                call_budget = R6InvocationBudget(role_app, ctx, **limits)
+
         def oracle_check(phase: str, receipt: Mapping[str, Any] | None = None) -> dict[str, Any]:
             if role_remedy:
                 return _run_role_oracle_check(ctx, ticket, phase, worker_role=worker_role,
-                                              oracle_judge=oracle_judge, repair_receipt=receipt)
+                                              oracle_judge=oracle_judge, repair_receipt=receipt,
+                                              call_budget=call_budget)
             return _run_oracle_check(ctx, ticket, note_name, phase, worker_role=worker_role,
                                      oracle_judge=oracle_judge, repair_receipt=receipt)
 
         pre_check = oracle_check("pre")
         if pre_check["status"] == "oracle_unavailable":
+            finish_r6_budget("blocked", "Oracle route unavailable")
             esc = tickets.ensure(
                 "oracle_unavailable",
                 f"oracle:{worker_role}:{ticket_id}",
@@ -731,15 +836,28 @@ def run_ticket_repair(
             tickets.note(ticket_id, "doctor",
                          f"the Oracle did not confirm the format or time failure ({pre_check['tier_b']['verdict']}: "
                          f"{pre_check['tier_b']['reason'][:200]}; {pre_check['tier_a']['missed']}); no repair run")
+            finish_r6_budget("completed", "pre-check did not confirm a defect")
             return {"status": "defect_not_confirmed", "ticket_status": "open", "authority": auth,
                     "pre_check": pre_check}
 
         pre_hashes = _markdown_hashes(ctx.vault)
         repair_ctx = _remedy_context(ctx, manifest,
                                      authorized_tier=(manifest["rollup"].get("highest_tier") or "") if role_remedy else "")
+        if call_budget is not None:
+            repair_ctx = replace(repair_ctx, extras={**repair_ctx.extras, "r6_call_budget": call_budget})
         router = workflows.Router(None)
         runner = workflows.Runner(workflows.Library(ctx.vault), repair_ctx, router, require_accepted=True)
         run_result = runner.start(remedy["workflow"], workflow_inputs)
+        if role_remedy:
+            action_reason = str((run_result.get("outputs") or {}).get("reason") or "")
+            policy_stop = _r6_policy_stop(action_reason)
+            if not policy_stop and run_result.get("status") != "finished":
+                policy_stop = _r6_policy_stop((run_result.get("result") or {}).get("detail", ""))
+            if policy_stop:
+                finish_r6_budget("blocked", policy_stop)
+                tickets.note(ticket_id, "doctor", f"R6 stopped at its policy boundary ({policy_stop}); no post-check ran")
+                return {"status": policy_stop, "ticket_status": "open", "reason": policy_stop,
+                        "authority": auth, "run": run_result}
         if run_result.get("status") != "finished":
             raise RuntimeError(f"remedy workflow {remedy['workflow']!r} ended with {run_result.get('status')}")
 
@@ -765,6 +883,7 @@ def run_ticket_repair(
 
         post_check = oracle_check("post", repair_receipt)
         if post_check["status"] == "oracle_unavailable":
+            finish_r6_budget("blocked", "Oracle route unavailable during post-check")
             esc = tickets.ensure(
                 "oracle_unavailable",
                 f"oracle:{worker_role}:{ticket_id}",
@@ -777,6 +896,7 @@ def run_ticket_repair(
                     "escalation_ticket": esc}
 
         if post_check["ok"] and post_check["note_sha256"] == pre_check["note_sha256"]:
+            finish_r6_budget("completed", "R6 completed and the post-check passed")
             closed = tickets.close(
                 ticket_id,
                 "oracle",
@@ -813,6 +933,7 @@ def run_ticket_repair(
                       "compensation": compensation, "auto_rollback": False},
             opened_by="oracle",
         )
+        finish_r6_budget("completed", "R6 completed; post-check failed")
         return {
             "status": "recheck_failed",
             "ticket_status": "open",
@@ -826,6 +947,15 @@ def run_ticket_repair(
             "escalation_ticket": esc,
         }
     except Exception as exc:                              # noqa: BLE001 - Doctor failures raise critical ticket
+        policy_stop = _r6_policy_stop(exc) if role_remedy else ""
+        if policy_stop:
+            finish_r6_budget("blocked", policy_stop)
+            try:
+                tickets.note(ticket_id, "doctor", f"R6 stopped at its policy boundary ({policy_stop}); no route change")
+            except (KeyError, ValueError):
+                pass
+            return {"status": policy_stop, "ticket_status": "open", "reason": policy_stop}
+        finish_r6_budget("blocked", f"{type(exc).__name__}: {exc}")
         return _open_critical_on_error(ctx.vault, ticket_id, exc)
 
 

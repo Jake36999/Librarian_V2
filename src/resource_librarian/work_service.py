@@ -207,6 +207,42 @@ class WorkService:
             return ticket, [{"type": "ticket", "ticket": ticket}]
         return self.ledger.transact("create:" + principal(ctx), request_key, spec, change)
 
+    def create_invocation_budget(self, ctx: Context, *, purpose: str, usd: float,
+                                 seconds: float, calls: int, output_tokens: int = 4096) -> str:
+        """Open an internal WorkService ledger account for already-authorized Core calls.
+
+        R6 uses this account to send its screens, probes, retries, JSON fallbacks and Oracle
+        checks through the same reservation, settlement, peak-output and commission path as
+        an ordinary work call. It does not dispatch a worker or grant any user-facing approval.
+        """
+        spec = {"objective": purpose[:200], "owner": "doctor", "type": "research_extraction",
+                "acceptance": ["Every provider attempt is reserved and settled in the work ledger"],
+                "sources": [{"id": "r6-account", "reason": "internal call accounting; no source is read",
+                             "tool": "read_file", "arguments": {"path": "standard/remedies.yaml"},
+                             "required": False}],
+                "budget": {"usd": float(usd), "seconds": float(seconds), "calls": int(calls),
+                           "output_tokens": int(output_tokens)}}
+        created = self.create(ctx, spec, "r6-account-" + secrets.token_hex(16))
+        ticket_id = created["id"]
+        self._record(ticket_id, status="planning", internal_kind="r6_invocation_budget")
+        self._started[ticket_id] = time.monotonic()
+        self._cancels[ticket_id] = threading.Event()
+        return ticket_id
+
+    def finish_invocation_budget(self, ticket_id: str, *, status: str, reason: str = "") -> None:
+        ticket = self.get(ticket_id)
+        if ticket.get("internal_kind") != "r6_invocation_budget":
+            raise WorkError("only an internal R6 invocation account can be finalized")
+        started = self._started.pop(ticket_id, None)
+        if started is not None:
+            elapsed = max(0.0, time.monotonic() - started)
+            usage = dict(ticket["usage"])
+            usage["active_seconds"] = usage.get("active_seconds", 0.0) + elapsed
+        else:
+            usage = ticket["usage"]
+        self._cancels.pop(ticket_id, None)
+        self._record(ticket_id, status=status, reason=reason[:500], usage=usage)
+
     def _change(self, ticket_id: str, request_key: str, arguments: dict,
                 update: Callable[[dict], None], expected: int | None = None,
                 notes: list[dict] | None = None) -> dict:
@@ -444,8 +480,11 @@ class WorkService:
             raise WorkError("WORK_PREREQUISITES: " + "; ".join(problems))
         return result
 
-    def _boundary(self, ticket_id: str, ctx: Context, planning: bool = False) -> dict:
+    def _boundary(self, ticket_id: str, ctx: Context, planning: bool = False,
+                  internal_authorized: bool = False) -> dict:
         t = self.get(ticket_id)
+        if internal_authorized and t.get("internal_kind") != "r6_invocation_budget":
+            raise WorkError("WORK_INTERNAL_AUTHORITY: internal calls need a Core-created R6 account")
         if t.get("cancel_requested"):
             raise ProviderCancelledError()
         elapsed = t["usage"].get("active_seconds", 0) + (
@@ -454,14 +493,19 @@ class WorkService:
             raise WorkError("WORK_TIME_BUDGET_EXHAUSTED")
         if t["usage"]["spent_usd"] + t["usage"]["reserved_usd"] > t["spec"]["budget"]["usd"]:
             raise WorkError("WORK_BUDGET_EXHAUSTED: actual usage exceeded its reservation")
-        self._can_manage(ctx, t, "work_prepare" if planning else "work_approve")
+        if not internal_authorized:
+            self._can_manage(ctx, t, "work_prepare" if planning else "work_approve")
         if not planning and (not t.get("approval") or t["approval"]["spec_sha256"] != digest(t["spec"])):
             raise WorkError("WORK_APPROVAL_STALE")
         return t
 
     def call(self, ticket_id: str, ctx: Context, role: str, system: str, prompt: str,
              *, planning: bool = False, messages: list | None = None,
-             tools: list | None = None, return_reply: bool = False, gate_held: bool = False):
+             tools: list | None = None, return_reply: bool = False, gate_held: bool = False,
+             internal_authorized: bool = False, route_override: dict | None = None,
+             max_tokens_override: int | None = None, json_reply_override: bool | None = None,
+             allow_format_fallback: bool = True, temperature_override: float | None = None,
+             invocation_scope_override: Any = None, external_cancel: Any = None):
         """One bounded model result for a ticket.
 
         Every attempt is reserved in the ledger before it is sent and settled after.
@@ -471,11 +515,15 @@ class WorkService:
         evidence, marked unusable and never reused. When the approved specification
         lists fallback routes for the role, a failed route hands over to the next
         listed route that is qualified and independent of the other roles."""
-        route = self._route(ctx, role)
+        initial = self.get(ticket_id)
+        internal_call = bool(internal_authorized and initial.get("internal_kind") == "r6_invocation_budget")
+        if (internal_authorized and not internal_call) or (route_override is not None and not internal_call):
+            raise WorkError("WORK_INTERNAL_AUTHORITY: route overrides are reserved for Core-created R6 accounts")
+        route = route_override or self._route(ctx, role)
         runtime = ctx.extras.get("invocation_runtime")
         if runtime is None:
             raise WorkError("Core invocation runtime unavailable")
-        t = self._boundary(ticket_id, ctx, planning)
+        t = self._boundary(ticket_id, ctx, planning, internal_authorized=internal_call)
         approved_model = (t.get("approval") or {}).get("models", {}).get(role)
         if not planning and approved_model and approved_model != route["provider"].model:
             raise WorkError("WORK_ROUTE_CHANGED: the assignment differs from the approved plan")
@@ -514,6 +562,8 @@ class WorkService:
                                       "to": route["provider"].model,
                                       "reason": redact(str(last_failure))[:300]})
             output = min(t["spec"]["budget"]["output_tokens"], int(route["output_tokens"]))
+            if max_tokens_override is not None:
+                output = min(output, max(1, int(max_tokens_override)))
             reserve = runtime.output_headroom_tokens(route["provider"])
             # UTF-8 bytes are an intentionally conservative token upper bound.
             definitions = [{"name": tool.name, "parameters": tool.parameters, "description": tool.description}
@@ -546,16 +596,18 @@ class WorkService:
             if reply_format.mode == "required" and not tools and runtime_forbids_json(runtime, route["provider"]):
                 raise WorkError("WORK_STRUCTURED_OUTPUT_UNAVAILABLE: " + role + " requires JSON mode; "
                                 + route["provider"].model + "'s record says the route does not support it")
-            json_reply = reply_format.json_reply
+            json_reply = reply_format.json_reply if json_reply_override is None else bool(json_reply_override)
             for transport_attempt in range(3):
-                t = self._boundary(ticket_id, ctx, planning)
-                refreshed = self._route(ctx, role) if not route_index else route
-                if not route_index and refreshed["provider"].model != route["provider"].model:
+                t = self._boundary(ticket_id, ctx, planning, internal_authorized=internal_call)
+                refreshed = self._route(ctx, role) if not route_index and not internal_call else route
+                if not route_index and not internal_call and refreshed["provider"].model != route["provider"].model:
                     raise WorkError("WORK_ROUTE_CHANGED: review the new assignment before resuming")
                 attempt_id = "attempt_" + secrets.token_hex(12)
                 def reserve_call(ticket):
                     usage, budget = ticket["usage"], ticket["spec"]["budget"]
-                    if usage["calls"] >= budget["calls"] or usage["spent_usd"] + usage["reserved_usd"] + cost > budget["usd"]:
+                    if usage["calls"] >= budget["calls"]:
+                        raise WorkError("WORK_PAID_CALLS_EXHAUSTED")
+                    if usage["spent_usd"] + usage["reserved_usd"] + cost > budget["usd"]:
                         raise WorkError("WORK_BUDGET_EXHAUSTED")
                     profile = route.get("profile")
                     role_attempts = [a for a in ticket["attempts"] if a["role"] == role]
@@ -583,7 +635,8 @@ class WorkService:
                 except Exception:
                     release()
                     raise
-                cancel = self._cancels.setdefault(ticket_id, threading.Event())
+                base_cancel = self._cancels.setdefault(ticket_id, threading.Event())
+                cancel = _CombinedCancel(base_cancel, external_cancel) if external_cancel is not None else base_cancel
                 reply, failure = None, None
                 entered_runtime = charged = False
                 commission_id = ctx.extras.get("commission_id")
@@ -608,13 +661,17 @@ class WorkService:
                                                                 spent_usd=cost)
                             charged = True
                         with transport_retry_policy(()):
-                            entered_runtime = True
                             timer.start()
+                            if cancel.is_set():
+                                raise ProviderCancelledError()
+                            entered_runtime = True
+                            invocation_scope = invocation_scope_override or InvocationScope(
+                                role=role, task=TaskContract(id=ticket_id, kind="work"),
+                                session_id=ticket_id, phase=attempt_id)
                             reply = runtime.invoke(route["provider"], InvocationPayload.from_legacy(
                                 system, sent_messages if sent_messages is not None else [{"role": "user", "content": sent_prompt}],
-                                tools or [], max_tokens=output, json_reply=json_reply),
-                                scope=InvocationScope(role=role, task=TaskContract(id=ticket_id, kind="work"),
-                                                      session_id=ticket_id, phase=attempt_id), cancel=cancel)
+                                tools or [], max_tokens=output, temperature=temperature_override,
+                                json_reply=json_reply), scope=invocation_scope, cancel=cancel)
                     finally:
                         timer.cancel()
                         release()
@@ -693,6 +750,8 @@ class WorkService:
                             or category == "cancelled"):
                         raise failure                       # budget, authority, cancellation: never a fallback
                     if json_reply and is_format_rejection(failure):
+                        if not allow_format_fallback:
+                            raise failure
                         if not reply_format.may_fall_back:
                             raise WorkError("WORK_STRUCTURED_OUTPUT_REJECTED: " + role + " requires JSON mode and "
                                             + route["provider"].model + " refused it: "
@@ -1036,6 +1095,13 @@ class WorkService:
             self.publish({"type": "work_integrity", "problem": state["integrity"]})
             return
         for ticket in state["tickets"].values():
+            if ticket.get("internal_kind") == "r6_invocation_budget":
+                if ticket["status"] in ACTIVE:
+                    # Internal R6 accounts are never resumable work. In particular, leave any
+                    # reserved or uncertain attempts charged and do not replay them on restart.
+                    self._record(ticket["id"], status="blocked",
+                                 reason="R6 invocation account interrupted; reservations retained")
+                continue
             if ticket["status"] == "queued":
                 try:
                     self._launch(ticket["id"], self._load_context(ticket["id"]))
@@ -1114,3 +1180,78 @@ class WorkService:
         self._save_context(ctx, ticket_id)
         self._launch(ticket_id, ctx, intent_key="resume:" + key)
         return self.summary(result)
+
+
+class _CombinedCancel:
+    """A settable work-call event that also observes the enclosing R6/action cancellation."""
+
+    def __init__(self, primary: Any, external: Any):
+        self.primary, self.external = primary, external
+
+    @staticmethod
+    def _set(event: Any) -> bool:
+        check = getattr(event, "is_set", None)
+        return bool(check()) if callable(check) else bool(getattr(event, "cancelled", False))
+
+    def set(self) -> None:
+        setter = getattr(self.primary, "set", None)
+        if callable(setter):
+            setter()
+
+    def is_set(self) -> bool:
+        return self._set(self.primary) or self._set(self.external)
+
+    def wait(self, timeout: float | None = None) -> bool:
+        deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
+        while not self.is_set():
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return self.is_set()
+                pause = min(0.05, remaining)
+            else:
+                pause = 0.05
+            waiter = getattr(self.primary, "wait", None)
+            if callable(waiter):
+                waiter(pause)
+            else:
+                time.sleep(pause)
+        return True
+
+
+class WorkInvocationRuntime:
+    """Runtime adapter that sends each wrapped invocation through WorkService.call."""
+
+    def __init__(self, service: WorkService, ticket_id: str, ctx: Context, runtime: Any,
+                 route_for: Callable[[str, Any, Any], dict]):
+        self.service, self.ticket_id, self.ctx = service, ticket_id, ctx
+        self.runtime, self.route_for = runtime, route_for
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.runtime, name)
+
+    def output_headroom_tokens(self, provider: Any) -> int:
+        return self.runtime.output_headroom_tokens(provider)
+
+    def invoke(self, provider: Any, payload: Any, scope: Any = None, cancel: Any = None):
+        role = str(getattr(scope, "role", "") or "")
+        if not role:
+            raise WorkError("WORK_BUDGET_CONTEXT_REQUIRED: a role is required for a budgeted invocation")
+        route = self.route_for(role, provider, payload)
+        if not route or not route.get("provider") or not route.get("rate_card"):
+            raise WorkError("WORK_ROUTE_REQUIRED: a priced route is required for an R6 provider call")
+        messages = payload.legacy_messages()
+        prompt = canonical(messages)
+        extras = {**self.ctx.extras, "invocation_runtime": self.runtime}
+        call_ctx = replace(self.ctx, extras=extras)
+        enclosing_cancel = extras.get("cancel")
+        external_cancel = (_CombinedCancel(cancel, enclosing_cancel)
+                           if cancel is not None and enclosing_cancel is not None
+                           else cancel if cancel is not None else enclosing_cancel)
+        return self.service.call(
+            self.ticket_id, call_ctx, role, payload.system, prompt,
+            planning=True, messages=messages, tools=payload.legacy_tools(), return_reply=True,
+            internal_authorized=True, route_override=route, max_tokens_override=payload.max_tokens,
+            json_reply_override=payload.json_reply, allow_format_fallback=False,
+            temperature_override=payload.temperature, invocation_scope_override=scope,
+            external_cancel=external_cancel)

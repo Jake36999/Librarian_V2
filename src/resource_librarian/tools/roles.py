@@ -1,8 +1,8 @@
 """Remedy R6's two actions (the Doctor's re-qualification of a role's model).
 
-Both reach the Core's configured model route (the work tools do the same; neither is open-world),
-and both are bounded by the remedy's mandate: `role_requalify` spends at most its USD ceiling and
-changes no route; `role_assign` changes one non-Lead role's route on the model's own passing runs.
+`role_requalify` makes budgeted calls to the Core's configured provider routes; `role_assign` changes
+one non-Lead role's route on the model's own passing runs. Both stay within the remedy's manifest
+and authority: requalification changes no route, and assignment makes no provider call.
 The App is reached through `ctx.extras["role_app"]`, set by the Core; without it they refuse.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ def _app(ctx: Context) -> Any:
     return app
 
 
-@tool("role_requalify", tier="contribute", effect="write", scope="library",
+@tool("role_requalify", tier="contribute", effect="write", scope="library", open_world=True,
       returns=("found", "proposed_model", "evidence_runs", "reason"),
       card=Card("Qualify replacement candidates for a role whose model cannot do the live work, under a USD ceiling",
                 "remedy R6: a role's model failed in the work's reply format or time",
@@ -29,7 +29,11 @@ def _app(ctx: Context) -> Any:
                 "work-role probes in the work's reply format. Skips the failing model, anything the Core rates "
                 "below screened, and any model that would break independence. Changes no route."))
 def role_requalify_tool(ctx: Context, role: str, failing_model: str, budget_usd: float = role_requalify.DEFAULT_BUDGET_USD) -> dict:
-    return role_requalify.requalify(_app(ctx), role, failing_model, budget_usd)
+    app = _app(ctx)
+    call_budget = ctx.extras.get("r6_call_budget")
+    if getattr(app, "invocation_runtime", None) is not None and call_budget is None:
+        raise WorkError("WORK_BUDGET_CONTEXT_REQUIRED: R6 calls require the authorized WorkService budget")
+    return role_requalify.requalify(app, role, failing_model, budget_usd, call_budget=call_budget)
 
 
 @tool("role_assign", tier="curate", effect="write", scope="library",

@@ -9,7 +9,8 @@ from resource_librarian.work_ledger import WorkError
 from test_role_requalify import assign_roles, make_ticket, attempt, reader, V4PRO, QWEN_ORACLE
 
 
-@pytest.mark.parametrize("reason", ["WORK_BUDGET_EXHAUSTED", "WORK_COMMISSION_REFUSED", "PERMISSION_DENIED"])
+@pytest.mark.parametrize("reason", ["WORK_BUDGET_EXHAUSTED", "WORK_PAID_CALLS_EXHAUSTED",
+                                     "WORK_COMMISSION_REFUSED", "PERMISSION_DENIED"])
 @pytest.mark.parametrize("pattern", ["timeout", "output_over_limit"])
 def test_policy_stop_excludes_all_suitability_patterns(reason, pattern):
     fields = ({"status": "uncertain", "timed_out": True} if pattern == "timeout"

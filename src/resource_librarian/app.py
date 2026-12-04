@@ -2040,7 +2040,9 @@ class App:
     @mutation_entry("the qualification run")
     def run_qualification(self, host_id: str, model: str, role: str = "lead",
                           level: str = "L0", confirm_spend: bool = False,
-                          scenario: str = "default", checkpoint_id: str = "") -> dict[str, Any]:
+                          scenario: str = "default", checkpoint_id: str = "",
+                          invocation_runtime: Any = None,
+                          approved_mandate: bool = False) -> dict[str, Any]:
         """Run the low-cost qualification tiers synchronously.
 
         L0 is deterministic and suitable for every CI change.  L1 is one real
@@ -2062,14 +2064,17 @@ class App:
                                 "result to advance this resumable job."}
             self.hub.publish({"type": "qualification_job_queued", "job": job.public()})
             return result
-        if level != "L0":
+        if level != "L0" and not approved_mandate:
             self._evaluation_spend_checkpoint(plan, confirm_spend=confirm_spend,
                                               checkpoint_id=checkpoint_id)
+        if approved_mandate and invocation_runtime is None:
+            raise ValueError("an approved work mandate requires its budgeted invocation runtime")
         fps = plan["fingerprints"]
         if level == "L0":
             run = self._record_l0(host_id, model, role, fps)
             return {"run": run, "status": self.qualification_status(host_id, model, role)}
         started = time.monotonic()
+        invocation_runtime = invocation_runtime or self.invocation_runtime
         observed_model = ""
         probe_validation: dict[str, Any] = {
             "contract_version": L1_PROBE_CONTRACT_VERSION,
@@ -2100,7 +2105,7 @@ class App:
                                   interaction="qualification_probe",
                                   required_capabilities=frozenset({"tool_use"})),
                 behavior_mode="provider_default")
-            reply = self.invocation_runtime.invoke(provider, probe_payload, scope=probe_scope)
+            reply = invocation_runtime.invoke(provider, probe_payload, scope=probe_scope)
             observed_model = str(reply.model or "")
             probe_validation = validate_l1_probe(reply, model)
             if probe_validation["passed"]:
@@ -2115,8 +2120,8 @@ class App:
                                       interaction="qualification_probe",
                                       required_capabilities=frozenset({"tool_use"})),
                     behavior_mode="provider_default")
-                final_reply = self.invocation_runtime.invoke(provider, continuation_payload,
-                                                             scope=continuation_scope)
+                final_reply = invocation_runtime.invoke(provider, continuation_payload,
+                                                        scope=continuation_scope)
                 sent = (getattr(final_reply, "effective_request", None) or {}).get("reasoning_content_sent")
                 continuation = validate_l1_continuation(reply, final_reply, model, reasoning_sent=sent)
                 probe_validation["continuation"] = continuation

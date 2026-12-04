@@ -222,7 +222,8 @@ def grade_probe(role: str, text: str) -> bool:
 
 
 def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset-deepinfra",
-              effort: str | None = None, provider=None, task_prefix: str = "work-qualification") -> dict:
+              effort: str | None = None, provider=None, task_prefix: str = "work-qualification",
+              invocation_runtime=None) -> dict:
     """One work-role probe: ask in the format the work uses, grade it, record an L2 run (scenario
     CONTRACT) the Core's `require` will count. Returns the measured record, `evidence_run` included.
 
@@ -235,6 +236,7 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
                             role_timeout_for, with_timeout)
     from .reply_format import reply_format_for, send_with_format, runtime_forbids_json
     config = app.vault.config()
+    runtime = invocation_runtime or app.invocation_runtime
     if effort is None:
         effort = reasoning_effort_for(config, role, model)
     route = {"host_id": host_id, "provider": host_id, "model": model}
@@ -248,10 +250,10 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
         provider = with_timeout(provider, role_timeout)
     prompt = probe_prompt(role)
     wanted = reply_format_for(role, route, config)
-    if wanted.mode == "required" and runtime_forbids_json(app.invocation_runtime, provider):
+    if wanted.mode == "required" and runtime_forbids_json(runtime, provider):
         raise WorkError(f"WORK_STRUCTURED_OUTPUT_UNAVAILABLE: {role} requires JSON mode; {model} "
                         "has an explicit unsupported record")
-    reply, fell_back = send_with_format(wanted, role, model, lambda json_reply: app.invocation_runtime.invoke(
+    reply, fell_back = send_with_format(wanted, role, model, lambda json_reply: runtime.invoke(
         provider, InvocationPayload.from_legacy(
             "Perform this bounded qualification task. Return only the specified JSON.",
             [{"role": "user", "content": prompt}], [], max_tokens=4096, json_reply=json_reply),
@@ -281,7 +283,7 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
 
 
 def run_work_probes(app, role: str, model: str, *, host_id: str = "preset-deepinfra", repeats: int = 3,
-                    probe=None, stop=None) -> dict:
+                    probe=None, stop=None, invocation_runtime=None) -> dict:
     """The role's work-role probes for one model, at the role's configured effort and reply format.
 
     ``probe`` runs one probe (default `run_probe`; a test injects a fake), ``stop`` is asked before
@@ -297,7 +299,10 @@ def run_work_probes(app, role: str, model: str, *, host_id: str = "preset-deepin
         stopped = stop() if stop else ""
         if stopped:
             break
-        measured.append(probe(app, role, model, repeat, host_id=host_id, effort=effort))
+        kwargs = {"host_id": host_id, "effort": effort}
+        if invocation_runtime is not None:
+            kwargs["invocation_runtime"] = invocation_runtime
+        measured.append(probe(app, role, model, repeat, **kwargs))
         if not measured[-1].get("passed"):
             break                       # one recorded failure already marks the route experimental
     passed = len(measured) == repeats and all(m.get("passed") for m in measured)
