@@ -130,6 +130,21 @@ def validate_spec(spec: dict) -> dict:
     return spec
 
 
+def reply_object(text: str):
+    """A worker's JSON reply. A reply that is wholly one fenced block is unwrapped, the rule
+    tools/plan_dispatch.py and clerk.parse already apply to worker JSON; nothing is pulled
+    out of prose. A reply that still does not parse says what to return, so a repair round
+    can correct it (2026-12-04: three rounds of "Expecting value" taught the worker nothing)."""
+    body = (text or "").strip()
+    if body.startswith("```") and body.endswith("```") and "\n" in body:
+        body = body.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"the reply is not one JSON object ({exc}); return only the bare JSON "
+                         "object, with no prose before or after it") from None
+
+
 class WorkService:
     def __init__(self, vault: Any, context_factory: Callable[[], Context] | None = None,
                  publish: Callable[[dict], None] | None = None,
@@ -776,7 +791,7 @@ class WorkService:
                 "context": context, "upstream": upstream, "repair_findings": failure}))
             self._record(ticket_id, worker_response=self.artifact(ticket_id, {"text": redact(text)}), research_round=round_no + 1)
             try:
-                result = json.loads(text)
+                result = reply_object(text)
                 if not isinstance(result, dict):
                     raise ValueError("a result object is required")
                 errors = check_extracts(context, result)

@@ -63,8 +63,15 @@ def patch_files(reply: str, package: dict, worktree: Path) -> dict[str, str]:
     if not isinstance(value, dict) or set(value) != {"bases", "patch"}:
         raise ValueError("patch_v1 needs exactly bases and patch")
     changes = parse_diff(value["patch"])
-    if not changes or scope_findings(package, changes):
-        raise ValueError("patch is empty or violates the approved scope")
+    if not changes:
+        # Say what is missing: a worker told only "empty or out of scope" repeats the same
+        # reply in every repair round (2026-12-04: three rounds of headerless diffs).
+        raise ValueError("patch names no file: every changed file must start with a "
+                         "'diff --git a/PATH b/PATH' line, as git diff prints it")
+    findings = scope_findings(package, changes)
+    if findings:
+        raise ValueError("patch violates the approved scope: " + "; ".join(
+            f"{f.kind} {f.path}: {f.detail}" for f in findings)[:600])
     paths = {c.new_path for c in changes}
     if None in paths or any(c.status in {"deleted", "renamed", "copied"} or c.binary for c in changes):
         raise ValueError("patch_v1 supports textual creation and modification only")
@@ -384,7 +391,8 @@ def run_package(
         instruction = brief_text + "\n\n"
         if output_mode == "patch_v1":
             instruction += ('FORMAT: return JSON with bases (exact original byte SHA-256 per changed path, '
-                            'null for a new file) and patch (a unified Git diff). '
+                            'null for a new file) and patch (git diff output: each changed file starts with a '
+                            '"diff --git a/PATH b/PATH" line, then its --- a/PATH, +++ b/PATH and @@ hunk lines). '
                             'Write only these targets: ' + ", ".join(write_targets) + "\n")
         else:
             instruction += (

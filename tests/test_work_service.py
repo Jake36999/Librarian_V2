@@ -724,3 +724,18 @@ def test_a_route_without_prices_is_refused_not_priced_at_zero(vault):
     ticket = service.create(ctx, spec(), "new")
     with pytest.raises(WorkError, match="no input and output price"):
         service.call(ticket["id"], ctx, "research_helper", "system", "question", planning=True)
+
+
+def test_worker_reply_wholly_fenced_is_unwrapped_and_a_bad_reply_says_what_to_return():
+    from resource_librarian.work_service import reply_object
+    assert reply_object('```json\n{"findings": []}\n```') == {"findings": []}
+    assert reply_object('{"findings": []}') == {"findings": []}
+    with pytest.raises(ValueError, match="return only the bare JSON object"):
+        reply_object('Here it is: {"findings": []}')
+
+
+def test_headerless_patch_is_refused_with_the_header_it_needs(tmp_path):
+    from resource_librarian.development.controller import patch_files
+    reply = json.dumps({"bases": {"a.py": None}, "patch": "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"})
+    with pytest.raises(ValueError, match=r"diff --git a/PATH b/PATH"):
+        patch_files(reply, {"admission": {}}, tmp_path)
