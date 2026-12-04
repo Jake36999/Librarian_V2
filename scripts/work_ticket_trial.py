@@ -229,6 +229,8 @@ def main() -> int:
     parser.add_argument("--budget-usd", required=True, type=float)
     parser.add_argument("--confirm-spend", action="store_true")
     parser.add_argument("--roles", choices=("all", "oracle", "repair", "clerk"), default="all")
+    parser.add_argument("--repair-model", default="ByteDance/Seed-2.0-code",
+                        help="the Doctor candidate; repair rounds answer in patch_v1, so it is probed as the Clerk is")
     parser.add_argument("--clerk-model", default="google/gemma-4-26B-A4B-it",
                         help="the development worker candidate, probed with patch_v1 repairs")
     parser.add_argument("--oracle-model", default="zai-org/GLM-5.3",
@@ -277,7 +279,7 @@ def main() -> int:
     assignments = {"lead": "deepseek-ai/DeepSeek-V4.1-Flash",
                    "research_helper": "google/gemma-4-26B-A4B-it",
                    "clerk": args.clerk_model,
-                   "oracle": args.oracle_model, "repair": "ByteDance/Seed-2.0-code"}
+                   "oracle": args.oracle_model, "repair": args.repair_model}
     configured_effort = {"oracle": config["reasoning"]["oracle"], "repair": "", "clerk": ""}
     spent_before = app.usage_log.spent()
     selected_roles = ("oracle", "repair") if args.roles == "all" else (args.roles,)
@@ -316,14 +318,17 @@ def main() -> int:
                     # Each call is a Core qualification invocation, before role binding.
                     if app.usage_log.spent() - spent_before + .15 > args.budget_usd:
                         raise RuntimeError("insufficient budget for the next qualification reservation")
-                    prompt = {"oracle": ORACLE_PROMPT, "clerk": clerk_prompt()}.get(role, DOCTOR_PROMPT)
+                    # Repair rounds answer in patch_v1 (work_execution), so the Doctor is probed in it too;
+                    # 2026-12-04: Seed-2.0-code passed the whole-file probe, then sent a repair
+                    # patch with invented context lines in a live development run.
+                    prompt = ORACLE_PROMPT if role == "oracle" else clerk_prompt()
                     print("Nontrivial probe:", role, effort or "default", repeat + 1, flush=True)
                     reply = app.invocation_runtime.invoke(selected, InvocationPayload.from_legacy(
                         "Perform this bounded qualification task. Return only the specified JSON.",
                         [{"role": "user", "content": prompt}], [], max_tokens=4096),
                         scope=InvocationScope(role=role, task=TaskContract(id=f"work-qualification-{role}-{effort}-{repeat}",
                             kind="qualification", interaction="qualification_probe")))
-                    passed = {"oracle": grade_oracle, "clerk": grade_clerk}.get(role, grade_doctor)(reply.text)
+                    passed = grade_oracle(reply.text) if role == "oracle" else grade_clerk(reply.text)
                     measured = {"role": role, "configured_effort": effort,
                         "repeat": repeat + 1, "passed": passed, "effective_request": reply.effective_request,
                         "usage": reply.usage, "model": reply.model, "response": reply.text,
