@@ -58,10 +58,7 @@ from . import __version__, connection, process_identity
 from . import tools  # noqa: F401  (registers the tools)
 from .registry import REGISTRY, TIERS, ToolSpec
 from .rules import Refusal
-
-# Which part of the surface a tool belongs to, by the module that declares it.
-GROUPS = {"core": "read", "library": "search", "sessions": "session", "staging": "write",
-          "intake": "intake", "scout": "intake", "workflows": "workflows", "vault": "write"}
+from .tool_surface import GROUPS, descriptor  # GROUPS remains a compatibility export.
 
 #: The highest tier an MCP connection holds; the Core enforces the same cap.
 MCP_TIER_CEILING = "contribute"
@@ -75,7 +72,14 @@ work at contribute tier; apply when you are working on another project). The ses
 stays attached to this connection: every later result carries an envelope with the
 phase, open items, budget left and the next step. Follow `next`. Writes open only in
 their phase; a refusal names its rule, and `rules` explains any rule by code.
-Use `search` before reading notes one by one, and `get_note` for a note by name."""
+Use `search` before reading notes one by one, and `get_note` for a note by name.
+For durable development or research assignments, start with `work_contract`, then
+`work_create`. Preparation and approval require the person's ticket-scoped commission;
+approval pins the exact proposal and starts the Core's bounded execution. Poll
+`work_get` or cursor-based `work_events`, and read evidence with `read_result`.
+Resolve named blockers before `work_resume`; edits invalidate approval. A commission
+does not bypass denied tools, budget limits or decisions reserved for the person.
+Connected tools are discovered from this library's Core, through this same surface."""
 
 
 def group(spec: ToolSpec) -> str:
@@ -83,18 +87,7 @@ def group(spec: ToolSpec) -> str:
 
 
 def describe_tool(spec: ToolSpec) -> types.Tool:
-    hints = spec.annotations()
-    return types.Tool(
-        name=spec.name,
-        description=spec.description(),
-        input_schema=spec.json_schema(),
-        annotations=types.ToolAnnotations(
-            read_only_hint=hints["readOnlyHint"],
-            destructive_hint=hints["destructiveHint"],
-            idempotent_hint=hints["idempotentHint"],
-            open_world_hint=hints["openWorldHint"]),
-        meta={"librarian/group": group(spec), "librarian/tier": spec.tier,
-              "librarian/effect": spec.effect})
+    return types.Tool.model_validate(descriptor(spec))
 
 
 def as_result(result: dict[str, Any]) -> types.CallToolResult:
@@ -120,6 +113,11 @@ def call_core(root: Path | None, payload: dict[str, Any], *,
     unreachable or non-loopback Core is a `CORE_REQUIRED` refusal - never a
     reason to open the vault here instead.
     """
+    return _request_core(root, "/api/mcp/call", payload=payload, timeout=timeout)
+
+
+def _request_core(root: Path | None, path: str, *, payload: dict | None = None,
+                  timeout: float = CALL_TIMEOUT) -> dict[str, Any]:
     if root is None:
         return _core_required("no vault: launch with --vault, set LIBRARIAN_VAULT, or start "
                               "from inside a vault")
@@ -133,7 +131,8 @@ def call_core(root: Path | None, payload: dict[str, Any], *,
     if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1", "localhost"):
         return _core_required("the recorded Core is not on a loopback address; refusing to connect")
     request = urllib.request.Request(
-        url + "/api/mcp/call", data=json.dumps(payload).encode("utf-8"), method="POST",
+        url + path, data=json.dumps(payload).encode("utf-8") if payload is not None else None,
+        method="POST" if payload is not None else "GET",
         headers={"Content-Type": "application/json",
                  "X-Librarian-Token": str(record.get("token") or ""), "Origin": url})
     try:
@@ -151,7 +150,9 @@ def call_core(root: Path | None, payload: dict[str, Any], *,
     except (OSError, ValueError) as exc:
         return _core_required(f"the recorded Core could not be reached ({str(exc)[:200]}); "
                               f"no direct vault access was attempted")
-    if not isinstance(data, dict) or not isinstance(data.get("result"), dict):
+    expected = "result" if payload is not None else "tools"
+    expected_type = dict if payload is not None else list
+    if not isinstance(data, dict) or not isinstance(data.get(expected), expected_type):
         return {"error": "failed", "detail": "the Core returned an unexpected reply"}
     return data
 
@@ -194,11 +195,17 @@ class LibrarianServer:
 
     # -- handlers ------------------------------------------------------------
     def tools(self) -> list[types.Tool]:
-        return [describe_tool(s) for s in sorted(REGISTRY.for_tier(self.tier),
-                                                 key=lambda s: s.name)]
+        outcome = _request_core(self.root, "/api/mcp/tools?" + urllib.parse.urlencode({"tier": self.tier}),
+                                timeout=self.timeout)
+        if "tools" in outcome:
+            return [types.Tool.model_validate(item) for item in outcome["tools"]]
+        print("resource-librarian mcp: connected tools could not be discovered; listing built-ins only: "
+              + str(outcome.get("detail") or outcome.get("error")), file=sys.stderr)
+        return [describe_tool(s) for s in sorted(REGISTRY.for_tier(self.tier), key=lambda s: s.name)
+                if not s.external]
 
     async def _list_tools(self, request: Any, params: Any) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=self.tools())
+        return types.ListToolsResult(tools=await anyio.to_thread.run_sync(self.tools))
 
     async def _call_tool(self, request: Any, params: types.CallToolRequestParams
                          ) -> types.CallToolResult:

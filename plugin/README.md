@@ -25,6 +25,26 @@ Claude as the question; the person answers it in Librarian. Librarian's Modes se
 to Claude's writes too: in Ask, a write waits for the person in the Librarian window (choose
 Auto to rely on the host's own approval prompts).
 
+## Work tickets and connected tools
+
+This is also the entry point for durable development and research work. Read
+`work_contract`, create the assignment with `work_create`, then obtain a person's
+ticket-scoped commission before `work_prepare` and `work_approve`. Approval pins the
+proposal and permits bounded execution; routine progress needs no further approval.
+Use `work_get`, `work_list` and cursor-based `work_events` to follow it, and
+`read_result` to retrieve its evidence. Resolve the named blocker before `work_resume`;
+use `work_cancel` to stop work. `work_update` invalidates the previous approval.
+Ledger reconciliation and uncertain provider-spend reconciliation remain person-only.
+
+Tool discovery comes from the active Core, including this library's enabled and
+connected Geo-Grapher or other supporting tools. Refresh the host's tool list after
+enabling or disabling a supporting server. With no reachable Core, discovery lists
+built-ins only and reports the limitation on stderr; calls still refuse. Standalone
+tools and other desktop MCP connections are unchanged.
+
+The [work-service contract](../docs/work-tickets.md) describes lifecycle, authority,
+event cursors and result retrieval for agents and the future UI.
+
 ## The clerk
 
 Description tasks are answered without the research conversation, in this order:

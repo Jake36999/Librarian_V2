@@ -3323,6 +3323,19 @@ class App:
     #: contribute.  `curate` is a person's own authority (person_call).
     MCP_TIER_CEILING = "contribute"
 
+    def mcp_tools(self, tier: str = "consult") -> dict[str, Any]:
+        """Describe this Core's tools; discovery grants no execution authority."""
+        from .tool_surface import descriptor
+        if tier not in TIERS:
+            raise ApiError(400, f"tier is one of {list(TIERS)}")
+        granted = TIERS[min(TIERS.index(tier), TIERS.index(self.MCP_TIER_CEILING))]
+        # The registry is process-wide; only this library's connected services
+        # belong in its inventory (also important during library handovers).
+        external = set(self.mcp.connected_tool_names()) if self.mcp is not None else set()
+        return {"tier": granted, "tools": [descriptor(spec)
+                for spec in sorted(REGISTRY.for_tier(granted), key=lambda spec: spec.name)
+                if not spec.external or spec.name in external]}
+
     def mcp_call(self, name: str, arguments: Any, session: str = "",
                  tier: str = "consult") -> dict[str, Any]:
         """One tool call from an MCP connection (CORE-04A).
@@ -5001,6 +5014,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         {"name": s.name, "purpose": s.card.purpose, "effect": s.effect,
                          "tier": s.tier, "schema": s.json_schema()}
                         for s in sorted(REGISTRY.for_tier("curate"), key=lambda s: s.name)]})
+                if url.path == "/api/mcp/tools":
+                    return self._json(200, app.mcp_tools((query.get("tier") or ["consult"])[0]))
                 if url.path == "/api/skills":
                     return self._json(200, app.skill_registry())
                 if url.path == "/api/models":

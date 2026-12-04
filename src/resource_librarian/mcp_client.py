@@ -617,6 +617,12 @@ class McpManager:
     def tool_names(self, server: str) -> list[str]:
         return list(self._tool_names.get(server, []))
 
+    def connected_tool_names(self) -> list[str]:
+        """This manager's live inventory, including library-owned services."""
+        with self._lock:
+            return sorted(name for server, names in self._tool_names.items()
+                          if server in self._clients for name in names)
+
     # -- status ----------------------------------------------------------
     def status(self) -> dict[str, Any]:
         out = {}
