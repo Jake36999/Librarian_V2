@@ -214,10 +214,16 @@ def test_seconds_still_work():
 '''
 
 
+def _make_writable_and_retry(function, path, _excinfo):
+    """Git object files are read-only on Windows; clear the flag so a rerun can replace the repository."""
+    os.chmod(path, 0o700)
+    function(path)
+
+
 def make_repository(root: Path) -> Path:
     repo = root / "textkit"
     if repo.exists():
-        shutil.rmtree(repo)
+        shutil.rmtree(repo, onerror=_make_writable_and_retry)
     repo.mkdir(parents=True)
     git(repo, "init", "-q", "-b", "main")
     files = {"pyproject.toml": '[project]\nname = "textkit"\nversion = "0"\n',
