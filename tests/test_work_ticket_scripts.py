@@ -46,3 +46,9 @@ def test_oracle_diagnosis_names_format_and_substance_failures():
     wrong = {**right, "accepted": True}
     diagnosis = trial.diagnose_oracle(json.dumps(wrong))
     assert diagnosis["kind"] == "substance" and set(diagnosis["differences"]) == {"accepted"}
+
+
+def test_roles_are_probed_only_at_their_configured_effort():
+    trial = load("work_ticket_trial")
+    assert trial.probe_efforts("oracle", {"oracle": "high", "repair": ""}) == ("high",)
+    assert trial.probe_efforts("repair", {"oracle": "high", "repair": ""}) == ("",)

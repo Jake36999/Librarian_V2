@@ -130,6 +130,15 @@ def grade_doctor(text: str) -> bool:
         return False
 
 
+def probe_efforts(role: str, configured_effort: dict) -> tuple[str, ...]:
+    """Probe a role only at the effort it will run at. Every recorded L2 failure makes the
+    Core mark the route experimental, so a side experiment at another effort (the earlier
+    effort-none runs, graded on the adapter's effort mapping rather than the answer) must
+    not be recorded against the route. The effort mapping is still kept in each probe's
+    effective_request."""
+    return (configured_effort.get(role, ""),)
+
+
 def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     """Assign, in this pilot only, every role whose recorded evidence meets the Core's rule.
 
@@ -245,7 +254,7 @@ def main() -> int:
             model = assignments[role]
             route = {"host_id": "preset-deepinfra", "provider": "preset-deepinfra", "model": model}
             provider = app._provider_for(route)
-            for effort in (("none", "high") if role == "oracle" else ("",)):
+            for effort in probe_efforts(role, configured_effort):
                 if effort:
                     from resource_librarian.app import _with_reasoning_effort
                     selected = _with_reasoning_effort(provider, effort)
@@ -263,8 +272,6 @@ def main() -> int:
                         scope=InvocationScope(role=role, task=TaskContract(id=f"work-qualification-{role}-{effort}-{repeat}",
                             kind="qualification", interaction="qualification_probe")))
                     passed = grade_oracle(reply.text) if role == "oracle" else grade_doctor(reply.text)
-                    if effort == "none":
-                        passed = passed and reply.effective_request.get("reasoning_effort") == "minimal"
                     measured = {"role": role, "configured_effort": effort,
                         "repeat": repeat + 1, "passed": passed, "effective_request": reply.effective_request,
                         "usage": reply.usage, "model": reply.model, "response": reply.text,
