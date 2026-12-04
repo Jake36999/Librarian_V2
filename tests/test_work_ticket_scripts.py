@@ -75,3 +75,41 @@ def test_assignment_follows_the_cores_status_not_an_older_report(tmp_path):
     app = App()
     assert trial.assign_from_reports(app, tmp_path, {"oracle": "high"}) == {"oracle": "new"}
     assert app.assigned == {"oracle": "new"}
+
+
+def clerk_reply(trial, content, header=True):
+    import difflib
+    import hashlib
+    diff = "".join(difflib.unified_diff(trial.CLERK_BASE.splitlines(keepends=True), content.splitlines(keepends=True),
+                                        fromfile="a/stats.py", tofile="b/stats.py"))
+    patch = ("diff --git a/stats.py b/stats.py\n" if header else "") + diff
+    return json.dumps({"bases": {"stats.py": hashlib.sha256(trial.CLERK_BASE.encode()).hexdigest()}, "patch": patch})
+
+
+def test_clerk_probe_is_graded_by_the_cores_patch_check_and_the_repair_cases():
+    trial = load("work_ticket_trial")
+    fixed = ("def median(values):\n    ordered = sorted(values)\n    if len(ordered) == 0:\n"
+             "        raise ValueError('empty')\n    middle = len(ordered) // 2\n    if len(ordered) % 2:\n"
+             "        return ordered[middle]\n    return (ordered[middle - 1] + ordered[middle]) / 2\n")
+    assert trial.grade_clerk(clerk_reply(trial, fixed))
+    assert not trial.grade_clerk(clerk_reply(trial, fixed, header=False))       # no diff --git line
+    assert not trial.grade_clerk(clerk_reply(trial, trial.CLERK_BASE + "\n"))    # applies, still wrong
+    assert not trial.grade_clerk("```json\n" + clerk_reply(trial, fixed) + "\n```")
+    assert "diff --git a/stats.py b/stats.py" in trial.clerk_prompt()
+
+
+def test_a_model_qualified_later_replaces_the_earlier_choice(tmp_path):
+    trial = load("work_ticket_trial")
+    for stamp, model in (("1", "old"), ("2", "new")):
+        report = {"l1": [{"role": "research_helper", "model": model, "result": {"run": {"outcome": "pass"}}}], "probes": []}
+        (tmp_path / f"qualification-x-{stamp}.json").write_text(json.dumps(report), encoding="utf-8")
+
+    class App:
+        assigned = {}
+        class qualifications:
+            @staticmethod
+            def get(host, model, role):
+                return type("Q", (), {"status": "screened"})()
+        def set_role_route(self, role, route): self.assigned[role] = route["model"]
+
+    assert trial.assign_from_reports(App(), tmp_path, {}) == {"research_helper": "new"}

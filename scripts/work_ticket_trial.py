@@ -130,6 +130,44 @@ def grade_doctor(text: str) -> bool:
         return False
 
 
+# The development worker's probe: the same median repair, answered as patch_v1, the format
+# implementation tickets require. 2026-12-04: gemma-4-26B passed L1 yet sent corrupt diffs
+# (hunk ranges past the file's end, a doubled +++ line) on every live development run.
+CLERK_BASE = ("def median(values):\n"
+              "    ordered = sorted(values)\n"
+              "    return ordered[len(ordered) // 2]\n")
+CLERK_FORMAT = ('Return only JSON {"bases": {"stats.py": "<the SHA-256 given above>"}, "patch": "<git diff output>"}. '
+                'The patch is git diff output: the changed file starts with a "diff --git a/stats.py b/stats.py" '
+                'line, then its --- a/stats.py, +++ b/stats.py and @@ hunk lines. Write only stats.py.')
+
+
+def clerk_prompt() -> str:
+    import hashlib
+    digest = hashlib.sha256(CLERK_BASE.encode("utf-8")).hexdigest()
+    return DOCTOR_PROMPT.split("Return only JSON")[0].replace(
+        "Current stats.py:", "Current stats.py (exact bytes, LF line endings, SHA-256 " + digest + "):") + CLERK_FORMAT
+
+
+def grade_clerk(text: str) -> bool:
+    """The Core's own patch_files decides (header, scope, base hash, git apply --check), in a
+    scratch repository holding stats.py; the patched file must then pass grade_doctor."""
+    import subprocess
+    import tempfile
+    from resource_librarian.development.controller import patch_files
+    package = {"admission": {"write_targets": ["stats.py"], "forbidden_targets": [], "protected_targets": []}}
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        (work / "stats.py").write_bytes(CLERK_BASE.encode("utf-8"))
+        subprocess.run(["git", "init", "-q", str(work)], check=True, capture_output=True)
+        try:
+            files = patch_files(text, package, work)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False
+        if set(files) != {"stats.py"}:
+            return False
+        return grade_doctor(json.dumps({"path": "stats.py", "content": files["stats.py"]}))
+
+
 def probe_efforts(role: str, configured_effort: dict) -> tuple[str, ...]:
     """Probe a role only at the effort it will run at. Every recorded L2 failure makes the
     Core mark the route experimental, so a side experiment at another effort (the earlier
@@ -139,19 +177,24 @@ def probe_efforts(role: str, configured_effort: dict) -> tuple[str, ...]:
     return (configured_effort.get(role, ""),)
 
 
+# Roles that also need three passing work-role probes; the others need a passing L1 alone.
+PROBED = ("oracle", "repair", "clerk")
+
+
 def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     """Assign, in this pilot only, every role whose recorded evidence meets the Core's rule.
 
-    Oracle and Doctor: a passing L1 screen (the Core's profile guard requires one for every
+    Oracle, Doctor and Clerk (development worker): a passing L1 screen (the Core's profile guard requires one for every
     role) and three passing work-role probes at the role's configured effort (the rule
     work_qualification.require enforces before every use). Contributors: a passing L1.
     The Lead is chosen with set_lead; every other role with set_role_route. Evidence from
     every report in the pilot counts, and the Core's derived status must be screened or better."""
     l1, probes = {}, {}
-    for path in sorted(pilot.glob("qualification-*.json")):
+    # Newest report first: a model qualified later for a role replaces the earlier choice.
+    for path in sorted(pilot.glob("qualification-*.json"), reverse=True):
         report = json.loads(path.read_text(encoding="utf-8"))
         for row in report.get("l1", []):
-            l1[(row["role"], row["model"])] = row["result"]["run"]["outcome"] == "pass"
+            l1.setdefault((row["role"], row["model"]), row["result"]["run"]["outcome"] == "pass")
         for row in report.get("probes", []):
             if row["configured_effort"] == configured_effort.get(row["role"], ""):
                 probes.setdefault((row["role"], row["model"]), []).append(row["passed"])
@@ -164,11 +207,11 @@ def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     chosen = {}
     for (role, model), passes in probes.items():
         # The Core's profile guard also requires a passing L1 screen for every role.
-        if (role in ("oracle", "repair") and len(passes) >= 3 and all(passes) and l1.get((role, model))
+        if (role in PROBED and len(passes) >= 3 and all(passes) and l1.get((role, model))
                 and core_screened(role, model)):
             chosen.setdefault(role, model)
     for (role, model), passed in l1.items():
-        if role not in ("oracle", "repair") and passed and core_screened(role, model):
+        if role not in PROBED and passed and core_screened(role, model):
             chosen.setdefault(role, model)
     # The Lead is not assigned here: selecting a Lead without the lead qualification suite
     # needs the person's own override (a host_model_override checkpoint). It is reported.
@@ -185,7 +228,9 @@ def main() -> int:
     parser.add_argument("--pilot", required=True, type=Path)
     parser.add_argument("--budget-usd", required=True, type=float)
     parser.add_argument("--confirm-spend", action="store_true")
-    parser.add_argument("--roles", choices=("all", "oracle", "repair"), default="all")
+    parser.add_argument("--roles", choices=("all", "oracle", "repair", "clerk"), default="all")
+    parser.add_argument("--clerk-model", default="google/gemma-4-26B-A4B-it",
+                        help="the development worker candidate, probed with patch_v1 repairs")
     parser.add_argument("--oracle-model", default="zai-org/GLM-5.3",
                         help="the Oracle candidate (the Owner's fallback is Qwen/Qwen3.5-397B-A17B)")
     parser.add_argument("--assign-only", action="store_true",
@@ -231,9 +276,9 @@ def main() -> int:
     app = App(vault, keys=keys, coordinate=True)
     assignments = {"lead": "deepseek-ai/DeepSeek-V4.1-Flash",
                    "research_helper": "google/gemma-4-26B-A4B-it",
-                   "clerk": "google/gemma-4-26B-A4B-it",
+                   "clerk": args.clerk_model,
                    "oracle": args.oracle_model, "repair": "ByteDance/Seed-2.0-code"}
-    configured_effort = {"oracle": config["reasoning"]["oracle"], "repair": ""}
+    configured_effort = {"oracle": config["reasoning"]["oracle"], "repair": "", "clerk": ""}
     spent_before = app.usage_log.spent()
     selected_roles = ("oracle", "repair") if args.roles == "all" else (args.roles,)
     if args.assign_only:
@@ -271,14 +316,14 @@ def main() -> int:
                     # Each call is a Core qualification invocation, before role binding.
                     if app.usage_log.spent() - spent_before + .15 > args.budget_usd:
                         raise RuntimeError("insufficient budget for the next qualification reservation")
-                    prompt = ORACLE_PROMPT if role == "oracle" else DOCTOR_PROMPT
+                    prompt = {"oracle": ORACLE_PROMPT, "clerk": clerk_prompt()}.get(role, DOCTOR_PROMPT)
                     print("Nontrivial probe:", role, effort or "default", repeat + 1, flush=True)
                     reply = app.invocation_runtime.invoke(selected, InvocationPayload.from_legacy(
                         "Perform this bounded qualification task. Return only the specified JSON.",
                         [{"role": "user", "content": prompt}], [], max_tokens=4096),
                         scope=InvocationScope(role=role, task=TaskContract(id=f"work-qualification-{role}-{effort}-{repeat}",
                             kind="qualification", interaction="qualification_probe")))
-                    passed = grade_oracle(reply.text) if role == "oracle" else grade_doctor(reply.text)
+                    passed = {"oracle": grade_oracle, "clerk": grade_clerk}.get(role, grade_doctor)(reply.text)
                     measured = {"role": role, "configured_effort": effort,
                         "repeat": repeat + 1, "passed": passed, "effective_request": reply.effective_request,
                         "usage": reply.usage, "model": reply.model, "response": reply.text,
