@@ -323,7 +323,9 @@ def test_resume_continues_an_interrupted_implementation_run(toy, tmp_path):
     assert run_folder.exists()
     service.resume(ctx, ticket["id"], ticket["version"], "provider free again", "resume")
     ticket = wait(service, ticket["id"])
-    assert ticket["status"] == "completed" and ticket["outcome"] == "candidate", ticket
+    # Name the blocker first: pytest truncates the ticket, and CI once failed here unexplained.
+    assert ticket["status"] == "completed" and ticket["outcome"] == "candidate", (
+        ticket.get("status"), ticket.get("reason"), ticket.get("blockers"), ticket.get("usage"))
     assert workers["clerk"].calls == 4
 
 
