@@ -629,7 +629,7 @@ def test_r6_with_no_candidate_that_passes_fails_the_recheck_and_escalates_to_the
     assert TicketStore(vault).get(ticket["id"])["status"] == "open"
 
 
-def test_r6_failed_oracle_recheck_keeps_the_ticket_open_even_when_the_swap_happened(vault, probes):
+def test_r6_failed_oracle_recheck_keeps_the_ticket_open_without_changing_the_route(vault, probes):
     assign_roles(vault, clerk=GEMMA, repair=V4PRO, oracle=QWEN_ORACLE)
     app = FakeApp(vault, passing={QCODER})
     ticket = format_ticket(vault)
@@ -637,7 +637,8 @@ def test_r6_failed_oracle_recheck_keeps_the_ticket_open_even_when_the_swap_happe
     out = repair.run_ticket_repair(agent(vault, app), ticket["id"], oracle_judge=RecordingOracle("fail"))
     assert out["status"] == "recheck_failed" and out["ticket_status"] == "open"
     assert out["post_check"]["tier_a"]["ok"] is True and out["post_check"]["tier_b"]["verdict"] == "fail"
-    assert app.routed and out["escalation_ticket"]["class"] == "recheck_failed"
+    assert app.routed == [] and RoleRouteStore(vault).resolve("clerk").model_id == GEMMA
+    assert out["escalation_ticket"]["class"] == "recheck_failed"
 
 
 def test_r6_repair_does_not_run_when_the_oracle_cannot_confirm_the_failure(vault, probes):
@@ -695,6 +696,192 @@ def test_r6_commission_authority_is_resolved_through_the_commission_store(vault,
                                     folder_root=str(vault.root))
     assert auth["authorized"] and auth["mode"] == "commission"
     assert seen["process"] == "requalify-role" and seen["folder_root"] == str(vault.root)
+
+
+def test_r6_commissioned_repair_uses_real_ticket_commission_and_usage_stores(vault, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from resource_librarian.commissions import CommissionStore, process_manifest_digest, process_tool_closure
+    from resource_librarian.model_invocation import (InvocationPayload, InvocationRuntime, InvocationScope,
+                                                       TaskContract)
+    from resource_librarian.loop import ProviderEndpoint
+    from resource_librarian.session import SessionStore
+    from resource_librarian.usage_log import UsageLog
+
+    assign_roles(vault, clerk=GEMMA, repair=V4PRO, oracle=QWEN_ORACLE)
+    app = FakeApp(vault, passing={QCODER})
+    usage = UsageLog(vault)
+    app.usage_log = usage
+    app.invocation_runtime = InvocationRuntime(trace_sink=usage.record)
+    app._work_service = lambda: WorkService(vault)
+    app.profiles = {role: SimpleNamespace(role=role, route_policy={}, token_budget=0, cost_budget_usd=0)
+                    for role in ("clerk", "repair", "oracle")}
+    app.providers = {}
+    app._profile_binding_role = lambda profile: profile.role
+    app._role_choice = lambda role: {
+        "host_id": HOST, "provider": HOST,
+        "model": {"clerk": GEMMA, "repair": V4PRO, "oracle": QWEN_ORACLE}[role],
+    }
+    app._provider_for = lambda route: app.providers[route["model"]]
+    app._route_rate_card = lambda route, profile: {"input_per_1m": 1.0, "output_per_1m": 1.0}
+    app._route_context_limit = lambda route, profile: 100_000
+
+    observed_clerk_route_at_oracle_call = []
+
+    class OracleProvider(BudgetProvider):
+        def chat_cancellable(self, *args, **kwargs):
+            reply = super().chat_cancellable(*args, **kwargs)
+            observed_clerk_route_at_oracle_call.append(RoleRouteStore(vault).resolve("clerk").model_id)
+            return reply
+
+    oracle_provider = OracleProvider(QWEN_ORACLE, [
+        json.dumps({"verdict": "pass", "reason": "ticket evidence confirms the failure"}),
+        json.dumps({"verdict": "pass", "reason": "candidate evidence passes"}),
+    ])
+    app.providers[QWEN_ORACLE] = oracle_provider
+    for model in (V4PRO, QCODER):
+        app.providers[model] = BudgetProvider(model, [])
+
+    def run_qualification(host_id, model, role, level="L0", **kwargs):
+        if level == "L0":
+            return {"run": {"id": "l0", "outcome": "pass"}}
+        runtime = kwargs["invocation_runtime"]
+        for repeat in range(2):
+            payload = InvocationPayload.from_legacy(
+                "bounded fake L1", [{"role": "user", "content": f"screen {model} {repeat}"}], [],
+                max_tokens=100)
+            runtime.invoke(app.providers[model], payload,
+                           scope=InvocationScope(role=role, task=TaskContract(
+                               id="r6-commission-l1", kind="qualification")))
+        run = app.qualifications.add(model, role, "L1", "pass")
+        app.qualifications.status[(model, role)] = "screened"
+        app.screens.append((model, role))
+        return {"run": {"id": run.id, "outcome": "pass"}}
+
+    app.run_qualification = run_qualification
+
+    def budgeted_probe(target_app, role, model, repeat, *, host_id=HOST, effort="", invocation_runtime=None):
+        payload = InvocationPayload.from_legacy(
+            "bounded fake L2", [{"role": "user", "content": f"probe {model} {repeat}"}], [], max_tokens=100)
+        invocation_runtime.invoke(target_app.providers[model], payload,
+                                  scope=InvocationScope(role=role, task=TaskContract(
+                                      id=f"r6-commission-l2-{repeat}", kind="qualification",
+                                      interaction="qualification_probe")))
+        passed = model == QCODER
+        run = target_app.qualifications.add(model, role, "L2", "pass" if passed else "fail",
+                                            scenario=CONTRACT, repeat=repeat)
+        target_app.probed.append((model, repeat))
+        if not passed:
+            target_app.qualifications.status[(model, role)] = "experimental"
+        return {"passed": passed, "evidence_run": run.id, "response": "bounded fake evidence"}
+
+    monkeypatch.setattr(work_qualification, "run_probe", budgeted_probe)
+
+    ticket = format_ticket(vault)
+    remedy = repair.match_remedy(ticket)
+    manifest = repair.assess_blast_radius(vault, remedy)["manifest"]
+    authorized_tiers = []
+    original_remedy_context = repair._remedy_context
+
+    def record_authorized_tier(ctx, process_manifest, *, authorized_tier=""):
+        result = original_remedy_context(ctx, process_manifest, authorized_tier=authorized_tier)
+        authorized_tiers.append((authorized_tier, result.tier))
+        return result
+
+    monkeypatch.setattr(repair, "_remedy_context", record_authorized_tier)
+    workflow_inputs = {**remedy["workflow_inputs"], "role": "clerk", "failing_model": GEMMA}
+    pinned_inputs = {"workflow_inputs": workflow_inputs, "ticket_id": ticket["id"], "note": ticket["scope"]}
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    commission = CommissionStore(vault).create(
+        person, process="requalify-role", inputs=pinned_inputs, permitted_decisions=["repair_ticket"],
+        allowed_tools=sorted(set([*process_tool_closure(manifest), "repair_ticket"])),
+        expires_at=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat(), step_budget=40,
+        spend_ceiling_usd=0.5, caller_kind="agent-api", folder_root=str(vault.root),
+        manifest_digest=process_manifest_digest(person, "requalify-role"))
+    assert commission["manifest_digest"] == process_manifest_digest(person, "requalify-role")
+
+    session = SessionStore(vault).new("explore").id
+    run_ctx = Context(tier="contribute", vault=vault, session=session,
+                      extras={"caller_kind": "agent-api", "commission_id": commission["commission_id"],
+                              "role_app": app,
+                              "oracle": ProviderEndpoint(oracle_provider, role="oracle")})
+    out = repair.run_ticket_repair(run_ctx, ticket["id"])
+    if out["status"] == "critical_error":
+        critical = TicketStore(vault).get(out["critical_ticket"]["id"])
+        failure = (critical.get("summary"), critical.get("evidence"))
+    else:
+        failure = out
+    assert out["status"] == "repaired_and_closed", failure
+    assert authorized_tiers == [("curate", "curate")]
+    assert TicketStore(vault).get(ticket["id"])["status"] == "closed"
+    assert RoleRouteStore(vault).resolve("clerk").model_id == QCODER
+    assert out["repair"]["assignment"]["assigned"] is True
+    assert out["post_check"]["tier_a"]["ok"] is True
+    assert observed_clerk_route_at_oracle_call == [GEMMA, GEMMA]
+    stored_commission = CommissionStore(vault).list()[0]
+    assert stored_commission["manifest_digest"] == process_manifest_digest(person, "requalify-role")
+    assert stored_commission["spent_usd"] > 0
+    assert app.probed == [(QCODER, 1), (QCODER, 2), (QCODER, 3)]
+    usage_files = list(usage.folder().glob("usage-*.jsonl"))
+    assert sum(len(path.read_text(encoding="utf-8").splitlines()) for path in usage_files) == 7
+    assert oracle_provider.calls + app.providers[V4PRO].calls + app.providers[QCODER].calls == 7
+
+
+@pytest.mark.parametrize("refusal", ["manifest", "revoked", "expired"])
+def test_r6_commission_refusal_happens_before_any_provider_call(vault, refusal, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from resource_librarian.commissions import CommissionStore, process_manifest_digest, process_tool_closure
+
+    raised_tiers = []
+    original_remedy_context = repair._remedy_context
+
+    def record_authorized_tier(ctx, process_manifest, *, authorized_tier=""):
+        raised_tiers.append(authorized_tier)
+        return original_remedy_context(ctx, process_manifest, authorized_tier=authorized_tier)
+
+    monkeypatch.setattr(repair, "_remedy_context", record_authorized_tier)
+    assign_roles(vault, clerk=GEMMA, repair=V4PRO, oracle=QWEN_ORACLE)
+    app = FakeApp(vault, passing={QCODER})
+    ticket = format_ticket(vault)
+    remedy = repair.match_remedy(ticket)
+    manifest = repair.assess_blast_radius(vault, remedy)["manifest"]
+    workflow_inputs = {**remedy["workflow_inputs"], "role": "clerk", "failing_model": GEMMA}
+    pinned_inputs = {"workflow_inputs": workflow_inputs, "ticket_id": ticket["id"], "note": ticket["scope"]}
+    session = "r6-commission-refusal"
+    person = Context(tier="curate", vault=vault, session=session, extras={"caller_kind": "person"})
+    digest = process_manifest_digest(person, "requalify-role")
+    commission = CommissionStore(vault).create(
+        person, process="requalify-role", inputs=pinned_inputs, permitted_decisions=["repair_ticket"],
+        allowed_tools=sorted(set([*process_tool_closure(manifest), "repair_ticket"])),
+        expires_at=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat(), step_budget=40,
+        spend_ceiling_usd=0.5, caller_kind="agent-api", folder_root=str(vault.root),
+        manifest_digest=("stale-manifest" if refusal == "manifest" else digest))
+    store = CommissionStore(vault)
+    if refusal == "revoked":
+        store.revoke(person, commission["commission_id"], reason="test refusal")
+    elif refusal == "expired":
+        state = store._load()
+        row = store._row(state, commission["commission_id"])
+        row["expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        store._save(state)
+
+    class NoCallProvider(BudgetProvider):
+        def chat_cancellable(self, *args, **kwargs):
+            raise AssertionError("a refused commission dispatched a provider call")
+
+    oracle = NoCallProvider(QWEN_ORACLE, [])
+    from resource_librarian.loop import ProviderEndpoint
+
+    ctx = Context(tier="contribute", vault=vault, session=session,
+                  extras={"caller_kind": "agent-api", "commission_id": commission["commission_id"],
+                          "role_app": app,
+                          "oracle": ProviderEndpoint(oracle, role="oracle")})
+    out = repair.run_ticket_repair(ctx, ticket["id"])
+    assert out["status"] == "commission_refused" and out["ticket_status"] == "open", out
+    assert oracle.calls == 0 and app.routed == []
+    assert raised_tiers == []
+    assert RoleRouteStore(vault).resolve("clerk").model_id == GEMMA
 
 
 # -- the probes in the Core -------------------------------------------------------------

@@ -18,6 +18,7 @@ steps:
       role: {from: inputs.role}
       model: {from: steps.requalify.proposed_model}
       evidence_runs: {from: steps.requalify.evidence_runs}
+      defer: true
 outputs:
   found: {from: steps.requalify.found}
   proposed_model: {from: steps.requalify.proposed_model}

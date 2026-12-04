@@ -392,12 +392,15 @@ def requalify(app: Any, role: str, failing_model: str, budget_usd: float, *, hos
 
 # -- role_assign --------------------------------------------------------------------
 
-def assign(app: Any, role: str, model: str, evidence_runs: list, *, host_id: str = HOST_ID) -> dict:
+def assign(app: Any, role: str, model: str, evidence_runs: list, *, host_id: str = HOST_ID,
+           defer: bool = False) -> dict:
     """Set `role`'s route to `model` on that model's own passing runs; return the previous route.
 
     Refuses the Lead, any role a remedy may not change, evidence that is not this model's passing
     runs for this role (for the probed roles: three L2 work-role runs, repeats 1-3, at the role's
-    effort and the current fingerprints), and a model that would break independence."""
+    effort and the current fingerprints), and a model that would break independence. ``defer``
+    validates and returns the assignment proposal without changing the route, for R6's
+    pre-commit Oracle check."""
     role, model = str(role or "").strip(), str(model or "").strip()
     if role == "lead":
         raise WorkError("WORK_ROLE_LEAD: the Lead is the person's (set_lead); a remedy never changes it")
@@ -434,15 +437,19 @@ def assign(app: Any, role: str, model: str, evidence_runs: list, *, host_id: str
     if previous_binding is not None:
         previous = {"host_id": getattr(previous_binding, "host_id", ""), "model": getattr(previous_binding, "model_id", ""),
                     "inherits_from": getattr(previous_binding, "inherits_from", "") or ""}
-    outcome = app.set_role_route(role, {"host_id": host_id, "model": model})
     restore = ({"role": role, "route": {"host_id": previous["host_id"], "model": previous["model"]}}
                if previous and previous["model"] and not previous["inherits_from"]
                else {"role": role, "route": None} if previous is None else None)
+    compensation = ({"tool": "set_role_route", "arguments": restore} if restore else
+                    {"tool": "set_role_route", "arguments": None,
+                     "note": "the previous route was inherited; restore the inheritance by hand"})
+    if defer:
+        return {"role": role, "model": model, "assigned": False, "deferred": True,
+                "evidence_runs": ids, "previous": previous, "compensation": compensation, "warnings": []}
+    outcome = app.set_role_route(role, {"host_id": host_id, "model": model})
     return {"role": role, "model": model, "assigned": True, "evidence_runs": ids,
             "previous": previous,
-            "compensation": {"tool": "set_role_route", "arguments": restore} if restore else
-            {"tool": "set_role_route", "arguments": None,
-             "note": "the previous route was inherited; restore the inheritance by hand"},
+            "compensation": compensation,
             "warnings": list((outcome or {}).get("warnings") or []) if isinstance(outcome, dict) else []}
 
 
@@ -468,16 +475,28 @@ def ticket_evidence_check(ticket: dict) -> dict:
             "patterns": sorted({f.get("pattern") for f in findings})}
 
 
-def post_route_check(app: Any, vault: Any, role: str, failing_model: str, *, host_id: str = HOST_ID) -> dict:
-    """Post-check evidence, deterministic: the role no longer resolves to the failing model, its
-    assigned model has passing qualification evidence for the role, and independence holds."""
+def post_route_check(app: Any, vault: Any, role: str, failing_model: str, *, host_id: str = HOST_ID,
+                     candidate: dict[str, Any] | None = None) -> dict:
+    """Post-check a candidate before commit, or the current route after an ordinary assignment."""
     from .oracle import resolved_model
     problems: list[str] = []
     current = resolved_model(vault, role)
-    if not current:
-        problems.append(f"the {role} has no assignment")
-    elif current == normal(failing_model):
-        problems.append(f"the {role} still resolves to the failing model")
+    if candidate:
+        model = str(candidate.get("model") or "")
+        candidate_host = str(candidate.get("host_id") or host_id)
+        if not model:
+            problems.append("the proposed route has no model")
+        elif normal(model) == normal(failing_model):
+            problems.append(f"the proposed {role} route is still the failing model")
+        conflict = independence_conflict(vault, role, model)
+        if conflict:
+            problems.append(conflict)
+    else:
+        if not current:
+            problems.append(f"the {role} has no assignment")
+        elif current == normal(failing_model):
+            problems.append(f"the {role} still resolves to the failing model")
+        candidate_host, model = "", ""
     binding = None
     try:
         from .role_routes import RoleRouteStore
@@ -485,16 +504,23 @@ def post_route_check(app: Any, vault: Any, role: str, failing_model: str, *, hos
     except Exception:                                   # noqa: BLE001
         problems.append(f"the {role} route cannot be read")
     evidence: dict[str, Any] = {}
-    if binding is not None and app is not None:
-        model = binding.model_id
-        runs = app.qualifications.runs_for(binding.host_id or host_id, model, role)
+    if app is not None and (candidate or binding is not None):
+        model = model if candidate else binding.model_id
+        route_host = candidate_host if candidate else (binding.host_id or host_id)
+        runs = app.qualifications.runs_for(route_host, model, role)
         passing = [r for r in runs if r.outcome == "pass"]
         evidence = {"model": model, "passing_runs": [r.id for r in passing],
                     "failed_runs": [r.id for r in runs if r.outcome != "pass"]}
+        if candidate:
+            expected = {str(value) for value in candidate.get("evidence_runs") or []}
+            evidence["candidate_evidence_runs"] = sorted(expected)
+            known = {r.id: r for r in runs}
+            if not expected or any(value not in known or known[value].outcome != "pass" for value in expected):
+                problems.append("the proposed route's evidence runs are missing or not passing")
         if role in PROBED:
             from .providers import reasoning_effort_for
             effort = reasoning_effort_for(app.vault.config(), role, model)
-            fps = app._qualification_fingerprints(binding.host_id or host_id, model, role)
+            fps = app._qualification_fingerprints(route_host, model, role)
             work = [r for r in runs if r.level == "L2" and r.scenario == CONTRACT
                     and r.compatibility_fingerprint == fps["compatibility"]
                     and r.behavior_fingerprint == fps["behavior"]
@@ -505,10 +531,11 @@ def post_route_check(app: Any, vault: Any, role: str, failing_model: str, *, hos
                 problems.append(f"{model} has no three passing current work-role probes for {role}")
         elif not passing:
             problems.append(f"{model} has no passing qualification run for {role}")
-        if not rated_at_least_screened(app, binding.host_id or host_id, model, role):
+        if not rated_at_least_screened(app, route_host, model, role):
             problems.append(f"the Core rates {model} below screened for {role}")
     elif app is None:
         problems.append("no qualification store is available to check the new route")
-    problems += [p for p in route_problems(vault, role) if "no assignment" not in p]
+    if not candidate:
+        problems += [p for p in route_problems(vault, role) if "no assignment" not in p]
     return {"ok": not problems, "problems": problems, "role": role, "failing_model": failing_model,
-            "current_model": current, "evidence": evidence}
+            "current_model": current, "candidate_model": model if candidate else "", "evidence": evidence}

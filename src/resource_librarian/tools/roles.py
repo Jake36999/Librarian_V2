@@ -37,11 +37,17 @@ def role_requalify_tool(ctx: Context, role: str, failing_model: str, budget_usd:
 
 
 @tool("role_assign", tier="curate", effect="write", scope="library",
-      returns=("assigned", "role", "model", "previous", "compensation"),
+      returns=("assigned", "deferred", "role", "model", "previous", "compensation"),
       card=Card("Assign a qualified model to one work role on its own passing evidence; never the Lead",
                 "remedy R6 found a candidate whose probes passed",
-                "Sets the role's route through set_role_route. Refuses the Lead, evidence that is not this model's "
-                "passing runs for this role, and a model that would break independence. Returns the previous "
-                "route and the exact set_role_route call that restores it (shown, never run)."))
-def role_assign_tool(ctx: Context, role: str, model: str, evidence_runs: list[str]) -> dict:
-    return role_requalify.assign(_app(ctx), role, model, evidence_runs)
+                "Normally sets the role's route through set_role_route. With defer=true, validates and returns the "
+                "proposal without changing the route so R6 can run its independent post-check first. Refuses the "
+                "Lead, evidence that is not this model's passing runs for this role, and a model that would break "
+                "independence. Returns the previous route and the exact set_role_route call that restores it "
+                "(shown, never run)."))
+def role_assign_tool(ctx: Context, role: str, model: str, evidence_runs: list[str],
+                     defer: bool = False) -> dict:
+    if (ctx.extras.get("r6_call_budget") is not None and not defer
+            and not ctx.extras.get("r6_post_check_passed")):
+        raise WorkError("WORK_POSTCHECK_REQUIRED: R6 route assignment must follow the Oracle post-check")
+    return role_requalify.assign(_app(ctx), role, model, evidence_runs, defer=defer)

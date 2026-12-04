@@ -552,6 +552,7 @@ def _run_role_oracle_check(
     oracle_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
     repair_receipt: Mapping[str, Any] | None = None,
     call_budget: Any = None,
+    candidate: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """R6's isolated pre- or post-repair check, under the same SEPARATE Oracle route as R5's.
 
@@ -574,7 +575,8 @@ def _run_role_oracle_check(
         check = role_requalify.ticket_evidence_check(dict(ticket))
         problems = list(check["problems"])
     else:
-        check = role_requalify.post_route_check(ctx.extras.get("role_app"), ctx.vault, role, failing)
+        check = role_requalify.post_route_check(ctx.extras.get("role_app"), ctx.vault, role, failing,
+                                                candidate=dict(candidate or {}) or None)
         problems = list(check["problems"])
     tier_a_ok = bool(check["ok"])
     payload = {
@@ -611,8 +613,9 @@ def _run_role_oracle_check(
             what = ("Return pass only if the evidence shows the role's model failed in the reply format or time "
                     "the work uses (refused replies, repeated timeouts, output over the limit)."
                     if phase == "pre" else
-                    "Return pass only if the role's new route has passing qualification evidence for the role, "
-                    "no longer resolves to the failing model, and independence holds.")
+                    "Return pass only if the proposed route has passing qualification evidence for the role, "
+                    "differs from the failing model, and preserves independence. The route has not yet been "
+                    "committed; this is a pre-commit check.")
             raw, actual_model = endpoint.complete({
                 "task": "repair_oracle_check",
                 "system": "You are an independent, read-only Oracle. You did not perform the repair.",
@@ -810,11 +813,12 @@ def run_ticket_repair(
             if getattr(role_app, "invocation_runtime", None) is not None:
                 call_budget = R6InvocationBudget(role_app, ctx, **limits)
 
-        def oracle_check(phase: str, receipt: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        def oracle_check(phase: str, receipt: Mapping[str, Any] | None = None,
+                         candidate: Mapping[str, Any] | None = None) -> dict[str, Any]:
             if role_remedy:
                 return _run_role_oracle_check(ctx, ticket, phase, worker_role=worker_role,
                                               oracle_judge=oracle_judge, repair_receipt=receipt,
-                                              call_budget=call_budget)
+                                              call_budget=call_budget, candidate=candidate)
             return _run_oracle_check(ctx, ticket, note_name, phase, worker_role=worker_role,
                                      oracle_judge=oracle_judge, repair_receipt=receipt)
 
@@ -874,6 +878,14 @@ def run_ticket_repair(
             "changes": manifest["rollup"]["changes"],
             "pre_note_sha256": pre_check["note_sha256"],
         }
+        outputs = run_result.get("outputs") or {}
+        from .role_requalify import HOST_ID
+        candidate = ({"host_id": HOST_ID,
+                      "model": str(outputs.get("proposed_model") or ""),
+                      "evidence_runs": list(outputs.get("evidence_runs") or [])}
+                     if role_remedy and outputs.get("found") else None)
+        if role_remedy and candidate:
+            repair_receipt["candidate"] = candidate
         tickets.note(
             ticket_id,
             worker_role,
@@ -881,7 +893,7 @@ def run_ticket_repair(
             f"under {auth['mode']}; awaiting separate Oracle recheck",
         )
 
-        post_check = oracle_check("post", repair_receipt)
+        post_check = oracle_check("post", repair_receipt, candidate)
         if post_check["status"] == "oracle_unavailable":
             finish_r6_budget("blocked", "Oracle route unavailable during post-check")
             esc = tickets.ensure(
@@ -896,6 +908,17 @@ def run_ticket_repair(
                     "escalation_ticket": esc}
 
         if post_check["ok"] and post_check["note_sha256"] == pre_check["note_sha256"]:
+            if role_remedy and candidate:
+                from .registry import REGISTRY
+                commit_ctx = replace(repair_ctx, extras={**repair_ctx.extras,
+                                                         "r6_post_check_passed": True})
+                assignment = REGISTRY.call("role_assign", {
+                    "role": str(workflow_inputs["role"]), "model": candidate["model"],
+                    "evidence_runs": candidate["evidence_runs"], "defer": False,
+                }, commit_ctx)
+                if not isinstance(assignment, dict) or assignment.get("error"):
+                    raise RuntimeError(f"post-check route assignment failed: {assignment}")
+                repair_receipt["assignment"] = assignment
             finish_r6_budget("completed", "R6 completed and the post-check passed")
             closed = tickets.close(
                 ticket_id,
