@@ -332,16 +332,19 @@ def main() -> int:
                     print("Nontrivial probe:", role, effort or "default", repeat + 1, flush=True)
                     # The probe asks in the format the work will use (reply_format_for).
                     wanted = probe_reply_format(role, route, app.vault.config())
-                    reply = app.invocation_runtime.invoke(selected, InvocationPayload.from_legacy(
+                    from resource_librarian.reply_format import send_with_format
+                    reply, fell_back = send_with_format(wanted, role, model, lambda json_reply: app.invocation_runtime.invoke(
+                        selected, InvocationPayload.from_legacy(
                         "Perform this bounded qualification task. Return only the specified JSON.",
                         [{"role": "user", "content": prompt}], [], max_tokens=4096,
-                        json_reply=wanted.json_reply),
+                        json_reply=json_reply),
                         scope=InvocationScope(role=role, task=TaskContract(id=f"work-qualification-{role}-{effort}-{repeat}",
-                            kind="qualification", interaction="qualification_probe")))
+                            kind="qualification", interaction="qualification_probe"))))
                     passed = grade_oracle(reply.text) if role == "oracle" else grade_clerk(reply.text)
                     measured = {"role": role, "configured_effort": effort,
                         "repeat": repeat + 1, "passed": passed, "effective_request": reply.effective_request,
                         "usage": reply.usage, "model": reply.model, "response": reply.text,
+                        "structured_output_fallback": fell_back,
                         **({"diagnosis": diagnose_oracle(reply.text)} if role == "oracle" else {})}
                     reference = Artifacts(vault).put({"qualification": measured, "response": reply.text,
                         "prompt_sha256": __import__("hashlib").sha256(prompt.encode()).hexdigest()})

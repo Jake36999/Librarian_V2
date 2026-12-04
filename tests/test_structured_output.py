@@ -259,3 +259,42 @@ def test_trial_probe_uses_the_shared_decision():
     assert trial.probe_reply_format("oracle", {}, DEFAULT_CONFIG).json_reply
     assert trial.probe_reply_format("clerk", {}, DEFAULT_CONFIG) == reply_format_for("clerk", {}, DEFAULT_CONFIG)
     assert not trial.probe_reply_format("lead", {}, DEFAULT_CONFIG).json_reply
+
+
+def test_format_refusal_settles_as_known_unsent_and_releases_the_reservation(vault):
+    rejected = ProviderError("HTTP 400: response_format is not supported by this model")
+    service, ctx, ticket, worker = work(vault, "oracle", [rejected, "{}"])
+    service.call(ticket["id"], ctx, "oracle", "s", "p", planning=True)
+    t = service.get(ticket["id"])
+    first = t["attempts"][0]
+    assert first["status"] == "settled" and first["cost_usd"] == 0
+    assert t["usage"]["reserved_usd"] == pytest.approx(0)
+    assert len([e for e in events(service, ticket["id"]) if e["type"] == "structured_output_fallback"]) == 1
+
+
+def test_required_on_a_false_record_refuses_before_any_call(vault):
+    service, ctx, ticket, worker = work(vault, "oracle", ["{}"], mode="required", state="false")
+    with pytest.raises(WorkError, match="WORK_STRUCTURED_OUTPUT_UNAVAILABLE: oracle requires JSON mode; oracle-m"):
+        service.call(ticket["id"], ctx, "oracle", "s", "p", planning=True)
+    assert worker.sent == [] and service.get(ticket["id"])["usage"]["calls"] == 0
+
+
+def test_probe_follows_the_same_rule_as_the_work():
+    from resource_librarian.reply_format import send_with_format
+    rejected = ProviderError("HTTP 400: response_format is not supported")
+    config = {"structured_output": {"oracle": "preferred", "repair": "required"}}
+    sent = []
+
+    def make(fail):
+        def send(json_reply):
+            sent.append(json_reply)
+            if json_reply and fail:
+                raise rejected
+            return "ok"
+        return send
+    reply, fell = send_with_format(reply_format_for("oracle", {}, config), "oracle", "m", make(True))
+    assert (reply, fell, sent) == ("ok", True, [True, False])
+    sent.clear()
+    assert send_with_format(reply_format_for("oracle", {}, config), "oracle", "m", make(False)) == ("ok", False)
+    with pytest.raises(WorkError, match="STRUCTURED_OUTPUT_REJECTED"):
+        send_with_format(reply_format_for("repair", {}, config), "repair", "m", make(True))

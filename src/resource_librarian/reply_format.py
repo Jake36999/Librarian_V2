@@ -60,6 +60,30 @@ def reply_format_for(role: str, route: Any, config: dict[str, Any], *, tools: bo
     return ReplyFormat(True, mode, mode == "preferred")
 
 
+def runtime_forbids_json(runtime: Any, provider: Any) -> bool:
+    """True when the reviewed record for this route says structured_output is false."""
+    expectation = runtime.binding_for(provider).expectation
+    return expectation is not None and expectation.capability("structured_output") == "false"
+
+
+def send_with_format(fmt: ReplyFormat, role: str, model: str, send: Any) -> tuple[Any, bool]:
+    """Run ``send(json_reply)`` under the shared rule; returns (reply, fell_back).
+
+    A refusal naming the JSON request is resent once without it for a preferred role and
+    raises for a required one, exactly as ``WorkService.call`` does."""
+    from .providers import ProviderError
+    from .work_ledger import WorkError
+    try:
+        return send(fmt.json_reply), False
+    except ProviderError as exc:
+        if not (fmt.json_reply and is_format_rejection(exc)):
+            raise
+        if not fmt.may_fall_back:
+            raise WorkError(f"WORK_STRUCTURED_OUTPUT_REJECTED: {role} requires JSON mode and {model} "
+                            f"refused it") from exc
+        return send(False), True
+
+
 def is_format_rejection(error: BaseException) -> bool:
     """A provider refusal that names the JSON request (a 4xx saying `response_format` / `json`)."""
     status = getattr(error, "status_code", None)

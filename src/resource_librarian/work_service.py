@@ -14,7 +14,7 @@ from typing import Any, Callable
 from .commissions import CommissionStore, inputs_digest
 from .access import person
 from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
-from .reply_format import is_format_rejection, reply_format_for
+from .reply_format import is_format_rejection, reply_format_for, runtime_forbids_json
 from .providers import ProviderError, ProviderCancelledError, Provider, Reply, ToolCall
 from .registry import Context
 from .work_context import Artifacts, assemble, check_extracts, coverage_ledger, redact, private_write
@@ -499,6 +499,9 @@ class WorkService:
                 raise WorkError("route cost cannot be reserved")
             # How this role's reply is requested (reply_format.py); a refusal of it may be resent once.
             reply_format = reply_format_for(role, route, self.vault.config(), tools=bool(tools))
+            if reply_format.mode == "required" and not tools and runtime_forbids_json(runtime, route["provider"]):
+                raise WorkError("WORK_STRUCTURED_OUTPUT_UNAVAILABLE: " + role + " requires JSON mode; "
+                                + route["provider"].model + "'s record says the route does not support it")
             json_reply = reply_format.json_reply
             for transport_attempt in range(3):
                 t = self._boundary(ticket_id, ctx, planning)
@@ -575,7 +578,10 @@ class WorkService:
                 if actual is None and "input_tokens" in telemetry and "output_tokens" in telemetry:
                     actual = (telemetry["input_tokens"] * rates["input_per_1m"] + telemetry["output_tokens"] * rates["output_per_1m"]) / 1e6
                 category = getattr(failure, "category", "")
-                known_unsent = not entered_runtime or category in {"route_configuration", "provider_rate_limited"}
+                known_unsent = (not entered_runtime or category in {"route_configuration", "provider_rate_limited"}
+                                or (json_reply and is_format_rejection(failure)
+                                    and not isinstance(failure, ModelIdentityMismatchError)
+                                    and isinstance(failure, ProviderError)))   # refused before generating
                 effective = getattr(reply if reply is not None else failure, "effective_request", {})
                 served = getattr(reply, "model", "") if reply is not None else str(
                     getattr(getattr(failure, "invocation_result", None), "observed_model", "") or "")
