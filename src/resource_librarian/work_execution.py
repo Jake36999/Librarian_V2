@@ -31,7 +31,13 @@ def land(repository: Path, candidate: str, branch: str, expected_head: str,
         return {"outcome": "landed", "commit": candidate, "branch": branch}
     if git(repository, "rev-parse", ref) != expected_head:
         raise WorkError("WORK_LANDING_BLOCKED: target moved; candidate retained")
-    git(repository, "merge-base", "--is-ancestor", expected_head, candidate)
+    ancestry = subprocess.run(["git", "-C", str(repository), "merge-base", "--is-ancestor",
+                               expected_head, candidate], capture_output=True, text=True, timeout=120)
+    if ancestry.returncode == 1:
+        raise WorkError("WORK_LANDING_BLOCKED: the candidate does not descend from the target head; "
+                        "candidate retained")
+    if ancestry.returncode:
+        raise WorkError("Git operation failed: " + ancestry.stderr[:500])
     worktrees = git(repository, "worktree", "list", "--porcelain")
     checked_out = None
     for block in worktrees.split("\n\n"):
@@ -74,8 +80,20 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
             raise WorkError("Core-owned Git, work and authority records are protected")
     role = "clerk"
     worker, reviewer = service._route(ctx, role), service._route(ctx, "oracle")
-    if worker["provider"].model.rsplit("/", 1)[-1].casefold() == reviewer["provider"].model.rsplit("/", 1)[-1].casefold():
+    def short(route):
+        return route["provider"].model.rsplit("/", 1)[-1].casefold()
+    if short(worker) == short(reviewer):
         raise WorkError("Oracle and implementation worker assignments collide")
+    # Repair rounds go to the Doctor when one is assigned; it must be independent of the
+    # worker whose output it repairs and of the Oracle that judges the repaired result.
+    # Without a Doctor the worker repairs its own output, as before.
+    try:
+        doctor = service._route(ctx, "repair")
+    except (WorkError, ValueError):
+        doctor = None
+    if doctor is not None and short(doctor) in {short(worker), short(reviewer)}:
+        raise WorkError("WORK_REPAIR_INDEPENDENCE: the Doctor must differ from the worker and the Oracle")
+    repair_role = "repair" if doctor is not None else role
     # All project access remains gated by the existing registered project surface.
     # Explicit person approval covers the repository named in this work package. External
     # commissions pin exactly this specification; neither can substitute a different path.
@@ -137,7 +155,8 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                     value = service.artifacts.get(cached["response_ref"])
                     return controller.WorkerResult(cached["id"], value["text"], 0, "")
                 current = service.get(ticket_id)
-                logical_calls = {a.get("call_id", a["id"]) for a in current["attempts"] if a["role"] == role
+                logical_calls = {a.get("call_id", a["id"]) for a in current["attempts"]
+                                 if a["role"] in {role, repair_role}
                                  and a.get("generation", 1) == current.get("generation", 1)}
                 if len(logical_calls) >= package["admission"]["budget"]["max_repair_rounds"] + 1:
                     raise WorkError("WORK_REPAIR_BUDGET: restart cannot reset the declared repair rounds")
@@ -158,7 +177,7 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                                         if source.get("arguments", {}).get("path") in selected else source
                                         for source in context["sources"]]}, "files": selected,
                                     "repair": instruction if round_no else "", "round": round_no})
-                text = service.call(ticket_id, ctx, role,
+                text = service.call(ticket_id, ctx, repair_role if round_no else role,
                     'Propose changes only. Return JSON {"bases":{"path":"sha256"},'
                     '"patch":"unified git diff"}. Use base null for new files. '
                     'Stay inside write targets: ' + canonical(package["admission"]["write_targets"]) +
@@ -175,9 +194,16 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                     remaining_seconds=spec["budget"]["seconds"] - ticket["usage"].get("active_seconds", 0))
             except SystemExit as exc:
                 raise WorkError(str(exc)) from exc
-            if completion.get("completion", {}).get("proposed_disposition") != "accept":
+            disposition = completion.get("completion", {}).get("proposed_disposition")
+            if disposition != "accept":
                 service._record(ticket_id, result=service.artifact(ticket_id, completion))
-                raise WorkError("WORK_CONTROLLER_BLOCKED: " + canonical(completion.get("escalation", {})))
+                # reject, or every round failed its checks: terminal. Any other
+                # escalation (a worker failure, a stop condition) needs a decision: blocked.
+                exhausted = (completion.get("escalation") or {}).get("reason") == "repeated_failure"
+                code = ("WORK_CONTROLLER_REJECTED" if disposition == "reject" or exhausted
+                        else "WORK_CONTROLLER_BLOCKED")
+                raise WorkError(code + ": " + canonical(completion.get("escalation") or
+                    completion.get("completion", {}).get("unresolved_findings", [])))
             wt = Path(completion["execution"]["worktree"])
             candidate = git(wt, "rev-parse", "HEAD")
             result = {"outcome": "candidate", "commit": candidate, "completion": completion,

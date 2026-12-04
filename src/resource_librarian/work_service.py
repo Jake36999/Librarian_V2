@@ -30,6 +30,10 @@ PROFILES = {
 CONTRACT = {"version": 1, "profiles": PROFILES,
             "tools": ["work_prepare", "work_approve", "work_resume", "work_cancel"]}
 ACTIVE = {"planning", "queued", "running", "validating"}
+# The work ran to a refused result; resuming would rerun the same refused work.
+TERMINAL_ERRORS = ("WORK_RESULT_REPAIRS_EXHAUSTED", "WORK_REVIEW_FAILED", "WORK_REPAIR_BUDGET",
+                   "WORK_CONTROLLER_REJECTED", "WORK_CONTROLLER_INTEGRITY", "WORK_ARTIFACT_INTEGRITY",
+                   "WORK_PACKAGE_REFUSED")
 
 
 def specification_schema() -> dict:
@@ -161,8 +165,10 @@ class WorkService:
         limit = max(1, min(limit, 100))
         rows = self.ledger.query(status=status, after=after, limit=limit + 1)
         selected = rows[:limit]
+        problem = self.ledger.problem
         return {"tickets": [self.summary(t) for t in selected],
-                "next_cursor": selected[-1]["id"] if len(rows) > len(selected) else ""}
+                "next_cursor": selected[-1]["id"] if len(rows) > len(selected) else "",
+                **({"integrity": problem} if problem else {})}
 
     @staticmethod
     def summary(t: dict) -> dict:
@@ -826,8 +832,11 @@ class WorkService:
                 self._change(ticket_id, "invalidate:" + secrets.token_hex(16), {"operation": "invalidate"},
                              lambda current: self._invalidate(current, current["pending_spec"]))
             else:
-                self._record(ticket_id, status="cancelled" if t.get("cancel_requested") else "blocked",
-                             reason=redact(str(exc))[:1000])
+                # failed: the work ran and its result was refused (terminal; a revision is
+                # new work). blocked: a decision or a condition outside the work is needed.
+                status = ("cancelled" if t.get("cancel_requested") else
+                          "failed" if str(exc).startswith(TERMINAL_ERRORS) else "blocked")
+                self._record(ticket_id, status=status, reason=redact(str(exc))[:1000])
                 if not t.get("cancel_requested"):
                     from .tickets import TicketStore
                     fault = TicketStore(self.vault).ensure("unmapped_failure", "work:" + ticket_id,
@@ -847,9 +856,28 @@ class WorkService:
                         self._launch(ticket_id, ctx)
             self._release()
 
+    def reconcile(self, ctx: Context, reason: str) -> dict:
+        """Make a damaged, rewound or unanchored ledger writable again (the person, curate).
+
+        A damaged tail is quarantined byte for byte; after a rewind or an unknown checkpoint,
+        approvals are withdrawn so nothing restarts on authority the history cannot prove."""
+        if not (ctx.tier == "curate" and person(ctx)):
+            raise WorkError("WORK_RECONCILIATION_PERSON: only the person may reconcile the work ledger")
+        if not reason.strip():
+            raise WorkError("a reconciliation reason is required")
+        outcome = self.ledger.reconcile("person", reason)
+        if outcome.get("reconciled"):
+            self.publish({"type": "work_reconciled", **{k: outcome[k] for k in ("problem", "withdrawn")}})
+        return outcome
+
     def recover(self) -> None:
         """Recover only known queued work; uncertain effects require explicit reconciliation."""
-        for ticket in self.ledger.read()["tickets"].values():
+        state = self.ledger.read()
+        if state["integrity"]:
+            # Nothing restarts from a damaged, rewound or unanchored ledger; work_reconcile first.
+            self.publish({"type": "work_integrity", "problem": state["integrity"]})
+            return
+        for ticket in state["tickets"].values():
             if ticket["status"] == "queued":
                 try:
                     self._launch(ticket["id"], self._load_context(ticket["id"]))
@@ -919,8 +947,10 @@ class WorkService:
                 attempt.update(status="settled", cost_usd=cost, reconciliation=row)
             if any(a["status"] in {"reserved", "uncertain"} for a in t["attempts"]):
                 raise WorkError("uncertain spending or dispatch must be reconciled before retry")
+            # Resume continues the existing run: identical settled responses are reused
+            # and an implementation run folder is recovered instead of refused.
             t.update(status="queued", reason="", resolution=resolution[:500], cancel_requested=False,
-                     intent_key="resume:" + key)
+                     intent_key="resume:" + key, recover_response=True)
         result = self._change(ticket_id, key, {"operation": "resume", "version": version,
                                              "resolution": resolution, "reconciliation": reconciliation}, update, version)
         self._save_context(ctx, ticket_id)

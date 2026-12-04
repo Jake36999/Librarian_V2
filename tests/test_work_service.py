@@ -59,22 +59,75 @@ def test_rewind_and_tampering_are_detected(vault):
     first = service.ledger.path.read_bytes()
     service.update(person(vault), ticket["id"], ticket["version"], {"objective": "new"}, "edit")
     service.ledger.path.write_bytes(first)
+    # Reads keep working and say what is wrong; every mutation refuses.
+    assert service.ledger.read()["integrity"].startswith("WORK_LEDGER_REWOUND")
+    assert service.list()["tickets"][0]["id"] == ticket["id"]
     with pytest.raises(WorkError, match="REWOUND"):
-        service.list()
+        service.create(person(vault), spec(), "after-rewind")
     service.ledger.path.write_bytes(first.replace(b'Extract evidence', b'Changed evidence'))
+    assert service.ledger.read()["integrity"].startswith("WORK_LEDGER_INTEGRITY")
     with pytest.raises(WorkError, match="INTEGRITY"):
-        service.list()
+        service.create(person(vault), spec(), "after-tamper")
 
 
 def test_incomplete_tail_retained_and_no_append(vault):
     service = WorkService(vault)
-    service.create(person(vault), spec(), "new")
+    ticket = service.create(person(vault), spec(), "new")
     with service.ledger.path.open("ab") as f:
         f.write(b'{"partial":')
     damaged = service.ledger.path.read_bytes()
     with pytest.raises(WorkError, match="incomplete tail"):
         service.create(person(vault), spec(), "another")
     assert service.ledger.path.read_bytes() == damaged
+    # The valid history stays readable while the tail waits for reconciliation.
+    assert service.get(ticket["id"])["status"] == "draft"
+    assert "incomplete tail" in service.ledger.events()["integrity"]
+
+
+def test_reconcile_quarantines_a_damaged_tail_and_keeps_authority(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    service._record(ticket["id"], approval={"by": "person"})
+    with service.ledger.path.open("ab") as f:
+        f.write(b'{"partial":')
+    outcome = service.ledger.reconcile("person", "power cut during a write")
+    assert outcome["reconciled"] and outcome["withdrawn"] == []
+    quarantined = vault.root / outcome["quarantined"]
+    assert quarantined.read_bytes() == b'{"partial":'
+    assert service.ledger.read()["integrity"] == ""
+    # An unacknowledged tail never held authority, so the approval stands.
+    assert service.get(ticket["id"])["approval"] == {"by": "person"}
+    assert service.create(person(vault), spec(), "after")["id"]
+    events = [e for row in service.ledger.events()["events"] for e in row["events"]]
+    assert any(e["type"] == "ledger_reconciled" and e["quarantined"] for e in events)
+    assert service.ledger.reconcile("person", "again") == {"reconciled": False,
+                                                            "detail": "the ledger is intact"}
+
+
+def test_reconcile_after_rewind_withdraws_authority(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    service._record(ticket["id"], status="queued", approval={"by": "person"})
+    first = service.ledger.path.read_bytes()
+    service._record(ticket["id"], status="running")
+    service.ledger.path.write_bytes(first)
+    outcome = service.ledger.reconcile("person", "restored an older vault")
+    assert outcome["withdrawn"] == [ticket["id"]]
+    restored = service.get(ticket["id"])
+    assert restored["status"] == "blocked" and restored["approval"] is None
+    assert "approve again" in restored["reason"]
+
+
+def test_missing_checkpoint_on_existing_history_needs_reconcile(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    service.ledger.watermark.unlink()
+    assert service.ledger.read()["integrity"].startswith("WORK_LEDGER_UNANCHORED")
+    with pytest.raises(WorkError, match="UNANCHORED"):
+        service.create(person(vault), spec(), "copied-vault")
+    service.ledger.reconcile("person", "vault copied to a new machine")
+    assert service.get(ticket["id"])["status"] == "draft"  # a draft holds no authority
+    assert service.create(person(vault), spec(), "copied-vault")["id"]
 
 
 def test_concurrent_request_is_single_transaction(vault):
@@ -233,6 +286,34 @@ def test_local_landing_preserves_candidate_when_target_dirty(tmp_path):
     (repo / "a.txt").write_text("base\n")
     assert land(repo, candidate, "main", base)["outcome"] == "landed"
     assert land(repo, candidate, "main", base)["commit"] == candidate
+
+
+def test_landing_refuses_a_moved_target_and_a_non_descendant(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    (repo / "a.txt").write_text("base\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "base")
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-b", "candidate")
+    (repo / "a.txt").write_text("candidate\n")
+    git(repo, "commit", "-am", "candidate")
+    candidate = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "--orphan", "unrelated")
+    git(repo, "commit", "-m", "unrelated root")
+    unrelated = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "main")
+    (repo / "b.txt").write_text("someone else\n")
+    git(repo, "add", "b.txt")
+    git(repo, "commit", "-m", "moved")
+    with pytest.raises(WorkError, match="target moved"):
+        land(repo, candidate, "main", base)
+    moved = git(repo, "rev-parse", "main")
+    with pytest.raises(WorkError, match="does not descend"):
+        land(repo, unrelated, "main", moved)
+    assert git(repo, "rev-parse", "main") == moved
+    assert git(repo, "rev-parse", "candidate") == candidate
 
 
 def test_artifact_integrity_and_read_result_paging(vault):

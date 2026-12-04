@@ -67,42 +67,63 @@ class WorkLedger:
                 finally:
                     _HELD.roots = held
 
-    def _read(self) -> tuple[list[dict], dict]:
+    def _read(self) -> tuple[list[dict], dict, str]:
+        """The longest valid prefix, its reduced state, and the integrity problem if any.
+
+        Reads keep working on a damaged or rewound ledger (the problem travels with
+        every read result); every mutation refuses until ``reconcile``."""
         raw = self.path.read_bytes() if self.path.exists() else b""
-        if raw and not raw.endswith(b"\n"):
-            raise WorkError("WORK_LEDGER_INTEGRITY: incomplete tail retained; reconcile before mutation")
         rows, previous, tickets, requests = [], "", {}, {}
-        try:
-            for line in raw.splitlines():
+        problem, valid_bytes, offset = "", 0, 0
+        lines = raw.split(b"\n")
+        complete, tail = lines[:-1], lines[-1]
+        for line in complete:
+            try:
                 row = json.loads(line)
                 claimed = row.pop("sha256")
                 if (row["sequence"] != len(rows) + 1 or row["previous"] != previous
                         or digest(row) != claimed or row["schema_version"] != 1):
                     raise ValueError("sequence or digest mismatch")
                 row["sha256"] = claimed
-                previous = claimed
-                rows.append(row)
                 for event in row["events"]:
                     if event["type"] == "ticket":
                         tickets[event["ticket"]["id"]] = event["ticket"]
                     elif event["type"] == "request":
                         requests[event["key"]] = event
+            except (ValueError, KeyError, TypeError, UnicodeError):
+                problem = "WORK_LEDGER_INTEGRITY: invalid record; history retained; reconcile before mutation"
+                break
+            previous = claimed
+            rows.append(row)
+            offset += len(line) + 1
+            valid_bytes = offset
+        if not problem and tail:
+            problem = "WORK_LEDGER_INTEGRITY: incomplete tail retained; reconcile before mutation"
+        if not problem:
             if self.watermark.exists():
-                mark = json.loads(self.watermark.read_text(encoding="utf-8"))
-                seq = mark["sequence"]
-                if seq > len(rows) or (seq and rows[seq - 1]["sha256"] != mark["sha256"]):
-                    raise WorkError("WORK_LEDGER_REWOUND: reconcile external effects and authority before resuming")
-        except (ValueError, KeyError, TypeError, UnicodeError) as exc:
-            if isinstance(exc, WorkError):
-                raise
-            raise WorkError("WORK_LEDGER_INTEGRITY: invalid record; history retained") from exc
-        return rows, {"tickets": tickets, "requests": requests}
+                try:
+                    mark = json.loads(self.watermark.read_text(encoding="utf-8"))
+                    seq = mark["sequence"]
+                    if seq > len(rows) or (seq and rows[seq - 1]["sha256"] != mark["sha256"]):
+                        problem = "WORK_LEDGER_REWOUND: reconcile external effects and authority before resuming"
+                except (ValueError, KeyError, TypeError):
+                    problem = "WORK_LEDGER_UNANCHORED: the runtime checkpoint is unreadable; reconcile"
+            elif rows:
+                problem = ("WORK_LEDGER_UNANCHORED: no runtime checkpoint for this history "
+                           "(restored or copied vault); reconcile before mutation")
+        self._valid_bytes = valid_bytes
+        return rows, {"tickets": tickets, "requests": requests}, problem
 
     def read(self) -> dict:
         with self.freeze():
-            rows, state = self._snapshot()
+            rows, state, problem = self._snapshot()
             self._ensure_index(rows, state)
-            return copy.deepcopy(state)
+            return {**copy.deepcopy(state), "integrity": problem}
+
+    @property
+    def problem(self) -> str:
+        with self.freeze():
+            return self._snapshot()[2]
 
     def _snapshot(self):
         def stamp(path):
@@ -125,7 +146,7 @@ class WorkLedger:
 
     def query(self, *, ticket_id: str = "", status: str = "", after: str = "", limit: int = 100) -> list[dict]:
         with self.freeze():
-            rows, state = self._snapshot()
+            rows, state, _ = self._snapshot()
             self._ensure_index(rows, state)
             if ticket_id:
                 # Authority is always reduced from the log, never supplied by SQLite.
@@ -148,7 +169,9 @@ class WorkLedger:
         key = digest([namespace, request_key])
         fingerprint = digest(arguments)
         with self.freeze():
-            rows, state = self._read()
+            rows, state, problem = self._read()
+            if problem:
+                raise WorkError(problem)
             old = state["requests"].get(key)
             if old:
                 if old["arguments_sha256"] != fingerprint:
@@ -171,6 +194,73 @@ class WorkLedger:
                                                         "sha256": row["sha256"]}))
             # Cache failure never undoes a committed transaction. Read/retry replays it.
             return copy.deepcopy(result)
+
+    def reconcile(self, by: str, reason: str) -> dict:
+        """Make a damaged, rewound or unanchored ledger writable again, visibly.
+
+        A damaged suffix is moved byte for byte to ``work/quarantine/`` and the file is
+        cut back to its valid prefix. After a rewind or an unknown checkpoint, nothing in
+        the surviving history may reactivate authority: approvals are withdrawn and
+        unfinished tickets become blocked, so each needs a fresh decision. The
+        reconciliation is itself a ledger transaction, then the checkpoint is re-anchored."""
+        with self.freeze():
+            rows, state, problem = self._read()
+            if not problem:
+                return {"reconciled": False, "detail": "the ledger is intact"}
+            raw = self.path.read_bytes() if self.path.exists() else b""
+            quarantined = ""
+            damaged = raw[self._valid_bytes:]
+            if damaged:
+                folder = self.root / "quarantine"
+                folder.mkdir(parents=True, exist_ok=True)
+                name = now_iso().replace(":", "") + "-" + hashlib.sha256(damaged).hexdigest()[:16] + ".bin"
+                (folder / name).write_bytes(damaged)
+                atomic_write_text(self.path, raw[:self._valid_bytes].decode("utf-8"))
+                quarantined = (folder / name).relative_to(self.vault.root).as_posix()
+            prior = None
+            if self.watermark.exists():
+                try:
+                    prior = json.loads(self.watermark.read_text(encoding="utf-8"))
+                except ValueError:
+                    prior = {"unreadable": True}
+            withdrawn = []
+            events: list[dict] = []
+            # Only a cut that loses nothing the checkpoint acknowledged keeps authority.
+            anchored = (problem.startswith("WORK_LEDGER_INTEGRITY") and isinstance(prior, dict)
+                        and isinstance(prior.get("sequence"), int) and prior["sequence"] <= len(rows)
+                        and (prior["sequence"] == 0 or
+                             rows[prior["sequence"] - 1]["sha256"] == prior.get("sha256")))
+            if not anchored:
+                for ticket in state["tickets"].values():
+                    if ticket["status"] in {"completed", "cancelled", "failed"}:
+                        continue
+                    if ticket.get("approval") or ticket["status"] in {"queued", "running", "validating",
+                                                                       "planning", "awaiting_approval"}:
+                        ticket = copy.deepcopy(ticket)
+                        ticket.update(status="blocked", approval=None, intent_key=None,
+                                      reason="ledger reconciled after " + problem.split(":")[0] +
+                                             "; review and approve again")
+                        ticket["version"] += 1
+                        ticket["updated_at"] = now_iso()
+                        events.append({"type": "ticket", "ticket": ticket})
+                        withdrawn.append(ticket["id"])
+            events.append({"type": "ledger_reconciled", "problem": problem, "by": by, "reason": reason[:500],
+                           "quarantined": quarantined, "prior_checkpoint": prior,
+                           "valid_sequence": len(rows), "withdrawn": withdrawn})
+            row = {"schema_version": 1, "sequence": len(rows) + 1,
+                   "transaction_id": secrets.token_hex(16), "at": now_iso(),
+                   "previous": rows[-1]["sha256"] if rows else "", "events": events}
+            row["sha256"] = digest(row)
+            self._ignore_runtime()
+            self.root.mkdir(parents=True, exist_ok=True)
+            with self.path.open("ab") as handle:
+                handle.write((canonical(row) + "\n").encode("utf-8"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            atomic_write_text(self.watermark, canonical({"sequence": row["sequence"], "sha256": row["sha256"]}))
+            self._snapshot_cache = None
+            return {"reconciled": True, "problem": problem, "quarantined": quarantined,
+                    "withdrawn": withdrawn, "sequence": row["sequence"]}
 
     def _ignore_runtime(self) -> None:
         path = self.vault.librarian / ".gitignore"
@@ -202,7 +292,7 @@ class WorkLedger:
 
     def events(self, ticket_id: str = "", after: int = 0, limit: int = 100) -> dict:
         with self.freeze():
-            rows, _ = self._snapshot()
+            rows, _, problem = self._snapshot()
             selected = []
             cursor = min(len(rows), max(0, after))
             for row in rows:
@@ -215,4 +305,5 @@ class WorkLedger:
                     selected.append({"sequence": cursor, "at": row["at"], "events": events})
                 if len(selected) >= max(1, min(limit, 200)):
                     break
-            return copy.deepcopy({"events": selected, "cursor": cursor})
+            return copy.deepcopy({"events": selected, "cursor": cursor,
+                                  **({"integrity": problem} if problem else {})})

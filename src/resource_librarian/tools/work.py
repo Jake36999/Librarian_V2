@@ -70,6 +70,13 @@ def work_cancel(ctx: Context, ticket_id: str, version: int, reason: str, request
     return service(ctx).cancel(ctx, ticket_id, version, reason, request_key)
 
 
+@tool("work_reconcile", tier="curate", effect="write", scope="library",
+      card=Card("Make a damaged, rewound or copied work ledger writable again; quarantine its damaged tail and withdraw unprovable approvals",
+                "work_list reports an integrity problem and every work change is refused"))
+def work_reconcile(ctx: Context, reason: str) -> dict:
+    return service(ctx).reconcile(ctx, reason)
+
+
 @tool("work_resume", tier="contribute", effect="write", scope="library",
       card=Card("Resume approved work after resolving its named blocker", "authority and evidence remain valid after a pause"))
 def work_resume(ctx: Context, ticket_id: str, version: int, resolution: str, request_key: str,

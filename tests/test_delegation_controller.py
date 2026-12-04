@@ -207,6 +207,126 @@ def test_work_ticket_uses_core_invocation_checks_review_and_local_landing(toy, t
     assert git(toy, "rev-parse", "HEAD").strip() == ticket["candidate"]
 
 
+def implementation_ticket(toy, tmp_path, replies, doctor_replies=(), target="landed"):
+    """A configured work service whose Clerk and Doctor answer with patches in order.
+
+    A reply is "good" (triple = 3x), "wrong" (triple = 2x) or an exception to raise."""
+    import difflib
+    from test_work_service import configured, spec as work_spec, Worker
+    from resource_librarian.init import init
+    from resource_librarian.providers import Reply
+    init(tmp_path / "work-vault", name="Work")
+    vault = Vault(tmp_path / "work-vault")
+    service, ctx, workers = configured(vault)
+
+    class PatchWorker(Worker):
+        def chat_cancellable(self, system, messages, tools, **kwargs):
+            self.calls += 1
+            reply = next(self.answers)
+            if isinstance(reply, Exception):
+                raise reply
+            payload = json.loads(messages[0]["content"])
+            factor = "3" if reply == "good" else "2"
+            base = payload["files"]["src/toy/calc.py"]
+            source = base["text"]
+            # The worker sees the worktree as checked out (CRLF under Windows autocrlf).
+            newline = "\r\n" if "\r\n" in source else "\n"
+            after = (CALC + f"\n\ndef triple(x):\n    return {factor} * x\n").replace("\n", newline)
+            patch = "diff --git a/src/toy/calc.py b/src/toy/calc.py\n" + "".join(difflib.unified_diff(
+                source.splitlines(keepends=True), after.splitlines(keepends=True),
+                fromfile="a/src/toy/calc.py", tofile="b/src/toy/calc.py"))
+            # The person's checkout is never the worker's worktree.
+            assert (toy / "src/toy/calc.py").read_text(encoding="utf-8") == CALC
+            return Reply(model=self.model, text=json.dumps({"bases": {"src/toy/calc.py":
+                base["base_sha256"]}, "patch": patch}),
+                usage={"input_tokens": 100, "output_tokens": 100, "estimated_cost_usd": .001})
+
+    workers["clerk"] = PatchWorker("worker-test", list(replies))
+    workers["repair"] = PatchWorker("doctor-test", list(doctor_replies))
+    package_path = package(toy, tmp_path, roles={"drafter_model": "worker-test",
+                                                 "reviewer_model": "oracle-test", "merge_owner": "person"})
+    request = {**work_spec(), "type": "implementation", "completion_target": target,
+               "repository": str(toy), "python": str(VENV_PYTHON),
+               "target_branch": git(toy, "branch", "--show-current").strip(),
+               "target_head": git(toy, "rev-parse", "HEAD").strip(),
+               "work_package": json.loads(package_path.read_text()),
+               "budget": {"usd": 1, "seconds": 120, "calls": 12, "output_tokens": 2048}}
+    ticket = service.create(ctx, request, "new")
+    return service, ctx, workers, ticket
+
+
+def prepared_and_approved(service, ctx, ticket, before_approval=None):
+    from test_work_service import wait
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "awaiting_approval", ticket
+    if before_approval:
+        before_approval()
+    service.approve(ctx, ticket["id"], ticket["version"], ticket["proposal"]["sha256"], "approve")
+    return wait(service, ticket["id"])
+
+
+def test_repair_rounds_go_to_the_doctor_not_the_worker(toy, tmp_path):
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["wrong"], ["good"])
+    ticket = prepared_and_approved(service, ctx, ticket)
+    assert ticket["status"] == "completed" and ticket["outcome"] == "landed", ticket
+    assert workers["clerk"].calls == 1 and workers["repair"].calls == 1
+    roles = [a["role"] for a in ticket["attempts"]]
+    assert "repair" in roles and roles.index("clerk") < roles.index("repair")
+
+
+def test_a_doctor_matching_the_worker_is_refused_before_any_call(toy, tmp_path):
+    from test_work_service import Worker
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"])
+    workers["repair"] = Worker("worker-test", [])
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    from test_work_service import wait
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "blocked" and "Doctor" in ticket["reason"], ticket
+    assert workers["clerk"].calls == 0
+
+
+def test_target_moved_before_landing_blocks_and_keeps_the_candidate(toy, tmp_path):
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"])
+    def move():
+        write(toy, "README.md", "someone else's change\n")
+        git(toy, "add", "README.md")
+        git(toy, "commit", "-qm", "moved")
+    ticket = prepared_and_approved(service, ctx, ticket, before_approval=move)
+    moved_head = git(toy, "rev-parse", "HEAD").strip()
+    assert ticket["status"] == "blocked" and "target moved" in ticket["reason"], ticket
+    assert ticket["outcome"] == "candidate" and ticket["candidate"]
+    assert ticket["candidate"] != moved_head
+    assert git(toy, "cat-file", "-t", ticket["candidate"]).strip() == "commit"
+
+
+def test_checks_failing_after_the_last_repair_round_end_failed(toy, tmp_path):
+    service, ctx, workers, ticket = implementation_ticket(
+        toy, tmp_path, ["wrong"], ["wrong", "wrong"], target="candidate")
+    ticket = prepared_and_approved(service, ctx, ticket)
+    assert ticket["status"] == "failed" and ticket["reason"].startswith("WORK_CONTROLLER_REJECTED"), ticket
+
+
+def test_resume_continues_an_interrupted_implementation_run(toy, tmp_path):
+    from resource_librarian.providers import ProviderError
+    from test_work_service import wait
+    busy = []
+    for _ in range(3):
+        error = ProviderError("rate limited", category="provider_rate_limited")
+        error.status_code, error.retry_after = 429, 0
+        busy.append(error)
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, [*busy, "good"],
+                                                          target="candidate")
+    ticket = prepared_and_approved(service, ctx, ticket)
+    assert ticket["status"] == "blocked", ticket
+    run_folder = service.ledger.root / "private" / "runs" / ticket["id"]
+    assert run_folder.exists()
+    service.resume(ctx, ticket["id"], ticket["version"], "provider free again", "resume")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "completed" and ticket["outcome"] == "candidate", ticket
+    assert workers["clerk"].calls == 4
+
+
 def run(toy, tmp_path, worker, **admission):
     brief = tmp_path / "brief.txt"
     brief.write_text("Add triple(x) returning three times x.", encoding="utf-8")

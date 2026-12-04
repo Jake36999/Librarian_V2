@@ -77,13 +77,25 @@ def patch_files(reply: str, package: dict, worktree: Path) -> dict[str, str]:
         actual = sha256(target.read_bytes()) if target.exists() else None
         if actual != value["bases"][name]:
             raise ValueError("patch base hash changed: " + name)
-    for args in (("apply", "--check", "--whitespace=nowarn", "-"),
-                 ("apply", "--whitespace=nowarn", "-")):
-        result = subprocess.run(["git", "-C", str(worktree), *args],
-                                input=value["patch"], text=True, capture_output=True, timeout=30)
+    # Bytes, not text: text mode would rewrite every newline on Windows. A worker shown a
+    # CRLF checkout (core.autocrlf) may echo CRLF lines, which git apply compares against
+    # the normalised LF form; the LF reading of the same patch is tried second. Every
+    # candidate is checked before anything is written, so nothing half-applies.
+    exact = value["patch"].encode("utf-8")
+    candidates = list(dict.fromkeys([exact, exact.replace(b"\r\n", b"\n")]))
+    error = ""
+    for patch in candidates:
+        check = subprocess.run(["git", "-C", str(worktree), "apply", "--check", "--whitespace=nowarn", "-"],
+                               input=patch, capture_output=True, timeout=30)
+        if check.returncode:
+            error = error or check.stderr.decode("utf-8", "replace")[:300]
+            continue
+        result = subprocess.run(["git", "-C", str(worktree), "apply", "--whitespace=nowarn", "-"],
+                                input=patch, capture_output=True, timeout=30)
         if result.returncode:
-            raise ValueError("patch does not apply cleanly: " + result.stderr[:300])
-    return {name: (worktree / name).read_text(encoding="utf-8") for name in paths}
+            raise ValueError("patch does not apply cleanly: " + result.stderr.decode("utf-8", "replace")[:300])
+        return {name: (worktree / name).read_text(encoding="utf-8") for name in paths}
+    raise ValueError("patch does not apply cleanly: " + error)
 
 
 def parse_files(reply: str) -> dict[str, str]:

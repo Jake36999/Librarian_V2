@@ -6757,7 +6757,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/work.py",
-        "line": 45,
+        "line": 54,
         "symbol": "work_list"
       },
       "fingerprint": {
@@ -6813,7 +6813,7 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/work.py",
-        "line": 73,
+        "line": 80,
         "symbol": "work_resume"
       },
       "fingerprint": {
@@ -6876,6 +6876,31 @@
         "source_sha256": "97c384ed4478f02a7a3dc87b181389b3df5ca2d029de385d05f7d4e7d6b2de0b",
         "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
         "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "work_reconcile",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 73,
+        "symbol": "work_reconcile"
+      },
+      "fingerprint": {
+        "source_sha256": "0cca2bab7e93355c43da98b2de79f6e0e042c01ecd3f582fc925ef1b92979d45",
+        "schema_sha256": "97463005be667e62318fff4fad7779eb08ee3bf3cffbf1460c21eeb0c96b6de0",
+        "effect": "write",
         "open_world": false,
         "external": false,
         "sessionless": false
