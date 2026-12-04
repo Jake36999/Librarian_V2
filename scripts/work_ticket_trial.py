@@ -133,9 +133,9 @@ def grade_doctor(text: str) -> bool:
 def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     """Assign, in this pilot only, every role whose recorded evidence meets the Core's rule.
 
-    Oracle and Doctor: three passing work-role probes at the role's configured effort, the
-    rule work_qualification.require enforces before every use; L1 (a tool-continuation
-    check) does not bear on them because they never call tools. Contributors: a passing L1.
+    Oracle and Doctor: a passing L1 screen (the Core's profile guard requires one for every
+    role) and three passing work-role probes at the role's configured effort (the rule
+    work_qualification.require enforces before every use). Contributors: a passing L1.
     The Lead is chosen with set_lead; every other role with set_role_route. Evidence from
     every report in the pilot counts; the Core re-checks it before each use regardless."""
     l1, probes = {}, {}
@@ -148,7 +148,8 @@ def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
                 probes.setdefault((row["role"], row["model"]), []).append(row["passed"])
     chosen = {}
     for (role, model), passes in probes.items():
-        if role in ("oracle", "repair") and len(passes) >= 3 and all(passes):
+        # The Core's profile guard also requires a passing L1 screen for every role.
+        if role in ("oracle", "repair") and len(passes) >= 3 and all(passes) and l1.get((role, model)):
             chosen.setdefault(role, model)
     for (role, model), passed in l1.items():
         if role not in ("oracle", "repair") and passed:
