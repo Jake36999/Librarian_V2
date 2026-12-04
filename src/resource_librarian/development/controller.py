@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import package as check_work_package
-from .scope import parse_diff, scope_findings, worktree_diff_text
+from .scope import parse_diff, recount_hunks, scope_findings, worktree_diff_text
 from .common import MAX_OUTPUT_TOKENS, SECRET_PATTERNS, atomic_json, atomic_text, sha256
 
 # ---------------------------------------------------------------------------
@@ -62,6 +62,10 @@ def patch_files(reply: str, package: dict, worktree: Path) -> dict[str, str]:
     value = json.loads(reply)
     if not isinstance(value, dict) or set(value) != {"bases", "patch"}:
         raise ValueError("patch_v1 needs exactly bases and patch")
+    if not isinstance(value["patch"], str):
+        raise ValueError("patch_v1 patch must be text")
+    # Scope and git apply read the same recounted text (see recount_hunks).
+    value["patch"] = recount_hunks(value["patch"])
     changes = parse_diff(value["patch"])
     if not changes:
         # Say what is missing: a worker told only "empty or out of scope" repeats the same

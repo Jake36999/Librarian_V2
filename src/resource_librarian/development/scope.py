@@ -51,6 +51,50 @@ class Finding:
 
 _ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
 _HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+_HUNK_STARTS = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$")
+
+
+def recount_hunks(patch: str) -> str:
+    """The same patch with every hunk's line counts recomputed from its body.
+
+    Models write correct hunk bodies with wrong counts (2026-12-04: three of three
+    Qwen3-Coder patch_v1 replies, and gemma's live development replies). A body runs to
+    the next "@@" or "diff --git " line; a bare blank line is a blank context line. Start
+    lines are kept, so the content must still match the base exactly (git apply --check
+    against hash-verified bases). The scope check and git apply both read the recounted
+    text, so a wrong count can no longer make one hide a file from the other. A hunk
+    header without ranges, or a body line that is not context, addition, removal or
+    "\\ No newline", is refused rather than guessed."""
+    lines = patch.split("\n")
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.startswith("@@"):
+            out.append(line)
+            i += 1
+            continue
+        start = _HUNK_STARTS.match(line.rstrip("\r"))
+        if not start:
+            raise ValueError("hunk header needs line ranges, as in '@@ -1,3 +1,7 @@': " + line[:60])
+        j, body = i + 1, []
+        while j < len(lines) and not lines[j].startswith(("@@", "diff --git ")):
+            body.append(lines[j])
+            j += 1
+        while body and body[-1] in ("", "\r"):
+            body.pop()
+        body = [" " + b if b in ("", "\r") else b for b in body]
+        bad = next((b for b in body if b[0] not in " +-\\"), None)
+        if bad is not None:
+            raise ValueError("hunk line is not context, addition or removal: " + bad[:60])
+        old = sum(b[0] in " -" for b in body)
+        new = sum(b[0] in " +" for b in body)
+        tail = "\r" if line.endswith("\r") else ""
+        out.append(f"@@ -{start.group(1)},{old} +{start.group(2)},{new} @@{start.group(3)}" + tail)
+        out.extend(body)
+        i = j
+    text = "\n".join(out)
+    return text if text.endswith("\n") else text + "\n"
 
 
 def unquote(raw: str) -> str:

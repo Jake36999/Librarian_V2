@@ -739,3 +739,43 @@ def test_headerless_patch_is_refused_with_the_header_it_needs(tmp_path):
     reply = json.dumps({"bases": {"a.py": None}, "patch": "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"})
     with pytest.raises(ValueError, match=r"diff --git a/PATH b/PATH"):
         patch_files(reply, {"admission": {}}, tmp_path)
+
+
+def _patch_repo(tmp_path, text):
+    (tmp_path / "a.py").write_bytes(text.encode())
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_miscounted_hunks_are_recounted_and_still_applied_exactly(tmp_path):
+    from resource_librarian.development.controller import patch_files
+    base = _patch_repo(tmp_path, "x = 1\ny = 2\nz = 3\n")
+    patch = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1,4 +1,9 @@\n"
+             " x = 1\n-y = 2\n+y = 20\n z = 3\n")                       # counts are wrong
+    package = {"admission": {"write_targets": ["a.py"], "forbidden_targets": [], "protected_targets": []}}
+    files = patch_files(json.dumps({"bases": {"a.py": base}, "patch": patch}), package, tmp_path)
+    assert files == {"a.py": "x = 1\ny = 20\nz = 3\n"}
+    stale = patch.replace(" x = 1", " x = 9")                          # content must still match
+    (tmp_path / "a.py").write_bytes(b"x = 1\ny = 2\nz = 3\n")
+    with pytest.raises(ValueError, match="does not apply"):
+        patch_files(json.dumps({"bases": {"a.py": base}, "patch": stale}), package, tmp_path)
+
+
+def test_an_overclaimed_hunk_cannot_hide_a_second_file_from_the_scope_check(tmp_path):
+    from resource_librarian.development.controller import patch_files
+    base = _patch_repo(tmp_path, "x = 1\n")
+    patch = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1,1 +1,40 @@\n-x = 1\n+x = 2\n"
+             "diff --git a/secret.py b/secret.py\nnew file mode 100644\n--- /dev/null\n+++ b/secret.py\n"
+             "@@ -0,0 +1,1 @@\n+leak = True\n")
+    package = {"admission": {"write_targets": ["a.py"], "forbidden_targets": [], "protected_targets": []}}
+    with pytest.raises(ValueError, match="secret.py: not in write_targets"):
+        patch_files(json.dumps({"bases": {"a.py": base, "secret.py": None}, "patch": patch}), package, tmp_path)
+
+
+def test_a_hunk_header_without_ranges_is_refused_not_guessed(tmp_path):
+    from resource_librarian.development.controller import patch_files
+    base = _patch_repo(tmp_path, "x = 1\n")
+    patch = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@\n-x = 1\n+x = 2\n"
+    with pytest.raises(ValueError, match="hunk header needs line ranges"):
+        patch_files(json.dumps({"bases": {"a.py": base}, "patch": patch}), {"admission": {}}, tmp_path)
