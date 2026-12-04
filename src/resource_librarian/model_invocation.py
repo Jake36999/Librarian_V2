@@ -1125,6 +1125,7 @@ class LegacyProviderAdapter(ProtocolAdapter):
                     raise ProviderCancelledError()
         except ProviderError as error:
             failure = AdapterFailure.from_error(error)
+            setattr(error, "effective_request", _with_expectation(plan, getattr(error, "effective_request", {})))
             result = InvocationResult(
                 plan.plan_id, plan.config_hash, plan.adapter_id, plan.adapter_version,
                 plan.model_id, _bounded(getattr(error, "observed_model", ""), 300),
@@ -1146,6 +1147,10 @@ class LegacyProviderAdapter(ProtocolAdapter):
             "_unparsed" in getattr(call, "arguments", {}) else
             "decoded" if isinstance(getattr(call, "arguments", None), dict) else "unavailable",
         ) for call in reply.tool_calls)
+        try:
+            reply.effective_request = _with_expectation(plan, getattr(reply, "effective_request", {}))
+        except AttributeError:          # a duck-typed reply without attribute storage
+            pass
         result = InvocationResult(
             plan.plan_id, plan.config_hash, plan.adapter_id, plan.adapter_version,
             plan.model_id, _bounded(reply.model, 300),
@@ -1155,6 +1160,18 @@ class LegacyProviderAdapter(ProtocolAdapter):
             effective_request=dict(getattr(reply, "effective_request", {})),
         )
         return reply, result
+
+
+def _with_expectation(plan: InvocationPlan, effective: Any) -> dict[str, Any]:
+    """The receipt names the reviewed expectation record the request was shaped by.
+
+    Only a route that has a request receipt gets one: a provider that reports no
+    effective request is not credited with a record it may not have honoured."""
+    value = dict(effective) if isinstance(effective, dict) else {}
+    if value and plan.expectation_id:
+        value.setdefault("expectation_id", plan.expectation_id)
+        value.setdefault("expectation_fingerprint", plan.expectation_fingerprint)
+    return value
 
 
 class AdapterRegistry:

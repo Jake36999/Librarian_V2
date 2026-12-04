@@ -327,6 +327,30 @@ class CommissionStore:
             self._save(data)
             return self._public(row)
 
+    def settle_spend(self, commission_id: str, *, request_id: str, spent_usd: float) -> dict[str, Any]:
+        """Replace a request's reserved spend with what it actually cost.
+
+        Work reserves an attempt's worst case through ``consume`` before the call,
+        so the ceiling stops spending before it happens; this records the settled
+        amount afterwards. Settling records the past, so it works on a revoked or
+        expired commission too, and repeating it is a no-op."""
+        spend = float(spent_usd)
+        if not math.isfinite(spend) or spend < 0:
+            raise ValueError("spent_usd must be finite and nonnegative")
+        with lock_for(self.path):
+            data = self._load()
+            row = self._row(data, commission_id)
+            consumed = row.get("consumed_requests", {})
+            if request_id not in consumed:
+                raise ValueError("only a consumed commission request can be settled")
+            steps, recorded = consumed[request_id]
+            if recorded != spend:
+                row["spent_usd"] = max(0.0, float(row.get("spent_usd", 0)) - recorded + spend)
+                consumed[request_id] = [steps, spend]
+                row.setdefault("settled_requests", []).append(request_id)
+                self._save(data)
+            return self._public(row)
+
     def revoke(self, ctx: Any, commission_id: str, *, reason: str = "") -> dict[str, Any]:
         extras = getattr(ctx, "extras", {}) or {}
         if (getattr(ctx, "tier", None) != "curate" or extras.get("caller_kind") != "person"

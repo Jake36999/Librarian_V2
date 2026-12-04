@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from .commissions import CommissionStore, inputs_digest
 from .access import person
-from .model_invocation import InvocationPayload, InvocationScope, TaskContract
+from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
 from .providers import ProviderError, ProviderCancelledError, Provider, Reply, ToolCall
 from .registry import Context
 from .work_context import Artifacts, assemble, check_extracts, redact, private_write
@@ -37,8 +37,25 @@ def specification_schema() -> dict:
 
 
 def principal(ctx: Context) -> str:
-    # These are transport/Core fields, never a tool argument or model's actor label.
-    return str(ctx.extras.get("authenticated_principal") or ctx.extras.get("caller_kind") or "core")
+    """The request-key namespace: Core-set transport fields only, never a session, a tool
+    argument or a model's actor label. The Core has no per-client authentication, so the
+    caller kind (person / mcp / core) is the stable identity, narrowed by a commission
+    when the caller holds one; an explicit authenticated principal wins when a transport
+    supplies it."""
+    explicit = ctx.extras.get("authenticated_principal")
+    if explicit:
+        return str(explicit)
+    kind = str(ctx.extras.get("caller_kind") or "core")
+    commission = str(ctx.extras.get("commission_id") or "")
+    return kind + (":" + commission if commission else "")
+
+
+def usable(attempt: dict) -> bool:
+    """A settled reply from exactly the model the attempt asked for: the only kind a
+    result, a proposal or a restart recovery may reuse."""
+    return (attempt.get("status") == "settled" and bool(attempt.get("response_ref"))
+            and not attempt.get("model_mismatch")
+            and attempt.get("observed_model") == attempt.get("model"))
 
 
 def validate_spec(spec: dict) -> dict:
@@ -51,7 +68,7 @@ def validate_spec(spec: dict) -> dict:
         raise WorkError("WORK_SPEC_INVALID: " + "/".join(map(str, error.path)) + ": " + error.message)
     allowed = {"objective", "type", "owner", "acceptance", "sources", "budget", "completion_target",
                "work_package", "repository", "python", "target_branch", "target_head", "repair_rounds",
-               "execution_path", "tasks"}
+               "execution_path", "tasks", "fallback_routes"}
     if set(spec) - allowed:
         raise WorkError("unknown work specification fields: " + str(sorted(set(spec) - allowed)))
     if spec.get("type") not in PROFILES or not str(spec.get("objective", "")).strip():
@@ -166,7 +183,10 @@ class WorkService:
         return self.ledger.transact("create:" + principal(ctx), request_key, spec, change)
 
     def _change(self, ticket_id: str, request_key: str, arguments: dict,
-                update: Callable[[dict], None], expected: int | None = None) -> dict:
+                update: Callable[[dict], None], expected: int | None = None,
+                notes: list[dict] | None = None) -> dict:
+        """One ledger transaction. ``notes`` are visible events (model_mismatch,
+        recovery, route_changed, finding_ready) committed with the ticket change."""
         def change(state):
             if ticket_id not in state["tickets"]:
                 raise WorkError("unknown work ticket")
@@ -176,12 +196,19 @@ class WorkService:
             update(ticket)
             ticket["version"] += 1
             ticket["updated_at"] = now_iso()
-            return ticket, [{"type": "ticket", "ticket": ticket}]
+            return ticket, [{"type": "ticket", "ticket": ticket},
+                            *({**note, "ticket_id": ticket_id} for note in notes or [])]
         result = self.ledger.transact(ticket_id + ":" + arguments.get("operation", "record"),
                                       request_key, arguments, change)
         self.publish({"type": "work_changed", "ticket_id": ticket_id,
                       "version": result["version"], "status": result["status"]})
         return result
+
+    def note(self, ticket_id: str, event: dict) -> None:
+        """Record a visible event on its own (it changes no ticket field)."""
+        self._change(ticket_id, "note:" + secrets.token_hex(16),
+                     {"operation": "note", "event": event["type"]}, lambda t: None, notes=[event])
+        self.publish({**event, "ticket_id": ticket_id})
 
     def update(self, ctx: Context, ticket_id: str, version: int, changes: dict, key: str) -> dict:
         def update(t):
@@ -374,6 +401,15 @@ class WorkService:
     def call(self, ticket_id: str, ctx: Context, role: str, system: str, prompt: str,
              *, planning: bool = False, messages: list | None = None,
              tools: list | None = None, return_reply: bool = False, gate_held: bool = False):
+        """One bounded model result for a ticket.
+
+        Every attempt is reserved in the ledger before it is sent and settled after.
+        An attempt whose delivery is uncertain (a 5xx or a timeout) keeps its
+        reservation, counted against the ticket and the commission, so a retry is
+        admitted only with fresh headroom. A reply from another model is kept as
+        evidence, marked unusable and never reused. When the approved specification
+        lists fallback routes for the role, a failed route hands over to the next
+        listed route that is qualified and independent of the other roles."""
         route = self._route(ctx, role)
         runtime = ctx.extras.get("invocation_runtime")
         if runtime is None:
@@ -382,14 +418,15 @@ class WorkService:
         approved_model = (t.get("approval") or {}).get("models", {}).get(role)
         if not planning and approved_model and approved_model != route["provider"].model:
             raise WorkError("WORK_ROUTE_CHANGED: the assignment differs from the approved plan")
+        fallbacks = list((t["spec"].get("fallback_routes") or {}).get(role, []))
         prompt_sha256 = digest({"system": system, "messages": messages if messages is not None else prompt,
                                 "tools": [{"name": v.name, "schema": v.parameters} for v in (tools or [])]})
         if t.get("recover_response"):
+            accepted_models = {route["provider"].model, *(f["model"] for f in fallbacks)}
             previous = next((a for a in reversed(t["attempts"])
                 if a.get("input_sha256") == prompt_sha256 and a["role"] == role and
-                a.get("generation", 1) == t.get("generation", 1) and
-                a.get("observed_model") == route["provider"].model and
-                a["status"] == "settled" and a.get("response_ref")), None)
+                a.get("generation", 1) == t.get("generation", 1) and usable(a) and
+                a.get("observed_model") in accepted_models), None)
             if previous:
                 value = self.artifacts.get(previous["response_ref"])
                 reply = Reply(text=value["text"], model=previous["observed_model"],
@@ -398,130 +435,214 @@ class WorkService:
                     return reply
                 if reply.text.strip() and not reply.tool_calls:
                     return reply.text
-        output = min(t["spec"]["budget"]["output_tokens"], int(route["output_tokens"]))
-        reserve = runtime.output_headroom_tokens(route["provider"])
-        # UTF-8 bytes are an intentionally conservative token upper bound.
-        definitions = [{"name": tool.name, "parameters": tool.parameters, "description": tool.description}
-                       for tool in (tools or [])]
-        input_bound = len((system + prompt + canonical(definitions)).encode("utf-8")) + 1024
-        if input_bound + output + reserve > route["context_tokens"]:
-            raise WorkError("WORK_CONTEXT_FIT: split the task; required material was not truncated")
-        rates = route["rate_card"]
-        cost = (input_bound * rates["input_per_1m"] + (output + reserve) * rates["output_per_1m"]) / 1e6
-        if not math.isfinite(cost) or cost < 0:
-            raise WorkError("route cost cannot be reserved")
-        deadline = time.monotonic() + t["spec"]["budget"]["seconds"]
+        nudge = "Return the requested final result; your previous response was empty."
         empty_recovery = False
         call_id = "call_" + secrets.token_hex(12)
-        for transport_attempt in range(3):
-            t = self._boundary(ticket_id, ctx, planning)
-            refreshed = self._route(ctx, role)
-            if refreshed["provider"].model != route["provider"].model:
-                raise WorkError("WORK_ROUTE_CHANGED: review the new assignment before resuming")
-            attempt_id = "attempt_" + secrets.token_hex(12)
-            def reserve_call(ticket):
-                usage, budget = ticket["usage"], ticket["spec"]["budget"]
-                if usage["calls"] >= budget["calls"] or usage["spent_usd"] + usage["reserved_usd"] + cost > budget["usd"]:
-                    raise WorkError("WORK_BUDGET_EXHAUSTED")
-                profile = route.get("profile")
-                role_attempts = [a for a in ticket["attempts"] if a["role"] == role]
-                tokens_reserved = sum(a.get("input_bound", 0) + a.get("output_bound", 0) for a in role_attempts)
-                if profile and profile.token_budget and tokens_reserved + input_bound + output + reserve > profile.token_budget:
-                    raise WorkError("WORK_PROFILE_TOKEN_BUDGET")
-                spent = sum(a.get("cost_usd") if a.get("cost_usd") is not None else a["reservation_usd"] for a in role_attempts)
-                if profile and profile.cost_budget_usd and spent + cost > profile.cost_budget_usd:
-                    raise WorkError("WORK_PROFILE_COST_BUDGET")
-                usage["reserved_usd"] += cost
-                usage["calls"] += 1
-                ticket["attempts"].append({"id": attempt_id, "role": role, "status": "reserved",
-                    "reservation_usd": cost, "model": route["provider"].model,
-                    "generation": ticket.get("generation", 1),
-                    "call_id": call_id, "round_id": call_id + (":recovery" if empty_recovery else ""),
-                    "input_sha256": prompt_sha256,
-                    "transport_attempt": transport_attempt, "started_at": now_iso(),
-                    "input_bound": input_bound, "output_bound": output + reserve,
-                    "context_limit": route["context_tokens"], "reasoning_reserve": reserve,
-                    "rate_card": {k: rates[k] for k in ("input_per_1m", "output_per_1m", "as_of", "source") if k in rates}})
-            gate = ctx.extras.get("profile_gate")
-            release = gate.acquire(route["profile"]) if gate is not None and route.get("profile") and not gate_held else lambda: None
-            try:
-                self._change(ticket_id, attempt_id, {"operation": "reserve", "cost": cost}, reserve_call)
-            except Exception:
-                release()
-                raise
-            cancel = self._cancels.setdefault(ticket_id, threading.Event())
-            reply, failure = None, None
-            entered_runtime = False
-            phase_elapsed = t["usage"].get("active_seconds", 0) + (
-                time.monotonic() - self._started[ticket_id] if ticket_id in self._started else 0)
-            remaining = max(.001, t["spec"]["budget"]["seconds"] - phase_elapsed)
-            timer = threading.Timer(remaining, cancel.set)
-            timer.daemon = True
-            try:
-                from .providers import transport_retry_policy
+        last_failure: Exception | None = None
+        for route_index in range(len(fallbacks) + 1):
+            if route_index:
+                choice = fallbacks[route_index - 1]
+                previous_model = route["provider"].model
                 try:
-                    if ctx.extras.get("commission_id"):
-                        CommissionStore(self.vault).consume(ctx.extras["commission_id"], request_id=attempt_id)
-                    with transport_retry_policy(()):
-                        entered_runtime = True
-                        timer.start()
-                        reply = runtime.invoke(route["provider"], InvocationPayload.from_legacy(
-                            system, messages if messages is not None else [{"role": "user", "content": prompt}],
-                            tools or [], max_tokens=output),
-                            scope=InvocationScope(role=role, task=TaskContract(id=ticket_id, kind="work"),
-                                                  session_id=ticket_id, phase=attempt_id), cancel=cancel)
-                finally:
-                    timer.cancel()
-                    release()
-            except Exception as exc:
-                failure = exc
-            telemetry = dict(reply.usage) if reply is not None else dict(getattr(failure, "usage", {}))
-            if failure is not None and getattr(failure, "invocation_result", None) is not None:
-                telemetry = dict(failure.invocation_result.usage)
-            actual = telemetry.get("estimated_cost_usd")
-            if actual is None and "input_tokens" in telemetry and "output_tokens" in telemetry:
-                actual = (telemetry["input_tokens"] * rates["input_per_1m"] + telemetry["output_tokens"] * rates["output_per_1m"]) / 1e6
-            category = getattr(failure, "category", "")
-            known_unsent = not entered_runtime or category in {"route_configuration", "provider_rate_limited"}
-            effective = getattr(reply if reply is not None else failure, "effective_request", {})
-            response_ref = self.artifact(ticket_id, {"text": redact(reply.text),
-                "tool_calls": [call.to_dict() for call in reply.tool_calls]}) if reply is not None else None
-            def settle(ticket):
-                attempt = next(a for a in ticket["attempts"] if a["id"] == attempt_id)
-                attempt.update(usage=telemetry, effective_request=effective,
-                               failure=category, observed_model=getattr(reply, "model", ""), finished_at=now_iso())
-                if response_ref:
-                    attempt["response_ref"] = response_ref
-                if actual is not None or known_unsent:
-                    ticket["usage"]["reserved_usd"] = max(0, ticket["usage"]["reserved_usd"] - cost)
-                    ticket["usage"]["spent_usd"] += actual or 0
-                    attempt.update(status="settled", cost_usd=actual if actual is not None else 0)
-                else:
-                    attempt.update(status="uncertain", cost_usd=None)
-            self._change(ticket_id, attempt_id + ":settle", {"operation": "settle"}, settle)
-            if failure is not None:
-                if getattr(failure, "status_code", None) in {429, 500, 502, 503, 504} and transport_attempt < 2:
-                    wait = float(getattr(failure, "retry_after", 2 ** transport_attempt + secrets.randbelow(100) / 100))
-                    if time.monotonic() + wait >= deadline:
-                        raise WorkError("WORK_TIME_BUDGET_EXHAUSTED")
-                    if cancel.wait(wait):
-                        raise ProviderCancelledError()
+                    route = self._fallback_route(ctx, t, role, choice)
+                except WorkError as exc:
+                    self.note(ticket_id, {"type": "route_skipped", "role": role,
+                                          "model": choice["model"], "reason": redact(str(exc))[:300]})
                     continue
-                raise failure
-            if reply is not None and reply.model != route["provider"].model:
-                raise WorkError("WORK_MODEL_IDENTITY: exact served model is required for accepted work")
-            if return_reply and reply is not None and reply.tool_calls:
-                return reply
-            if reply is not None and reply.tool_calls:
-                raise WorkError("unexpected tool proposal from a bounded result worker")
-            if reply is not None and reply.text.strip():
-                return reply if return_reply else reply.text
-            if not empty_recovery and transport_attempt < 2:
-                empty_recovery = True
-                prompt += "\nReturn the requested final result; your previous response was empty."
-                continue
-            raise WorkError("WORK_EMPTY_FINAL")
+                self.note(ticket_id, {"type": "route_changed", "role": role, "from": previous_model,
+                                      "to": route["provider"].model,
+                                      "reason": redact(str(last_failure))[:300]})
+            output = min(t["spec"]["budget"]["output_tokens"], int(route["output_tokens"]))
+            reserve = runtime.output_headroom_tokens(route["provider"])
+            # UTF-8 bytes are an intentionally conservative token upper bound.
+            definitions = [{"name": tool.name, "parameters": tool.parameters, "description": tool.description}
+                           for tool in (tools or [])]
+            sent_messages = messages
+            sent_prompt = prompt
+            input_bound = len((system + prompt + canonical(definitions)).encode("utf-8")) + 1024
+            if input_bound + output + reserve > route["context_tokens"]:
+                # Re-fitted per route: a fallback with a smaller window refuses, never truncates.
+                last_failure = WorkError("WORK_CONTEXT_FIT: split the task; required material was not truncated")
+                if route_index < len(fallbacks):
+                    continue
+                raise last_failure
+            rates = route["rate_card"]
+            cost = (input_bound * rates["input_per_1m"] + (output + reserve) * rates["output_per_1m"]) / 1e6
+            if not math.isfinite(cost) or cost < 0:
+                raise WorkError("route cost cannot be reserved")
+            for transport_attempt in range(3):
+                t = self._boundary(ticket_id, ctx, planning)
+                refreshed = self._route(ctx, role) if not route_index else route
+                if not route_index and refreshed["provider"].model != route["provider"].model:
+                    raise WorkError("WORK_ROUTE_CHANGED: review the new assignment before resuming")
+                attempt_id = "attempt_" + secrets.token_hex(12)
+                def reserve_call(ticket):
+                    usage, budget = ticket["usage"], ticket["spec"]["budget"]
+                    if usage["calls"] >= budget["calls"] or usage["spent_usd"] + usage["reserved_usd"] + cost > budget["usd"]:
+                        raise WorkError("WORK_BUDGET_EXHAUSTED")
+                    profile = route.get("profile")
+                    role_attempts = [a for a in ticket["attempts"] if a["role"] == role]
+                    tokens_reserved = sum(a.get("input_bound", 0) + a.get("output_bound", 0) for a in role_attempts)
+                    if profile and profile.token_budget and tokens_reserved + input_bound + output + reserve > profile.token_budget:
+                        raise WorkError("WORK_PROFILE_TOKEN_BUDGET")
+                    spent = sum(a.get("cost_usd") if a.get("cost_usd") is not None else a["reservation_usd"] for a in role_attempts)
+                    if profile and profile.cost_budget_usd and spent + cost > profile.cost_budget_usd:
+                        raise WorkError("WORK_PROFILE_COST_BUDGET")
+                    usage["reserved_usd"] += cost
+                    usage["calls"] += 1
+                    ticket["attempts"].append({"id": attempt_id, "role": role, "status": "reserved",
+                        "reservation_usd": cost, "model": route["provider"].model,
+                        "generation": ticket.get("generation", 1),
+                        "call_id": call_id, "round_id": call_id + (":recovery" if empty_recovery else ""),
+                        "input_sha256": prompt_sha256, "route_index": route_index,
+                        "transport_attempt": transport_attempt, "started_at": now_iso(),
+                        "input_bound": input_bound, "output_bound": output + reserve,
+                        "context_limit": route["context_tokens"], "reasoning_reserve": reserve,
+                        "rate_card": {k: rates[k] for k in ("input_per_1m", "output_per_1m", "as_of", "source") if k in rates}})
+                gate = ctx.extras.get("profile_gate")
+                release = gate.acquire(route["profile"]) if gate is not None and route.get("profile") and not gate_held else lambda: None
+                try:
+                    self._change(ticket_id, attempt_id, {"operation": "reserve", "cost": cost}, reserve_call)
+                except Exception:
+                    release()
+                    raise
+                cancel = self._cancels.setdefault(ticket_id, threading.Event())
+                reply, failure = None, None
+                entered_runtime = charged = False
+                commission_id = ctx.extras.get("commission_id")
+                phase_elapsed = t["usage"].get("active_seconds", 0) + (
+                    time.monotonic() - self._started[ticket_id] if ticket_id in self._started else 0)
+                remaining = max(.001, t["spec"]["budget"]["seconds"] - phase_elapsed)
+                deadline = time.monotonic() + remaining
+                timer = threading.Timer(remaining, cancel.set)
+                timer.daemon = True
+                try:
+                    from .providers import transport_retry_policy
+                    try:
+                        if commission_id:
+                            # The worst case is charged before the call, so the commission's
+                            # ceiling stops spending before it happens; settled below.
+                            CommissionStore(self.vault).consume(commission_id, request_id=attempt_id,
+                                                                spent_usd=cost)
+                            charged = True
+                        with transport_retry_policy(()):
+                            entered_runtime = True
+                            timer.start()
+                            reply = runtime.invoke(route["provider"], InvocationPayload.from_legacy(
+                                system, sent_messages if sent_messages is not None else [{"role": "user", "content": sent_prompt}],
+                                tools or [], max_tokens=output),
+                                scope=InvocationScope(role=role, task=TaskContract(id=ticket_id, kind="work"),
+                                                      session_id=ticket_id, phase=attempt_id), cancel=cancel)
+                    finally:
+                        timer.cancel()
+                        release()
+                except Exception as exc:
+                    failure = exc
+                telemetry = dict(reply.usage) if reply is not None else dict(getattr(failure, "usage", {}))
+                if failure is not None and getattr(failure, "invocation_result", None) is not None:
+                    telemetry = dict(failure.invocation_result.usage)
+                actual = telemetry.get("estimated_cost_usd")
+                if actual is None and "input_tokens" in telemetry and "output_tokens" in telemetry:
+                    actual = (telemetry["input_tokens"] * rates["input_per_1m"] + telemetry["output_tokens"] * rates["output_per_1m"]) / 1e6
+                category = getattr(failure, "category", "")
+                known_unsent = not entered_runtime or category in {"route_configuration", "provider_rate_limited"}
+                effective = getattr(reply if reply is not None else failure, "effective_request", {})
+                served = getattr(reply, "model", "") if reply is not None else str(
+                    getattr(getattr(failure, "invocation_result", None), "observed_model", "") or "")
+                mismatch = ((reply is not None and served != route["provider"].model)
+                            or isinstance(failure, ModelIdentityMismatchError))
+                response_ref = self.artifact(ticket_id, {"text": redact(reply.text),
+                    "tool_calls": [call.to_dict() for call in reply.tool_calls]}) if reply is not None else None
+                notes = []
+                if mismatch:
+                    notes.append({"type": "model_mismatch", "role": role, "attempt_id": attempt_id,
+                                  "requested": route["provider"].model, "served": served})
+                def settle(ticket):
+                    attempt = next(a for a in ticket["attempts"] if a["id"] == attempt_id)
+                    attempt.update(usage=telemetry, effective_request=effective,
+                                   failure=category, observed_model=served, finished_at=now_iso())
+                    if mismatch:
+                        # Kept as evidence of what was served; never a result, a proposal
+                        # or a recovery source.
+                        attempt["model_mismatch"] = True
+                    if response_ref:
+                        attempt["response_ref"] = response_ref
+                    if actual is not None or known_unsent:
+                        ticket["usage"]["reserved_usd"] = max(0, ticket["usage"]["reserved_usd"] - cost)
+                        ticket["usage"]["spent_usd"] += actual or 0
+                        attempt.update(status="settled", cost_usd=actual if actual is not None else 0)
+                    else:
+                        attempt.update(status="uncertain", cost_usd=None)
+                self._change(ticket_id, attempt_id + ":settle", {"operation": "settle"}, settle, notes=notes)
+                if charged and (actual is not None or known_unsent):
+                    CommissionStore(self.vault).settle_spend(commission_id, request_id=attempt_id,
+                                                             spent_usd=actual or 0)
+                if mismatch:
+                    last_failure = WorkError("WORK_MODEL_IDENTITY: exact served model is required for accepted work")
+                    break                                   # this route served another model
+                if failure is not None:
+                    if (not isinstance(failure, ProviderError) or isinstance(failure, ProviderCancelledError)
+                            or category == "cancelled"):
+                        raise failure                       # budget, authority, cancellation: never a fallback
+                    if getattr(failure, "status_code", None) in {429, 500, 502, 503, 504} and transport_attempt < 2:
+                        wait = float(getattr(failure, "retry_after", 2 ** transport_attempt + secrets.randbelow(100) / 100))
+                        if time.monotonic() + wait >= deadline:
+                            raise WorkError("WORK_TIME_BUDGET_EXHAUSTED")
+                        self.note(ticket_id, {"type": "recovery", "kind": "transport_retry", "role": role,
+                                              "attempt_id": attempt_id, "status_code": failure.status_code,
+                                              "delivery": "uncertain" if actual is None and not known_unsent else "settled"})
+                        if cancel.wait(wait):
+                            raise ProviderCancelledError()
+                        continue
+                    last_failure = failure
+                    break                                   # this route failed; try a fallback
+                if return_reply and reply is not None and reply.tool_calls:
+                    return reply
+                if reply is not None and reply.tool_calls:
+                    raise WorkError("unexpected tool proposal from a bounded result worker")
+                if reply is not None and reply.text.strip():
+                    return reply if return_reply else reply.text
+                if not empty_recovery and transport_attempt < 2:
+                    # One recovery within the budget, on whichever path the request used.
+                    empty_recovery = True
+                    if sent_messages is not None:
+                        messages = [*sent_messages, {"role": "user", "content": nudge}]
+                    else:
+                        prompt = sent_prompt + "\n" + nudge
+                    sent_messages, sent_prompt = messages, prompt
+                    self.note(ticket_id, {"type": "recovery", "kind": "empty_final", "role": role,
+                                          "attempt_id": attempt_id})
+                    continue
+                raise WorkError("WORK_EMPTY_FINAL")
+            else:
+                last_failure = last_failure or WorkError("WORK_ATTEMPTS_EXHAUSTED")
+        if last_failure is not None:
+            raise last_failure
         raise WorkError("WORK_ATTEMPTS_EXHAUSTED")
+
+    def _fallback_route(self, ctx: Context, ticket: dict, role: str, choice: dict) -> dict:
+        """A listed fallback for ``role``: qualified by the Core's route factory and
+        independent of every other role's approved model."""
+        factory = ctx.extras.get("work_route")
+        if not callable(factory):
+            raise WorkError("WORK_CORE_REQUIRED: no qualified Core invocation route")
+        route = factory(role, ctx, choice)
+        if not route or not route.get("provider") or not route.get("rate_card"):
+            raise WorkError("WORK_FALLBACK_UNQUALIFIED: " + str(choice.get("model", "")))
+        model = route["provider"].model
+        if model != choice["model"]:
+            raise WorkError("WORK_FALLBACK_MISMATCH: the route factory returned another model")
+        normal = lambda value: str(value).rsplit("/", 1)[-1].casefold()
+        others = {r: m for r, m in ((ticket.get("approval") or {}).get("models") or
+                                    (ticket.get("readiness") or {}).get("models") or {}).items() if r != role}
+        if role == "oracle" and normal(model) in {normal(m) for m in others.values()}:
+            raise WorkError("WORK_FALLBACK_INDEPENDENCE: Oracle must differ from every contributor")
+        if role != "oracle" and normal(model) == normal(others.get("oracle", "")):
+            raise WorkError("WORK_FALLBACK_INDEPENDENCE: a contributor may not use the Oracle's model")
+        if role == "repair" and any(normal(model) == normal(m) for r, m in others.items()
+                                    if r in {"clerk", "research_helper"}):
+            raise WorkError("WORK_FALLBACK_INDEPENDENCE: the Doctor must differ from the worker")
+        return route
 
     def _review(self, ticket_id: str, ctx: Context, context: dict, result: dict, worker_role: str) -> dict:
         worker, oracle = self._route(ctx, worker_role), self._route(ctx, "oracle")
@@ -552,9 +673,8 @@ class WorkService:
                 previous["outcome"] = t["spec"]["completion_target"]
                 return previous
         recovered = next((a for a in reversed(t["attempts"])
-                          if a["role"] in {"research_helper", "clerk"} and a.get("response_ref")
-                          and a.get("generation", 1) == t.get("generation", 1)
-                          and a["status"] == "settled"), None)
+                          if a["role"] in {"research_helper", "clerk"} and usable(a)
+                          and a.get("generation", 1) == t.get("generation", 1)), None)
         if recovered and t.get("recover_response"):
             try:
                 previous = json.loads(self.artifacts.get(recovered["response_ref"])["text"])
@@ -752,7 +872,8 @@ class WorkService:
                 uncertain = any(a["status"] in {"reserved", "uncertain"} for a in ticket["attempts"])
                 if not uncertain and ticket["status"] == "planning" and ticket.get("context"):
                     reply = next((a for a in reversed(ticket["attempts"])
-                                  if a["role"] == "lead" and a.get("response_ref")), None)
+                                  if a["role"] == "lead" and usable(a)
+                                  and a.get("generation", 1) == ticket.get("generation", 1)), None)
                     if reply:
                         text = self.artifacts.get(reply["response_ref"])["text"]
                         proposal = {"reference": self.artifact(ticket["id"], {"plan": text}), "sha256": digest(text)}

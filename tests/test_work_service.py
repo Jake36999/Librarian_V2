@@ -102,16 +102,17 @@ def test_stale_update_and_agent_approval_fail(vault):
 
 
 class Worker(OpenAICompatible):
-    def __init__(self, model, answers):
+    def __init__(self, model, answers, served=None):
         super().__init__(model=model, name="test", base_url="https://example.invalid/v1")
-        self.answers, self.calls = iter(answers), 0
+        self.answers, self.calls, self.seen, self.served = iter(answers), 0, [], served
 
     def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
         self.calls += 1
+        self.seen.append(copy.deepcopy(messages))
         answer = next(self.answers)
         if isinstance(answer, Exception):
             raise answer
-        reply = Reply(text=answer, model=self.model,
+        reply = Reply(text=answer, model=self.served or self.model,
                       usage={"input_tokens": 100, "output_tokens": 100, "estimated_cost_usd": .001})
         reply.effective_request = {"model": self.model, "max_tokens": max_tokens}
         return reply
@@ -389,3 +390,156 @@ def test_restart_reuses_a_durable_result_without_another_worker(vault):
     recovered.recover()
     assert wait(recovered, ticket["id"])["status"] == "completed"
     assert workers["research_helper"].calls == 1 and workers["oracle"].calls == 1
+
+
+# --- takeover 1B: invocation safety -------------------------------------------------
+
+def transient(status):
+    from resource_librarian.providers import ProviderError
+    error = ProviderError(f"HTTP {status}", category="provider_transient")
+    error.status_code, error.retry_after = status, 0
+    return error
+
+
+def test_uncertain_5xx_keeps_its_reservation_and_retry_needs_fresh_headroom(vault):
+    service, ctx, workers = configured(vault, [transient(503), "done"])
+    ticket = service.create(ctx, spec(), "new")
+    assert service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True) == "done"
+    t = service.get(ticket["id"])
+    first, second = t["attempts"]
+    assert first["status"] == "uncertain" and first["cost_usd"] is None
+    assert t["usage"]["reserved_usd"] == pytest.approx(first["reservation_usd"])
+    assert second["status"] == "settled"
+    recovery = [e for row in service.ledger.events(ticket["id"])["events"] for e in row["events"]
+                if e["type"] == "recovery"]
+    assert recovery and recovery[0]["delivery"] == "uncertain" and recovery[0]["status_code"] == 503
+
+    # With room for one reservation only, the uncertain attempt blocks the retry.
+    service, ctx, workers = configured(vault, [transient(503), "never sent"])
+    tight = spec()
+    tight["budget"]["usd"] = 0.0035
+    ticket = service.create(ctx, tight, "tight")
+    with pytest.raises(WorkError, match="BUDGET_EXHAUSTED"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True)
+    assert workers["research_helper"].calls == 1
+
+
+def test_retry_deadline_counts_remaining_time_not_the_whole_budget(vault):
+    error = transient(429)
+    error.retry_after = 2
+    service, ctx, workers = configured(vault, [error, "late"])
+    ticket = service.create(ctx, spec(), "new")
+    service._record(ticket["id"], usage={"spent_usd": 0.0, "reserved_usd": 0.0, "calls": 0,
+                                         "active_seconds": 59})
+    with pytest.raises(WorkError, match="TIME_BUDGET"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True)
+    assert workers["research_helper"].calls == 1
+
+
+def test_empty_final_recovery_reaches_the_message_path(vault):
+    service, ctx, workers = configured(vault, ["", "final"])
+    ticket = service.create(ctx, spec(), "new")
+    asked = [{"role": "user", "content": "question"}]
+    reply = service.call(ticket["id"], ctx, "research_helper", "system", "question", planning=True,
+                         messages=asked, return_reply=True)
+    assert reply.text == "final"
+    first, second = workers["research_helper"].seen
+    assert first == asked and second[:-1] == asked
+    assert "previous response was empty" in second[-1]["content"]
+
+
+def test_model_mismatch_is_marked_and_never_reused(vault):
+    service, ctx, workers = configured(vault)
+    workers["research_helper"] = Worker("worker-test", ['{"extracts": []}'], served="someone-else")
+    ticket = service.create(ctx, spec(), "new")
+    with pytest.raises(Exception, match="MODEL_IDENTITY|model"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True)
+    attempt = service.get(ticket["id"])["attempts"][0]
+    assert attempt["model_mismatch"] is True
+    events = [e for row in service.ledger.events(ticket["id"])["events"] for e in row["events"]]
+    assert any(e["type"] == "model_mismatch" and e["requested"] == "worker-test" for e in events)
+    from resource_librarian.work_service import usable
+    assert not usable(attempt)
+    # A restart that recovers responses asks the right model again instead.
+    workers["research_helper"] = Worker("worker-test", ["fresh"])
+    service._record(ticket["id"], recover_response=True)
+    assert service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True) == "fresh"
+
+
+def commission_for(vault, ticket, ceiling):
+    from datetime import datetime, timedelta, timezone
+    from resource_librarian.commissions import CommissionStore
+    store = CommissionStore(vault)
+    grant = store.create(person(vault), process="work-ticket", inputs={
+        "ticket_id": ticket["id"], "spec_sha256": digest(ticket["spec"])},
+        permitted_decisions=[], allowed_tools=["work_prepare"],
+        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), step_budget=10,
+        spend_ceiling_usd=ceiling)
+    return store, grant["commission_id"]
+
+
+def test_commission_spend_is_reserved_before_the_call_and_settled_after(vault):
+    service, ctx, workers = configured(vault, ["done"])
+    ticket = service.create(ctx, spec(), "new")
+    store, commission = commission_for(vault, ticket, 1)
+    ctx.extras["commission_id"] = commission
+    assert service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True) == "done"
+    row = store._row(store._load(), commission)
+    assert row["spent_usd"] == pytest.approx(0.001)           # the provider's settled estimate
+
+
+def test_commission_ceiling_stops_the_call_before_it_is_sent(vault):
+    from resource_librarian.rules import Refusal
+    service, ctx, workers = configured(vault, ["never sent"])
+    ticket = service.create(ctx, spec(), "new")
+    _, commission = commission_for(vault, ticket, 0.000001)
+    ctx.extras["commission_id"] = commission
+    with pytest.raises(Refusal, match="spend ceiling"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True)
+    assert workers["research_helper"].calls == 0
+
+
+def fallback_setup(vault, fallback_model):
+    from resource_librarian.providers import ProviderError
+    service, ctx, workers = configured(vault, [ProviderError("unreachable", category="provider_transport")])
+    workers["fallback"] = Worker(fallback_model, ["from the fallback"])
+    def route(role, context, choice=None):
+        provider = workers["fallback"] if choice else workers[role]
+        return {"provider": provider, "rate_card": {"input_per_1m": 1, "output_per_1m": 1},
+                "context_tokens": 100000, "output_tokens": 1024}
+    ctx.extras["work_route"] = route
+    request = spec()
+    request["fallback_routes"] = {"research_helper": [{"host_id": "h", "model": fallback_model}]}
+    ticket = service.create(ctx, request, "new")
+    service._record(ticket["id"], readiness={"models": {"lead": "lead-test", "research_helper": "worker-test",
+                                                         "oracle": "oracle-test", "repair": "doctor-test"}})
+    return service, ctx, workers, ticket
+
+
+def test_listed_fallback_route_takes_over_and_is_recorded(vault):
+    service, ctx, workers, ticket = fallback_setup(vault, "fallback-test")
+    assert service.call(ticket["id"], ctx, "research_helper", "system", "prompt",
+                        planning=True) == "from the fallback"
+    events = [e for row in service.ledger.events(ticket["id"])["events"] for e in row["events"]]
+    changed = [e for e in events if e["type"] == "route_changed"]
+    assert changed and changed[0]["from"] == "worker-test" and changed[0]["to"] == "fallback-test"
+    assert [a["model"] for a in service.get(ticket["id"])["attempts"]] == ["worker-test", "fallback-test"]
+
+
+def test_fallback_that_would_break_independence_is_skipped(vault):
+    from resource_librarian.providers import ProviderError
+    service, ctx, workers, ticket = fallback_setup(vault, "oracle-test")
+    with pytest.raises(ProviderError, match="unreachable"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "prompt", planning=True)
+    events = [e for row in service.ledger.events(ticket["id"])["events"] for e in row["events"]]
+    assert any(e["type"] == "route_skipped" and "INDEPENDENCE" in e["reason"] for e in events)
+    assert workers["fallback"].calls == 0
+
+
+def test_effective_request_names_the_expectation_record():
+    from types import SimpleNamespace
+    from resource_librarian.model_invocation import _with_expectation
+    plan = SimpleNamespace(expectation_id="deepinfra-glm-53", expectation_fingerprint="abc")
+    assert _with_expectation(plan, {"model": "m"}) == {"model": "m", "expectation_id": "deepinfra-glm-53",
+                                                       "expectation_fingerprint": "abc"}
+    assert _with_expectation(plan, {}) == {}           # no receipt, no credit

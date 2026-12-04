@@ -2883,12 +2883,30 @@ class App:
                     threading.Thread(target=service.recover, daemon=True, name="work-recover").start()
             return service
 
-    def _work_route(self, role: str, context: Any) -> dict[str, Any]:
+    def _work_route(self, role: str, context: Any, choice: dict[str, Any] | None = None) -> dict[str, Any]:
+        """A work role's route: its assignment, or (``choice``) a fallback the approved
+        specification lists. A fallback needs the same qualification evidence an
+        assignment would: L2 work-role runs for Oracle and Doctor, a passing L1 otherwise."""
         profile = self.profiles.get(role)
-        provider = self._provider_for_profile(role)
-        if provider is None:
-            raise ValueError(f"assign and qualify the {role} route before starting work")
-        route = self._role_choice(self._profile_binding_role(profile))
+        if choice is None:
+            provider = self._provider_for_profile(role)
+            if provider is None:
+                raise ValueError(f"assign and qualify the {role} route before starting work")
+            route = self._role_choice(self._profile_binding_role(profile))
+        else:
+            route = {"host_id": str(choice["host_id"]), "provider": str(choice["host_id"]),
+                     "model": str(choice["model"])}
+            provider = self._provider_for(route)
+            if provider is None:
+                raise ValueError(f"the fallback route for {role} is unavailable")
+            from .providers import reasoning_effort_for
+            effort = reasoning_effort_for(self.vault.config(), role, route["model"])
+            if effort:
+                provider = _with_reasoning_effort(provider, effort)
+            if role not in {"oracle", "repair"} and not any(
+                    run.level == "L1" and run.outcome == "pass"
+                    for run in self.qualifications.runs_for(route["host_id"], route["model"], role)):
+                raise ValueError(f"the fallback route for {role} has no passing L1 qualification")
         rate_card = self._background_profile_guard(profile,
             ProviderEndpoint(provider, invocation_runtime=self.invocation_runtime, role=role), route, context)
         if role in {"oracle", "repair"}:
