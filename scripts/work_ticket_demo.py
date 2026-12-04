@@ -381,6 +381,13 @@ def restart_child(pilot: Path, budget: float) -> int:
         app.close_runtime()
 
 
+def attempt_rows(ticket: dict) -> list[dict]:
+    return [{"id": a.get("id"), "role": a.get("role"), "generation": a.get("generation"),
+             "status": a.get("status"), "cost_usd": a.get("cost_usd"), "call_id": a.get("call_id"),
+             "input_sha256": a.get("input_sha256"), "round_id": a.get("round_id")}
+            for a in ticket["attempts"]]
+
+
 def restart(pilot: Path, budget: float) -> int:
     from resource_librarian.vault import Vault
     from resource_librarian.work_ledger import WorkLedger
@@ -408,7 +415,8 @@ def restart(pilot: Path, budget: float) -> int:
             child.kill()
             child.wait(30)
             killed_at = {"status": ticket["status"], "attempts": len(ticket["attempts"]),
-                         "worker_attempts": len(workers), "spent_usd": ticket["usage"]["spent_usd"]}
+                         "worker_attempts": len(workers), "spent_usd": ticket["usage"]["spent_usd"],
+                         "attempt_rows": attempt_rows(ticket)}
             break
         time.sleep(0.2)
     if killed_at is None:
@@ -422,7 +430,8 @@ def restart(pilot: Path, budget: float) -> int:
         done = wait(service, ticket_id, timeout=600, until={"completed", "blocked", "failed", "cancelled"})
         workers = [a for a in done["attempts"] if a["role"] == "research_helper"]
         ok = done["status"] == "completed" and len(workers) == killed_at["worker_attempts"]
-        value = receipt(service, done, {"killed_at": killed_at, "worker_attempts_after": len(workers),
+        value = receipt(service, done, {"killed_at": killed_at, "attempt_rows_after": attempt_rows(done),
+                                        "killed_at": killed_at, "worker_attempts_after": len(workers),
                                         "no_second_worker_charge": len(workers) == killed_at["worker_attempts"]})
         write_receipt(pilot, f"restart-{ticket_id}", value)
         print(f"restart: {'PASS' if ok else 'FAIL'} status={done['status']} worker attempts "
