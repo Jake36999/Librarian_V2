@@ -16,7 +16,7 @@ from .access import person
 from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
 from .providers import ProviderError, ProviderCancelledError, Provider, Reply, ToolCall
 from .registry import Context
-from .work_context import Artifacts, assemble, check_extracts, redact, private_write
+from .work_context import Artifacts, assemble, check_extracts, coverage_ledger, redact, private_write
 from .work_ledger import WorkError, WorkLedger, canonical, digest
 from .vault import now_iso
 
@@ -685,6 +685,7 @@ class WorkService:
             try:
                 previous = json.loads(self.artifacts.get(recovered["response_ref"])["text"])
                 if isinstance(previous, dict) and not check_extracts(context, previous):
+                    previous["source_coverage"] = coverage_ledger(context, previous)
                     self._record(ticket_id, result=self.artifact(ticket_id, previous), recover_response=False)
                     previous["review"] = self._review(ticket_id, ctx, context, previous, recovered["role"])
                     previous["outcome"] = t["spec"]["completion_target"]
@@ -717,14 +718,24 @@ class WorkService:
             child = replace(ctx, extras={**ctx.extras,
                 "helper_provider": lambda tier: MeteredProvider("lead" if tier == 1 else "research_helper"),
                 "helper_profile_guard": lambda profile, tier: self._route(ctx, "lead" if tier == 1 else "research_helper")["rate_card"],
-                "helper_result": lambda result: self.publish({"type": "work_result", "ticket_id": ticket_id,
-                                                              "reference": result.get("answer_reference")})})
+                # Each finding is durable as it lands, so a restart or a reader of the
+                # event stream sees partial progress, not only the final result.
+                "helper_result": lambda result: self.note(ticket_id, {
+                    "type": "finding_ready", "origin": "helper",
+                    "question_sha256": digest(result.get("question", "")),
+                    "reference": result.get("answer_reference") or self.artifact(ticket_id, result),
+                    "complete": not (result.get("error") or result.get("stopped"))}),
+                "task_result": lambda task_id, result: self.note(ticket_id, {
+                    "type": "finding_ready", "origin": "dag", "task_id": task_id,
+                    "reference": self.artifact(ticket_id, result),
+                    "complete": result.get("state") == "ok"})})
             if t["spec"]["execution_path"] == "helpers":
                 from .tools.delegate import delegate
                 questions = []
                 for task in t["spec"].get("tasks", [{"id": "task", "question": t["spec"]["objective"]}]):
+                    wanted = set(task.get("source_ids", [s["id"] for s in context["sources"]]))
                     selected = {**context, "sources": [s for s in context["sources"] if
-                        s["id"] in task.get("source_ids", [s["id"] for s in context["sources"]])]}
+                        s["id"] in wanted or s.get("part_of") in wanted]}
                     questions.append(task["question"] + "\n" + canonical(selected))
                 upstream = delegate(child, questions=questions)
                 for item in upstream.get("results", []):
@@ -773,6 +784,7 @@ class WorkService:
             except (ValueError, TypeError, AttributeError) as exc:
                 failure = str(exc)
                 continue
+            result["source_coverage"] = coverage_ledger(context, result)
             self._record(ticket_id, status="validating", result=self.artifact(ticket_id, result))
             result["review"] = self._review(ticket_id, ctx, context, result, role)
             result["outcome"] = t["spec"]["completion_target"]
@@ -793,7 +805,8 @@ class WorkService:
                     if any(v.get("state") != "planned" for v in preflight.get("results", {}).values()):
                         raise WorkError("WORK_DAG_PREREQUISITES: " + canonical(preflight))
                 context = assemble(ctx, t["spec"]["sources"])
-                self._record(ticket_id, context=context["reference"])
+                self._record(ticket_id, context=context["reference"],
+                             context_reuse={"key": context["reuse_key"], "reused": context["reused"]})
                 if not context["complete"]:
                     raise WorkError("WORK_CONTEXT_GAPS: " + ", ".join(context["required_gaps"]))
                 proposal_text = self.call(ticket_id, ctx, "lead",

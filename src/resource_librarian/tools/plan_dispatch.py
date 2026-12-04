@@ -259,7 +259,12 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
             group = [tid for tid in ready if tasks[tid]['tier'] == tier]
             if group:
                 with ThreadPoolExecutor(max_workers=min(len(group), effort.of(ctx)[CAPS[tier]])) as pool:
-                    for tid, result in zip(group, pool.map(run, group)): results[tid] = result
+                    for tid, result in zip(group, pool.map(run, group)):
+                        results[tid] = result
+                        # A work ticket records each finished node durably as it lands.
+                        finished = ctx.extras.get('task_result')
+                        if callable(finished) and not dry_run:
+                            finished(tid, result)
     stale = []
     if any(r['state'] == 'ok' for r in results.values()):
         try:

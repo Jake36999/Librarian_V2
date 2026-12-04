@@ -624,3 +624,84 @@ def test_effective_request_names_the_expectation_record():
     assert _with_expectation(plan, {"model": "m"}) == {"model": "m", "expectation_id": "deepinfra-glm-53",
                                                        "expectation_fingerprint": "abc"}
     assert _with_expectation(plan, {}) == {}           # no receipt, no credit
+
+
+def test_parse_status_never_claims_a_parse_that_did_not_run(vault):
+    files = {"notes.md": "# Title\n\ntext\n", "app.ts": "const a: number = 1;\n",
+             "view.tsx": "export const V = () => <div/>;\n", "data.json": '{"a": 1}\n',
+             "ok.py": "x = 1\n", "plain.txt": "words\n"}
+    for name, text in files.items():
+        (vault.root / name).write_text(text, encoding="utf-8")
+    result = assemble(person(vault), [{"id": n, "reason": "check", "arguments": {"path": n}} for n in files])
+    status = {s["id"]: s["parse_status"] for s in result["sources"]}
+    assert status["ok.py"] == "parsed_python" and status["data.json"] == "parsed_json"
+    assert status["notes.md"] == status["plain.txt"] == "decoded_text; structure_not_parsed"
+    assert status["app.ts"].startswith("not_parsed: no parser")
+    assert status["view.tsx"].startswith("not_parsed: no parser")
+    assert all(s["text"] for s in result["sources"])          # original text always delivered
+
+
+def test_oversized_source_is_split_into_parts_not_cut(vault):
+    from resource_librarian.work_context import PART_CHARS
+    lines = [f"line {i} " + "x" * 90 + "\n" for i in range(2 * PART_CHARS // 90)]
+    text = "".join(lines)
+    (vault.root / "big.txt").write_text(text, encoding="utf-8")
+    result = assemble(person(vault), [{"id": "big", "reason": "all of it", "arguments": {"path": "big.txt"}}])
+    assert result["complete"] and result["source_count"] == 1
+    parent = result["sources"][0]
+    parts = [s for s in result["sources"] if s.get("part_of") == "big"]
+    assert parent["status"] == "split" and parent["parts"] == [p["id"] for p in parts]
+    assert len(parts) >= 2 and "".join(p["text"] for p in parts) == text
+    last = parts[-1]
+    quote = last["text"].splitlines()[1]
+    line_no = last["selected_lines"]["start"] + 1
+    found = {"extracts": [{"source_id": last["id"], "quote": quote, "locator": f"line {line_no}"}]}
+    assert check_extracts(result, found) == []                # any part covers its source
+    assert check_extracts(result, {"extracts": []}) == ["missing useful extract: big"]
+
+
+def test_context_reuse_needs_the_same_content_and_settings(vault):
+    sources = [{"id": "a", "reason": "evidence", "arguments": {"path": "evidence.txt"}}]
+    (vault.root / "evidence.txt").write_text("Evidence is useful.\n", encoding="utf-8")
+    first = assemble(person(vault), sources)
+    again = assemble(person(vault), sources)
+    assert not first["reused"] and again["reused"]
+    assert again["reference"] == first["reference"] and again["reuse_key"] == first["reuse_key"]
+    (vault.root / "evidence.txt").write_text("Evidence changed.\n", encoding="utf-8")
+    changed = assemble(person(vault), sources)
+    assert not changed["reused"] and changed["reuse_key"] != first["reuse_key"]
+
+
+def test_research_result_carries_a_source_coverage_ledger(vault):
+    service, ctx, workers = configured(vault)
+    ticket = service.create(ctx, spec(), "new")
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    planned = wait(service, ticket["id"])
+    assert planned["context_reuse"]["key"]
+    service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+    done = wait(service, ticket["id"])
+    row, = service.artifacts.get(done["result"])["source_coverage"]
+    assert row["source_id"] == "a" and row["status"] == "covered"
+    assert row["extract"] == "Evidence is useful." and row["locator"]["start_char"] == 0
+    assert row["finding"] == "supports finding"
+
+
+def test_helper_findings_are_durable_as_each_lands(vault):
+    service, ctx, workers = configured(vault, [
+        "Helper finding: the evidence is useful.",
+        json.dumps({"extracts": [{"source_id": "a", "quote": "Evidence is useful.", "locator": "line 1",
+                                  "use": "supports finding"}],
+                    "findings": ["supported"], "counterevidence": [], "gaps": []})])
+    request = {**spec(), "execution_path": "helpers",
+               "tasks": [{"id": "t1", "question": "What does the evidence say?", "source_ids": ["a"]}]}
+    ticket = service.create(ctx, request, "new")
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    planned = wait(service, ticket["id"])
+    service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+    done = wait(service, ticket["id"])
+    assert done["status"] == "completed", done["reason"]
+    events = [e for row in service.ledger.events(ticket["id"])["events"] for e in row["events"]]
+    ready = [e for e in events if e["type"] == "finding_ready"]
+    assert len(ready) == 1 and ready[0]["origin"] == "helper" and ready[0]["complete"]
+    assert service.artifacts.get(ready[0]["reference"])
+    assert workers["research_helper"].calls == 2

@@ -194,3 +194,14 @@ def test_real_helper_path_keeps_helper_allowlist(tmp_path):
     packet=dict(packet_version='task-packet-v1',instruction='Describe.',anchors=[],boundary=[],upstream=[],handles=[])
     answer,receipt=pd._run_task(ctx,2,packet)
     assert answer['inputs']==[] and receipt['steps']==1
+
+
+def test_each_finished_node_is_reported_as_it_lands(world):
+    pd,ctx,calls=world
+    seen=[]
+    ctx.extras['task_result']=lambda tid,result: seen.append((tid,result['state']))
+    pd.dispatch_plan(ctx,plan([task('t2',['t1'],2),task('t1')]))
+    assert seen==[('t1','ok'),('t2','ok')]
+    seen.clear()
+    pd.dispatch_plan(ctx,plan([task('t1')]),dry_run=True)
+    assert seen==[]                               # a preflight lands no findings

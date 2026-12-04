@@ -17,6 +17,13 @@ from .registry import REGISTRY
 from .work_ledger import WorkError, canonical, digest
 
 SOURCE_TOOLS = {"read_file", "get_note", "read_project", "read_source_file", "read_source_section"}
+# A source longer than this is delivered as parts behind durable references, never cut.
+PART_CHARS = 100_000
+HARD_LIMIT_CHARS = 20_000_000
+SETTINGS = {"assembler_version": "librarian-native-2", "part_chars": PART_CHARS,
+            "redaction": "secret-values-v1"}
+TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".csv", ".toml", ".yaml", ".yml", ".ini", ".cfg"}
+SCRIPT_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
 SECRET_NAME = re.compile(r"^(?:\.env(?:\..*)?|id_rsa.*|.*\.(?:pem|key|token|p12))$", re.I)
 SECRET_VALUE = re.compile(r"(?im)((?:api[_-]?key|password|secret|access[_-]?token)\s*[:=]\s*)[^\s,;]+")
 
@@ -94,6 +101,47 @@ class Artifacts:
         return json.loads(data)
 
 
+def parse_status(suffix: str, raw: bytes) -> str:
+    """What was actually parsed. A status never claims a parse that did not run."""
+    suffix = suffix.lower()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeError:
+        return "decode_failed; original_bytes_identified"
+    if suffix == ".py":
+        try:
+            ast.parse(text)
+            return "parsed_python"
+        except SyntaxError:
+            return "parse_failed; original_text_available"
+    if suffix == ".json":
+        try:
+            json.loads(text)
+            return "parsed_json"
+        except ValueError:
+            return "parse_failed; original_text_available"
+    if suffix in TEXT_SUFFIXES:
+        return "decoded_text; structure_not_parsed"
+    if suffix in SCRIPT_SUFFIXES:
+        return "not_parsed: no parser; original_text_available"
+    return "not_parsed: no parser for " + (suffix or "files without a suffix") + "; original_text_available"
+
+
+def split_parts(text: str, limit: int = PART_CHARS) -> list[tuple[int, str]]:
+    """Whole lines in order; each part starts at a 0-based line index. A single line
+    longer than the limit is its own part rather than being cut."""
+    parts, current, start, size = [], [], 0, 0
+    for index, line in enumerate(text.splitlines(keepends=True)):
+        if current and size + len(line) > limit:
+            parts.append((start, "".join(current)))
+            current, start, size = [], index, 0
+        current.append(line)
+        size += len(line)
+    if current:
+        parts.append((start, "".join(current)))
+    return parts
+
+
 def _content(result: dict) -> str:
     if result.get("oversized_result") or result.get("truncated") or result.get("error_detail"):
         raise WorkError("source exceeds this read: select bounded sections or a smaller task")
@@ -113,6 +161,7 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
         if not identity or identity in identities or not source.get("reason"):
             raise WorkError("every source needs a unique id and inclusion reason")
         identities.add(identity)
+        parts: list[dict] = []
         entry = {"id": identity, "required": source.get("required", True),
                  "reason": source["reason"], "tool": source.get("tool", "read_file"),
                  "arguments": source.get("arguments", {}), "status": "missing"}
@@ -147,8 +196,8 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
             if tool == "read_file" and not result.get("error"):
                 while result.get("truncated") and result.get("next_offset") is not None:
                     pages.append(result.get("text", ""))
-                    if sum(map(len, pages)) > 2_000_000:
-                        raise WorkError("source exceeds assembly bound; select sections")
+                    if sum(map(len, pages)) > HARD_LIMIT_CHARS:
+                        raise WorkError("source exceeds the hard assembly bound; select sections")
                     following = REGISTRY.call(tool, {**args, "offset": result["next_offset"]}, child)
                     if following.get("error") or following.get("offset", 0) <= result.get("offset", -1):
                         raise WorkError("source paging failed")
@@ -182,30 +231,47 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
                     raise WorkError("source changed while context was assembled; prepare again")
                 entry["original_sha256"] = sha(raw)
                 entry["dirty"] = bool(git(ctx.vault.root, "status", "--porcelain", "--", relative))
-                if target.suffix == ".py":
-                    try:
-                        ast.parse(raw.decode("utf-8-sig"))
-                        entry["parse_status"] = "parsed_python"
-                    except (SyntaxError, UnicodeError):
-                        entry["parse_status"] = "parse_failed; original_text_available"
+                entry["parse_status"] = parse_status(target.suffix, raw)
+            entry["content_key"] = digest([entry["tool"], entry["arguments"], entry.get("selected_lines"),
+                                           entry.get("original_sha256"), entry["delivered_sha256"]])
+            if len(supplied) > PART_CHARS:
+                origin = entry.get("selected_lines", {}).get("start", 1)
+                for number, (first, chunk) in enumerate(split_parts(supplied), start=1):
+                    lines = chunk.count("\n") + (0 if chunk.endswith("\n") else 1)
+                    parts.append({**{k: v for k, v in entry.items() if k not in {"text", "selected_lines"}},
+                                  "id": f"{identity}#part{number}", "part_of": identity, "required": False,
+                                  "text": chunk, "delivered_sha256": sha(chunk.encode("utf-8")),
+                                  "selected_lines": {"start": origin + first, "end": origin + first + lines - 1}})
+                entry.update(status="split", text="", parts=[part["id"] for part in parts])
         except (ValueError, OSError, TypeError) as exc:
             entry["gap"] = str(exc)[:300]
             entry["status"] = "missing"
             if entry["required"]:
                 gaps.append(identity)
         entries.append(entry)
-    artifact = {"schema_version": 1, "assembler_version": "librarian-native-1",
-                "sources": entries, "required_gaps": gaps,
-                "complete": not gaps, "source_count": len(entries)}
+        entries.extend(parts)
+    delivered = [s for s in entries if s["status"] in {"supplied", "split"} and not s.get("part_of")]
+    artifact = {"schema_version": 1, "assembler_version": SETTINGS["assembler_version"],
+                "settings": SETTINGS, "sources": entries, "required_gaps": gaps,
+                "complete": not gaps, "source_count": len(entries) - sum(bool(s.get("part_of")) for s in entries),
+                # The same content hashes under the same settings give the same artifact.
+                "reuse_key": digest({"settings": SETTINGS,
+                                     "sources": sorted(s["content_key"] for s in delivered)})}
     artifact["manifest_sha256"] = digest(artifact)
-    artifact["reference"] = Artifacts(ctx.vault).put(artifact, [
-        {"tool": s["tool"], "arguments": s["arguments"]} for s in entries if s["status"] == "supplied"])
+    store = Artifacts(ctx.vault)
+    existing = store.folder / (sha(canonical({**artifact, "_access_sources": [
+        {"tool": s["tool"], "arguments": s["arguments"]} for s in delivered]}).encode("utf-8")) + ".json")
+    reused = existing.exists()
+    artifact["reference"] = store.put(artifact, [
+        {"tool": s["tool"], "arguments": s["arguments"]} for s in delivered])
+    artifact["reused"] = reused
     return artifact
 
 
 def check_extracts(context: dict, result: dict) -> list[str]:
     """Quotation presence is checked here; relevance/support belong to Oracle."""
     supplied = {s["id"]: s for s in context["sources"] if s["status"] == "supplied"}
+    parts_of = {s["id"]: s.get("parts", []) for s in context["sources"] if s["status"] == "split"}
     covered, errors = set(), []
     for item in result.get("extracts", []):
         source = supplied.get(item.get("source_id"))
@@ -233,6 +299,29 @@ def check_extracts(context: dict, result: dict) -> list[str]:
             item["locator_verified"] = True
             covered.add(item["source_id"])
     for source in context["sources"]:
-        if source["required"] and source["id"] not in covered:
+        # A split source is covered by a useful extract from any of its parts.
+        if source["required"] and source["id"] not in covered and not covered & set(parts_of.get(source["id"], [])):
             errors.append("missing useful extract: " + source["id"])
     return errors
+
+
+def coverage_ledger(context: dict, result: dict) -> list[dict]:
+    """One row per delivered source: its extract, locator, finding, counterevidence, status."""
+    rows = []
+    counter = [c for c in result.get("counterevidence", []) if isinstance(c, (str, dict))]
+    for source in context["sources"]:
+        if source.get("part_of"):
+            continue
+        ids = {source["id"], *source.get("parts", [])}
+        extracts = [e for e in result.get("extracts", []) if e.get("source_id") in ids]
+        mentions = [c for c in counter if any(i in canonical(c) for i in ids)]
+        verified = [e for e in extracts if e.get("locator_verified")]
+        rows.append({"source_id": source["id"], "required": source["required"],
+                     "delivery": source["status"], "parts": len(source.get("parts", [])),
+                     "extract": verified[0]["quote"] if verified else None,
+                     "locator": verified[0]["locator"] if verified else None,
+                     "finding": verified[0].get("use") if verified else None,
+                     "extracts": len(verified), "counterevidence": mentions,
+                     "status": ("covered" if verified else
+                                "not_delivered" if source["status"] == "missing" else "no_useful_extract")})
+    return rows
