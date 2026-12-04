@@ -14,6 +14,7 @@ from typing import Any, Callable
 from .commissions import CommissionStore, inputs_digest
 from .access import person
 from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
+from .role_requalify import finding_summary, is_timeout, scope_for, suitability_findings
 from .reply_format import is_format_rejection, reply_format_for, runtime_forbids_json
 from .providers import (ProviderError, ProviderCancelledError, Provider, Reply, ToolCall,
                         provider_timeout)
@@ -640,6 +641,7 @@ class WorkService:
                 response_ref = self.artifact(ticket_id, {"text": redact(reply.text),
                     "tool_calls": [call.to_dict() for call in reply.tool_calls]}) if reply is not None else None
                 notes = []
+                over_limit = False
                 observed_out = telemetry.get("output_tokens")
                 if (isinstance(observed_out, int) and not isinstance(observed_out, bool)
                         and observed_out > sent_tokens):
@@ -651,6 +653,7 @@ class WorkService:
                     if actual is not None and cost > 0:
                         over["cost_over_reservation_pct"] = round((actual - cost) / cost * 100, 1)
                     notes.append(over)
+                    over_limit = True
                     self._remember_peak(peak_key, observed_out)
                 if mismatch:
                     notes.append({"type": "model_mismatch", "role": role, "attempt_id": attempt_id,
@@ -659,6 +662,13 @@ class WorkService:
                     attempt = next(a for a in ticket["attempts"] if a["id"] == attempt_id)
                     attempt.update(usage=telemetry, effective_request=effective,
                                    failure=category, observed_model=served, finished_at=now_iso())
+                    if over_limit:
+                        attempt["output_over_limit"] = True
+                    if failure is not None and is_timeout(failure):
+                        # Kept for role_requalify's trigger: the role's own timeout, or the ticket's
+                        # deadline, ended this attempt (not a model verdict by itself).
+                        attempt["timed_out"] = True
+                        attempt["timeout_bounded_by_ticket"] = bool(effective.get("timeout_bounded_by_ticket"))
                     if mismatch:
                         # Kept as evidence of what was served; never a result, a proposal
                         # or a recovery source.
@@ -900,6 +910,7 @@ class WorkService:
 
     def _run(self, ticket_id: str, ctx: Context, planning: bool) -> None:
         self._started[ticket_id] = time.monotonic()
+        end_error = ""
         try:
             self._record(ticket_id, active_started_at=time.time())
             t = self._boundary(ticket_id, ctx, planning)
@@ -947,6 +958,7 @@ class WorkService:
                 current.update(status="completed", outcome=result["outcome"], result=reference, reason="")
             self._change(ticket_id, "complete:" + secrets.token_hex(16), {"operation": "complete"}, finish)
         except Exception as exc:
+            end_error = str(exc)
             t = self.get(ticket_id)
             if t.get("pending_spec"):
                 self._change(ticket_id, "invalidate:" + secrets.token_hex(16), {"operation": "invalidate"},
@@ -963,6 +975,7 @@ class WorkService:
                         summary=redact(str(exc))[:500], opened_by="work-core")
                     self._record(ticket_id, fault_ticket_id=fault["id"])
         finally:
+            self._flag_unsuitable_model(ticket_id, end_error)
             elapsed = time.monotonic() - self._started.pop(ticket_id, time.monotonic())
             def account(ticket):
                 ticket["usage"]["active_seconds"] = ticket["usage"].get("active_seconds", 0) + elapsed
@@ -975,6 +988,31 @@ class WorkService:
                     if not self._closing and self.get(ticket_id)["status"] == "queued":
                         self._launch(ticket_id, ctx)
             self._release()
+
+    def _flag_unsuitable_model(self, ticket_id: str, error: str) -> None:
+        """Open an `unsuitable_role_model` ticket when this ticket's attempts show a role's model cannot
+        do the work in its format or time (role_requalify.suitability_findings): one per
+        `role:<role>:<model>` while open. Never for a budget, authority or cancellation stop, and
+        never allowed to fail the work it reads."""
+        try:
+            ticket = self.get(ticket_id)
+            found = suitability_findings(ticket, error, text_of=lambda ref: self.artifacts.get(ref).get("text", ""))
+            if not found:
+                return
+            from .tickets import TicketStore
+            store = TicketStore(self.vault)
+            for finding in found:
+                scope = scope_for(finding["role"], finding["model"])
+                detail = (finding_summary(finding) + "; attempts " + ", ".join(finding["attempt_ids"][:8])
+                          + "; codes " + ", ".join(finding["failure_codes"]))
+                known = any(r["class"] == "unsuitable_role_model" and r["scope"] == scope
+                            for r in store.all(open_only=True))
+                row = store.ensure("unsuitable_role_model", scope, summary=detail, opened_by="work-core",
+                                   evidence={"findings": [finding], "ticket_ids": [ticket_id]})
+                if known:
+                    store.note(row["id"], "work-core", "seen again: " + detail)
+        except Exception:                                  # noqa: BLE001 - flagging never fails the work
+            return
 
     def reconcile(self, ctx: Context, reason: str) -> dict:
         """Make a damaged, rewound or unanchored ledger writable again (the person, curate).

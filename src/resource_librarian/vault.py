@@ -98,6 +98,14 @@ DEFAULT_CONFIG: dict[str, dict[str, Any]] = {
     # Seconds a call may run, per role: the role's setting, then the host's timeout, then 120.
     # Empty ships: nothing changes until a person sets one (a slow model as Doctor needs more).
     "timeouts": {},
+    # Candidate models per role for remedy R6 (role_requalify), tried in order, at most three.
+    # Evidence-backed pilot defaults (2026-12-04); a person edits this list as the evidence changes.
+    "role_candidates": {
+        "clerk": ["deepseek-ai/DeepSeek-V4-Pro", "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo"],
+        "repair": ["Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo", "deepseek-ai/DeepSeek-V4-Pro"],
+        "oracle": ["Qwen/Qwen3-235B-A22B-Instruct-2507", "openai/gpt-oss-120b", "XiaomiMiMo/MiMo-V2.6-Pro"],
+        "research_helper": ["google/gemma-4-26B-A4B-it"],
+    },
 }
 
 

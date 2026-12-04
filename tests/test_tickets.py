@@ -28,7 +28,7 @@ def agent(vault):
 
 def test_every_routing_class_has_one_owner_and_a_known_queue():
     classes = routing()["classes"]
-    assert len(classes) == 13
+    assert len(classes) == 14                                      # 13, plus unsuitable_role_model (R6)
     assert classes["critical"]["review_days"] == 0
     assert "review_days" not in classes["reserved_decision"]       # waits for its owner
 

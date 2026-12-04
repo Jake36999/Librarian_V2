@@ -2812,6 +2812,8 @@ class App:
         extras: dict[str, Any] = {"broker": self.broker, "waiters": self.waiters,
                                   "work_service": self._work_service(),
                                   "work_route": self._work_route,
+                                  # remedy R6 (role_requalify, role_assign): the route and qualification stores
+                                  "role_app": self,
                                   "mcp": self.mcp,
                                   # the person's effort setting, and the tiers a delegate runs on
                                   # (a ceiling: the lead may choose less with set_effort)

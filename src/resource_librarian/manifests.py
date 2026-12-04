@@ -27,7 +27,7 @@ from .registry import REGISTRY, TIERS
 
 LAYER = {"action": 0, "workflow": 1, "pipeline": 2, "sprint": 3}
 # The kinds of state an action can change (plan-forward W1b item 1). Blast radius (M6) reads these.
-STATE_CLASSES = ("notes", "staging", "sessions", "indexes", "graphs", "tickets", "outside")
+STATE_CLASSES = ("notes", "staging", "sessions", "indexes", "graphs", "tickets", "config", "outside")
 
 
 @lru_cache(maxsize=1)

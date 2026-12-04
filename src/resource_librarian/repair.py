@@ -81,7 +81,10 @@ def _narrow_mandate(base: Mapping[str, Any], override: Mapping[str, Any] | None)
         "deny": list(base.get("deny") or []),
         "parent_layer": int(base.get("parent_layer", 2)),
         "max_steps": min(DOCTOR_MAX_STEPS, int(base.get("max_steps", DOCTOR_MAX_STEPS))),
-        "max_paid_calls": min(DOCTOR_MAX_PAID_CALLS, int(base.get("max_paid_calls", DOCTOR_MAX_PAID_CALLS))),
+        # A catalogue remedy states its own bound (R6 needs 15: three candidates); the Doctor default
+        # (DOCTOR_MAX_PAID_CALLS) is what a remedy that names none gets (load_catalogue). A parent
+        # override below can only narrow it.
+        "max_paid_calls": int(base.get("max_paid_calls", DOCTOR_MAX_PAID_CALLS)),
         "writes_originals": bool(base.get("writes_originals", False)),
     }
     if not override:
@@ -156,8 +159,13 @@ def resolve_authority(
     *,
     note_name: str,
     note_path: Path | None,
+    workflow_inputs: Mapping[str, Any] | None = None,
+    folder_root: str = "",
 ) -> dict[str, Any]:
     """Verify explicit Owner approval (supervised) or valid Track C commission (unattended).
+
+    ``workflow_inputs`` and ``folder_root`` are for a remedy whose inputs come from its ticket and
+    which has no note (R6: the role and the failing model; the folder is the library's own root).
 
     Never auto-approves unattended runs without a matching commission or Owner decision.
     """
@@ -178,11 +186,13 @@ def resolve_authority(
         except ImportError:
             return {"authorized": False, "mode": "commission_unavailable",
                     "reason": "Core CommissionStore is not installed in this build"}
-        if note_path is None:
+        root = folder_root or (str(note_path.parent) if note_path is not None else "")
+        if not root:
             return {"authorized": False, "mode": "commission_refused",
                     "reason": "the repair target could not be resolved to a note path"}
         inputs = {
-            "workflow_inputs": dict(remedy.get("workflow_inputs") or {}),
+            "workflow_inputs": dict(workflow_inputs if workflow_inputs is not None
+                                    else remedy.get("workflow_inputs") or {}),
             "ticket_id": str(ticket["id"]),
             "note": note_name,
         }
@@ -197,7 +207,7 @@ def resolve_authority(
                 tool="repair_ticket",
                 process=str(remedy["workflow"]),
                 inputs_digest=inputs_digest,
-                folder_root=str(note_path.parent),
+                folder_root=root,
             )
             if str(grant.get("manifest_digest") or "") != process_manifest_digest(ctx, str(remedy["workflow"])):
                 return {"authorized": False, "mode": "commission_refused",
@@ -239,6 +249,9 @@ def resolve_authority(
         requester="doctor",
     )
     return {"authorized": False, "mode": "awaiting_owner_approval", "checkpoint": pending}
+
+
+ROLE_ROUTE_CHECK = "role_route"       # a remedy's `oracle_check`: R6 (a role's model), not R5 (a note)
 
 
 def install_remedy_workflow(
@@ -502,6 +515,97 @@ def _run_oracle_check(
     }
 
 
+def _run_role_oracle_check(
+    ctx: Context,
+    ticket: Mapping[str, Any],
+    phase: str,
+    *,
+    worker_role: str = "repair",
+    oracle_judge: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None,
+    repair_receipt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """R6's isolated pre- or post-repair check, under the same SEPARATE Oracle route as R5's.
+
+    pre:  the Oracle confirms the ticket's evidence shows a format or time failure of the role's
+          model (``ok`` means confirmed).
+    post: the Oracle confirms the role's new route has passing qualification evidence and that
+          independence holds. The deterministic half (``tier_a``) is the Core's own reading of the
+          ticket and the qualification store; the Oracle reads the same payload."""
+    from . import role_requalify
+    indep = independence(ctx.vault, worker_role, "oracle")
+    if indep["status"] != "independent":
+        return {"ok": False, "status": "oracle_unavailable", "phase": phase, "independence": indep}
+    role, failing = role_requalify.parse_scope(str(ticket.get("scope") or ""))
+    if phase == "pre":
+        check = role_requalify.ticket_evidence_check(dict(ticket))
+        problems = list(check["problems"])
+    else:
+        check = role_requalify.post_route_check(ctx.extras.get("role_app"), ctx.vault, role, failing)
+        problems = list(check["problems"])
+    tier_a_ok = bool(check["ok"])
+    payload = {
+        "phase": phase,
+        "ticket": {"id": ticket["id"], "class": ticket["class"], "scope": ticket["scope"],
+                   "summary": ticket.get("summary", ""), "evidence": ticket.get("evidence") or {}},
+        "role": role, "failing_model": failing,
+        "tier_a": {"ok": tier_a_ok, "missed": problems, "detail": check},
+        "oracle_model": indep["reviewer_model"], "worker_model": indep["worker_model"],
+        **({"repair_receipt": dict(repair_receipt)} if repair_receipt is not None else {}),
+    }
+    if oracle_judge is not None:
+        raw_verdict = dict(oracle_judge(payload) or {})
+        verdict = str(raw_verdict.get("verdict") or "").lower()
+        tier_b = {"verdict": verdict if verdict in {"pass", "fail"} else "fail",
+                  "reason": str(raw_verdict.get("reason") or ""),
+                  "model": str(raw_verdict.get("model") or indep["reviewer_model"]), "mode": "oracle_judge"}
+    else:
+        endpoint = ctx.extras.get("oracle")
+        if endpoint is None:
+            return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                    "independence": {**indep, "reason": "no Oracle endpoint is available"}}
+        try:
+            from .tools.staging import _profile_endpoint
+            endpoint = _profile_endpoint(ctx, "oracle", endpoint, 3)
+            schema = {"type": "object", "required": ["verdict", "reason"],
+                      "properties": {"verdict": {"type": "string", "enum": ["pass", "fail"]},
+                                     "reason": {"type": "string", "maxLength": 1200}},
+                      "additionalProperties": False}
+            what = ("Return pass only if the evidence shows the role's model failed in the reply format or time "
+                    "the work uses (refused replies, repeated timeouts, output over the limit)."
+                    if phase == "pre" else
+                    "Return pass only if the role's new route has passing qualification evidence for the role, "
+                    "no longer resolves to the failing model, and independence holds.")
+            raw, actual_model = endpoint.complete({
+                "task": "repair_oracle_check",
+                "system": "You are an independent, read-only Oracle. You did not perform the repair.",
+                "user": ("Independently assess this Librarian role-model repair check. Use only the supplied "
+                         "evidence. " + what + " Otherwise return fail. Do not propose or perform changes. "
+                         "Return the required JSON object only.\n\nEvidence:\n"
+                         + json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)),
+                "schema": schema, "temperature": 0.0, "max_tokens": 400})
+            verdict_data, parse_problems = clerk.parse(raw, schema)
+            actual_norm = str(actual_model or "").strip().casefold().rsplit("/", 1)[-1]
+            worker_norm = str(indep.get("worker_model") or "").strip().casefold().rsplit("/", 1)[-1]
+            if parse_problems or actual_norm == worker_norm or actual_norm != indep["reviewer_model"]:
+                return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                        "independence": {**indep, "reason": parse_problems or
+                            f"invoked model {actual_model!r} did not match the independent Oracle assignment"}}
+            verdict = str(verdict_data.get("verdict") or "").lower()
+            if verdict not in {"pass", "fail"}:
+                return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                        "independence": {**indep, "reason": "Oracle returned no closed verdict"}}
+            tier_b = {"verdict": verdict, "reason": str(verdict_data.get("reason") or ""),
+                      "model": actual_model, "mode": "oracle_endpoint"}
+        except Exception as exc:  # noqa: BLE001 - Oracle failures keep the ticket open
+            return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                    "independence": {**indep, "reason": f"Oracle invocation failed: {type(exc).__name__}: {exc}"[:400]}}
+    passed = tier_a_ok and tier_b["verdict"] == "pass"
+    return {"ok": passed, "status": "pass" if passed else "fail", "phase": phase, "independence": indep,
+            "note": f"{role}:{failing}", "note_sha256": "",
+            "tier_a": {"ok": tier_a_ok, "missed": problems}, "tier_b": tier_b, "role": role,
+            "failing_model": failing}
+
+
 def _open_critical_on_error(vault: Any, ticket_id: str, exc: BaseException) -> dict[str, Any]:
     """A failure inside Doctor/repair raises a critical ticket instead of looping."""
     tickets = TicketStore(vault)
@@ -520,15 +624,22 @@ def _open_critical_on_error(vault: Any, ticket_id: str, exc: BaseException) -> d
     return {"status": "critical_error", "ticket_status": "open", "critical_ticket": crit}
 
 
-def _remedy_context(ctx: Context, manifest: Mapping[str, Any]) -> Context:
-    """Create a repair execution Context with bounded workflow_grant if a Broker is attached."""
+def _remedy_context(ctx: Context, manifest: Mapping[str, Any], *, authorized_tier: str = "") -> Context:
+    """Create a repair execution Context with bounded workflow_grant if a Broker is attached.
+
+    ``authorized_tier`` is for a remedy whose approved manifest reaches a tier above the caller's
+    (R6's role_assign is curate): once the Owner's checkpoint or a commission has authorised that
+    exact manifest, the remedy runs at the manifest's own highest tier and no higher."""
     extras = dict(ctx.extras)
+    tier = ctx.tier
+    if authorized_tier in TIERS and TIERS.index(authorized_tier) > TIERS.index(tier):
+        tier = authorized_tier
     if extras.get("broker") is not None:
         extras["workflow_grant"] = {
             "label": f"remedy {manifest['process']}",
             "tools": frozenset(a["action"] for a in manifest.get("actions") or [] if a.get("declared")),
         }
-    return Context(tier=ctx.tier, vault=ctx.vault, session=ctx.session, extras=extras)
+    return Context(tier=tier, vault=ctx.vault, session=ctx.session, extras=extras)
 
 
 def run_ticket_repair(
@@ -572,15 +683,33 @@ def run_ticket_repair(
                     "violations": blast["violations"], "escalation_ticket": esc}
 
         manifest = blast["manifest"]
-        note_name = _resolve_r5_note(ctx.vault, ticket)
-        note_path = _note_path(ctx.vault, note_name)
-        auth = resolve_authority(ctx.vault, ctx, ticket, remedy, manifest,
-                                 note_name=note_name, note_path=note_path)
+        role_remedy = remedy.get("oracle_check") == ROLE_ROUTE_CHECK
+        workflow_inputs = dict(remedy.get("workflow_inputs") or {})
+        if role_remedy:
+            # R6: the ticket names the role and its failing model; there is no note.
+            from .role_requalify import parse_scope
+            failing_role, failing_model = parse_scope(str(ticket.get("scope") or ""))
+            workflow_inputs.update(role=failing_role, failing_model=failing_model)
+            note_name, note_path = str(ticket["scope"]), None
+            auth = resolve_authority(ctx.vault, ctx, ticket, remedy, manifest, note_name=note_name,
+                                     note_path=None, workflow_inputs=workflow_inputs,
+                                     folder_root=str(ctx.vault.root))
+        else:
+            note_name = _resolve_r5_note(ctx.vault, ticket)
+            note_path = _note_path(ctx.vault, note_name)
+            auth = resolve_authority(ctx.vault, ctx, ticket, remedy, manifest,
+                                     note_name=note_name, note_path=note_path)
         if not auth["authorized"]:
             return {"status": auth["mode"], "ticket_status": "open", "authority": auth}
 
-        pre_check = _run_oracle_check(ctx, ticket, note_name, "pre",
-                                      worker_role=worker_role, oracle_judge=oracle_judge)
+        def oracle_check(phase: str, receipt: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            if role_remedy:
+                return _run_role_oracle_check(ctx, ticket, phase, worker_role=worker_role,
+                                              oracle_judge=oracle_judge, repair_receipt=receipt)
+            return _run_oracle_check(ctx, ticket, note_name, phase, worker_role=worker_role,
+                                     oracle_judge=oracle_judge, repair_receipt=receipt)
+
+        pre_check = oracle_check("pre")
         if pre_check["status"] == "oracle_unavailable":
             esc = tickets.ensure(
                 "oracle_unavailable",
@@ -591,12 +720,21 @@ def run_ticket_repair(
             )
             return {"status": "oracle_unavailable", "ticket_status": "open",
                     "independence": pre_check["independence"], "escalation_ticket": esc}
+        if role_remedy and not pre_check["ok"]:
+            # R6 only: the repair runs on a confirmed failure. (R5's pre-check is the defect itself
+            # failing, so its result never gates the repair.)
+            tickets.note(ticket_id, "doctor",
+                         f"the Oracle did not confirm the format or time failure ({pre_check['tier_b']['verdict']}: "
+                         f"{pre_check['tier_b']['reason'][:200]}; {pre_check['tier_a']['missed']}); no repair run")
+            return {"status": "defect_not_confirmed", "ticket_status": "open", "authority": auth,
+                    "pre_check": pre_check}
 
         pre_hashes = _markdown_hashes(ctx.vault)
-        repair_ctx = _remedy_context(ctx, manifest)
+        repair_ctx = _remedy_context(ctx, manifest,
+                                     authorized_tier=(manifest["rollup"].get("highest_tier") or "") if role_remedy else "")
         router = workflows.Router(None)
         runner = workflows.Runner(workflows.Library(ctx.vault), repair_ctx, router, require_accepted=True)
-        run_result = runner.start(remedy["workflow"], dict(remedy.get("workflow_inputs") or {}))
+        run_result = runner.start(remedy["workflow"], workflow_inputs)
         if run_result.get("status") != "finished":
             raise RuntimeError(f"remedy workflow {remedy['workflow']!r} ended with {run_result.get('status')}")
 
@@ -620,9 +758,7 @@ def run_ticket_repair(
             f"under {auth['mode']}; awaiting separate Oracle recheck",
         )
 
-        post_check = _run_oracle_check(ctx, ticket, note_name, "post",
-                                       worker_role=worker_role, oracle_judge=oracle_judge,
-                                       repair_receipt=repair_receipt)
+        post_check = oracle_check("post", repair_receipt)
         if post_check["status"] == "oracle_unavailable":
             esc = tickets.ensure(
                 "oracle_unavailable",
@@ -640,7 +776,8 @@ def run_ticket_repair(
                 ticket_id,
                 "oracle",
                 f"Oracle ({post_check['independence']['reviewer_model']}) verified {note_name!r} "
-                f"findable after {remedy['id']} ({remedy['workflow']}, manifest {manifest['digest']})",
+                + ("route qualified and independent" if role_remedy else "findable")
+                + f" after {remedy['id']} ({remedy['workflow']}, manifest {manifest['digest']})",
             )
             return {
                 "status": "repaired_and_closed",

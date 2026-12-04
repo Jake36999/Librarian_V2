@@ -21,3 +21,28 @@ remedies:
     compensation: >
       None required: the search index is derived and disposable; no note or attached original was
       modified. Inspect the note's frontmatter and inbound Topic or Master Index links manually.
+  R6:
+    title: "Re-qualify and swap a role's unsuitable model"
+    ticket_class: unsuitable_role_model
+    scope_prefix: "role:"
+    workflow: requalify-role
+    # Inputs that come from the ticket (role, failing_model) are added by the repair loop; the USD
+    # ceiling is stated here and enforced by role_requalify.
+    workflow_inputs:
+      budget_usd: 0.50
+    oracle_check: role_route
+    mandate:
+      max_tier: curate
+      effects: [read, write]
+      changes: [config]
+      open_world: false
+      max_steps: 3
+      # Up to three candidates: an L1 screen (2 calls) and three work-role probes each.
+      max_paid_calls: 15
+      max_usd: 0.50
+      writes_originals: false
+    compensation: >
+      Restore the previous route for the role (shown, never run): call set_role_route with the exact
+      arguments role_assign returned as its compensation ({role, route: {host_id, model}} of the
+      previous assignment). The qualification runs recorded for the candidates stay as evidence.
+      Never touches the Lead.

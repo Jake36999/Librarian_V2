@@ -161,7 +161,20 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                     value = service.artifacts.get(cached["response_ref"])
                     return controller.WorkerResult(cached["id"], value["text"], 0, "")
                 current = service.get(ticket_id)
-                logical_calls = {a.get("call_id", a["id"]) for a in current["attempts"]
+                if round_no:
+                    # This round exists because the last reply was refused. Say how, on that attempt,
+                    # for the Doctor's role_requalify trigger: a patch the Core could not use is a
+                    # format refusal; failing checks are a substance refusal.
+                    refused = next((a for a in reversed(current["attempts"])
+                                    if a["role"] in {role, repair_role} and a["status"] == "settled"
+                                    and a.get("response_ref") and not a.get("reply_refused")
+                                    and a.get("generation", 1) == current.get("generation", 1)), None)
+                    if refused is not None:
+                        kind = "format" if "The reply could not be used" in str(instruction) else "substance"
+                        service._change(ticket_id, "refused:" + refused["id"], {"operation": "reply_refused"},
+                                        lambda t, i=refused["id"], k=kind: next(
+                                            x for x in t["attempts"] if x["id"] == i).update(reply_refused=k))
+                logical_calls ={a.get("call_id", a["id"]) for a in current["attempts"]
                                  if a["role"] in {role, repair_role}
                                  and a.get("generation", 1) == current.get("generation", 1)}
                 if len(logical_calls) >= package["admission"]["budget"]["max_repair_rounds"] + 1:

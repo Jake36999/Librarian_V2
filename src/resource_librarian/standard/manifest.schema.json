@@ -34,7 +34,7 @@
     }
   },
   "$defs": {
-    "state_class": {"enum": ["notes", "staging", "sessions", "indexes", "graphs", "tickets", "outside"]},
+    "state_class": {"enum": ["notes", "staging", "sessions", "indexes", "graphs", "tickets", "config", "outside"]},
     "component": {
       "type": "object",
       "required": ["kind"],

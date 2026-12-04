@@ -6930,6 +6930,58 @@
         "external": false,
         "sessionless": false
       }
+    },
+    {
+      "tool": "role_requalify",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/roles.py",
+        "line": 24,
+        "symbol": "role_requalify_tool"
+      },
+      "fingerprint": {
+        "source_sha256": "2bb23d639d3c8bc77d2479815a125919abbe21c4cc78cbd2ac9e134ed777dca9",
+        "schema_sha256": "a6efcfd11e0fd6fe74833d6b7c23209530286ce2774182326907a15f5ef01800",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
+      "tool": "role_assign",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/roles.py",
+        "line": 35,
+        "symbol": "role_assign_tool"
+      },
+      "fingerprint": {
+        "source_sha256": "efe71ea9ab1f85b7bf759a5a44c393fe36582775b459e65327eaf6830dcc5bbc",
+        "schema_sha256": "ac1c1a088f283ee31b74565009b27f06fc2602ca5e5b80fb0c9ecdf12395a881",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     }
   ]
 }

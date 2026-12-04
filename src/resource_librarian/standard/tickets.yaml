@@ -37,5 +37,7 @@ classes:
                           title: "A published paper with no stored link"}
   partial_or_unmet:      {owner: lead,     queue: agenda,  review_days: 7,
                           title: "A permitted partial, or unmet tasks"}
+  unsuitable_role_model: {owner: doctor,   queue: tickets, review_days: 1,
+                          title: "A role's model cannot do the live work in its format or time"}
   remedy_unavailable:    {owner: owner,    queue: agenda,  review_days: 7,
                           title: "A ticket whose remedy is unavailable or declined"}

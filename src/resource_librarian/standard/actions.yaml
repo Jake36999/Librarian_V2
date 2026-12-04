@@ -4,7 +4,8 @@
 #
 # Classes: notes (vault Markdown), staging (staged items and folder cards), sessions (session logs
 # and their artefacts), indexes (search, catalogue, DIK and other derived stores), graphs
-# (Geo-Grapher's), outside (anything beyond the library: a model provider, the web, a remote, a
+# (Geo-Grapher's), config (the library's own settings: role routes and their qualification records),
+# outside (anything beyond the library: a model provider, the web, a remote, a
 # project's own files).
 #
 # Every other action's classes are derived in manifests.changes_of and marked `derived` there:
@@ -45,6 +46,9 @@ changes:
   # Ticket repair tools (M6 / Track D).
   repair_ticket: [indexes, tickets]
   repair_install_remedy: [staging]
+  # Remedy R6: re-qualify a role's model (records evidence, spends a bounded budget) and swap its route.
+  role_requalify: [config]
+  role_assign: [config]
   # An external project's record: its Applications/ note, and its unresolved sources queued.
   record_application: [notes, staging]
   # Beyond the library.
