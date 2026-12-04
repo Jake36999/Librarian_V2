@@ -52,3 +52,26 @@ def test_roles_are_probed_only_at_their_configured_effort():
     trial = load("work_ticket_trial")
     assert trial.probe_efforts("oracle", {"oracle": "high", "repair": ""}) == ("high",)
     assert trial.probe_efforts("repair", {"oracle": "high", "repair": ""}) == ("",)
+
+
+def test_assignment_follows_the_cores_status_not_an_older_report(tmp_path):
+    trial = load("work_ticket_trial")
+    row = lambda model, passed: {"role": "oracle", "model": model, "configured_effort": "high", "passed": passed}
+    report = {"l1": [{"role": "oracle", "model": m, "result": {"run": {"outcome": "pass"}}} for m in ("old", "new")],
+              "probes": [row("old", True)] * 3 + [row("new", True)] * 3}
+    (tmp_path / "qualification-oracle-1.json").write_text(json.dumps(report), encoding="utf-8")
+
+    class Q:
+        def __init__(self, status): self.status = status
+
+    class App:
+        assigned = {}
+        class qualifications:
+            @staticmethod
+            def get(host, model, role):
+                return Q("experimental" if model == "old" else "screened")
+        def set_role_route(self, role, route): self.assigned[role] = route["model"]
+
+    app = App()
+    assert trial.assign_from_reports(app, tmp_path, {"oracle": "high"}) == {"oracle": "new"}
+    assert app.assigned == {"oracle": "new"}

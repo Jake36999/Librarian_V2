@@ -146,7 +146,7 @@ def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
     role) and three passing work-role probes at the role's configured effort (the rule
     work_qualification.require enforces before every use). Contributors: a passing L1.
     The Lead is chosen with set_lead; every other role with set_role_route. Evidence from
-    every report in the pilot counts; the Core re-checks it before each use regardless."""
+    every report in the pilot counts, and the Core's derived status must be screened or better."""
     l1, probes = {}, {}
     for path in sorted(pilot.glob("qualification-*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -155,13 +155,20 @@ def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
         for row in report.get("probes", []):
             if row["configured_effort"] == configured_effort.get(row["role"], ""):
                 probes.setdefault((row["role"], row["model"]), []).append(row["passed"])
+    def core_screened(role, model):
+        # The Core's own verdict decides: any recorded failed run makes a route experimental,
+        # whatever an older report says (gpt-oss-120b, 2026-12-04).
+        from resource_librarian.hosts import QUALIFICATION_STATES
+        q = app.qualifications.get("preset-deepinfra", model, role)
+        return bool(q) and QUALIFICATION_STATES.index(q.status) >= QUALIFICATION_STATES.index("screened")
     chosen = {}
     for (role, model), passes in probes.items():
         # The Core's profile guard also requires a passing L1 screen for every role.
-        if role in ("oracle", "repair") and len(passes) >= 3 and all(passes) and l1.get((role, model)):
+        if (role in ("oracle", "repair") and len(passes) >= 3 and all(passes) and l1.get((role, model))
+                and core_screened(role, model)):
             chosen.setdefault(role, model)
     for (role, model), passed in l1.items():
-        if role not in ("oracle", "repair") and passed:
+        if role not in ("oracle", "repair") and passed and core_screened(role, model):
             chosen.setdefault(role, model)
     # The Lead is not assigned here: selecting a Lead without the lead qualification suite
     # needs the person's own override (a host_model_override checkpoint). It is reported.
