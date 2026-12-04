@@ -6950,10 +6950,10 @@
         "symbol": "role_requalify_tool"
       },
       "fingerprint": {
-        "source_sha256": "2bb23d639d3c8bc77d2479815a125919abbe21c4cc78cbd2ac9e134ed777dca9",
+        "source_sha256": "e9eb25fd03d98e6833cbb4f0ebbd19f28549452d35c3dfb0f7bf5a58a97a4b44",
         "schema_sha256": "a6efcfd11e0fd6fe74833d6b7c23209530286ce2774182326907a15f5ef01800",
         "effect": "write",
-        "open_world": false,
+        "open_world": true,
         "external": false,
         "sessionless": false
       }
@@ -6971,12 +6971,12 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/roles.py",
-        "line": 35,
+        "line": 39,
         "symbol": "role_assign_tool"
       },
       "fingerprint": {
-        "source_sha256": "efe71ea9ab1f85b7bf759a5a44c393fe36582775b459e65327eaf6830dcc5bbc",
-        "schema_sha256": "ac1c1a088f283ee31b74565009b27f06fc2602ca5e5b80fb0c9ecdf12395a881",
+        "source_sha256": "e34e1ac341307a1eb6bd431a73a0aa64adfab6ffa95bb5a2012662a4d7e13561",
+        "schema_sha256": "7c56458c6d65edc29750d2e48d3a3985503cf9c9b403b056c4416e1dc18c31e6",
         "effect": "write",
         "open_world": false,
         "external": false,
