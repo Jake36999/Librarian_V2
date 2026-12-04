@@ -155,3 +155,17 @@ Claude tokens used by tier 0 and its subagents are not part of this provider spe
   - `scripts/work_ticket_demo.py`: the demonstrations.
   - `scripts/work_ticket_study.py`: study plan and summary. It has no runner yet.
 - **Takeover plan:** `C:\Users\jakem\.claude\plans\d-librarian-v2-docs-developme-shimmering-kahn-of-deb0306e-936d-4a76-a0d5-2703c9ebcca5.md`.
+
+## Closeout sprint (2026-12-04)
+
+**Measured commits on `codex/work-tickets-2026-12-03`:** JSON-mode request and refusal handling (`a5f6edc`, `a15ca85`); adapter and harness fixes (`ae348fa`); Doctor R6 (`b0bc864`); closeout boundary fixes (`ba64481`); role timeout for R6 probes (`78f4174`); shared R6 WorkService budget, spend and paid-call enforcement (`425aac08`); commission-backed R6 with route assignment after a passing post-check (`a8cc76b`); updated access declarations (`9083802`).
+
+**Measured S5–S7 closures:** probes resolve the configured role timeout; R6 routes its screens, probes, Oracle checks, retries and JSON fallbacks through WorkService reservations under the narrowest mandate and commission limits; the 16th paid call and exhausted budget stop with policy reasons; the commissioned path uses the real ticket, commission and usage stores, and dispatches no call for a stale-manifest, revoked or expired grant. A route remains unchanged through the post-check and is committed only after the check passes.
+
+**Measured test results:** S1, 169 passed; S5, 50 passed; S6, 150 passed; S7, 205 passed across eight explicit suites. The clean-clone full suite at `9083802` ran 293 explicit test files (excluding `ui_demo_core.py`) and reported **3,485 passed, 3 skipped, 5 deselected** in 1,083.05 seconds. Its temporary files were kept on G:. The first full-suite attempt was discarded because an inherited `PYTEST_ADDOPTS` basetemp made nested pytest invocations invalid; the corrected run above passed.
+
+**Measured regression audit:** `scripts/regression_audit.py deletions b20ff21 HEAD` exited 0. It reported no deleted test files. Flags were the `test_effort.py` permission-wait test's deterministic clock edit (explained in `ba64481`) and the ticket-class count assertion in `test_tickets.py` (the new R6 class). No documentation lines were removed.
+
+**Hosted CI (reported):** run `47388969241` for HEAD `9083802` passed on attempt 2. Attempt 1 failed only `core (3.12.10)`: the worker in `test_work_ticket_uses_core_invocation_checks_review_and_local_landing` exceeded its 10-second join, while the other six jobs passed. The failed job was rerun; all seven jobs passed on attempt 2. The same test passed locally on Python 3.11 (1 passed in 7.76s).
+
+**Still open:** the live R6 failure-to-remedy run; the efficiency study; the Lead qualification suite; and the merge. The live run and study remain held for Owner approval before spend.
