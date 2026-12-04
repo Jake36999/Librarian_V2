@@ -130,6 +130,39 @@ def grade_doctor(text: str) -> bool:
         return False
 
 
+def assign_from_reports(app, pilot: Path, configured_effort: dict) -> dict:
+    """Assign, in this pilot only, every role whose recorded evidence meets the Core's rule.
+
+    Oracle and Doctor: three passing work-role probes at the role's configured effort, the
+    rule work_qualification.require enforces before every use; L1 (a tool-continuation
+    check) does not bear on them because they never call tools. Contributors: a passing L1.
+    The Lead is chosen with set_lead; every other role with set_role_route. Evidence from
+    every report in the pilot counts; the Core re-checks it before each use regardless."""
+    l1, probes = {}, {}
+    for path in sorted(pilot.glob("qualification-*.json")):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        for row in report.get("l1", []):
+            l1[(row["role"], row["model"])] = row["result"]["run"]["outcome"] == "pass"
+        for row in report.get("probes", []):
+            if row["configured_effort"] == configured_effort.get(row["role"], ""):
+                probes.setdefault((row["role"], row["model"]), []).append(row["passed"])
+    chosen = {}
+    for (role, model), passes in probes.items():
+        if role in ("oracle", "repair") and len(passes) >= 3 and all(passes):
+            chosen.setdefault(role, model)
+    for (role, model), passed in l1.items():
+        if role not in ("oracle", "repair") and passed:
+            chosen.setdefault(role, model)
+    # The Lead is not assigned here: selecting a Lead without the lead qualification suite
+    # needs the person's own override (a host_model_override checkpoint). It is reported.
+    lead = chosen.pop("lead", None)
+    for role, model in chosen.items():
+        app.set_role_route(role, {"host_id": "preset-deepinfra", "model": model})
+    if lead:
+        chosen["lead_needs_person_override"] = lead
+    return chosen
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilot", required=True, type=Path)
@@ -138,10 +171,14 @@ def main() -> int:
     parser.add_argument("--roles", choices=("all", "oracle", "repair"), default="all")
     parser.add_argument("--oracle-model", default="zai-org/GLM-5.3",
                         help="the Oracle candidate (the Owner's fallback is Qwen/Qwen3.5-397B-A17B)")
+    parser.add_argument("--assign-only", action="store_true",
+                        help="make no model calls; assign from the evidence already recorded in this pilot")
     parser.add_argument("--add", action="store_true",
                         help="add evidence to an existing pilot; earlier evidence is kept, never overwritten")
     args = parser.parse_args()
-    if not args.confirm_spend or not 0 < args.budget_usd <= 2:
+    if args.assign_only:
+        args.add = True
+    elif not args.confirm_spend or not 0 < args.budget_usd <= 2:
         parser.error("qualification requires --confirm-spend and a positive budget no greater than $2")
     original_config = config_dir()
     keys = KeyStore()
@@ -167,7 +204,10 @@ def main() -> int:
                            datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".json")
     config = vault.config()
     config["reasoning"] = {"oracle": "high"}
-    config.setdefault("budget", {})["ceiling_usd"] = args.budget_usd
+    if not args.assign_only:
+        # The pilot's ceiling backs this invocation's cap (cumulative spend plus the cap).
+        from resource_librarian.usage_log import UsageLog
+        config.setdefault("budget", {})["ceiling_usd"] = round(UsageLog(vault).spent() + args.budget_usd, 4)
     vault.config_path.write_text(render_config(config), encoding="utf-8")
     report = {"kind": "work-ticket-qualification", "budget_usd": args.budget_usd, "l1": [], "probes": [],
               "assignments": {}, "oracle_model": args.oracle_model}
@@ -179,6 +219,15 @@ def main() -> int:
     configured_effort = {"oracle": config["reasoning"]["oracle"], "repair": ""}
     spent_before = app.usage_log.spent()
     selected_roles = ("oracle", "repair") if args.roles == "all" else (args.roles,)
+    if args.assign_only:
+        try:
+            report["assignments"] = assign_from_reports(app, pilot, configured_effort)
+            report["passed"] = all(role in report["assignments"] for role in assignments if role != "lead")
+            print("assigned:", report["assignments"], flush=True)
+            return 0 if report["passed"] else 1
+        finally:
+            report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+            app.close_runtime()
     try:
         for role, model in assignments.items():
             if args.roles != "all" and role not in selected_roles:
@@ -230,20 +279,8 @@ def main() -> int:
                     measured["evidence_run"] = run.id
                     report["probes"].append(measured)
                     report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
-        # The assignment gate is the Core's own (work_qualification.require): three passing
-        # runs at the effort the role is configured to use. Other efforts are reported only.
-        l1_passed = {p["role"] for p in report["l1"] if p["result"]["run"]["outcome"] == "pass"}
-        for role in selected_roles:
-            rows = [p for p in report["probes"] if p["role"] == role
-                    and p["configured_effort"] == configured_effort[role]]
-            if role in l1_passed and len(rows) == 3 and all(p["passed"] for p in rows):
-                app.set_role_route(role, {"host_id": "preset-deepinfra", "model": assignments[role]})
-                report["assignments"][role] = assignments[role]
-        # Contributor roles need a passing L1 only; assigned in this pilot alone.
-        for row in report["l1"]:
-            if row["role"] not in ("oracle", "repair") and row["role"] in l1_passed:
-                app.set_role_route(row["role"], {"host_id": "preset-deepinfra", "model": row["model"]})
-                report["assignments"][row["role"]] = row["model"]
+        report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+        report["assignments"] = assign_from_reports(app, pilot, configured_effort)
         report["passed"] = all(role in report["assignments"] for role in selected_roles)
         report["spent_usd"] = app.usage_log.spent() - spent_before
         return 0 if report["passed"] else 1
