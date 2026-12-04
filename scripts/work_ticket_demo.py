@@ -70,11 +70,15 @@ def open_pilot(pilot: Path, budget: float):
     keys = KeyStore()
     vault = Vault(pilot / "vault")
     app = App(vault, keys=keys, coordinate=True)
-    config = vault.config()
-    config.setdefault("budget", {})["ceiling_usd"] = round(app.usage_log.spent() + budget, 4)
-    vault.config_path.write_text(render_config(config), encoding="utf-8")
-    ctx = Context(tier="curate", vault=vault, extras={**app._extras(), "caller_kind": "person"})
-    return app, ctx, app._work_service()
+    try:
+        config = vault.config()
+        config.setdefault("budget", {})["ceiling_usd"] = round(app.usage_log.spent() + budget, 4)
+        vault.config_path.write_text(render_config(config), encoding="utf-8")
+        ctx = Context(tier="curate", vault=vault, extras={**app._extras(), "caller_kind": "person"})
+        return app, ctx, app._work_service()
+    except BaseException:
+        app.close_runtime()
+        raise
 
 
 def receipt(service, ticket: dict, extra: dict | None = None) -> dict:
@@ -146,9 +150,9 @@ def research_spec(sources: list[dict]) -> dict:
 def research(pilot: Path, budget: float, runs: int) -> int:
     app, ctx, service = open_pilot(pilot, budget)
     spent_before = app.usage_log.spent()
-    sources = stage_research_sources(app.vault.root)
     outcomes = []
     try:
+        sources = stage_research_sources(app.vault.root)
         for run in range(1, runs + 1):
             if app.usage_log.spent() - spent_before + 0.40 > budget:
                 print("stopping: the next ticket's budget would exceed this run's cap")
@@ -264,15 +268,22 @@ def work_package(repo: Path, python: Path, drafter: str, reviewer: str) -> dict:
 def development(pilot: Path, budget: float, python: Path) -> int:
     app, ctx, service = open_pilot(pilot, budget)
     spent_before = app.usage_log.spent()
-    notes = app.vault.root / "demo-sources" / "textkit-task.md"
-    notes.parent.mkdir(parents=True, exist_ok=True)
-    notes.write_text("# textkit duration task\n\nDurations combine units in the order h, m, s; each unit "
-                     "appears at most once; every value is a non-negative integer. Anything else is "
-                     "malformed and must raise ValueError.\n", encoding="utf-8")
-    drafter = service._route(ctx, "clerk")["provider"].model
-    reviewer = service._route(ctx, "oracle")["provider"].model
     outcomes = {}
     try:
+        notes = app.vault.root / "demo-sources" / "textkit-task.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text("# textkit duration task\n\nDurations combine units in the order h, m, s; each unit "
+                         "appears at most once; every value is a non-negative integer. Anything else is "
+                         "malformed and must raise ValueError.\n", encoding="utf-8")
+        try:
+            drafter = service._route(ctx, "clerk")["provider"].model
+            reviewer = service._route(ctx, "oracle")["provider"].model
+        except Exception as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            write_receipt(pilot, f"development-blocked-{time.time_ns()}",
+                          {"status": "blocked", "reason": reason, "stage": "route check, before any ticket"})
+            print("development blocked before any ticket:", reason[:400], flush=True)
+            return 1
         for case, target, move in (("candidate", "candidate", False), ("landed", "landed", False),
                                    ("target-moved", "landed", True)):
             if app.usage_log.spent() - spent_before + 0.30 > budget:
@@ -332,17 +343,20 @@ def development(pilot: Path, budget: float, python: Path) -> int:
 
 def restart_child(pilot: Path, budget: float) -> int:
     app, ctx, service = open_pilot(pilot, budget)
-    sources = stage_research_sources(app.vault.root)
-    ticket = service.create(ctx, research_spec(sources), f"demo-restart-{time.time_ns()}")
-    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
-    planned = wait(service, ticket["id"])
-    if planned["status"] != "awaiting_approval":
-        print(json.dumps({"ticket_id": ticket["id"], "status": planned["status"]}), flush=True)
-        return 1
-    print(json.dumps({"ticket_id": ticket["id"], "status": "approving"}), flush=True)
-    service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
-    wait(service, ticket["id"], timeout=900)
-    return 0  # normally killed before this
+    try:
+        sources = stage_research_sources(app.vault.root)
+        ticket = service.create(ctx, research_spec(sources), f"demo-restart-{time.time_ns()}")
+        service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+        planned = wait(service, ticket["id"])
+        if planned["status"] != "awaiting_approval":
+            print(json.dumps({"ticket_id": ticket["id"], "status": planned["status"]}), flush=True)
+            return 1
+        print(json.dumps({"ticket_id": ticket["id"], "status": "approving"}), flush=True)
+        service.approve(ctx, ticket["id"], planned["version"], planned["proposal"]["sha256"], "approve")
+        wait(service, ticket["id"], timeout=900)
+        return 0  # normally killed before this
+    finally:
+        app.close_runtime()
 
 
 def restart(pilot: Path, budget: float) -> int:
