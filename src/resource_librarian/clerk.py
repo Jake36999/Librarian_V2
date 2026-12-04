@@ -1365,7 +1365,9 @@ class OpenAICompatible(Endpoint):
         from .providers import ProviderError
         from .model_invocation import (InvocationCompatibilityError, InvocationRuntime,
                                        InvocationPayload, InvocationScope, TaskContract)
-        provider = _prepared_provider_class()(base_url=self.base_url, model=body["model"],
+        # A caller's partial body keeps the endpoint's own defaults, as before the boundary.
+        model = body.get("model") or self.model
+        provider = _prepared_provider_class()(base_url=self.base_url, model=model,
                                               key_env=self.key_env, timeout=self.timeout,
                                               name=self.provider_id or "legacy-clerk")
         provider.prepared_body = body
@@ -1375,9 +1377,10 @@ class OpenAICompatible(Endpoint):
             # The plain attempt retries transient statuses (429/5xx); the strict
             # schema attempt is sent once (see _prepared_provider_class).
             parsed = runtime.invoke(provider, InvocationPayload.from_legacy(
-                "", body["messages"], [], max_tokens=body["max_tokens"], temperature=body.get("temperature")),
+                "", body.get("messages", []), [], max_tokens=body.get("max_tokens", 4096),
+                temperature=body.get("temperature")),
                 scope=InvocationScope(role=self.invocation_role, task=TaskContract(kind="clerk", output_contract=contract)))
-            reply = {"model": parsed.model or body["model"], "usage": parsed.usage,
+            reply = {"model": parsed.model or model, "usage": parsed.usage,
                      "choices": [{"message": {"content": parsed.text, "reasoning_content": parsed.reasoning_content}}]}
         except InvocationCompatibilityError as exc:
             # A route that served another model, or broke its declared contract, did
