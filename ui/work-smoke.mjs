@@ -47,7 +47,13 @@ try {
     await page.waitForTimeout(100);
   }
   await page.locator(".lib-work-toolbar").getByRole("button",{name:"Refresh",exact:true}).click();
-  await page.locator(".lib-work-column[aria-label='Needs attention']").getByText("Check role prerequisites",{exact:true}).waitFor();
+  const attention=page.locator(".lib-work-column[aria-label='Needs attention']");
+  await attention.getByText("Check role prerequisites",{exact:true}).waitFor();
+  // The blocker is said plainly with its next action; nothing undelivered looks delivered.
+  await attention.getByText(/^Role assignments missing or not independent\. WORK_PREREQUISITES/).waitFor();
+  await attention.getByText("Next: prepare the plan again; the earlier approval no longer applies.",{exact:true}).waitFor();
+  await attention.getByText("Nothing delivered yet",{exact:true}).waitFor();
+  assert(await page.getByText(/^Landed$/).count()===0,"no ticket may claim to be landed");
   await page.route("**/api/tool/work_list",route=>route.fulfill({status:503,contentType:"application/json",body:'{"error":"offline"}'}));
   await page.locator(".lib-work-toolbar").getByRole("button",{name:"Refresh",exact:true}).click();
   await page.getByRole("alert").filter({hasText:"Work could not be loaded"}).waitFor();

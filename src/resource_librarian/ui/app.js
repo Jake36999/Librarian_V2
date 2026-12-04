@@ -6389,7 +6389,7 @@ ${fence}
 
   // src/pane.ts
   var RECENT = 8;
-  var DocPane = class {
+  var _DocPane = class _DocPane {
     /** `onMoved`: a note was renamed, so links to it elsewhere (the chat) can follow.
      *  `currentProject`: the open session's pursuit, if any - drives the ⋮ menu's Desk
      *  section and which pursuit a note opened here is touched against. */
@@ -6514,6 +6514,47 @@ ${fence}
     workChanged() {
       if (this.showingWork) this.workNotice.textContent = "Work updated. Refresh for the latest status.";
     }
+    /** What was delivered, said plainly: a kept candidate is never presented as landed. */
+    static workDelivery(t) {
+      if (t.outcome === "landed") return "Landed";
+      if (t.outcome === "candidate" && t.completion_target === "landed")
+        return t.status === "completed" ? "Candidate only (not landed)" : "Candidate kept (not landed)";
+      if (t.outcome === "candidate") return "Candidate ready (not landed)";
+      if (t.outcome) return `Delivered: ${String(t.outcome).replace(/_/g, " ")}`;
+      return t.completion_target === "landed" ? "Not landed yet" : "Nothing delivered yet";
+    }
+    /** The reason in plain words, with the recorded code kept beside it. */
+    static workReason(t) {
+      const reason = String(t.reason || "");
+      const code = reason.match(/^(WORK_[A-Z_]+)/)?.[1] ?? "";
+      const plain = _DocPane.workBlockers[code];
+      return plain ? `${plain}. ${reason}` : reason;
+    }
+    /** The one thing to do next, from the ticket's status. */
+    static workNext(t) {
+      switch (t.status) {
+        case "draft":
+          return "Next: prepare the plan.";
+        case "planning":
+          return "Next: wait while the plan is prepared.";
+        case "awaiting_approval":
+          return "Next: read the plan, then approve it or edit the work.";
+        case "queued":
+        case "running":
+        case "validating":
+          return "Next: nothing; the work is running.";
+        case "blocked":
+          return t.approval ? "Next: resolve the blocker shown, then Resume (approval still stands)." : "Next: prepare the plan again; the earlier approval no longer applies.";
+        case "failed":
+          return "Next: the result was refused. Revise the work to try again; the evidence is kept.";
+        case "completed":
+          return t.outcome === "candidate" ? "Next: review the candidate commit and land it yourself if you accept it." : "Next: nothing; the work is finished.";
+        case "cancelled":
+          return "Next: nothing; the work was cancelled.";
+        default:
+          return "";
+      }
+    }
     async showWork() {
       this.mark("Work");
       this.current = { kind: "work" };
@@ -6529,12 +6570,13 @@ ${fence}
       clear(this.body, h("p", { class: "pad", role: "status" }, "Loading work\u2026"));
       try {
         const rows = [];
-        let after = "";
+        let after = "", integrity = "";
         do {
           const out = await this.api.tool("work_list", { after, limit: 100 });
           if (out.error) throw new Error(out.detail || out.error);
           rows.push(...out.tickets);
           after = out.next_cursor;
+          integrity = out.integrity || integrity;
         } while (after && version === this.version);
         if (version !== this.version) return;
         const groups = [
@@ -6545,9 +6587,29 @@ ${fence}
           ["Needs attention", ["blocked"]],
           ["Finished", ["completed", "failed", "cancelled"]]
         ];
+        const reconcileError = h("p", { class: "error", role: "alert" });
+        const reconcile = async () => {
+          if (!confirm("Reconcile the work records? A damaged tail is set aside (kept, not deleted). After a restored or copied library, approvals are withdrawn and each ticket needs a fresh decision.")) return;
+          const out = await this.api.tool("work_reconcile", { reason: `Reconciled from the Work board: ${integrity}` });
+          if (out.error) reconcileError.textContent = out.detail || out.error;
+          else if (version === this.version) await this.showWork();
+        };
         clear(this.body, h(
           "div",
           { class: "pad work-board" },
+          integrity ? h(
+            "div",
+            { class: "work-integrity", role: "alert" },
+            h(
+              "p",
+              {},
+              h("strong", {}, "Work records need reconciliation. "),
+              "Tickets can be read, but no work can change or run until this is resolved."
+            ),
+            h("p", { class: "dim" }, integrity),
+            h("button", { onclick: () => void reconcile() }, "Reconcile work records"),
+            reconcileError
+          ) : null,
           h(
             "div",
             { class: "work-toolbar" },
@@ -6569,8 +6631,9 @@ ${fence}
                 h("strong", {}, t.objective),
                 h("span", {}, `${t.type.replace(/_/g, " ")} \xB7 ${t.owner}`),
                 h("span", { class: "dim" }, `Target: ${t.completion_target.replace(/_/g, " ")}`),
-                t.outcome ? h("span", {}, `Outcome: ${t.outcome}`) : null,
-                t.reason ? h("small", {}, t.reason) : null
+                h("span", { class: "work-label" }, _DocPane.workDelivery(t)),
+                t.reason ? h("small", {}, _DocPane.workReason(t)) : null,
+                h("small", { class: "dim" }, _DocPane.workNext(t))
               ))
             );
           })) : h("p", {}, "No work tickets in this library.")
@@ -6624,9 +6687,15 @@ ${fence}
           { class: "pad" },
           h("button", { class: "ghost", onclick: () => void this.showWork() }, "\u2190 All work"),
           h("h2", {}, ticket.spec.objective),
-          h("p", {}, `${ticket.status} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
-          ticket.outcome ? h("p", {}, `Recorded outcome: ${ticket.outcome}`) : null,
-          ticket.reason ? h("p", { role: "status" }, ticket.reason) : null,
+          h("p", {}, `${ticket.status.replace(/_/g, " ")} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
+          h(
+            "p",
+            {},
+            h("span", { class: "work-label" }, _DocPane.workDelivery({ ...ticket, completion_target: ticket.spec.completion_target })),
+            ticket.candidate ? h("span", { class: "dim" }, ` commit ${String(ticket.candidate).slice(0, 12)}`) : null
+          ),
+          ticket.reason ? h("p", { role: "status" }, _DocPane.workReason(ticket)) : null,
+          h("p", { class: "dim" }, _DocPane.workNext(ticket)),
           h("h3", {}, "Acceptance"),
           h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),
           h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; $${Number(ticket.usage.reserved_usd).toFixed(4)} reserved. Calls ${ticket.usage.calls}/${ticket.spec.budget.calls}.`),
@@ -7357,6 +7426,21 @@ ${fence}
       void paintPicker();
     }
   };
+  _DocPane.workBlockers = {
+    WORK_LANDING_BLOCKED: "Landing blocked",
+    WORK_PREREQUISITES: "Role assignments missing or not independent",
+    WORK_BUDGET_EXHAUSTED: "Spending budget used up",
+    WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",
+    WORK_ROUTE_CHANGED: "A model assignment changed since approval",
+    WORK_CONTEXT_GAPS: "Required sources could not be read",
+    WORK_CONTROLLER_BLOCKED: "The implementation run needs a decision",
+    WORK_CONTROLLER_REJECTED: "Checks still failed after the last repair round",
+    WORK_REVIEW_FAILED: "The Oracle refused the result",
+    WORK_RESULT_REPAIRS_EXHAUSTED: "No acceptable result within the repair rounds",
+    WORK_ATTEMPTS_EXHAUSTED: "The provider kept failing",
+    WORK_MODEL_IDENTITY: "A provider answered with a different model"
+  };
+  var DocPane = _DocPane;
 
   // src/folders.ts
   var purposes = [
