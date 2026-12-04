@@ -682,9 +682,13 @@ class WorkService:
             raise WorkError("Oracle collides with an actual contributing model")
         prompt = canonical({"specification": self.get(ticket_id)["spec"],
                             "evidence": context, "result": {k: v for k, v in result.items() if not k.startswith("_")}})
-        review = json.loads(self.call(ticket_id, ctx, "oracle",
+        # Same reply rule as the workers (reply_object): 2026-12-04, the qualified Oracle
+        # accepted three development candidates in one fenced block each.
+        review = reply_object(self.call(ticket_id, ctx, "oracle",
             "Independently judge the result against every acceptance criterion. Do not repair. "
             'Return JSON {"accepted":boolean,"findings":[strings],"coverage_complete":boolean}.', prompt))
+        if not isinstance(review, dict):
+            raise WorkError("WORK_REVIEW_FAILED: the review must be a JSON object")
         if review.get("accepted") is not True or review.get("coverage_complete") is not True:
             raise WorkError("WORK_REVIEW_FAILED: " + canonical(review))
         return review
@@ -703,7 +707,8 @@ class WorkService:
                           and a.get("generation", 1) == t.get("generation", 1)), None)
         if recovered and t.get("recover_response"):
             try:
-                previous = json.loads(self.artifacts.get(recovered["response_ref"])["text"])
+                # The live path's rule, so a recovered reply is not re-dispatched (and re-charged).
+                previous = reply_object(self.artifacts.get(recovered["response_ref"])["text"])
                 if isinstance(previous, dict) and not check_extracts(context, previous):
                     previous["source_coverage"] = coverage_ledger(context, previous)
                     self._record(ticket_id, result=self.artifact(ticket_id, previous), recover_response=False)

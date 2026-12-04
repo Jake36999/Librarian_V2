@@ -779,3 +779,14 @@ def test_a_hunk_header_without_ranges_is_refused_not_guessed(tmp_path):
     patch = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@\n-x = 1\n+x = 2\n"
     with pytest.raises(ValueError, match="hunk header needs line ranges"):
         patch_files(json.dumps({"bases": {"a.py": base}, "patch": patch}), {"admission": {}}, tmp_path)
+
+
+def test_a_wholly_fenced_review_is_read_like_a_worker_reply(vault):
+    service, ctx, workers = configured(vault)
+    workers["oracle"].answers = iter(['```json\n{"accepted":true,"coverage_complete":true,"findings":[]}\n```'])
+    ticket = service.create(ctx, spec(), "new")
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    ticket = wait(service, ticket["id"])
+    service.approve(ctx, ticket["id"], ticket["version"], ticket["proposal"]["sha256"], "approve")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "completed" and ticket["outcome"] == "verified_extracts", ticket.get("reason")
