@@ -99,6 +99,7 @@ class OpenAIChatAdapter:
         temperature: float | None = None,
         reasoning_effort: str | None = None,
         no_replacement: bool = False,
+        response_format: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Build the exact JSON body for a chat completion request.
 
@@ -136,6 +137,10 @@ class OpenAIChatAdapter:
             body["chat_template_kwargs"] = template_kwargs
         if no_replacement:
             body["no_replacement"] = True
+        if response_format:
+            # Native JSON mode (``{"type": "json_object"}``); added last so every existing
+            # body keeps its key order.
+            body["response_format"] = dict(response_format)
         return body
 
     @staticmethod

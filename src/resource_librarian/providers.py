@@ -411,8 +411,10 @@ class Provider:
     def chat_cancellable(self, system: str, messages: list[dict[str, Any]],
                          tools: list[ToolDef], max_tokens: int = 4096,
                          temperature: float | None = None,
-                         cancel: threading.Event | None = None) -> Reply:
+                         cancel: threading.Event | None = None,
+                         response_format: dict[str, Any] | None = None) -> Reply:
         """Compatibility entry point which preserves the historical chat ABI.
+        ``response_format`` is ignored here: a duck-typed ``chat`` cannot carry it.
 
         Third-party providers get checks around their legacy call. First-party
         transports override this method and abort their active socket.
@@ -919,7 +921,8 @@ class OpenAICompatible(Provider):
     def chat_cancellable(self, system: str, messages: list[dict[str, Any]],
                          tools: list[ToolDef], max_tokens: int = 4096,
                          temperature: float | None = None,
-                         cancel: threading.Event | None = None) -> Reply:
+                         cancel: threading.Event | None = None,
+                         response_format: dict[str, Any] | None = None) -> Reply:
         if not self.model:
             raise ProviderError(f"no model chosen for {self.name}", category="route_configuration")
         # Import inside the method to avoid a circular import at module level.
@@ -930,7 +933,7 @@ class OpenAICompatible(Provider):
         body = OpenAIChatAdapter.render(self.model, system, messages, tools,
                                         max_tokens=max_tokens, temperature=temperature,
                                         reasoning_effort=getattr(self, "reasoning_effort", "") or None,
-                                        no_replacement=deepinfra)
+                                        no_replacement=deepinfra, response_format=response_format)
         return self._send_rendered(body, cancel)
 
     def _send_rendered(self, body: dict[str, Any], cancel: threading.Event | None = None) -> Reply:
@@ -996,7 +999,8 @@ class Anthropic(Provider):
     def chat_cancellable(self, system: str, messages: list[dict[str, Any]],
                          tools: list[ToolDef], max_tokens: int = 4096,
                          temperature: float | None = None,
-                         cancel: threading.Event | None = None) -> Reply:
+                         cancel: threading.Event | None = None,
+                         response_format: dict[str, Any] | None = None) -> Reply:
         if not self.model:
             raise ProviderError("no Anthropic model chosen", category="route_configuration")
         from .adapters.anthropic_messages import AnthropicMessagesAdapter
@@ -1008,7 +1012,12 @@ class Anthropic(Provider):
         else:
             reply = _request("POST", f"{self.base_url}/messages", self._headers(), body,
                              self.timeout, cancel=cancel)
-        return AnthropicMessagesAdapter.parse(reply)
+        parsed = AnthropicMessagesAdapter.parse(reply)
+        if response_format:
+            # The Messages API has no JSON mode: the request is ignored, and the receipt says so.
+            parsed.effective_request = {"structured_output": False,
+                                        "structured_output_ignored": "anthropic"}
+        return parsed
 
 
 # ------------------------------------------------------------------ scripted

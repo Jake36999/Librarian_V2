@@ -82,3 +82,19 @@ def work_reconcile(ctx: Context, reason: str) -> dict:
 def work_resume(ctx: Context, ticket_id: str, version: int, resolution: str, request_key: str,
                 commission_id: str = "", reconciliation: list[dict] | None = None) -> dict:
     return service(ctx).resume(ctx, ticket_id, version, resolution, request_key, reconciliation)
+
+
+@tool("set_structured_output", tier="curate", effect="write", scope="library",
+      card=Card("Choose whether a work role's reply is requested as a JSON object: required, preferred or off",
+                "a role keeps failing on fenced or prose replies, or a model refuses JSON mode",
+                "Writes [structured_output] in the library's config and returns the old and new value; "
+                "the reviewed model record still decides whether a route is sent the request"))
+def set_structured_output(ctx: Context, role: str, mode: str) -> dict:
+    from ..reply_format import checked_structured_output_mode, structured_output_mode
+    role = str(role or "").strip().casefold()
+    if not role or not role.replace("_", "").isalnum():
+        raise WorkError("role is a role name such as clerk, oracle, repair or research_helper")
+    new = checked_structured_output_mode(mode, "mode")
+    old = structured_output_mode(ctx.vault.config(), role)
+    ctx.vault.set_setting("structured_output", role, new)
+    return {"role": role, "old": old, "new": new}

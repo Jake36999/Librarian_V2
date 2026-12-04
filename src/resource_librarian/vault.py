@@ -90,6 +90,11 @@ DEFAULT_CONFIG: dict[str, dict[str, Any]] = {
     # `[reasoning.models] "<model>"` per model. Unset leaves the model's default. OCR ships
     # "none": transcription needs no thinking (measured, 2026-11-16).
     "reasoning": {"ocr": "none"},
+    # Whether each role's reply is requested as a JSON object (required / preferred / off):
+    # machine-facing roles on, the Lead (plans in prose) off. The reviewed model record holds
+    # the capability; this holds the use. See reply_format.py.
+    "structured_output": {"clerk": "preferred", "scribe": "preferred", "research_helper": "preferred",
+                          "oracle": "preferred", "repair": "preferred", "lead": "off"},
 }
 
 

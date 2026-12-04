@@ -6905,6 +6905,31 @@
         "external": false,
         "sessionless": false
       }
+    },
+    {
+      "tool": "set_structured_output",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 87,
+        "symbol": "set_structured_output"
+      },
+      "fingerprint": {
+        "source_sha256": "cab000c658db77b8f30bcea87b0c9236cb62fd3bcb2ca4383a7552d1598a332d",
+        "schema_sha256": "f224d9108a084212342dff1cbd434e0d8689ecd59b7634804aaef7af1a43c35b",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
     }
   ]
 }

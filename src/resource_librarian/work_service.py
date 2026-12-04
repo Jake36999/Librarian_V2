@@ -14,6 +14,7 @@ from typing import Any, Callable
 from .commissions import CommissionStore, inputs_digest
 from .access import person
 from .model_invocation import InvocationPayload, InvocationScope, ModelIdentityMismatchError, TaskContract
+from .reply_format import is_format_rejection, reply_format_for
 from .providers import ProviderError, ProviderCancelledError, Provider, Reply, ToolCall
 from .registry import Context
 from .work_context import Artifacts, assemble, check_extracts, coverage_ledger, redact, private_write
@@ -496,6 +497,9 @@ class WorkService:
             cost = (input_bound * rates["input_per_1m"] + (output + reserve) * rates["output_per_1m"]) / 1e6
             if not math.isfinite(cost) or cost < 0:
                 raise WorkError("route cost cannot be reserved")
+            # How this role's reply is requested (reply_format.py); a refusal of it may be resent once.
+            reply_format = reply_format_for(role, route, self.vault.config(), tools=bool(tools))
+            json_reply = reply_format.json_reply
             for transport_attempt in range(3):
                 t = self._boundary(ticket_id, ctx, planning)
                 refreshed = self._route(ctx, role) if not route_index else route
@@ -556,7 +560,7 @@ class WorkService:
                             timer.start()
                             reply = runtime.invoke(route["provider"], InvocationPayload.from_legacy(
                                 system, sent_messages if sent_messages is not None else [{"role": "user", "content": sent_prompt}],
-                                tools or [], max_tokens=output),
+                                tools or [], max_tokens=output, json_reply=json_reply),
                                 scope=InvocationScope(role=role, task=TaskContract(id=ticket_id, kind="work"),
                                                       session_id=ticket_id, phase=attempt_id), cancel=cancel)
                     finally:
@@ -610,6 +614,16 @@ class WorkService:
                     if (not isinstance(failure, ProviderError) or isinstance(failure, ProviderCancelledError)
                             or category == "cancelled"):
                         raise failure                       # budget, authority, cancellation: never a fallback
+                    if json_reply and is_format_rejection(failure):
+                        if not reply_format.may_fall_back:
+                            raise WorkError("WORK_STRUCTURED_OUTPUT_REJECTED: " + role + " requires JSON mode and "
+                                            + route["provider"].model + " refused it: "
+                                            + redact(str(failure))[:200]) from failure
+                        json_reply = False
+                        self.note(ticket_id, {"type": "structured_output_fallback", "role": role,
+                                              "model": route["provider"].model, "attempt_id": attempt_id,
+                                              "reason": redact(str(failure))[:200]})
+                        continue
                     if getattr(failure, "status_code", None) in {429, 500, 502, 503, 504} and transport_attempt < 2:
                         wait = float(getattr(failure, "retry_after", 2 ** transport_attempt + secrets.randbelow(100) / 100))
                         if time.monotonic() + wait >= deadline:

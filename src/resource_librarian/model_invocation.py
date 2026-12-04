@@ -24,6 +24,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import hashlib
+import inspect
 import json
 import re
 import secrets
@@ -883,12 +884,16 @@ class InvocationPayload:
     tools: tuple[ToolDef, ...]
     max_tokens: int
     temperature: float | None = None
+    # A request for a JSON reply (``json_object``). It is a request, not a promise: the runtime
+    # drops it for a route whose reviewed record says no, or when tools are present.
+    json_reply: bool = False
 
     @classmethod
     def from_legacy(cls, system: str, messages: list[dict[str, Any]], tools: list[ToolDef],
-                    *, max_tokens: int = 4096, temperature: float | None = None) -> "InvocationPayload":
+                    *, max_tokens: int = 4096, temperature: float | None = None,
+                    json_reply: bool = False) -> "InvocationPayload":
         return cls(str(system), _copy_messages(messages), _copy_tools(tools),
-                   max(1, int(max_tokens)), temperature)
+                   max(1, int(max_tokens)), temperature, bool(json_reply))
 
     def legacy_messages(self) -> list[dict[str, Any]]:
         return [copy.deepcopy(message) for message in self.messages]
@@ -1084,6 +1089,25 @@ class ProtocolAdapter:
         raise NotImplementedError
 
 
+def _accepts_response_format(function: Any) -> bool:
+    try:
+        parameters = inspect.signature(function).parameters
+    except (TypeError, ValueError):
+        return False
+    return "response_format" in parameters
+
+
+def json_reply_allowed(payload: InvocationPayload, expectation: Any) -> bool:
+    """Whether a requested JSON reply may be sent (owner, 2026-12-03).
+
+    The reviewed record holds the capability: ``false`` never sends; ``true`` and ``unknown`` do.
+    A request that carries tools never sends JSON mode, which conflicts with tool calls."""
+    if not payload.json_reply or payload.tools:
+        return False
+    state = expectation.capability("structured_output") if expectation is not None else "unknown"
+    return state != "false"
+
+
 class LegacyProviderAdapter(ProtocolAdapter):
     """Bridge the current neutral ``Provider.chat`` ABI without changing it."""
 
@@ -1107,6 +1131,10 @@ class LegacyProviderAdapter(ProtocolAdapter):
             if payload.temperature is not None:
                 kwargs["temperature"] = payload.temperature
             cancellable = getattr(provider, "chat_cancellable", None)
+            if payload.json_reply and callable(cancellable) and _accepts_response_format(cancellable):
+                # Only a provider that declares the keyword receives it; third-party and test
+                # providers keep the current call shape.
+                kwargs["response_format"] = {"type": "json_object"}
             if callable(cancellable):
                 reply = cancellable(
                     payload.system, payload.legacy_messages(), payload.legacy_tools(),
@@ -1426,6 +1454,8 @@ class InvocationRuntime:
                                       failure=failure, model_identity="not_applicable")
             self._record(plan, result, compatibility)
             raise InvocationCompatibilityError(compatibility)
+        if payload.json_reply and not json_reply_allowed(payload, chosen_binding.expectation):
+            payload = replace(payload, json_reply=False)
         adapter = LegacyProviderAdapter(chosen_binding.descriptor)
         try:
             reply, result = adapter.invoke(plan, payload, provider, cancel=cancel)
@@ -1476,9 +1506,11 @@ class AdapterBackedProvider(Provider):
     def chat_cancellable(self, system: str, messages: list[dict[str, Any]],
                          tools: list[ToolDef], max_tokens: int = 4096,
                          temperature: float | None = None,
-                         cancel: threading.Event | None = None) -> Reply:
+                         cancel: threading.Event | None = None,
+                         response_format: dict[str, Any] | None = None) -> Reply:
         payload = InvocationPayload.from_legacy(system, messages, tools,
-                                                max_tokens=max_tokens, temperature=temperature)
+                                                max_tokens=max_tokens, temperature=temperature,
+                                                json_reply=bool(response_format))
         return self.runtime.invoke(self.provider, payload, scope=self.scope, cancel=cancel)
 
     def models(self) -> list[str]:

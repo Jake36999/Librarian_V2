@@ -177,6 +177,13 @@ def probe_efforts(role: str, configured_effort: dict) -> tuple[str, ...]:
     return (configured_effort.get(role, ""),)
 
 
+def probe_reply_format(role: str, route: dict, config: dict):
+    """The same decision WorkService.call makes, so a model is qualified in the format the work
+    will use (the Clerk and Doctor failures of the pilot were format failures)."""
+    from resource_librarian.reply_format import reply_format_for
+    return reply_format_for(role, route, config)
+
+
 # Roles that also need three passing work-role probes; the others need a passing L1 alone.
 PROBED = ("oracle", "repair", "clerk")
 
@@ -323,9 +330,12 @@ def main() -> int:
                     # patch with invented context lines in a live development run.
                     prompt = ORACLE_PROMPT if role == "oracle" else clerk_prompt()
                     print("Nontrivial probe:", role, effort or "default", repeat + 1, flush=True)
+                    # The probe asks in the format the work will use (reply_format_for).
+                    wanted = probe_reply_format(role, route, app.vault.config())
                     reply = app.invocation_runtime.invoke(selected, InvocationPayload.from_legacy(
                         "Perform this bounded qualification task. Return only the specified JSON.",
-                        [{"role": "user", "content": prompt}], [], max_tokens=4096),
+                        [{"role": "user", "content": prompt}], [], max_tokens=4096,
+                        json_reply=wanted.json_reply),
                         scope=InvocationScope(role=role, task=TaskContract(id=f"work-qualification-{role}-{effort}-{repeat}",
                             kind="qualification", interaction="qualification_probe")))
                     passed = grade_oracle(reply.text) if role == "oracle" else grade_clerk(reply.text)

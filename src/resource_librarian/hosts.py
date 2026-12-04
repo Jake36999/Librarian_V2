@@ -530,7 +530,8 @@ class LimitedProvider(Provider):
     def chat_cancellable(self, system: str, messages: list[dict[str, Any]],
                          tools: list[ToolDef], max_tokens: int = 4096,
                          temperature: float | None = None,
-                         cancel: threading.Event | None = None) -> Reply:
+                         cancel: threading.Event | None = None,
+                         response_format: dict[str, Any] | None = None) -> Reply:
         # Providers with a native HTTP adapter generally retried before this
         # point.  A single, bounded facade retry covers custom endpoints while
         # preserving the selected route; it never silently changes models.
@@ -538,9 +539,12 @@ class LimitedProvider(Provider):
         attempts = 2 if self.retry_policy == "bounded" and not transport_retry_override() else 1
         for attempt in range(attempts):
             try:
+                # Only a JSON request travels as an extra keyword: the wrapped provider keeps
+                # the historical call shape otherwise.
+                extra = {"response_format": response_format} if response_format else {}
                 return self.limiter.run(self.host, lambda: self.provider.chat_cancellable(
                     system, messages, tools, max_tokens=max_tokens, temperature=temperature,
-                    cancel=cancel), cancel=cancel)
+                    cancel=cancel, **extra), cancel=cancel)
             except ProviderError as exc:
                 if attempt + 1 >= attempts or not transient_provider_error(exc):
                     raise
