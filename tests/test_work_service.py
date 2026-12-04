@@ -705,3 +705,22 @@ def test_helper_findings_are_durable_as_each_lands(vault):
     assert len(ready) == 1 and ready[0]["origin"] == "helper" and ready[0]["complete"]
     assert service.artifacts.get(ready[0]["reference"])
     assert workers["research_helper"].calls == 2
+
+
+def test_core_price_spelling_is_accepted_for_a_call(vault):
+    service, ctx, _ = configured(vault, ["final"])
+    route = ctx.extras["work_route"]
+    ctx.extras["work_route"] = lambda role, context, *a: {
+        **route(role, context), "rate_card": {"price_input_per_1m": 2, "price_output_per_1m": 4}}
+    ticket = service.create(ctx, spec(), "new")
+    assert service.call(ticket["id"], ctx, "research_helper", "system", "question", planning=True) == "final"
+    assert service.get(ticket["id"])["usage"]["calls"] == 1
+
+
+def test_a_route_without_prices_is_refused_not_priced_at_zero(vault):
+    service, ctx, _ = configured(vault, ["final"])
+    route = ctx.extras["work_route"]
+    ctx.extras["work_route"] = lambda role, context, *a: {**route(role, context), "rate_card": {"as_of": "x"}}
+    ticket = service.create(ctx, spec(), "new")
+    with pytest.raises(WorkError, match="no input and output price"):
+        service.call(ticket["id"], ctx, "research_helper", "system", "question", planning=True)

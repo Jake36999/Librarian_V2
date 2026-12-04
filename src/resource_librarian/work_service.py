@@ -472,7 +472,12 @@ class WorkService:
                 if route_index < len(fallbacks):
                     continue
                 raise last_failure
-            rates = route["rate_card"]
+            card = route["rate_card"]
+            # The Core's route cards name prices price_*_per_1m; accept either spelling, never guess a zero.
+            rates = {**card, "input_per_1m": card.get("input_per_1m", card.get("price_input_per_1m")),
+                     "output_per_1m": card.get("output_per_1m", card.get("price_output_per_1m"))}
+            if rates["input_per_1m"] is None or rates["output_per_1m"] is None:
+                raise WorkError("WORK_ROUTE_REQUIRED: the route has no input and output price")
             cost = (input_bound * rates["input_per_1m"] + (output + reserve) * rates["output_per_1m"]) / 1e6
             if not math.isfinite(cost) or cost < 0:
                 raise WorkError("route cost cannot be reserved")
