@@ -327,6 +327,10 @@ def test_resume_continues_an_interrupted_implementation_run(toy, tmp_path):
     assert ticket["status"] == "completed" and ticket["outcome"] == "candidate", (
         ticket.get("status"), ticket.get("reason"), ticket.get("blockers"), ticket.get("usage"))
     assert workers["clerk"].calls == 4
+    generation = run_folder / f"g{ticket.get('generation', 1)}"
+    recovery = [p for p in generation.iterdir() if p.is_dir() and p.name.startswith("r")]
+    assert len(recovery) == 1
+    assert len(recovery[0].name) <= len("controller")
 
 
 def run(toy, tmp_path, worker, **admission):

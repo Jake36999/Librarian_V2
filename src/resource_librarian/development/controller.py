@@ -322,10 +322,13 @@ def run_package(
 
     # 4. Create worktree.
     worktree = out_dir / "worktree"
-    subprocess.run(
+    created = subprocess.run(
         ["git", "-C", str(repository), "worktree", "add", "--detach", str(worktree), base],
-        check=True, capture_output=True,
+        capture_output=True,
     )
+    if created.returncode:
+        detail = (created.stderr or created.stdout).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"git worktree add failed ({created.returncode}): {detail}")
     execution: dict[str, Any] = {
         "controller": "controller",
         "repair_rounds": 0,

@@ -109,7 +109,10 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
             saved_input = json.loads((folder / "package-input.json").read_text(encoding="utf-8"))
             if digest(saved_input) != ticket["controller_package_sha256"] or saved_input != package:
                 raise WorkError("WORK_CONTROLLER_INTEGRITY: saved admission differs from its durable intent")
-            for completed in sorted(folder.glob("controller*/package.json")):
+            # Keep recovering runs made before compact recovery names were introduced.
+            completed_runs = [*folder.glob("controller*/package.json"),
+                              *folder.glob("r????????/package.json")]
+            for completed in sorted(completed_runs):
                 saved = json.loads(completed.read_text(encoding="utf-8"))
                 if saved.get("completion", {}).get("proposed_disposition") != "accept":
                     continue
@@ -146,8 +149,11 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
             service._record(ticket_id, controller_package_sha256=digest(package))
             atomic_write_text(package_path, canonical(package))
             atomic_write_text(brief_path, spec["objective"])
-            output_folder = folder / ("controller" if not (folder / "controller").exists()
-                                      else "controller-recovery-" + secrets.token_hex(6))
+            output_folder = folder / "controller"
+            while output_folder.exists():
+                # Git for Windows embeds the absolute worktree path in its admin
+                # files. Recovery must not make a previously usable path longer.
+                output_folder = folder / ("r" + secrets.token_hex(4))
 
             def worker_call(instruction, files, worktree, parent, round_no):
                 service._boundary(ticket_id, ctx)
