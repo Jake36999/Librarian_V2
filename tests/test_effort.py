@@ -83,15 +83,20 @@ def test_a_reply_stops_at_its_time_limit(library):
     assert turn.reply == "From what I gathered: nothing more." and offered[-1] is False and offered[:-1]
 
 
-def test_time_spent_waiting_on_a_person_is_not_the_replys_time(library):
+def test_time_spent_waiting_on_a_person_is_not_the_replys_time(library, monkeypatch):
     """2026-12-03: minutes on permission cards used up the reply's time limit."""
-    import time
+    from types import SimpleNamespace
+    from resource_librarian import loop as loop_module
+    elapsed = [0.0]
+    # Only the Loop's clock is controlled; index workers and threading keep real time.
+    monkeypatch.setattr(loop_module, "time", SimpleNamespace(monotonic=lambda: elapsed[0]))
     calls = []
 
     def model(messages, tools):
         calls.append(bool(tools))
-        time.sleep(0.2)
+        elapsed[0] += 0.05
         if len(calls) == 2:
+            elapsed[0] += 5.0
             lp.ctx.extras["_person_waited"] = 5.0          # a person took 5 s over a card
         return Reply(tool_calls=[ToolCall("c", "search", {"query": "x"})]) if len(calls) < 5 else Reply(text="done")
     lp = Loop(library, Scripted([model] * 10), tier="contribute")

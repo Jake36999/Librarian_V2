@@ -232,7 +232,7 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
     import hashlib
     from .model_invocation import InvocationPayload, InvocationScope, TaskContract
     from .providers import reasoning_effort_for
-    from .reply_format import reply_format_for, send_with_format
+    from .reply_format import reply_format_for, send_with_format, runtime_forbids_json
     config = app.vault.config()
     if effort is None:
         effort = reasoning_effort_for(config, role, model)
@@ -244,6 +244,9 @@ def run_probe(app, role: str, model: str, repeat: int, *, host_id: str = "preset
             provider = _with_reasoning_effort(provider, effort)
     prompt = probe_prompt(role)
     wanted = reply_format_for(role, route, config)
+    if wanted.mode == "required" and runtime_forbids_json(app.invocation_runtime, provider):
+        raise WorkError(f"WORK_STRUCTURED_OUTPUT_UNAVAILABLE: {role} requires JSON mode; {model} "
+                        "has an explicit unsupported record")
     reply, fell_back = send_with_format(wanted, role, model, lambda json_reply: app.invocation_runtime.invoke(
         provider, InvocationPayload.from_legacy(
             "Perform this bounded qualification task. Return only the specified JSON.",

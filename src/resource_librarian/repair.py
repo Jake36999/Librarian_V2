@@ -536,6 +536,11 @@ def _run_role_oracle_check(
     if indep["status"] != "independent":
         return {"ok": False, "status": "oracle_unavailable", "phase": phase, "independence": indep}
     role, failing = role_requalify.parse_scope(str(ticket.get("scope") or ""))
+    if role == "oracle" or role_requalify.normal(failing) == role_requalify.normal(indep["reviewer_model"]):
+        return {"ok": False, "status": "oracle_unavailable", "phase": phase,
+                "independence": {**indep, "status": "unavailable",
+                    "reason": "the Oracle cannot judge its own replacement or a model under review; "
+                              "an independent reviewer or a person's route decision is required"}}
     if phase == "pre":
         check = role_requalify.ticket_evidence_check(dict(ticket))
         problems = list(check["problems"])

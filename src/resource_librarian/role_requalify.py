@@ -50,7 +50,8 @@ MIN_REPEATS = 2                          # timeouts or over-limit replies per ro
 # A stop for the budget, the commission, the person's authority or a cancel is not evidence about
 # the model; only the work's own refused result is (WORK_RESULT_REPAIRS_EXHAUSTED, a rejection).
 NOT_EVIDENCE = ("WORK_TIME_BUDGET", "WORK_REPAIR_BUDGET", "WORK_PROFILE_", "WORK_COMMISSION", "WORK_AUTHORITY",
-                "WORK_CANCEL", "WORK_BUDGET", "WORK_RECONCIL", "WORK_BOUNDARY")
+                "WORK_CANCEL", "WORK_BUDGET", "WORK_RECONCIL", "WORK_BOUNDARY",
+                "PERMISSION_", "TIER_", "COMMISSION_", "CANCEL")
 FORMAT_CODES = ("WORK_RESULT_REPAIRS_EXHAUSTED", "WORK_CONTROLLER_REJECTED")
 
 
@@ -85,7 +86,8 @@ def suitability_findings(ticket: dict, error: str, *, text_of: Callable[[str], s
     `error` is the ticket's end reason ('' for completed work); `text_of(ref)` reads a stored reply.
     Returns one finding per pair: role, model, pattern, counts and the evidence (ticket id, attempt
     ids, failure codes). Never for a budget, authority or cancellation stop."""
-    if ticket.get("cancel_requested") or ticket.get("status") == "cancelled":
+    if (ticket.get("cancel_requested") or ticket.get("status") == "cancelled"
+            or str(error or "").startswith(NOT_EVIDENCE)):
         return []
     generation = ticket.get("generation", 1)
     attempts = [a for a in ticket.get("attempts", []) if a.get("generation", 1) == generation
