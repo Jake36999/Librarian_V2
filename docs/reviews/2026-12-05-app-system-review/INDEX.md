@@ -37,7 +37,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-72`.
 - Findings: `FND-01` through `FND-39`.
-- Evidence: `EVI-01` through `EVI-101`.
+- Evidence: `EVI-01` through `EVI-102`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -209,7 +209,7 @@ JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs cal
 
 ## Latest installed Work Board journey — JRN-71 / EVI-100
 
-The final installed wheel passed one bounded scratch browser journey: persisted cancellation across reload; safe missing-role refusal with zero calls and honest undelivered status; visible list failure and Retry recovery; and 390px layout. The scratch Core stopped cleanly. This does not demonstrate a conversational Lead task, native ticket execution, repeated reliability or V3 readiness. See [versioned scenario card](JRN-71.md), external `EVI-100/JRN-71.md`, and append-only `EVI-100/manifest-addendum-jrn71.json`.
+Five independent fresh-scratch browser runs passed on the same final installed wheel. Each checked cancellation persistence, safe missing-role refusal with zero calls, visible work-list failure and Retry, and 390px layout; scratch Cores closed after every run. One wrapper setup error after R2 is preserved and is not a product failure. This is scenario-specific evidence only; it does not demonstrate a conversational Lead task, native ticket execution or full-app stability. See [versioned scenario card](JRN-71.md), EVI-100 and EVI-102.
 
 ## REX-16 deterministic trust and license check — JRN-72 / EVI-101
 

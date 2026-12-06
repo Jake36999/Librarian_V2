@@ -157,3 +157,7 @@ The final installed candidate passed one additional scripted scratch UI run for 
 ## REX-16 — bounded deterministic pass — JRN-72 / EVI-101
 
 The focused seven-module source-trust/review suite passed 90 tests on the candidate source. Parameterized cases covered three license classifications alongside third-party acceptance, per-section authorship and planted-instruction risk. Existing person-only release, stale evidence, disagreement/rebuttal, reply recheck and staging-safety tests remained green. This closes the targeted deterministic license/authorship/risk case; it does not establish legal advice, UI review acceptance or V3 readiness.
+
+## JRN-71 five-run Work Board result — EVI-102
+
+The same installed wheel passed five independent fresh-scratch Work Board runs for cancellation persistence, honest zero-call readiness refusal, visible list failure/retry and 390px layout. All scratch listeners closed. This clears the repetition threshold for this named board journey only; it does not clear other UI journeys or the short/sustained in-app agent task gates. R2's wrapper archive-check error is preserved, after its browser assertions passed and Core shutdown completed.
