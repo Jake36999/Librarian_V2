@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-80`.
+- Journeys: `JRN-01` through `JRN-81`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-122`.
+- Evidence: `EVI-01` through `EVI-123`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -298,3 +298,7 @@ JRN-79 confirms the active V2 derived index returned one successful full integri
 ## EVI-122 — code/project tool reachability
 
 The built-in registry contains 228 tools. The no-session contributor offer exposes 54 of the 56-tool cap, including project_map, project_scan and read_project. Project-oriented add_project and start_pursuit phases advertise those same tools; suggest/map offers read_project. Dynamic MCP tools were not attached in this source survey. This checks registration and offer only, not callability, result quality or agent completion. The earlier workflow omission was task-specific to the older build; EVI-120 covers the corrected current run_workflow surface. Phase-progression efficacy remains untested. See [JRN-80](JRN-80.md) and the external [EVI-122 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-122-tool-reachability/review-increment.md).
+
+## EVI-123 — FND-40 current-source follow-up
+
+The current candidate has no source or test-file changes in the staging summaries, staging_list, folder-decision/access provenance, or paging/freshness paths since the EVI-111 measurement. The 24.695s first summary population remains applicable to the same code, but it is not an installed UI p95 result. Scratch freshness/paging tests remain bounded to four cases. No fix was made because a durable/incremental summary path needs an explicit edit/delete/restart/rebuild freshness contract. FND-40 and REX-14 remain open. See [JRN-81](JRN-81.md) and the external [EVI-123 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-123-staging-source-lineage/review-increment.md).

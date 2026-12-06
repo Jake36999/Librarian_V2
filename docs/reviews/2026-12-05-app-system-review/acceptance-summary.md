@@ -237,3 +237,7 @@ The current registry has no Source Log project name. It has Resource Library reg
 ## EVI-122 — registered and advertised project tools
 
 The selected candidate registers 228 built-in tools. The no-session contribute bundle advertises project_map, project_scan and read_project, and add_project/start_pursuit phase bundles include them where declared; suggest/map exposes read_project. The earlier UI workflow failure was not evidence that the code-intelligence catalog was absent. This source survey does not exercise tools, MCP registration, result handles or agent completion, and does not settle whether phase progression helps or harms. See JRN-80 and the external EVI-122 artifact set.
+
+## EVI-123 — Staging performance source lineage
+
+The current candidate's staging, folder-decision and access/provenance source plus the paging/freshness tests are unchanged since the EVI-111 measured revision. Thus FND-40 still applies to this code. The first summary fill at 25,728 folder cards exceeded the proposed list target; the recorded single-run timings are not p95 or installed UI acceptance. No simple cache tweak closes the cold population gap. A persistent/incremental index requires an explicit freshness and recovery contract; no change was made. REX-14 stays partial. See JRN-81 and external EVI-123.
