@@ -193,3 +193,7 @@ On Studio repository HEAD ea965e15 and the selected Librarian source, 20 Studio-
 ## EVI-113 — installed CLI and import-path isolation
 
 The exact final candidate wheel passed public help and a scratch CLI cycle: init, doctor and list_workflows returned exit 0. The package imported from site-packages with PYTHONPATH unset and with the source checkout, DEV_TOOLS and ToolSet absent from sys.path. Doctor passed required checks and displayed optional missing capabilities; it still exposed no immutable source revision. REX-12 remains partial because physical ToolSet isolation, broader Python support, upgrade/rollback and app-visible build identity remain open. See the external EVI-113 report. This does not close plugin UI or native in-app short/long task gates.
+
+## EVI-114 — inspectable revision-bound context package
+
+Six context-provenance tests passed on the selected source. A scratch package was assembled from a modified tracked file and a new untracked file, with both source hashes, dirty state and committed HEAD preserved in the manifest. The handle was read back and its stored manifest hash matched. REX-04 remains partial: the package was assembled deterministically, not prepared by an in-app Lead or consumed in a native ticket. See the external EVI-114 report.

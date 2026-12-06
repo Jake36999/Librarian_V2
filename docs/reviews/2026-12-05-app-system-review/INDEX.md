@@ -40,7 +40,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-74`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-113`.
+- Evidence: `EVI-01` through `EVI-114`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -252,3 +252,7 @@ A read-only direct REGISTRY diagnostic on the synthetic EVI-91 2x fixture traced
 ## EVI-113 — installed CLI and import-path isolation
 
 The exact final-candidate wheel ran from its isolated Python 3.11.3 venv with PYTHONPATH unset and no checkout, DEV_TOOLS or ToolSet path on sys.path. Public help, scratch init, doctor, and workflow listing returned exit 0; 24 standard workflows were listed, required doctor checks passed, and optional embedding/Docker-daemon gaps were visible. The runtime reported its site-packages location but no immutable source revision. This advances REX-12 but does not complete physical ToolSet isolation, other supported Python versions, upgrade/rollback, app-visible build identity, plugin compatibility, or in-app agent task acceptance. Full logs and scratch records are in the external [EVI-113 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-113-installed-cli/review-increment.md).
+
+## EVI-114 — inspectable revision-bound context package
+
+On the selected source candidate, six current-context tests passed. A separate no-Core scratch run assembled and reopened a persisted package containing a modified tracked file and an untracked file through read_project. Both sources retained selection reasons, committed HEAD, dirty flags, original/delivered hashes, locator and length; artifact readback matched the returned manifest hash. REX-04 advances for deterministic packaging but remains partial pending the installed native-ticket path and agent use. The full metadata-only report is in the external [EVI-114 archive](file:///G:/Librarian-work/2026-12-05-system-review/EVI-114-context-package/review-increment.md).
