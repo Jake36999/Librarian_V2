@@ -181,3 +181,7 @@ On selected source HEAD `a7ba905a3a948888608eb793917500dd4810fcad`, the two sepa
 The deterministic REX-03 crash/retry/concurrency matrix is now PASS on the named source candidate (EVI-105, EVI-106, EVI-108, EVI-109). This scoped result is separate from in-app agent acceptance. Plugin state journeys contribute to the stable UI gate under [JRN-74](JRN-74.md): current Geo failure-state repetitions are bounded passes, Geo healthy operation is demonstrated once on an untagged candidate, and Studio has no complete installed matrix. REX-18 remains partial.
 
 Native in-app Librarian short-task and sustained long-task completion is still explicitly outstanding. No direct MCP result, plugin test or scripted UI smoke closes that product gate.
+
+## EVI-111 — Staging performance attribution
+
+The read-only synthetic 2x diagnostic traced the first-call staging delay to population of the process-local summary cache for 25,728 folder cards. It took 24.695s in one run and 9.406s in a fresh process with uncontrolled OS file cache; the same-process warm call took 0.294s. Three callers have distinct roles: row filtering, status counts and folder-decision provenance. The focused paging and freshness tests passed 4/4, but this does not satisfy the proposed staging latency gate or establish representative-volume performance. REX-14 remains partial; no code change was made. See FND-40 and the external EVI-111 report. Plugin status journeys continue to contribute to stable UI acceptance; short and sustained in-app agent task completion remains explicitly outstanding.

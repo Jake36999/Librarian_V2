@@ -13,6 +13,7 @@ The existing seven UI changes and all other dirty work are preserved. The live R
 ## Review documents
 
 - [Acceptance summary](acceptance-summary.md) — current build identity, verified journeys, fixes, limits and open gates.
+- [FND-40](FND-40.md) — staging summary-scan attribution; performance gate remains open.
 - [Branch consolidation addendum](branch-consolidation.md) — current BCR dispositions, candidate reconciliation, preservation verification and decision queue.
 - [Approved 22-requirement inventory](../../../reports/2026-12-05-app-system-review/review-expansion-requirements.json) — source requirement definitions and priorities.
 
@@ -38,8 +39,8 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-72`.
-- Findings: `FND-01` through `FND-39`.
-- Evidence: `EVI-01` through `EVI-102`.
+- Findings: `FND-01` through `FND-40`.
+- Evidence: `EVI-01` through `EVI-111`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -243,3 +244,7 @@ The same-library process race now passes: a competing Core was refused; after th
 ## Stable UI plugin matrix — JRN-74
 
 Plugin compatibility is a contributor to the stable UI gate: Geo and Studio must be assessed in healthy, absent, unavailable, incompatible and interrupted states, with visible status/recovery and native Librarian usability during optional-plugin failures. The current evidence and remaining gaps are in [JRN-74](JRN-74.md). Geo degraded-state repeats exist; Geo healthy release-artifact repetition and the full Studio matrix remain open. None of these checks substitutes for the outstanding native in-app short- and long-horizon task families.
+
+## EVI-111 — staging summary scan attribution / FND-40
+
+A read-only direct REGISTRY diagnostic on the synthetic EVI-91 2x fixture traced three distinct folder-summary callers: Staging filtering, counts, and provenance decision_snapshot. The first per-process cache population took 24.695s in one run and 9.406s in a fresh process whose OS file cache was uncontrolled; a same-process warm call took 0.294s. The provenance scan remains in place because it classifies folder decisions for returned paths. Focused paging and cache-freshness tests passed 4/4. This is not p95, cold-disk, representative-volume or search-recall acceptance. REX-14 remains partial. See FND-40 and the external EVI-111 archive. No product code changed.
