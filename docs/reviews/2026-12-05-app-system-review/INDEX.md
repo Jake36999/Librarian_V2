@@ -336,3 +336,9 @@ The latest review-only branch head and its reconstructed bundle are pinned in th
 The served-asset check also passed after accounting for the Host’s documented token substitution in index.html: app.js and app.css matched the installed package byte-for-byte, and the transformed index matched the expected served bytes. The original false-failing probe is preserved; it was not a product defect.
 
 The fresh installed venv also confirmed ToolSet and toolset were not importable, in addition to the source and DEV_TOOLS paths being absent from sys.path. Filesystem access was not OS-sandboxed; see the external [ToolSet probe](file:///G:/Librarian-work/2026-12-05-system-review/EVI-127-work-route-readiness/toolset-import-probe.json).
+
+## Reproducible review candidate — 2026-12-06
+
+The selected development line is preserved as a review-only candidate branch, not merged or deployed. Its final commit, tree, bundle SHA-256 and clean reconstruction are recorded in the external [current candidate checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-127-work-route-readiness/candidate-checkpoint-current.json); the corresponding [Git bundle](file:///G:/Librarian-work/2026-12-05-system-review/EVI-127-work-route-readiness/review-candidate-current.bundle) is verified and reconstructable. The two pre-existing app.css/index.html worktree status marks remain byte-identical to index and HEAD and are not staged or included in the candidate bundle. Full branch capability dispositions and the exact AM-01/02/03 integration decisions remain linked at the top of this index.
+
+This is a reproducible QA candidate, not a V3 release claim. Hosted CI on 916ec08 remains historically failed and has not been rerun; exact-version local full-suite and current installed-wheel evidence are separately identified above.

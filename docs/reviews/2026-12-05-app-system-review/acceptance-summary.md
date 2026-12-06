@@ -271,3 +271,5 @@ The pinned EVI-126 wheel also passed a fresh-venv installed smoke: CLI help, scr
 A corrected served-asset hash check matched package/served app.js and app.css exactly and matched index.html after its documented page-token substitution. The first literal index comparison failed because the probe omitted this transform; that harness attempt is preserved and not counted as a product defect. See JRN-86 and the EVI-127 asset log.
 
 The fresh venv also reported ToolSet and toolset not importable; this is import-path evidence, not physical filesystem isolation. See the external EVI-127 ToolSet probe.
+
+The review has a reproducible selected candidate branch with preserved worktree changes and an externally verified Git bundle/reconstruction. The latest immutable commit, tree and bundle hash are linked from the [review index](INDEX.md) and recorded in the external EVI-127 current candidate checkpoint. The candidate is not merged or deployed; the named acceptance gaps remain open.
