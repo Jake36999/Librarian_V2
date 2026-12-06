@@ -20,6 +20,7 @@ The complete branch-level evidence remains outside the product repository:
 
 - [Full branch capability matrix](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/branch-capability-matrix.md) — 24 primary branches, 21 supplementary refs, all 14 Librarian worktrees and the separate Studio/Geo repositories.
 - [Integration decisions](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/integration-decisions.md) — selected source, capability dispositions, proposed integration order and exact AM-01 through AM-03 decisions.
+- [EVI-103 branch reconstruction and checkpoint correction](file:///G:/Librarian-work/2026-12-05-system-review/EVI-103/assessment.md) — BCR-16 scope and verified source OID correction; earlier snapshots remain preserved.
 - [Branch consolidation requirements](file:///D:/Librarian_V2/reports/2026-12-06-branch-review/branch-consolidation-requirements.json) — owner-supplied BCR-01 through BCR-16 inventory; treated as requirements, not additional authorization.
 - [Ignored/generated inventory](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/ignored-generated-inventory.md) — generated and ignored categories observed during preservation; no ignored content was copied or removed.
 - [EVI-100 candidate test manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-100/manifest.json) — final isolated candidate identity, reproducible wheel, installed UI smoke, Core regression and preserved attempts.

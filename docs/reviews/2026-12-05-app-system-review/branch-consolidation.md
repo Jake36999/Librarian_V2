@@ -74,7 +74,7 @@ No AM-01/02/03 change has been applied. No existing adapter or provider setting 
 | BCR-13 | Complete for named isolated candidate | EVI-100 records the committed selected checkpoint, reproducible wheel, package/installed-member comparison, installed UI smoke and full default Core regression. Repeat these checks after any later integration decision; this does not establish V3 readiness. |
 | BCR-14 | Complete for EVI-99 closeout; historical integrity gaps remain open | Two recoveries plus one pending-permission outcome. FND-36 and four older REX-06 mismatches remain unresolved; original hashes untouched. |
 | BCR-15 | Complete as bounded decision queue | AM-01/02/03 are explicit; $6 campaign cap and protected boundaries remain. |
-| BCR-16 | Open | A reproducible candidate is prepared; accepted/landed integration and V3 release evidence are not complete. |
+| BCR-16 | Complete for reproducible review evidence and branch disposition | The selected source checkpoint, candidate source/tree, reproducible wheel hash, installed member identity, 93 refs, 14 worktrees and fresh-clone reconstruction are identified. The branch matrix assigns retained, represented, superseded, experimental or decision-gated status; no deletion or merge is required. This closes the review-artifact criterion only. Product acceptance, AM-01/02/03, plugin release identity and V3 readiness remain open; see EVI-103. |
 
 ## Evidence integrity and V3 gates
 
@@ -89,3 +89,11 @@ The selected EVI-95 snapshot was built and tested from a separate verified check
 FND-39 makes the folder-path typo-guard fixture use a unique nonexistent path under the system temp directory. The previous hardcoded D:\Techno path exists on this host, and the UI correctly omitted Add anyway for an existing folder. This was a smoke-fixture portability defect, not a product defect; the failed run is retained.
 
 At the stable candidate source checkpoint d8e2c8333eeee1c9b4708e00c2bbd5725af8c389, the default Core suite passed 3,529 tests, skipped three and deselected five on Python 3.11.3 in 1,357.09 seconds; the targeted workflow test module passed 20 and skipped one. Later candidate commits update the review records and correct a host-specific UI smoke fixture; no Core application code changed after this full run. The installed-wheel browser smoke passed its scripted journeys on the built candidate. The external EVI-100 manifest identifies the final source commit/tree, exact wheel hash, asset/member comparisons, test logs, browser run, environment, and retained failures. These deterministic checks are not real-model task acceptance, hosted CI acceptance, representative-volume performance acceptance or V3 readiness.
+
+## EVI-103 — BCR-16 reconstruction acceptance and source OID correction
+
+BCR-16 is complete for the review deliverable defined by its acceptance criterion: another session can reconstruct the named candidate and evidence without relying on an unidentified dirty directory. The external preservation verifier confirms all 93 refs, all four dirty-worktree snapshots, raw indexes, staged/unstaged patches and four immutable checkpoints. EVI-100 identifies the Librarian candidate commit/tree, source checkpoint and deterministic wheel SHA-256; all 258 source/wheel/installed members matched. The branch matrix records all 24 primary branches and the supplementary/benchmark refs, and the 14-worktree inventory is linked from the index.
+
+This does not mean the candidate is an accepted or landed product, nor that V3 is ready. Geo is identified at package version 0.2.0 without a published compatibility contract; Studio has no release/protocol version and remains unselected. AM-01, AM-02 and AM-03 stay pending; no refs or worktrees were deleted, no feature branch was merged, and no product source was changed by this review-only update.
+
+The current integration decision item 3 was corrected from an invalid full OID to the commit verified above. Its old value and all EVI-101/EVI-102 snapshots remain preserved. EVI-103 records the hashes and evidence used for this disposition.
