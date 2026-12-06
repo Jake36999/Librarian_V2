@@ -6,7 +6,7 @@
 
 The current review line is `codex/work-tickets-2026-12-03` at `916ec08be417e7dd40528ce9cbaa856a77b3d216`, plus preserved dirty worktree changes and uncommitted, evidence-backed review fixes. No branch merge, push or deployment occurred. Seven pre-existing UI files were preserved; four remain byte-identical and three contain additive changes or regenerated UI assets. The preservation snapshot and complete patch/status files are in the external evidence archive.
 
-The live Resource Library, pending cards, project records, indexes and databases were not mutated. Existing adapter files, provider configuration, model routes and campaign spending limits were not changed. Paid calls: 0; spend: $0 of the $6 cap.
+No source notes, pending cards, project registry, content-roots configuration, main index database or WAL were intentionally written. EVI-121's mode=ro/query-only SQLite integrity inspection changed only the active index.sqlite-shm sidecar size/timestamp; this unplanned transient filesystem write is documented and was not restored. Existing adapter files, provider configuration, model routes and campaign spending limits were not changed. Paid calls: 0; spend: $0 of the $6 cap.
 
 ## Verified evidence to date
 
@@ -229,3 +229,7 @@ The selected checkout's `src/resource_librarian` is identical to the EVI-100 whe
 On the selected source candidate, three focused modules passed 35 tests in 7.26 seconds on Python 3.11.3. The current no-session contributor selection offers 54 tools within the 56-tool cap, including run_workflow and work draft/introspection tools; prepare, approve, resume and reconcile are not offered. A first import-guard stop is retained as test setup failure, not a product failure. This supports the correction that the earlier gather-agenda blockage was specific to older build ae61281; it does not establish whether phase progression helps or harms real tasks. Compare task-family outcomes, tool/context burden and Tier-0 effort before changing the approach.
 
 EVI-99 cleanup is verified: two completed recovery cycles, then one correlated pending permission request denied after evidence capture; broker state drained and no owned request, recorded Core process or Geo listener remains. Do not count five successful cycles. No model call, paid call, live-library write or product source change occurred in EVI-120. Full evidence is in the external archive.
+
+## EVI-121 — Source Log and active index
+
+The current registry has no Source Log project name. It has Resource Library registered at D:\Resource-Library read-only, and the active content-root record includes that root and its PDFs. The active V2 derived SQLite index passed the full integrity_check in WAL mode. The check changed only the -shm shared WAL-index sidecar; main database and WAL size/mtime were unchanged, and no sidecar restoration was attempted. Physical integrity does not certify content coverage or the intended Source Log identity. The owner-intended path is still needed before any reconnect or rebuild. See [JRN-79](JRN-79.md) and external EVI-121.

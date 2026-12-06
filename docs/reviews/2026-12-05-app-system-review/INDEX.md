@@ -8,7 +8,7 @@
 
 The campaign covers the installed Librarian, its user-visible journeys, conversational and agent-driven work, the native ticket service, the Core/plugin boundary, package and CI identity, and evidence-backed architecture consolidation. The approved V3 gates include a stable UI across supported capabilities; short and sustained agent task families; native ticket execution and recovery; clean installation; plugin compatibility; and the complete REX-01–REX-22 disposition.
 
-The existing seven UI changes and all other dirty work are preserved. The live Resource Library, its review cards, project registry, indexes and databases have not been changed by this campaign. Existing adapter source, provider configuration, route assignments and spending limits have not been changed. No paid model call, branch merge or deployment has occurred. PID 62200 and port 53731 were absent on the final recheck; the live app was not restarted against the library, and the reason it stopped is unknown.
+The existing seven UI changes and all other dirty work are preserved. No source notes, review cards, project registry, content-roots configuration, main index database or WAL were intentionally written. During EVI-121, the mode=ro/query-only SQLite inspection changed the active index.sqlite-shm sidecar size and timestamp; this unplanned transient filesystem write is recorded and was not restored. Adapters, provider configuration, routes and spending limits were not changed. No paid call, merge or deployment occurred. PID 62200 and port 53731 were absent on the final recheck; the live app was not restarted against the library, and the reason it stopped is unknown.
 
 ## Review documents
 
@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-78`.
+- Journeys: `JRN-01` through `JRN-79`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-120`.
+- Evidence: `EVI-01` through `EVI-121`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -290,3 +290,7 @@ The branch matrix and integration decisions remain linked above. Candidate sourc
 ## EVI-120 — workflow bundle reachability and EVI-99 cleanup closeout
 
 JRN-78 records a focused source regression pass: 35 tests passed across phase gates, no-session reads/workflow/ticket draft reachability and library status tools. The current no-session contributor offer is 54 of the 56-tool cap; run_workflow and the four work-intake tools are present, while approval/execution controls are absent. The earlier workflow omission was observed on the older ae61281 build. These tests establish reachability, not model-level usefulness or the effect of phase progression. The paired task-family comparison remains open. EVI-99 cleanup is verified without changing its two-success-plus-pending-permission classification. Raw evidence: [EVI-120](file:///G:/Librarian-work/2026-12-05-system-review/EVI-120-workflow-bundle-regression/review-increment.md).
+
+## EVI-121 — Source Log identity and active index integrity
+
+JRN-79 confirms the active V2 derived index returned one successful full integrity_check result in WAL mode. No main DB or WAL size/mtime change was observed; SQLite did change the -shm WAL-index sidecar, recorded as an unplanned transient filesystem write and not restored. The current registry names four project roots but none is Source Log. Resource Library is connected to D:\Resource-Library read-only, and the active content-roots file attaches that library and its PDF subtree; identity is still not owner-confirmed. This passes physical SQLite integrity only; it does not validate source attribution, freshness or completeness. No reconnection, rebuild or further live DB read was performed. EVI-118's V1 stale-catalogue finding remains separate. FND-36 and the four prior preservation mismatches remain unresolved. See the [EVI-121 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-121-source-root-and-index-integrity/review-increment.md).
