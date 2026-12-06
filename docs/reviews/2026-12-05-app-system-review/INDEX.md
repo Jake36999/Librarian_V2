@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-72`.
+- Journeys: `JRN-01` through `JRN-74`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-111`.
+- Evidence: `EVI-01` through `EVI-112`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -243,7 +243,7 @@ The same-library process race now passes: a competing Core was refused; after th
 
 ## Stable UI plugin matrix — JRN-74
 
-Plugin compatibility is a contributor to the stable UI gate: Geo and Studio must be assessed in healthy, absent, unavailable, incompatible and interrupted states, with visible status/recovery and native Librarian usability during optional-plugin failures. The current evidence and remaining gaps are in [JRN-74](JRN-74.md). Geo degraded-state repeats exist; Geo healthy release-artifact repetition and the full Studio matrix remain open. None of these checks substitutes for the outstanding native in-app short- and long-horizon task families.
+Plugin compatibility is a contributor to the stable UI gate: Geo and Studio must be assessed in healthy, absent, unavailable, incompatible and interrupted states, with visible status/recovery and native Librarian usability during optional-plugin failures. The current evidence and remaining gaps are in [JRN-74](JRN-74.md). Geo degraded-state repeats exist; Geo healthy release-artifact repetition and the full Studio matrix remain open. EVI-112 passes 20 selected Studio Track tests but confirms the Studio video MCP suite cannot import against this candidate because media_client is absent; the Studio test body and UI compatibility matrix remain open. None of these checks substitutes for the outstanding native in-app short- and long-horizon task families.
 
 ## EVI-111 — staging summary scan attribution / FND-40
 
