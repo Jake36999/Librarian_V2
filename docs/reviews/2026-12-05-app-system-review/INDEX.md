@@ -354,3 +354,9 @@ The full-suite result above is tied to runtime source `6bab5fd`; subsequent comm
 ## EVI-128 — FND-44 Workbench archive-mode repair
 
 [JRN-88](JRN-88.md) and [FND-44](FND-44.md) record a reproduced read-only-mode leak from pinned source archives and the candidate repair in `aac9a3a`. The focused Workbench/remediation slice passed 45/45 on Python 3.11.3 and 45/45 on Python 3.13.14. The full-suite results above predate this repair; no post-fix full-suite or installed-wheel claim is made. The current candidate HEAD/tree and verified bundle/reconstruction are recorded in the external [EVI-128 FND-44 checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/candidate-checkpoint-EVI128-fnd44.json).
+
+## EVI-128 closeout — FND-44 post-fix source regression
+
+[JRN-89](JRN-89.md) records the complete default post-FND-44 Python 3.13.14 source suite on runtime HEAD `26ce6380e42b0b08eaebf2836d0344fb641d3604` / tree `438ce95c55a4574e537e70d1fbdaa4ba2f55ff94`: 3,536 passed, 3 skipped, 5 deselected, zero failures/errors, exit 0, in 1,268.50 seconds. JUnit records 3,539 selected cases and three skips. The five `slow` tests remain explicitly excluded; the skips remain visible. This supersedes earlier statements that the full post-fix suite had not run. The installed-wheel retest remains open, so FND-44 is still a candidate fix rather than an accepted release result. The subsequent candidate commit changes review documents only; runtime source identity remains the tested HEAD above. Raw results and the latest immutable checkpoint are linked in the external EVI-128 closeout addendum.
+
+The branch capability matrix and integration decisions for the supplied BCR inventory remain linked in the branch-consolidation section above. The 24-branch dispositions, exact AM-01/02/03 decision requests, EVI-99 two-success-plus-pending-permission classification, and unresolved FND-36/four historical hash mismatches are unchanged.

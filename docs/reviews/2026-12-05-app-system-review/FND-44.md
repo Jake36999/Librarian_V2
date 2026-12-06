@@ -1,6 +1,6 @@
 # FND-44 — Pinned source archive permission metadata
 
-- **Status:** Candidate fix implemented; focused regression passes. Full post-fix suite and installed-wheel acceptance remain open.
+- **Status:** Candidate fix passes focused and full default source regression; installed-wheel acceptance remains open.
 - **Severity:** P2, Workbench source-preparation boundary. No host privilege escalation was demonstrated.
 - **First reproduced on:** Review source before `aac9a3ac1485b3d4675e652364374cf22c15a862`.
 - **Fixed in candidate:** `aac9a3ac1485b3d4675e652364374cf22c15a862`.
@@ -16,4 +16,8 @@ Commit `aac9a3a` uses Python's `data` filter when available. Python 3.11.0–3.1
 
 The new parameterized regression checks `0444` and `04755` source modes, requires owner writeability, rejects special permission bits, and checks the owner-execute bit on POSIX. The initial failing result and before/after probes are preserved in external [EVI-128](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/review-increment.md). After the fix, the three Workbench/remediation test files passed **45/45 on Python 3.11.3** and **45/45 on Python 3.13.14**. The synthetic probes confirmed that the read-only archive mode no longer makes the extracted Windows file read-only.
 
-The earlier full-suite results (3,534 passed, 3 skipped, 5 deselected on each runtime) predate this fix and are not post-fix regression evidence. No installed wheel or browser journey has exercised the fix yet. Do not claim FND-44 accepted or landed until the full post-fix regression and the packaged Workbench path are retested on an identified candidate.
+The earlier full-suite results (3,534 passed, 3 skipped, 5 deselected on each runtime) predate this fix and are not post-fix regression evidence. At the time this initial finding record was written, the full post-fix suite had not run. It subsequently passed on Python 3.13.14 (see [JRN-89](JRN-89.md)); no installed wheel or browser journey has exercised the fix yet. Do not claim FND-44 accepted or landed until the packaged Workbench path is retested on an identified candidate.
+
+## Full source regression follow-up — 2026-12-06
+
+The full default suite passed after the repair on Python 3.13.14: 3,536 passed, 3 skipped, 5 default-deselected slow tests, zero failures/errors, exit code 0. See [JRN-89](JRN-89.md). This raises confidence in the source candidate but does not establish installed-wheel/UI acceptance or V3 readiness. The fix remains a candidate pending that retest.
