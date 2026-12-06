@@ -161,3 +161,7 @@ The focused seven-module source-trust/review suite passed 90 tests on the candid
 ## JRN-71 five-run Work Board result — EVI-102
 
 The same installed wheel passed five independent fresh-scratch Work Board runs for cancellation persistence, honest zero-call readiness refusal, visible list failure/retry and 390px layout. All scratch listeners closed. This clears the repetition threshold for this named board journey only; it does not clear other UI journeys or the short/sustained in-app agent task gates. R2's wrapper archive-check error is preserved, after its browser assertions passed and Core shutdown completed.
+
+## JRN-70 identical-runner repetition — EVI-104
+
+The installed candidate wheel passed five fresh-scratch repetitions of the 60-checkpoint UI smoke using the exact candidate runner hash `35e86956f601a8357b4a42746e23a4ef635b91a059676eed3c80d7feea084946` and wheel hash `f1d3635f32d9044fc7750f1a6db4c755f6274e54c2cdf2fe428218dc9435b5f7`. This clears the repetition threshold for that named scripted journey only. The EVI-100 one-pass log is retained but excluded from the strict count because its archived diagnostic runner differs and its log does not identify the exact runner hash. EVI-104 retains the setup failure, blocked scratch cleanup, logs, and process/port checks. This does not establish every-feature UI stability, real-model short tasks, sustained agent work, native ticket execution, representative-scale performance, or V3 readiness.
