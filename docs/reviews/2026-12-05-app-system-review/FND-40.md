@@ -9,3 +9,7 @@
 - Retest: tests/test_staging_list_paging.py and tests/test_storage_quick_wins.py passed 4/4 in 1.77s on scratch test fixtures. This verifies paging and edit/delete freshness, not large-volume performance.
 - Disposition: Open; REX-14 remains PARTIAL. Representative-library latency, controlled cold/warm p95 and search recall remain unverified.
 - Evidence: EVI-111 review-increment.md and its manifest; EVI-91 performance-report.md and perf-fnd31-lazy-runs.json.
+
+## EVI-124 relation
+
+On a synthetic 3,334-card fixture, the patched UI rendered 50 first and 100 after an explicit action. `/api/folders` still returned all 3,334 records in 4.853 seconds; the first card appeared in 4.984 seconds in one warmed-process run. This shows the panel no longer creates all card DOM at once, but it does not resolve FND-40 cold summary-fill and representative-scale latency. EVI-111's 25,728-card scan measurements (24.695 s and 9.406 s under different conditions) remain applicable. No backend cache/index change was made; REX-14 stays partial.

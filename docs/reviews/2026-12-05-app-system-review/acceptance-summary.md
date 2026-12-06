@@ -241,3 +241,11 @@ The selected candidate registers 228 built-in tools. The no-session contribute b
 ## EVI-123 — Staging performance source lineage
 
 The current candidate's staging, folder-decision and access/provenance source plus the paging/freshness tests are unchanged since the EVI-111 measured revision. Thus FND-40 still applies to this code. The first summary fill at 25,728 folder cards exceeded the proposed list target; the recorded single-run timings are not p95 or installed UI acceptance. No simple cache tweak closes the cold population gap. A persistent/incremental index requires an explicit freshness and recovery contract; no change was made. REX-14 stays partial. See JRN-81 and external EVI-123.
+
+## EVI-124 — staging UI candidate fix
+
+On installed Python 3.11 wheel SHA-256 `94facb5d20811cdc685af1d4e063699c50ffac31f072e401fa082d98b8582442`, one 3,334-card synthetic journey passed count and pagination checks: 50 rows, then 100 after “Show next 50”, with checkbox selection retained and no browser errors. First card appeared in 4.984 seconds; the endpoint returned all cards in 4.853 seconds. The Core was already in use; this is one lab sample, not p95 or cold acceptance. Candidate fix commit is `21c46b74a716bae0917871638cc5ae2ae734f82d`. FND-41/FND-42 are fixed in this candidate pending repetition; FND-40 remains open. The close selector timed out after its click, but the owned PID/listener disappeared; exact UI receipt was not captured. Stable UI and native in-app task gates remain open.
+
+## EVI-125 — branch consolidation refresh
+
+The 24 primary and 21 supplementary seeded refs match current OIDs; all 14 registered worktrees reconstruct exactly from the prior package. The refreshed 93-ref bundle accounts for two rolled ephemeral capture refs. Geo and Digital Studio states still match their preservation package. The review candidate is isolated and reproducible; no branch merge or protected adapter/provider edit occurred. See [branch refresh](branch-consolidation-refresh.md) and external EVI-125. AM-01/02/03 remain pending; stable UI, native conversational short/long work, consolidated plugin compatibility, and full regression remain gates.

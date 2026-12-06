@@ -302,3 +302,11 @@ The built-in registry contains 228 tools. The no-session contributor offer expos
 ## EVI-123 — FND-40 current-source follow-up
 
 The current candidate has no source or test-file changes in the staging summaries, staging_list, folder-decision/access provenance, or paging/freshness paths since the EVI-111 measurement. The 24.695s first summary population remains applicable to the same code, but it is not an installed UI p95 result. Scratch freshness/paging tests remain bounded to four cases. No fix was made because a durable/incremental summary path needs an explicit edit/delete/restart/rebuild freshness contract. FND-40 and REX-14 remain open. See [JRN-81](JRN-81.md) and the external [EVI-123 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-123-staging-source-lineage/review-increment.md).
+
+## EVI-124 — installed staging pagination and category-count regression
+
+[JRN-82](JRN-82.md) records one functional pass on the 3,334-card scratch fixture. FND-41 (invalid folder count kind) and FND-42 (unbounded folder DOM) have candidate fixes in commit `21c46b74a716bae0917871638cc5ae2ae734f82d`. First-card time was 4.984 seconds and all 3,334 records still arrive in the API response; this is not p95 or cold-scale acceptance. FND-40 remains open. See [FND-41](FND-41.md), [FND-42](FND-42.md) and external [EVI-124](file:///G:/Librarian-work/2026-12-05-system-review/EVI-124-installed-staging-ui-2x/review-increment.md).
+
+## EVI-125 — current branch and preservation refresh
+
+The supplied BCR-01–16 inventory is incorporated. Current 24 primary and 21 supplementary OIDs match the seed; 14 registered worktrees match the prior snapshot exactly. Two ephemeral Codex capture refs rolled; the refreshed 93-ref bundle and separate review candidate are recorded in [branch consolidation refresh](branch-consolidation-refresh.md). Full capability dispositions and exact AM-01/02/03 decisions remain linked above. EVI-99 cleanup is resolved as two completed cycles plus a third pending-permission outcome; FND-36 and four historical hash mismatches remain open. See external [EVI-125](file:///G:/Librarian-work/2026-12-05-system-review/EVI-125-branch-consolidation-refresh/review-increment.md).
