@@ -350,3 +350,7 @@ This is a reproducible QA candidate, not a V3 release claim. Hosted CI on 916ec0
 ## EVI-128 — review-document checkpoint
 
 The full-suite result above is tied to runtime source `6bab5fd`; subsequent commits on the selected review branch change only review documentation. The latest review HEAD/tree, Git bundle hash and clean reconstruction are recorded in the external [EVI-128 candidate checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/candidate-checkpoint-EVI128-final.json). The earlier EVI-127 checkpoint remains the immutable source-test baseline.
+
+## EVI-128 — FND-44 Workbench archive-mode repair
+
+[JRN-88](JRN-88.md) and [FND-44](FND-44.md) record a reproduced read-only-mode leak from pinned source archives and the candidate repair in `aac9a3a`. The focused Workbench/remediation slice passed 45/45 on Python 3.11.3 and 45/45 on Python 3.13.14. The full-suite results above predate this repair; no post-fix full-suite or installed-wheel claim is made. The current candidate HEAD/tree and verified bundle/reconstruction are recorded in the external [EVI-128 FND-44 checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/candidate-checkpoint-EVI128-fnd44.json).
