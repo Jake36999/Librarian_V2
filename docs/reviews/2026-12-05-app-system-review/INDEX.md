@@ -324,3 +324,7 @@ The latest review-only branch head and its reconstructed bundle are pinned in th
 ## EVI-126 Work board state refresh / FND-43
 
 [JRN-84](JRN-84.md) records one installed scratch journey before and after the Work detail notice/refresh fix in [FND-43](FND-43.md). Core emitted a matching `work_changed` event while the old UI detail stayed stale and silent; the candidate now shows the notice and enables a detail refresh. One fixed-build retest passed. Native conversational completion, ticket execution and repeated UI acceptance remain open. See the EVI-126 report and candidate checkpoint.
+
+## EVI-127 — native work route readiness and current process snapshot
+
+[JRN-85](JRN-85.md) records the source path from Core to WorkService, role qualification requirements, ticket/commission reservation and uncertain-delivery handling. The EVI-126 deterministic suite uses fake route callbacks, so it does not prove the installed Core-to-route/accounting bridge. At the 2026-12-06 14:22 UTC snapshot, no identifiable Librarian Core listener was running; generic Python processes could not be attributed to Librarian, and no current runtime profile/route state was available. REX-09 and REX-10 remain PARTIAL; actual paid execution is BLOCKED. The $0 paid-call total and the R6 boundary are unchanged. REX-11 remains untested as an in-app acceptance scenario. See [EVI-127](file:///G:/Librarian-work/2026-12-05-system-review/EVI-127-work-route-readiness/review-increment.md).

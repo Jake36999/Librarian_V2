@@ -1,0 +1,11 @@
+# JRN-85 — Native work route readiness trace
+
+At 2026-12-06 14:22 UTC, a process/listener snapshot found no identifiable Librarian Core endpoint. Generic Python processes were present, but their purpose was not established; none owned a listener attributable to the app. Port 8264 was owned by Microsoft Mixed Reality Link. No current running-build identity or live route/qualification state can be claimed. The last identified installed candidate remains the EVI-126 wheel.
+
+Source inspection at candidate HEAD 69cc233 confirmed that App passes the native WorkService and its _work_route callback into Core. The callback resolves existing role assignments and provider price cards; Oracle and Doctor additionally require three passing work-role observations matching compatibility/behavior fingerprints and configured effort. WorkService checks required-route availability and role independence before planning or execution. Each provider attempt is budgeted and durably reserved before dispatch; unknown delivery retains its reservation and constrains retry. Cost is described in code as an estimate, not invoice reconciliation.
+
+The 87-test EVI-126 service/MCP slice uses fake workers and a fake route callback. Its reservation, commission-ceiling, uncertain-delivery and zero-spend prerequisite tests establish deterministic service behavior, not installed Core route/account integration. This scan found no direct test of the App._work_route-to-WorkService bridge; tests replace the callback. No new tests were run in this read-only increment.
+
+Disposition: REX-09 and REX-10 remain PARTIAL; actual paid execution is BLOCKED pending a verified installed Core, current role assignments/qualifications, existing commission and exact accounting path. REX-11 remains NOT TESTED as acceptance: no in-app Lead task or substantive multi-file ticket ran. FND-26 remains open. Optional R6 automatic repair was not invoked. No paid call, live-library access, process start/stop, source edit, adapter change, provider/configuration change, commission, ticket, merge or deployment occurred.
+
+See the [EVI-127 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-127-work-route-readiness/review-increment.md). This is a source/accounting trace only; it does not clear native conversational task-completion or V3 release gates.
