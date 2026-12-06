@@ -165,3 +165,19 @@ The same installed wheel passed five independent fresh-scratch Work Board runs f
 ## JRN-70 identical-runner repetition — EVI-104
 
 The installed candidate wheel passed five fresh-scratch repetitions of the 60-checkpoint UI smoke using the exact candidate runner hash `35e86956f601a8357b4a42746e23a4ef635b91a059676eed3c80d7feea084946` and wheel hash `f1d3635f32d9044fc7750f1a6db4c755f6274e54c2cdf2fe428218dc9435b5f7`. This clears the repetition threshold for that named scripted journey only. The EVI-100 one-pass log is retained but excluded from the strict count because its archived diagnostic runner differs and its log does not identify the exact runner hash. EVI-104 retains the setup failure, blocked scratch cleanup, logs, and process/port checks. This does not establish every-feature UI stability, real-model short tasks, sustained agent work, native ticket execution, representative-scale performance, or V3 readiness.
+
+## Plugin/UI and conversational release gates
+
+Geo Grapher and Digital Studio compatibility checks contribute directly to the stable UI gate. Required visible states include healthy, absent/disabled, unavailable, incompatible and interrupted; the UI must show the actual state and recovery option, and native Librarian features must remain usable when an optional plugin is unhealthy. Geo has five-run installed UI evidence for unavailable, incompatible and interrupted states, one healthy UI/MCP demonstration, and a separate two-cycle reconnect result with a third pending permission request denied for cleanup. Studio has not completed the matrix. These results keep REX-18 partial until the artifacts and versions are agreed and the final-candidate gaps are retested.
+
+Native conversational task completion remains an explicit outstanding product requirement. Plugin tests, scripted browser runs and direct MCP success do not count as short- or sustained in-app Lead task completion. The campaign still needs task-family evidence for ordinary conversation, research, development and ingestion, with sustained tasks including handoffs, durable intermediate results, checks, bounded repair and interruption recovery. No V3 readiness claim is made.
+
+## REX-03 recovery increment — EVI-105 / EVI-106
+
+On selected source HEAD `a7ba905a3a948888608eb793917500dd4810fcad`, the two separate-process App Core interruption cases passed; four WorkService hard-crash boundary cases also passed on a disposable toy repository. Outcomes cover uncertain reservation handling, durable helper-result reuse, patch/check/receipt/landing recovery, no duplicate calls, one completion receipt and released reservations. REX-03 remains partial because simultaneous independent App Core ownership and full in-app Lead execution remain open. The installed wheel/package identity is from product baseline `37c96814ffb4f3926eaf39d1242bd42cffa83f56`; tests ran from the selected source checkout, not from an installed-package process. The two committed test-only changes after 37c and the three line-ending-only dirty UI files are described in the [EVI-105 source-delta correction](file:///G:/Librarian-work/2026-12-05-system-review/EVI-105/source-delta-correction.md).
+
+## Latest REX-03 and plugin-gate update
+
+The deterministic REX-03 crash/retry/concurrency matrix is now PASS on the named source candidate (EVI-105, EVI-106, EVI-108, EVI-109). This scoped result is separate from in-app agent acceptance. Plugin state journeys contribute to the stable UI gate under [JRN-74](JRN-74.md): current Geo failure-state repetitions are bounded passes, Geo healthy operation is demonstrated once on an untagged candidate, and Studio has no complete installed matrix. REX-18 remains partial.
+
+Native in-app Librarian short-task and sustained long-task completion is still explicitly outstanding. No direct MCP result, plugin test or scripted UI smoke closes that product gate.

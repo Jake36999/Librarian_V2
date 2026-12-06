@@ -216,3 +216,30 @@ Five independent fresh-scratch browser runs passed on the same final installed w
 ## REX-16 deterministic trust and license check — JRN-72 / EVI-101
 
 The final candidate source passed 90 focused tests across source trust, third-party acceptance, staging safety, reply review/recheck and model-card provenance. The new synthetic cases show license labels do not change source authorship, instruction-risk detection, or the existing person-review boundary. This is a bounded deterministic PASS; legal interpretation and UI review remain outside this evidence. See [scenario card](JRN-72.md) and external EVI-101 artifacts.
+
+## REX-03 process recovery increment — EVI-105 / EVI-106
+
+On the selected source checkout, two separate-process App Core restart tests passed on Python 3.11.3: uncertain reserved delivery was blocked without redispatch, and a durable helper result beyond the preview was reused before synthesis. Four additional hard child-WorkService crash cases passed at patch application, after the declared suite check, before the controller receipt, and after landing. Successor recovery retained one settled Clerk and Oracle attempt, zero reservation, one readable completion receipt, correct toy-repository state and no duplicate call. All used scripted workers and disposable fixtures. REX-03 remains PARTIAL: concurrent independent App Core ownership and the complete in-app Lead task path remain separate gaps. See the [EVI-105 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-105/process-recovery-summary.md), [EVI-106 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-106/recovery-boundaries.md), and [EVI-107 disposition update](file:///G:/Librarian-work/2026-12-05-system-review/EVI-107/disposition-update.md). Each evidence manifest validates; no live library or paid call was used.
+
+## Plugin checks contribute to the stable UI gate
+
+Plugin UI compatibility is an explicit part of stable-UI acceptance. The UI must report plugin state truthfully, expose the supported recovery action, and leave native Librarian features usable when an optional plugin is absent or unhealthy. These checks contribute to UI acceptance; they do not substitute for in-app short- and long-horizon agent tasks.
+
+| Plugin state | Current evidence | Remaining gate |
+| --- | --- | --- |
+| Absent/disabled | One installed UI absent-state journey (JRN-65/EVI-92) plus deterministic disabled-service checks (EVI-94). | Repeat against the immutable final candidate and retain visible fallback evidence. |
+| Unavailable | Five installed UI runs (EVI-97). | Repeat after final integration; preserve startup/reconnect and native-feature checks. |
+| Incompatible | Five installed UI runs (EVI-97), plus deterministic pinned-version rejection (EVI-94). | Establish the supported Core/plugin version contract and repeat on release artifacts. |
+| Interrupted | Five installed UI runs (EVI-97); visible state timing was within the 5-second screen. | Repeat after final integration, including recovery/reconnect. |
+| Healthy Geo Grapher | One installed UI/MCP pass (EVI-98), then two successful recovery cycles and a separate pending permission request denied for cleanup (EVI-99). | Repeat healthy start/call/reconnect on the final immutable candidate; do not count EVI-99 as five successes. |
+| Digital Studio | No live compatibility matrix yet. | Test healthy, absent, unavailable, incompatible and interrupted states on an identified Studio artifact. |
+
+REX-18 remains PARTIAL: Geo is an untagged candidate without an agreed release contract, repeated final-candidate healthy operation remains open, and Studio has no release/protocol contract or tested matrix. Plugin checks are scenario-specific UI evidence, not proof that the Librarian Lead can complete work.
+
+## Latest deterministic REX-03 closeout — JRN-73 / EVI-108 / EVI-109
+
+The same-library process race now passes: a competing Core was refused; after the exact owner process died, the stale lease was identified and an explicit successor takeover acquired and released a distinct lease. Combined with EVI-105 App Core ticket restarts, EVI-106 patch/check/receipt/landing recovery and the earlier retry/isolation matrix, **REX-03 is PASS for the named deterministic scenarios**. This supersedes earlier in-progress REX-03 summaries without removing them. See [JRN-73](JRN-73.md), [EVI-108 details](file:///G:/Librarian-work/2026-12-05-system-review/EVI-108/process-lease-takeover-summary.md), and [EVI-109 disposition](file:///G:/Librarian-work/2026-12-05-system-review/EVI-109/closeout.md). The overall campaign remains IN_PROGRESS.
+
+## Stable UI plugin matrix — JRN-74
+
+Plugin compatibility is a contributor to the stable UI gate: Geo and Studio must be assessed in healthy, absent, unavailable, incompatible and interrupted states, with visible status/recovery and native Librarian usability during optional-plugin failures. The current evidence and remaining gaps are in [JRN-74](JRN-74.md). Geo degraded-state repeats exist; Geo healthy release-artifact repetition and the full Studio matrix remain open. None of these checks substitutes for the outstanding native in-app short- and long-horizon task families.
