@@ -40,7 +40,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-74`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-114`.
+- Evidence: `EVI-01` through `EVI-115`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -256,3 +256,8 @@ The exact final-candidate wheel ran from its isolated Python 3.11.3 venv with PY
 ## EVI-114 — inspectable revision-bound context package
 
 On the selected source candidate, six current-context tests passed. A separate no-Core scratch run assembled and reopened a persisted package containing a modified tracked file and an untracked file through read_project. Both sources retained selection reasons, committed HEAD, dirty flags, original/delivered hashes, locator and length; artifact readback matched the returned manifest hash. REX-04 advances for deterministic packaging but remains partial pending the installed native-ticket path and agent use. The full metadata-only report is in the external [EVI-114 archive](file:///G:/Librarian-work/2026-12-05-system-review/EVI-114-context-package/review-increment.md).
+
+
+## EVI-115 — REX-05 local tokenizer availability and request bounds
+
+On review HEAD `d76fcc16`, the focused Python 3.11.3 request-fit, result-limit and UTF-8 admission selection passed 15 tests. The initial attempt was stopped before collection by the import guard because another checkout resolved first; the corrected `PYTHONPATH=src` run and original failure are both preserved. Tokenizer packages are installed, but no model vocabulary was present in the configured/common local caches, so no model-specific token count was available and none was downloaded. No provider call was made. REX-05 remains PARTIAL: model-token, delivered-token and billing evidence still requires a verified enabled call-accounting path. Full details and hashes: `G:\Librarian-work\2026-12-05-system-review\EVI-115-rex05-budget-lookup\review-increment.md`.

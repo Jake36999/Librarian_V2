@@ -197,3 +197,8 @@ The exact final candidate wheel passed public help and a scratch CLI cycle: init
 ## EVI-114 — inspectable revision-bound context package
 
 Six context-provenance tests passed on the selected source. A scratch package was assembled from a modified tracked file and a new untracked file, with both source hashes, dirty state and committed HEAD preserved in the manifest. The handle was read back and its stored manifest hash matched. REX-04 remains partial: the package was assembled deterministically, not prepared by an in-app Lead or consumed in a native ticket. See the external EVI-114 report.
+
+
+## EVI-115 — REX-05 context budget checks
+
+The focused Python 3.11.3 request-fit, result-limit and UTF-8 admission selection passed 15 tests on the selected source baseline. A local cache check found tokenizer libraries but no model vocabulary in the configured/common cache locations. The corrected test run and the initial import-guard stop are both retained. No paid call was made. These checks do not establish model-token counts or billing; REX-05 remains PARTIAL pending a verified accounting path. Native in-app short and sustained agent work remains a separate open V3 gate. See the external EVI-115 report and manifest.
