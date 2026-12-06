@@ -40,7 +40,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-74`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-112`.
+- Evidence: `EVI-01` through `EVI-113`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -248,3 +248,7 @@ Plugin compatibility is a contributor to the stable UI gate: Geo and Studio must
 ## EVI-111 — staging summary scan attribution / FND-40
 
 A read-only direct REGISTRY diagnostic on the synthetic EVI-91 2x fixture traced three distinct folder-summary callers: Staging filtering, counts, and provenance decision_snapshot. The first per-process cache population took 24.695s in one run and 9.406s in a fresh process whose OS file cache was uncontrolled; a same-process warm call took 0.294s. The provenance scan remains in place because it classifies folder decisions for returned paths. Focused paging and cache-freshness tests passed 4/4. This is not p95, cold-disk, representative-volume or search-recall acceptance. REX-14 remains partial. See FND-40 and the external EVI-111 archive. No product code changed.
+
+## EVI-113 — installed CLI and import-path isolation
+
+The exact final-candidate wheel ran from its isolated Python 3.11.3 venv with PYTHONPATH unset and no checkout, DEV_TOOLS or ToolSet path on sys.path. Public help, scratch init, doctor, and workflow listing returned exit 0; 24 standard workflows were listed, required doctor checks passed, and optional embedding/Docker-daemon gaps were visible. The runtime reported its site-packages location but no immutable source revision. This advances REX-12 but does not complete physical ToolSet isolation, other supported Python versions, upgrade/rollback, app-visible build identity, plugin compatibility, or in-app agent task acceptance. Full logs and scratch records are in the external [EVI-113 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-113-installed-cli/review-increment.md).

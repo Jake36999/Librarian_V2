@@ -189,3 +189,7 @@ The read-only synthetic 2x diagnostic traced the first-call staging delay to pop
 ## EVI-112 — Studio plugin boundary check
 
 On Studio repository HEAD ea965e15 and the selected Librarian source, 20 Studio-owned Track tests passed on scratch libraries, with three media-dependent tests excluded. The Studio video MCP test module failed during collection because the selected Core candidate has no resource_librarian.media_client; no test body or media call ran. This candidate does not claim Studio support, so the result blocks the V3 Studio compatibility claim without identifying a regression in its declared feature set. JRN-74 records the exact boundary and remaining matrix. Plugin tests contribute to stable UI acceptance; native in-app short and sustained agent task completion remains a separate outstanding gate. No source or Studio worktree changes were made.
+
+## EVI-113 — installed CLI and import-path isolation
+
+The exact final candidate wheel passed public help and a scratch CLI cycle: init, doctor and list_workflows returned exit 0. The package imported from site-packages with PYTHONPATH unset and with the source checkout, DEV_TOOLS and ToolSet absent from sys.path. Doctor passed required checks and displayed optional missing capabilities; it still exposed no immutable source revision. REX-12 remains partial because physical ToolSet isolation, broader Python support, upgrade/rollback and app-visible build identity remain open. See the external EVI-113 report. This does not close plugin UI or native in-app short/long task gates.
