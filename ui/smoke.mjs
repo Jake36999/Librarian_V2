@@ -4,7 +4,8 @@
 // Every step asserts; any page error fails the run.
 import "./obsidian-view-smoke.mjs";
 import { chromium } from "playwright-core";
-import { mkdtempSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, writeFileSync } from "fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "os";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -334,12 +335,16 @@ step("the paperclip fits and scrolls in a short narrow view, and a 120-note list
 // into the message; and a pipeline that needs a folder asks for one instead of failing with "needs input".
 await page.getByRole("button", {name:"Attach", exact:true}).click();
 await page.getByRole("dialog", {name:"Attach", exact:true}).getByRole("menuitem", {name:/Add a folder by its path/}).click();
-await page.fill("input[aria-label='Folder path']", '"D:\Techno\\"');
+const missingFolderPath = join(tmpdir(), "librarian-smoke-missing-" + randomUUID());
+if (existsSync(missingFolderPath)) throw new Error("the unique missing-folder fixture unexpectedly exists");
+const copiedFolderPath = '"' + missingFolderPath + '\\' + '"';
+await page.fill("input[aria-label='Folder path']", copiedFolderPath);
 await page.keyboard.press("Enter");
 // A folder that does not exist on this computer is flagged first (typo guard); "Add anyway" inserts it.
 await page.waitForSelector("button:has-text('Add anyway')");
 await page.click("button:has-text('Add anyway')");
-await expect((await page.inputValue("#lib-msg")).includes("`D:\Techno`"), "a pasted, quoted folder path is cleaned and added to the message");
+const folderReference = String.fromCharCode(96) + missingFolderPath + String.fromCharCode(96);
+await expect((await page.inputValue("#lib-msg")).includes(folderReference), "a pasted, quoted folder path is cleaned and added to the message");
 await page.fill("#lib-msg", "");
 await page.getByRole("button", {name:"Attach", exact:true}).click();
 await page.getByRole("dialog", {name:"Attach", exact:true}).locator("[data-command='ingest-folder']").click();

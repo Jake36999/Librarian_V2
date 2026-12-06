@@ -36,7 +36,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-70`.
-- Findings: `FND-01` through `FND-38`.
+- Findings: `FND-01` through `FND-39`.
 - Evidence: `EVI-01` through `EVI-100`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
