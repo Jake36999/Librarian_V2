@@ -259,3 +259,7 @@ The EVI-126 work-service run includes passing ticket-ledger tests for incomplete
 The isolated review branch now has a refreshed, verified/reconstructed bundle at `257b1e8`. Runtime tests remain tied to `20db183`; subsequent commits are documentation-only. No product branch was merged.
 
 The latest documentation-only review head, verified bundle, and clean reconstruction are pinned in the EVI-126 candidate checkpoint. Tested runtime source remains `20db183`; there are no later runtime-source changes.
+
+## EVI-126 — native work checks and Work board detail refresh
+
+The deterministic service/MCP slice passed 87 tests; phase bundle/reachability tests passed 108. The installed board exposed FND-43: an open ticket detail failed to show a current `work_changed` event. Commit `59c93ec` adds an accessible stale-state notice and enabled Refresh ticket control; one installed wheel regression journey passed. The board still requires an explicit refresh to preserve the open plan/focus. This does not establish native in-app ticket completion or clear the repeated V3 UI gate. Details: [FND-43](FND-43.md), [JRN-83](JRN-83.md), [JRN-84](JRN-84.md), and external EVI-126.

@@ -320,3 +320,7 @@ The same 87-test slice exercised targeted REX-02 ticket-ledger cases: incomplete
 EVI-126 also carries a refreshed Git bundle at current review head `257b1e8`; the bundle was verified and reconstructed to the same commit/tree. The tested runtime source remains `20db183`; post-test commits changed review documents only. See the EVI-126 `candidate-checkpoint.json` and bundle.
 
 The latest review-only branch head and its reconstructed bundle are pinned in the external EVI-126 [candidate checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-126-native-work-deterministic/candidate-checkpoint.json); runtime tests remain tied to `20db183` and no runtime files changed afterward.
+
+## EVI-126 Work board state refresh / FND-43
+
+[JRN-84](JRN-84.md) records one installed scratch journey before and after the Work detail notice/refresh fix in [FND-43](FND-43.md). Core emitted a matching `work_changed` event while the old UI detail stayed stale and silent; the candidate now shows the notice and enables a detail refresh. One fixed-build retest passed. Native conversational completion, ticket execution and repeated UI acceptance remain open. See the EVI-126 report and candidate checkpoint.
