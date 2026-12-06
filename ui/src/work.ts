@@ -6,11 +6,13 @@ export class WorkBoard {
   readonly el = h("section", {class:"work-host", "aria-label":"Work tickets"});
   private body = this.el;
   private version = 0;
+  private detailRefresh: HTMLButtonElement | null = null;
   constructor(private api: Api, private onAdd: () => void = () => {}) {}
   dispose(): void { ++this.version; }
   private workNotice = h("span", {class:"dim", role:"status", "aria-live":"polite"});
   workChanged(): void {
     this.workNotice.textContent="Work updated. Refresh for the latest status.";
+    if (this.detailRefresh) this.detailRefresh.disabled=false;
   }
 
   /** What was delivered, said plainly: a kept candidate is never presented as landed. */
@@ -67,6 +69,7 @@ export class WorkBoard {
 
   async load(): Promise<void> {
     const version = ++this.version;
+    this.detailRefresh = null;
     this.workNotice.textContent="";
     clear(this.body, h("p", {class:"pad", role:"status"}, "Loading work…"));
     try {
@@ -128,6 +131,8 @@ export class WorkBoard {
 
   private async openWork(id: string): Promise<void> {
     const version = ++this.version;
+    this.detailRefresh = null;
+    this.workNotice.textContent="";
     try {
       const ticket = await this.api.tool("work_get", {ticket_id:id});
       if (ticket.error) throw new Error(ticket.detail || ticket.error);
@@ -154,10 +159,15 @@ export class WorkBoard {
         actions.append(h("button", {onclick:()=>void perform("work_resume", {resolution:"Resolved the displayed blocker"})}, "Resume"));
       if (!["completed","cancelled","failed"].includes(ticket.status))
         actions.append(h("button", {class:"ghost", onclick:()=>void perform("work_cancel", {reason:"Cancelled from Work"})}, "Cancel"));
+      const refreshTicket = h("button", {class:"ghost", disabled:true,
+        onclick:()=>void this.openWork(id)}, "Refresh ticket") as HTMLButtonElement;
+      this.detailRefresh = refreshTicket;
       const plan = h("pre", {class:"work-evidence"});
       const result = h("div", {});
       clear(this.body, h("div", {class:"pad"},
-        h("button", {class:"ghost", onclick:()=>void this.load()}, "← All work"),
+        h("div", {class:"work-toolbar"},
+          h("button", {class:"ghost", onclick:()=>void this.load()}, "← All work"),
+          this.workNotice, refreshTicket),
         h("h2", {}, ticket.spec.objective),
         h("p", {}, `${ticket.status.replace(/_/g," ")} · owner ${ticket.spec.owner} · target ${ticket.spec.completion_target}`),
         h("p", {}, h("span", {class:"work-label"}, WorkBoard.workDelivery({...ticket, completion_target:ticket.spec.completion_target})),
