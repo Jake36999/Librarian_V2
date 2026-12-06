@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-76`.
+- Journeys: `JRN-01` through `JRN-77`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-118`.
+- Evidence: `EVI-01` through `EVI-119`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -280,3 +280,9 @@ REX-15 remains PARTIAL: this is a permission and safe-denial check, not a succes
 The current root has no configured V2 content root. A moved `.librarian` tree is present but not established as active; the intended Source Log and runtime search/qualification impact remain unresolved. REX-17 is PARTIAL. FND-36 and the four older preservation mismatches remain unresolved. No live data, sidecar, source, adapter, provider configuration or historical evidence was changed.
 
 See the external [EVI-118 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/review-increment.md), [aggregate census](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/current-state-summary.json), [REX-17 disposition delta](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/rex17-disposition-addendum.json) and [manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/manifest.json).
+
+## EVI-119 — candidate source identity and regression boundary
+
+[JRN-77](JRN-77.md) ties the current selected checkout to the EVI-100 reproducible wheel: application source files are identical to wheel commit 37c968, and the three reported UI working-tree flags have blob hashes equal to HEAD and index. The full Core suite passed 3,529 tests at d8e. Two later test-only files have a focused 90-test pass at b2a; the full suite was not rerun after those additions. This distinction is recorded; no current full-tree suite claim is made.
+
+The branch matrix and integration decisions remain linked above. Candidate source is reproducibly identified but not accepted, merged or deployed. Native conversational short/long task gates remain open. See the external [EVI-119 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/review-increment.md), [source identity record](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/source-identity.json) and [manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/manifest.json).

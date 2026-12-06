@@ -97,3 +97,9 @@ BCR-16 is complete for the review deliverable defined by its acceptance criterio
 This does not mean the candidate is an accepted or landed product, nor that V3 is ready. Geo is identified at package version 0.2.0 without a published compatibility contract; Studio has no release/protocol version and remains unselected. AM-01, AM-02 and AM-03 stay pending; no refs or worktrees were deleted, no feature branch was merged, and no product source was changed by this review-only update.
 
 The current integration decision item 3 was corrected from an invalid full OID to the commit verified above. Its old value and all EVI-101/EVI-102 snapshots remain preserved. EVI-103 records the hashes and evidence used for this disposition.
+
+## EVI-119 — current candidate identity after later test fixtures
+
+The current review head `8782fe1f5ed456764f551b3d5340ed6d16e2b3d2` has no `src/resource_librarian` diff from the EVI-100 wheel source commit `37c96814ffb4f3926eaf39d1242bd42cffa83f56`; the wheel SHA-256 is `f1d3635f32d9044fc7750f1a6db4c755f6274e54c2cdf2fe428218dc9435b5f7`. The raw worktree, index and HEAD blobs for `app.css`, `app.js` and `index.html` also match. Their status marks are preserved without staging or rewriting.
+
+The last full Core suite at `d8e2c8333eeee1c9b4708e00c2bbd5725af8c389` passed 3,529, skipped 3 and deselected 5. The only later runtime/test-path delta is test-only: `tests/test_phase8_model_cards.py` and `tests/test_source_trust.py`, introduced by `b2a41e613231672b0eb33f621a5d31a61fa161c5`. EVI-101's targeted seven-module suite passed 90 tests in 26.49 seconds at that revision. The full suite was not rerun after these additions; this limitation is explicit. The current source candidate is reproducible, but these results do not certify all V3 journeys or native in-app task reliability. See JRN-77 and the external EVI-119 report.
