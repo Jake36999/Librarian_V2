@@ -257,3 +257,5 @@ On candidate source revision `20db183`, 87 work-service/MCP/runtime-boundary tes
 The EVI-126 work-service run includes passing ticket-ledger tests for incomplete/malformed suffixes, prefix retention, rebuild without execution, uncertain-work non-replay, withdrawn-approval preservation, Git rewind/tamper handling and concurrency. This advances targeted REX-02 evidence but does not close its full recovery matrix.
 
 The isolated review branch now has a refreshed, verified/reconstructed bundle at `257b1e8`. Runtime tests remain tied to `20db183`; subsequent commits are documentation-only. No product branch was merged.
+
+The latest documentation-only review head, verified bundle, and clean reconstruction are pinned in the EVI-126 candidate checkpoint. Tested runtime source remains `20db183`; there are no later runtime-source changes.

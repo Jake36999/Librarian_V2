@@ -9,3 +9,5 @@ This does not demonstrate that the installed UI Lead can carry a ticket from con
 The 87-test run also includes targeted scratch-ledger cases for REX-02: incomplete-tail refusal, malformed suffix quarantine with prefix retention, SQLite rebuild without work dispatch, no replay of uncertain work, withdrawn-approval preservation, tamper/Git-rewind detection, and concurrent commits. These subcases passed; the full REX-02 card remains partial pending the wider divergence and state-comparison scenarios.
 
 The review branch is now at `257b1e8` after documentation-only commits; the updated candidate bundle reconstructs this exact commit/tree cleanly. Tested runtime source remains `20db183`, with no runtime-source changes since that test revision. The candidate checkpoint and bundle hashes are in EVI-126.
+
+Later documentation-only review commits advanced the branch again. The final checkpoint file linked in the review index records the latest immutable head, tree, bundle hash, and reconstruction verification; runtime files remain unchanged from the tested revision.

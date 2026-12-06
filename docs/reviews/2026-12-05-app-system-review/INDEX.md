@@ -318,3 +318,5 @@ The supplied BCR-01–16 inventory is incorporated. Current 24 primary and 21 su
 The same 87-test slice exercised targeted REX-02 ticket-ledger cases: incomplete/malformed tails, prefix preservation, rebuild without dispatch, Git rewind/tamper handling, authority withdrawal and concurrent commits. These subcases passed; overall REX-02 remains partial pending complete divergence and state-comparison coverage.
 
 EVI-126 also carries a refreshed Git bundle at current review head `257b1e8`; the bundle was verified and reconstructed to the same commit/tree. The tested runtime source remains `20db183`; post-test commits changed review documents only. See the EVI-126 `candidate-checkpoint.json` and bundle.
+
+The latest review-only branch head and its reconstructed bundle are pinned in the external EVI-126 [candidate checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-126-native-work-deterministic/candidate-checkpoint.json); runtime tests remain tied to `20db183` and no runtime files changed afterward.
