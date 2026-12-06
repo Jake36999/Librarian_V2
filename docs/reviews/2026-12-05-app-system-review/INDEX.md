@@ -40,7 +40,7 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
 - Journeys: `JRN-01` through `JRN-74`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-115`.
+- Evidence: `EVI-01` through `EVI-116`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -261,3 +261,8 @@ On the selected source candidate, six current-context tests passed. A separate n
 ## EVI-115 — REX-05 local tokenizer availability and request bounds
 
 On review HEAD `d76fcc16`, the focused Python 3.11.3 request-fit, result-limit and UTF-8 admission selection passed 15 tests. The initial attempt was stopped before collection by the import guard because another checkout resolved first; the corrected `PYTHONPATH=src` run and original failure are both preserved. Tokenizer packages are installed, but no model vocabulary was present in the configured/common local caches, so no model-specific token count was available and none was downloaded. No provider call was made. REX-05 remains PARTIAL: model-token, delivered-token and billing evidence still requires a verified enabled call-accounting path. Full details and hashes: `G:\Librarian-work\2026-12-05-system-review\EVI-115-rex05-budget-lookup\review-increment.md`.
+
+
+## EVI-116 — REX-15 source lifecycle regression slice
+
+On the selected candidate, 11 deterministic source/conversion/ingest/Core acceptance/index/identity/metadata/staging/graph-evidence/Geo MCP test modules passed (142 tests, Python 3.11.3). Fixtures and helper/Geo endpoints were scratch or scripted. This does not prove one UI/MCP source lifecycle or actual graph publication; REX-15 remains PARTIAL. See the external [EVI-116 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-116-rex15-source-lifecycle/review-increment.md) and manifest.

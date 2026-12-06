@@ -202,3 +202,8 @@ Six context-provenance tests passed on the selected source. A scratch package wa
 ## EVI-115 — REX-05 context budget checks
 
 The focused Python 3.11.3 request-fit, result-limit and UTF-8 admission selection passed 15 tests on the selected source baseline. A local cache check found tokenizer libraries but no model vocabulary in the configured/common cache locations. The corrected test run and the initial import-guard stop are both retained. No paid call was made. These checks do not establish model-token counts or billing; REX-05 remains PARTIAL pending a verified accounting path. Native in-app short and sustained agent work remains a separate open V3 gate. See the external EVI-115 report and manifest.
+
+
+## EVI-116 — REX-15 component regression
+
+Eleven deterministic test modules passed 142 cases on Python 3.11.3, covering conversion preservation, scripted ingestion/enrichment, Core acceptance, in-place source indexing and quotes, moved/duplicate identity, staging and a fake library-owned Geo MCP endpoint. These are separate fixtures, not one source journey; no real Geo graph publication or installed UI/MCP run occurred. REX-15 remains PARTIAL pending its scratch end-to-end provenance journey. See the external [EVI-116 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-116-rex15-source-lifecycle/review-increment.md) and manifest.
