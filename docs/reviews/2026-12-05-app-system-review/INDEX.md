@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-75`.
+- Journeys: `JRN-01` through `JRN-76`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-117`.
+- Evidence: `EVI-01` through `EVI-118`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -272,3 +272,11 @@ On the selected candidate, 11 deterministic source/conversion/ingest/Core accept
 [JRN-75](JRN-75.md) records the installed-wheel scratch path for an MCP `ingest` permission request, a visible UI denial, and the resulting empty Staging/Search state. The active request and the broker's `PERMISSION_DENIED` response agree; no source was staged or accepted. The earlier unanswered request correctly expired after 150 seconds. The screenshot named `permission-pending-ui.png` is post-expiry; the active request is shown in the separately named `permission-request-active-ui.png`.
 
 REX-15 remains PARTIAL: this is a permission and safe-denial check, not a successful ingestion, review, acceptance, or Geo publication journey. The installed app process and scratch Core were stopped and verified absent. See the external [EVI-117 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-117-source-ui-mcp/review-increment.md) and manifest. No paid call was made.
+
+## EVI-118 — REX-17 legacy library state refresh
+
+[JRN-76](JRN-76.md) records the read-only repeat of EVI-71. The model-corpus and V1 catalogue hashes match exactly; 48 legacy model stubs and five non-model wikilink errors remain, while the catalogue passes SQLite physical integrity and is stale/incomplete relative to current Markdown.
+
+The current root has no configured V2 content root. A moved `.librarian` tree is present but not established as active; the intended Source Log and runtime search/qualification impact remain unresolved. REX-17 is PARTIAL. FND-36 and the four older preservation mismatches remain unresolved. No live data, sidecar, source, adapter, provider configuration or historical evidence was changed.
+
+See the external [EVI-118 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/review-increment.md), [aggregate census](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/current-state-summary.json), [REX-17 disposition delta](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/rex17-disposition-addendum.json) and [manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/manifest.json).

@@ -211,3 +211,11 @@ Eleven deterministic test modules passed 142 cases on Python 3.11.3, covering co
 ## EVI-117 — installed UI/MCP permission denial
 
 One installed-wheel scratch run showed the active `ingest` permission request in the UI; Deny cleared it and MCP returned `PERMISSION_DENIED`. Staging remained empty and a sentinel search was uncovered. A prior unanswered request expired after 150 seconds. The active prompt was shown in Chat; this run did not test whether it should also appear in Checkpoints. The app Core was shut down and verified absent. This passes the named denial path only; no source was staged or accepted, so REX-15 remains PARTIAL. The harness corrections and all screenshots are retained in the external [EVI-117 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-117-source-ui-mcp/review-increment.md). No paid call was made. Native in-app short/long task acceptance, actual ingestion acceptance and representative-scale performance remain open.
+
+## REX-17 current-state refresh — EVI-118
+
+The Dec 6 read-only repeat matches EVI-71 exactly by model-corpus digest and V1 catalogue SHA-256: 111 model cards, 48 stubs, five non-model link errors, and an unchanged 22-model indexed subset. The database reports `integrity_check=ok`; its 89 missing current model rows and 21 mtime drifts indicate a stale derived view, not established SQLite corruption.
+
+The root has no active V2 config/content-root markers. A moved legacy app data tree exists but its active status is unknown. Candidate V2 code keeps owner-reviewed model-card refresh separate from Core qualification. The Source Log identity and actual runtime search/qualification impact remain unverified. REX-17 remains PARTIAL; no live rebuild, reconnect or metadata repair was performed. FND-36 and the four historical preservation mismatches remain unresolved.
+
+Detail: [JRN-76](JRN-76.md); external [EVI-118 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/review-increment.md), [REX-17 disposition delta](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/rex17-disposition-addendum.json) and [manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-118-rex17-current-state/manifest.json).
