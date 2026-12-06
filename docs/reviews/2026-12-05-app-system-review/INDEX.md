@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-79`.
+- Journeys: `JRN-01` through `JRN-80`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-121`.
+- Evidence: `EVI-01` through `EVI-122`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -294,3 +294,7 @@ JRN-78 records a focused source regression pass: 35 tests passed across phase ga
 ## EVI-121 — Source Log identity and active index integrity
 
 JRN-79 confirms the active V2 derived index returned one successful full integrity_check result in WAL mode. No main DB or WAL size/mtime change was observed; SQLite did change the -shm WAL-index sidecar, recorded as an unplanned transient filesystem write and not restored. The current registry names four project roots but none is Source Log. Resource Library is connected to D:\Resource-Library read-only, and the active content-roots file attaches that library and its PDF subtree; identity is still not owner-confirmed. This passes physical SQLite integrity only; it does not validate source attribution, freshness or completeness. No reconnection, rebuild or further live DB read was performed. EVI-118's V1 stale-catalogue finding remains separate. FND-36 and the four prior preservation mismatches remain unresolved. See the [EVI-121 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-121-source-root-and-index-integrity/review-increment.md).
+
+## EVI-122 — code/project tool reachability
+
+The built-in registry contains 228 tools. The no-session contributor offer exposes 54 of the 56-tool cap, including project_map, project_scan and read_project. Project-oriented add_project and start_pursuit phases advertise those same tools; suggest/map offers read_project. Dynamic MCP tools were not attached in this source survey. This checks registration and offer only, not callability, result quality or agent completion. The earlier workflow omission was task-specific to the older build; EVI-120 covers the corrected current run_workflow surface. Phase-progression efficacy remains untested. See [JRN-80](JRN-80.md) and the external [EVI-122 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-122-tool-reachability/review-increment.md).

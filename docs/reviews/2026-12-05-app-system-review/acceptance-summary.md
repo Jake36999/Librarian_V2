@@ -233,3 +233,7 @@ EVI-99 cleanup is verified: two completed recovery cycles, then one correlated p
 ## EVI-121 — Source Log and active index
 
 The current registry has no Source Log project name. It has Resource Library registered at D:\Resource-Library read-only, and the active content-root record includes that root and its PDFs. The active V2 derived SQLite index passed the full integrity_check in WAL mode. The check changed only the -shm shared WAL-index sidecar; main database and WAL size/mtime were unchanged, and no sidecar restoration was attempted. Physical integrity does not certify content coverage or the intended Source Log identity. The owner-intended path is still needed before any reconnect or rebuild. See [JRN-79](JRN-79.md) and external EVI-121.
+
+## EVI-122 — registered and advertised project tools
+
+The selected candidate registers 228 built-in tools. The no-session contribute bundle advertises project_map, project_scan and read_project, and add_project/start_pursuit phase bundles include them where declared; suggest/map exposes read_project. The earlier UI workflow failure was not evidence that the code-intelligence catalog was absent. This source survey does not exercise tools, MCP registration, result handles or agent completion, and does not settle whether phase progression helps or harms. See JRN-80 and the external EVI-122 artifact set.
