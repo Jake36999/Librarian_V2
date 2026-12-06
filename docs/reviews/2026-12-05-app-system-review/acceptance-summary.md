@@ -150,3 +150,10 @@ The corrected manifest audit found 13 stale references: nine rolling root-regist
 ## EVI-99 — Geo reconnect and permission boundary
 
 JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs call was held pending, correlated across broker, named SSE, Chat and Checkpoints, then denied for cleanup. The Core stopped with no active request. This is not five-cycle or V3 acceptance. Raw evidence: G:/Librarian-work/2026-12-05-system-review/EVI-99/review-increment.md. REX-18 remains partial.
+
+## JRN-71 — installed Work Board follow-up
+
+The final installed candidate passed one additional scripted scratch UI run for ticket-board persistence, cancellation, safe readiness refusal, disconnect/retry and 390px layout. The missing-role path made zero calls and showed no delivered result. This remains UI behavior evidence only; short and sustained in-app agent task acceptance and repeated journeys are open. The full evidence is in the EVI-100 JRN-71 addendum.
+## REX-16 — bounded deterministic pass — JRN-72 / EVI-101
+
+The focused seven-module source-trust/review suite passed 90 tests on the candidate source. Parameterized cases covered three license classifications alongside third-party acceptance, per-section authorship and planted-instruction risk. Existing person-only release, stale evidence, disagreement/rebuttal, reply recheck and staging-safety tests remained green. This closes the targeted deterministic license/authorship/risk case; it does not establish legal advice, UI review acceptance or V3 readiness.

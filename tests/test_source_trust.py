@@ -119,14 +119,15 @@ from test_phase8_paper_graph import paper
 from test_phase8_paper_publication import READ
 
 
-def test_agent_reads_then_accepts_third_party_source_without_oracle_or_graph(paper):
+@pytest.mark.parametrize('license_class', ['Permissive', 'Copyleft', 'Source_Available'])
+def test_agent_reads_then_accepts_third_party_source_without_oracle_or_graph(paper, license_class):
     from resource_librarian.oracle import resolved_model
     vault, pdf, converted = paper
     vault.set_setting("promotion", "mode", "agent")
     staged = {"id": "paper", "kind": "source", "name": "Readable third party", "title": "Readable third party",
         "source_kind": "paper", "status": "enriched", "sensitivity": "normal",
         "file": "Inbox/original.pdf", "clean_file": converted["path"], "deep_read": READ,
-        "fields": {"authors": ["Fixture"], "year": 2026}, "sections": {}, "history": []}
+        "fields": {"authors": ["Fixture"], "year": 2026, "license_class": license_class}, "sections": {}, "history": []}
     StagingStore(vault).add(staged)
     sessions = SessionStore(vault)
     session = sessions.new("explore", question="ingest source")
@@ -142,6 +143,7 @@ def test_agent_reads_then_accepts_third_party_source_without_oracle_or_graph(pap
         "bottom_line": "Opening evidence is stated.", "what_it_solves": "A method with a late detail."}, ctx)
     assert result["accepted"] == 1, result
     assert StagingStore(vault).load("paper")["status"] == "accepted"
+    assert StagingStore(vault).load('paper')['fields']['license_class'] == license_class
 
 
 def test_uncertain_source_rejection_requires_user_and_closes_reserved_ticket(vault):

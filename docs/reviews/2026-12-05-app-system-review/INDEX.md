@@ -35,9 +35,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-70`.
+- Journeys: `JRN-01` through `JRN-72`.
 - Findings: `FND-01` through `FND-39`.
-- Evidence: `EVI-01` through `EVI-100`.
+- Evidence: `EVI-01` through `EVI-101`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -206,3 +206,11 @@ A corrected whole-manifest check found four mismatching hashes in the older REX-
 ## EVI-99 — Geo reconnect and permission boundary
 
 JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs call was held pending, correlated across broker, named SSE, Chat and Checkpoints, then denied for cleanup. The Core stopped with no active request. This is not five-cycle or V3 acceptance. Raw evidence: G:/Librarian-work/2026-12-05-system-review/EVI-99/review-increment.md. REX-18 remains partial.
+
+## Latest installed Work Board journey — JRN-71 / EVI-100
+
+The final installed wheel passed one bounded scratch browser journey: persisted cancellation across reload; safe missing-role refusal with zero calls and honest undelivered status; visible list failure and Retry recovery; and 390px layout. The scratch Core stopped cleanly. This does not demonstrate a conversational Lead task, native ticket execution, repeated reliability or V3 readiness. See [versioned scenario card](JRN-71.md), external `EVI-100/JRN-71.md`, and append-only `EVI-100/manifest-addendum-jrn71.json`.
+
+## REX-16 deterministic trust and license check — JRN-72 / EVI-101
+
+The final candidate source passed 90 focused tests across source trust, third-party acceptance, staging safety, reply review/recheck and model-card provenance. The new synthetic cases show license labels do not change source authorship, instruction-risk detection, or the existing person-review boundary. This is a bounded deterministic PASS; legal interpretation and UI review remain outside this evidence. See [scenario card](JRN-72.md) and external EVI-101 artifacts.
