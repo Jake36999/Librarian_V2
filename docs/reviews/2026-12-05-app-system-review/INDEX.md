@@ -310,3 +310,7 @@ The current candidate has no source or test-file changes in the staging summarie
 ## EVI-125 — current branch and preservation refresh
 
 The supplied BCR-01–16 inventory is incorporated. Current 24 primary and 21 supplementary OIDs match the seed; 14 registered worktrees match the prior snapshot exactly. Two ephemeral Codex capture refs rolled; the refreshed 93-ref bundle and separate review candidate are recorded in [branch consolidation refresh](branch-consolidation-refresh.md). Full capability dispositions and exact AM-01/02/03 decisions remain linked above. EVI-99 cleanup is resolved as two completed cycles plus a third pending-permission outcome; FND-36 and four historical hash mismatches remain open. See external [EVI-125](file:///G:/Librarian-work/2026-12-05-system-review/EVI-125-branch-consolidation-refresh/review-increment.md).
+
+## EVI-126 — native work lifecycle deterministic slice
+
+[JRN-83](JRN-83.md) records 87 passing work-service/MCP/runtime-boundary tests and 108 passing phase-bundle/reachability tests at `20db183` on the isolated review candidate. The no-session contributor surface offered the four intake/read work tools and `run_workflow`; preparation and execution remained separately commission-gated. This is deterministic source/MCP evidence with fake workers, not installed UI or conversational ticket completion. REX-03/09/11 remain partial. See the [EVI-126 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-126-native-work-deterministic/review-increment.md).

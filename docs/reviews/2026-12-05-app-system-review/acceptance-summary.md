@@ -249,3 +249,7 @@ On installed Python 3.11 wheel SHA-256 `94facb5d20811cdc685af1d4e063699c50ffac31
 ## EVI-125 — branch consolidation refresh
 
 The 24 primary and 21 supplementary seeded refs match current OIDs; all 14 registered worktrees reconstruct exactly from the prior package. The refreshed 93-ref bundle accounts for two rolled ephemeral capture refs. Geo and Digital Studio states still match their preservation package. The review candidate is isolated and reproducible; no branch merge or protected adapter/provider edit occurred. See [branch refresh](branch-consolidation-refresh.md) and external EVI-125. AM-01/02/03 remain pending; stable UI, native conversational short/long work, consolidated plugin compatibility, and full regression remain gates.
+
+## EVI-126 — native work lifecycle deterministic slice
+
+On candidate source revision `20db183`, 87 work-service/MCP/runtime-boundary tests and 108 phase-bundle/reachability tests passed. The no-session contributor offer was 54 of 56 tools and included the four work-intake/read tools and `run_workflow`; prepare/approve/resume/cancel remain separate gated actions. The run used scratch fixtures and fake workers. This is not evidence of installed in-app ticket completion, live paid-path accounting or the substantive multi-file REX-11 task. REX-03, REX-09 and REX-11 remain partial. Full details: [JRN-83](JRN-83.md) and [EVI-126](file:///G:/Librarian-work/2026-12-05-system-review/EVI-126-native-work-deterministic/review-increment.md).
