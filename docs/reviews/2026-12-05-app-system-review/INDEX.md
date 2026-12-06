@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-77`.
+- Journeys: `JRN-01` through `JRN-78`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-119`.
+- Evidence: `EVI-01` through `EVI-120`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -208,7 +208,7 @@ A corrected whole-manifest check found four mismatching hashes in the older REX-
 
 ## EVI-99 — Geo reconnect and permission boundary
 
-JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs call was held pending, correlated across broker, named SSE, Chat and Checkpoints, then denied for cleanup. The Core stopped with no active request. This is not five-cycle or V3 acceptance. Raw evidence: G:/Librarian-work/2026-12-05-system-review/EVI-99/review-increment.md. REX-18 remains partial.
+JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs call was held pending, correlated across broker, named SSE, Chat and Checkpoints, then denied for cleanup. The cleanup closeout confirms the broker drained, both recorded Core PIDs and the owned Geo listener are absent, and no owned request/process blocker remains. This is two completed cycles plus one pending-permission outcome, not five successes or V3 acceptance. Raw evidence and cleanup verification: G:/Librarian-work/2026-12-05-system-review/EVI-99/review-increment.md and cleanup-verification-2026-12-06.json. REX-18 remains partial.
 
 ## Latest installed Work Board journey — JRN-71 / EVI-100
 
@@ -286,3 +286,7 @@ See the external [EVI-118 report](file:///G:/Librarian-work/2026-12-05-system-re
 [JRN-77](JRN-77.md) ties the current selected checkout to the EVI-100 reproducible wheel: application source files are identical to wheel commit 37c968, and the three reported UI working-tree flags have blob hashes equal to HEAD and index. The full Core suite passed 3,529 tests at d8e. Two later test-only files have a focused 90-test pass at b2a; the full suite was not rerun after those additions. This distinction is recorded; no current full-tree suite claim is made.
 
 The branch matrix and integration decisions remain linked above. Candidate source is reproducibly identified but not accepted, merged or deployed. Native conversational short/long task gates remain open. See the external [EVI-119 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/review-increment.md), [source identity record](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/source-identity.json) and [manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-119-candidate-source-identity/manifest.json).
+
+## EVI-120 — workflow bundle reachability and EVI-99 cleanup closeout
+
+JRN-78 records a focused source regression pass: 35 tests passed across phase gates, no-session reads/workflow/ticket draft reachability and library status tools. The current no-session contributor offer is 54 of the 56-tool cap; run_workflow and the four work-intake tools are present, while approval/execution controls are absent. The earlier workflow omission was observed on the older ae61281 build. These tests establish reachability, not model-level usefulness or the effect of phase progression. The paired task-family comparison remains open. EVI-99 cleanup is verified without changing its two-success-plus-pending-permission classification. Raw evidence: [EVI-120](file:///G:/Librarian-work/2026-12-05-system-review/EVI-120-workflow-bundle-regression/review-increment.md).
