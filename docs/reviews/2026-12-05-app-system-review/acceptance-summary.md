@@ -273,3 +273,7 @@ A corrected served-asset hash check matched package/served app.js and app.css ex
 The fresh venv also reported ToolSet and toolset not importable; this is import-path evidence, not physical filesystem isolation. See the external EVI-127 ToolSet probe.
 
 The review has a reproducible selected candidate branch with preserved worktree changes and an externally verified Git bundle/reconstruction. The latest immutable commit, tree and bundle hash are linked from the [review index](INDEX.md) and recorded in the external EVI-127 current candidate checkpoint. The candidate is not merged or deployed; the named acceptance gaps remain open.
+
+## EVI-128 — clean-environment full candidate regression
+
+On source HEAD `6bab5fd697d7e00670b4637e274f619c0e0f3ccb` / tree `1837f10b41bff43221c9865013c6c1c9be3460ae`, a fresh Python 3.11.3 environment installed hash-locked development requirements and passed `pip check`. The default full suite completed with 3,534 passed, 3 skipped and 5 deselected (zero failures/errors) in 1,324.78 seconds. The three skipped cases and five default-excluded `slow` scale/traffic tests are listed in [JRN-87](JRN-87.md); none is counted as passed. The earlier ambient run had the same counts but unrelated global dependency conflicts. This local source regression does not clear hosted Python 3.13 CI, installed UI repetition, plugin compatibility or native in-app short/long task gates. Detailed logs and hashes are in external [EVI-128](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/review-increment.md).
