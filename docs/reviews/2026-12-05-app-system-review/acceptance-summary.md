@@ -10,6 +10,12 @@ The live Resource Library, pending cards, project records, indexes and databases
 
 ## Verified evidence to date
 
+### EVI-100 — isolated candidate build, regression and installed UI
+
+The selected EVI-95 source snapshot was checked out and built in an isolated clone at the immutable source checkpoint. The full default Core run on Python 3.11.3 passed 3,528 tests, skipped two and deselected five in 1,315.73 seconds. The CI-workflow test module passed 20 tests and skipped one. A clean wheel installation matched all 258 package files across source, wheel and site-packages; the installed no-MCP UI smoke passed its scripted Settings, search, staging/review, chat cancellation, settings/MCP and narrow-layout journeys. EVI-100 identifies the final post-commit wheel and served asset hashes and preserves all harness/build failures. This is deterministic installed-product evidence, not in-app model-task acceptance or a V3 stability claim.
+
+FND-37 fixes Windows newline normalization when copying CSS/HTML into the package. FND-38 repairs the smoke fixture ordering and asserts visible cancellation state before pressing Stop. A CI reproducibility step sets wheel timestamps from the source commit. The first smoke timeout was caused by the test fixture installing its fake state after the initial request; the failed run and diagnostic are retained. The first focused CI test also assumed the release workflow had a wheel-smoke job; it now skips that workflow explicitly. No assertion was weakened.
+
 - Earlier Python 3.13.14 full-suite evidence: 3,510 passed, one stale access-declaration failure, 2 skipped and 5 deselected. Four focused access tests and the 228-tool auditor passed after source fingerprints were refreshed; that full suite was not rerun. The later exact Python 3.13.17 candidate full run is recorded under EVI-90.
 - EVI-90 ran on official Windows Python 3.13.17 with the hash-locked CI dependencies: all nine reopen tests passed, the hosted-failure test passed 30/30 repeats, and the default Core suite passed 3,528, skipped 2 and deselected 5. Hosted workflow 47397035904 remains historically failed; it was not rerun or pushed.
 - Installed no-MCP UI checks verified packaged-source and served asset hashes, Settings, Search, Work board, scripted chat intake, permission checkpoint, scratch draft persistence, reload and narrow layout. This was a scripted journey, not real-model agent acceptance.

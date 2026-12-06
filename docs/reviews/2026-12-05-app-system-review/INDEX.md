@@ -2,7 +2,7 @@
 
 **Status:** In progress. This index is a route to versioned acceptance evidence; it is not a V3 readiness verdict.
 
-**Candidate line:** `codex/work-tickets-2026-12-03` at `916ec08be417e7dd40528ce9cbaa856a77b3d216`, plus the seven pre-existing UI edits preserved in the worktree, plus the review fixes listed in the acceptance summary. No merge, commit, publication or deployment has occurred.
+**Candidate line:** `codex/work-tickets-2026-12-03` at `916ec08be417e7dd40528ce9cbaa856a77b3d216`, with the selected EVI-95 dirty source snapshot preserved as checkpoint `3fc6a0e135821d8ad71f4aa7a25a42f4f0468a4e` (tree `e7a4c73aa241cff19aaf1f3786c50a791b2f9c3e`). The checkpoint is in an isolated preservation clone; it is not a commit, merge or rewrite on any original project branch. No product integration, publication or deployment has occurred.
 
 ## Scope and authority
 
@@ -13,7 +13,16 @@ The existing seven UI changes and all other dirty work are preserved. The live R
 ## Review documents
 
 - [Acceptance summary](acceptance-summary.md) — current build identity, verified journeys, fixes, limits and open gates.
+- [Branch consolidation addendum](branch-consolidation.md) — current BCR dispositions, candidate reconciliation, preservation verification and decision queue.
 - [Approved 22-requirement inventory](../../../reports/2026-12-05-app-system-review/review-expansion-requirements.json) — source requirement definitions and priorities.
+
+The complete branch-level evidence remains outside the product repository:
+
+- [Full branch capability matrix](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/branch-capability-matrix.md) — 24 primary branches, 21 supplementary refs, all 14 Librarian worktrees and the separate Studio/Geo repositories.
+- [Integration decisions](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/integration-decisions.md) — selected source, capability dispositions, proposed integration order and exact AM-01 through AM-03 decisions.
+- [Branch consolidation requirements](file:///D:/Librarian_V2/reports/2026-12-06-branch-review/branch-consolidation-requirements.json) — owner-supplied BCR-01 through BCR-16 inventory; treated as requirements, not additional authorization.
+- [Ignored/generated inventory](file:///G:/Librarian-work/2026-12-05-system-review/branch-consolidation/ignored-generated-inventory.md) — generated and ignored categories observed during preservation; no ignored content was copied or removed.
+- [EVI-100 candidate test manifest](file:///G:/Librarian-work/2026-12-05-system-review/EVI-100/manifest.json) — final isolated candidate identity, reproducible wheel, installed UI smoke, Core regression and preserved attempts.
 
 ## Evidence archive
 
@@ -21,14 +30,14 @@ Raw logs, screenshots, package artifacts, hashes, the preserved UI patch and det
 
 `G:\Librarian-work\2026-12-05-system-review\`
 
-The external archive contains `environment-branch-inventory.md`, `branch-feature-matrix-current.json`, `architecture-map.md`, `plugin-boundary-inventory.md`, `journey-evidence.md`, `findings.md`, `failed-attempts.md`, `requirements-disposition.json`, `preservation-manifest.json`, `work-ticket-ui-preexisting.patch`, test logs/JUnit, installed-wheel smoke output and screenshots. It contains no provider credentials or copied source-document contents.
+The external archive contains `environment-branch-inventory.md`, `branch-feature-matrix-current.json`, `architecture-map.md`, `plugin-boundary-inventory.md`, `journey-evidence.md`, `findings.md`, `failed-attempts.md`, `requirements-disposition.json`, `preservation-manifest.json`, `work-ticket-ui-preexisting.patch`, test logs/JUnit, installed-wheel smoke output and screenshots. The branch-consolidation subdirectory contains the current branch matrix, decisions, preservation bundles and generated/ignored inventory. The linked EVI-100 directory contains candidate build/test evidence. It contains no provider credentials or copied source-document contents.
 
 ## Stable identifiers and evidence rules
 
-- Requirements: `REX-01` through `REX-22`.
-- Journeys: `JRN-01` through `JRN-68`.
-- Findings: `FND-01` through `FND-35`.
-- Evidence: `EVI-01` through `EVI-98`.
+- Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
+- Journeys: `JRN-01` through `JRN-70`.
+- Findings: `FND-01` through `FND-38`.
+- Evidence: `EVI-01` through `EVI-100`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 

@@ -35,8 +35,10 @@ await page.addInitScript(() => {
 const step = (name) => console.log("✓", name);
 const expect = async (cond, what) => { if (!(await cond)) throw new Error(`expected: ${what}`); };
 
+const initialState = page.waitForResponse((response) => response.url().endsWith("/api/state"));
 await page.goto(url);
 await page.waitForSelector("header nav");
+await initialState;
 
 // MF-005: one send at a time, success clears only what was sent, Enter never
 // stops a reply, and Stop waits for the Core. The accepted send is faked, so
@@ -61,7 +63,9 @@ page.on("request", (r) => {
   await page.route("**/api/state", async (route) => {
     try {
       const real = await route.fetch();
-      await route.fulfill({ response: real, json: { ...(await real.json()), busy: true } });
+      const state = await real.json();
+      await route.fulfill({ status: real.status(), contentType: "application/json",
+        body: JSON.stringify({ ...state, busy: true }) });
     } catch { /* the page reloaded while this was in flight */ }
   });
   await page.fill("#lib-msg", "first question");
@@ -76,6 +80,8 @@ page.on("request", (r) => {
   await page.press("#lib-msg", "Enter");
   await page.waitForTimeout(300);
   await expect(cancelPosts === 0, "Enter while a reply runs never stops it");
+  await expect(page.getAttribute("button.lib-send", "aria-label").then((label) => label === "Stop reply"),
+    "the fake busy state stays visible before Stop is clicked");
   await expect(page.inputValue("#lib-msg").then((v) => v === "a newer draft"), "and leaves the draft alone");
   await page.click("button.lib-send");
   await page.waitForSelector("button.lib-send[aria-label='Stopping reply'][disabled]");

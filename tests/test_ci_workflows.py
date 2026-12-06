@@ -106,6 +106,17 @@ def test_every_python_install_is_hash_locked_and_every_build_uses_the_locked_too
                 assert "-NoBuildIsolation" in script, (job, line)
 
 
+def test_ci_wheel_smoke_uses_the_source_commit_timestamp(workflow):
+    _, data = workflow
+    if "wheel-smoke" not in data["jobs"]:
+        pytest.skip("only the CI workflow builds the wheel directly")
+    step = next(step for step in data["jobs"]["wheel-smoke"]["steps"]
+                if step.get("name") == "Build Core wheel from the locked build tools")
+    script = str(step["run"])
+    assert "git log -1 --format=%ct" in script
+    assert "$env:SOURCE_DATE_EPOCH = $sourceEpoch" in script
+
+
 def test_the_core_suite_keeps_its_evidence_whatever_the_outcome():
     data = load(ROOT / ".github" / "workflows" / "ci.yml")
     core = data["jobs"]["core"]
