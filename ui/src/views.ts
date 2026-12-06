@@ -132,6 +132,7 @@ export class Staging {
   private counts?: Record<string, Record<string, number>>;
   private waitingOfferings?: number;
   private listRequest = 0;
+  private countsRequest = 0;
   private listLimit = 50;                       // how many rows the list asks for; "Show more" raises it
   private paintKinds: () => void = () => {};
   private evidenceMode = h("select", {"aria-label":"Review evidence layout"}, h("option",{value:"beside"},"Evidence beside draft"), h("option",{value:"demand"},"Evidence on demand")) as HTMLSelectElement;
@@ -386,11 +387,17 @@ export class Staging {
       this.folderHost.hidden = false;
       const folderHost = h('div');
       // The badge is the same "waiting" count the list below filters to.
-      const refreshCounts = () => void this.api.tool("staging_list", { kind: "folder", status: "staged", limit: 1 })
-        .then(counted => { if (!this.stopped && counted.counts) { this.counts = counted.counts; this.paintKinds(); } })
-        .catch(() => {});
+      // staging_list counts every kind when kind is empty; "folder" is not a listed kind.
+      const refreshCounts = () => {
+        const countRequest = ++this.countsRequest;
+        void this.api.tool("staging_list", { kind: "", status: "staged", limit: 1 })
+          .then(counted => {
+            if (!this.stopped && counted.counts && countRequest === this.countsRequest) {
+              this.counts = counted.counts; this.paintKinds();
+            }
+          }).catch(() => {});
+      };
       try {
-        refreshCounts();
         await folderReview(this.api, folderHost, '', refreshCounts);
         if (request === this.listRequest && this.kind === 'folder' && !this.stopped) clear(this.folderHost, folderHost);
       }
@@ -402,9 +409,14 @@ export class Staging {
     if (this.kind === "offering") return this.loadOfferings(request);
     try {
       const status = this.kind === "source" ? this.status : "staged";
+      const countRequest = ++this.countsRequest;
       // The tool returns at most 50 rows a call, so the list is read a page at a time by offset
       // until it holds as many rows as are being shown (a reload keeps the length it had).
       let out = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit), offset: 0 });
+      if (!out.error && out.counts && !this.stopped && countRequest === this.countsRequest) {
+        this.counts = out.counts;
+        this.paintKinds();
+      }
       while (!out.error && (out.items ?? []).length < Math.min(this.listLimit, Number(out.total ?? 0))) {
         const have = (out.items ?? []).length;
         const more = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit - have), offset: have });
@@ -414,8 +426,6 @@ export class Staging {
       }
       if (request !== this.listRequest || this.stopped) return;
       if (out.error) throw new Error(String(out.detail ?? out.error));
-      this.counts = out.counts;
-      this.paintKinds();
       if (this.waitingOfferings === undefined || reset) {
         void this.api.get("/api/offerings/staged").then(data => {
           if (request !== this.listRequest || this.stopped || !Array.isArray(data.offerings)) return;

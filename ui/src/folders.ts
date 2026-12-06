@@ -89,7 +89,12 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
     h('summary', {}, `${covered.length} subfolders inherit their parent's suggestion — covered by the parent's decision; open to override one`),
     inheritedCards));
   const shown = all.filter(c => (c.status === 'accepted') === (folderFilter === 'accepted'));
-  for (const card of shown) {
+  const pageSize = 50;
+  let visibleCount = 0;
+  let showNextPage: () => void = () => {};
+  const pageStatus = h('p', {class:'dim', 'aria-live':'polite'});
+  const more = h('button', {type:'button', class:'ghost', onclick:() => showNextPage()}, 'Show next 50 folders') as HTMLButtonElement;
+  const appendCard = (card: any): void => {
     const accepted = card.status === 'accepted';
     const article = h('article', {class:'folder-card', 'aria-label':card.path});
     const include = h('input', {type:'checkbox', 'aria-label':`Select ${card.path} for the description batch`,
@@ -167,7 +172,15 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
           : 'Production drafting is disabled pending owner approval of a qualified Clerk. Drafting checks inventory arithmetic and sensitivity; source text is never sent.'),
         h('label', {}, approval, ' Approve one paid folder draft'), draft), outcome, accept);
     (covered.includes(card) ? inheritedCards : cards).append(article);
-  }
+  };
+  showNextPage = () => {
+    const end = Math.min(visibleCount + pageSize, shown.length);
+    while (visibleCount < end) appendCard(shown[visibleCount++]);
+    pageStatus.textContent = `Showing ${visibleCount} of ${shown.length} folders.`;
+    more.hidden = visibleCount >= shown.length;
+  };
+  showNextPage();
+  if (shown.length > pageSize) container.append(pageStatus, more);
   if (!all.length) container.append(h('p', {class:'dim'}, 'No folder cards yet. Survey an attached content root to stage its suggestions.'));
   else if (!shown.length) container.append(h('p', {class:'dim'}, folderFilter === 'waiting'
     ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : 'No accepted folders yet.'));

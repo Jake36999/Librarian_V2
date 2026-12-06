@@ -7604,7 +7604,13 @@ ${fence}
       inheritedCards
     ));
     const shown = all.filter((c) => c.status === "accepted" === (folderFilter === "accepted"));
-    for (const card of shown) {
+    const pageSize = 50;
+    let visibleCount = 0;
+    let showNextPage = () => {
+    };
+    const pageStatus = h("p", { class: "dim", "aria-live": "polite" });
+    const more = h("button", { type: "button", class: "ghost", onclick: () => showNextPage() }, "Show next 50 folders");
+    const appendCard = (card) => {
       const accepted = card.status === "accepted";
       const article = h("article", { class: "folder-card", "aria-label": card.path });
       const include = h("input", {
@@ -7721,7 +7727,15 @@ ${fence}
         accept
       );
       (covered.includes(card) ? inheritedCards : cards).append(article);
-    }
+    };
+    showNextPage = () => {
+      const end = Math.min(visibleCount + pageSize, shown.length);
+      while (visibleCount < end) appendCard(shown[visibleCount++]);
+      pageStatus.textContent = `Showing ${visibleCount} of ${shown.length} folders.`;
+      more.hidden = visibleCount >= shown.length;
+    };
+    showNextPage();
+    if (shown.length > pageSize) container.append(pageStatus, more);
     if (!all.length) container.append(h("p", { class: "dim" }, "No folder cards yet. Survey an attached content root to stage its suggestions."));
     else if (!shown.length) container.append(h("p", { class: "dim" }, folderFilter === "waiting" ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : "No accepted folders yet."));
   }
@@ -7815,6 +7829,7 @@ ${fence}
       this.bulkStatusFilter = "";
       this.hasTickableItems = false;
       this.listRequest = 0;
+      this.countsRequest = 0;
       this.listLimit = 50;
       // how many rows the list asks for; "Show more" raises it
       this.paintKinds = () => {
@@ -8188,15 +8203,17 @@ ${fence}
         this.splitEl.hidden = true;
         this.folderHost.hidden = false;
         const folderHost = h("div");
-        const refreshCounts = () => void this.api.tool("staging_list", { kind: "folder", status: "staged", limit: 1 }).then((counted) => {
-          if (!this.stopped && counted.counts) {
-            this.counts = counted.counts;
-            this.paintKinds();
-          }
-        }).catch(() => {
-        });
+        const refreshCounts = () => {
+          const countRequest = ++this.countsRequest;
+          void this.api.tool("staging_list", { kind: "", status: "staged", limit: 1 }).then((counted) => {
+            if (!this.stopped && counted.counts && countRequest === this.countsRequest) {
+              this.counts = counted.counts;
+              this.paintKinds();
+            }
+          }).catch(() => {
+          });
+        };
         try {
-          refreshCounts();
           await folderReview(this.api, folderHost, "", refreshCounts);
           if (request === this.listRequest && this.kind === "folder" && !this.stopped) clear(this.folderHost, folderHost);
         } catch (e) {
@@ -8209,7 +8226,12 @@ ${fence}
       if (this.kind === "offering") return this.loadOfferings(request);
       try {
         const status = this.kind === "source" ? this.status : "staged";
+        const countRequest = ++this.countsRequest;
         let out = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit), offset: 0 });
+        if (!out.error && out.counts && !this.stopped && countRequest === this.countsRequest) {
+          this.counts = out.counts;
+          this.paintKinds();
+        }
         while (!out.error && (out.items ?? []).length < Math.min(this.listLimit, Number(out.total ?? 0))) {
           const have = (out.items ?? []).length;
           const more = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit - have), offset: have });
@@ -8219,8 +8241,6 @@ ${fence}
         }
         if (request !== this.listRequest || this.stopped) return;
         if (out.error) throw new Error(String(out.detail ?? out.error));
-        this.counts = out.counts;
-        this.paintKinds();
         if (this.waitingOfferings === void 0 || reset) {
           void this.api.get("/api/offerings/staged").then((data) => {
             if (request !== this.listRequest || this.stopped || !Array.isArray(data.offerings)) return;
