@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from resource_librarian import notes, staging
+from resource_librarian.conversions import migrate_confirmed
 
 from test_core_source_promotion import core  # noqa: F401  (shared real-Core fixture)
 
@@ -91,11 +92,26 @@ def test_large_source_attachments_stream_and_leave_unrelated_reads_live(core, mo
     clean = core.vault.work("staging") / "files/paper.md"
     raw_hash = _stream_create(raw, RAW_SIZE, 0x17)
     clean_hash = _stream_create(clean, CLEAN_SIZE, 0x61)
+    # The fixture's original conversion was made from a small clean file.
+    # Create the large conversion after replacing that input so this test
+    # actually exercises large clean text under the immutable conversion path.
+    converted = migrate_confirmed(core.vault, "Project/docs/paper.pdf",
+                                  ".librarian/staging/files/paper.md", apply=True)
+    store = staging.StagingStore(core.vault)
+    staged = store.load("new-widget")
+    staged["clean_file"] = converted["path"]
+    store.save(staged)
+    clean_rel = converted["path"]
+    clean_conversion = core.vault.root / clean_rel
+    assert clean_conversion.is_file()
 
     destination = core.vault.root / "Sources/document/files"
     raw_copy = destination / "paper.pdf"
     clean_copy = destination / "paper (clean text).md"
-    watched = {path.resolve() for path in (raw, clean, raw_copy, clean_copy)}
+    # The current source-acceptance contract retains a managed conversion in
+    # .librarian/conversions and copies only the original PDF. Track the actual
+    # conversion input and its PDF copy; the staging source remains unchanged.
+    watched = {path.resolve() for path in (raw, clean_conversion, raw_copy)}
     reads: dict[str, object] = {
         "bytes": 0,
         "calls": 0,
@@ -153,20 +169,20 @@ def test_large_source_attachments_stream_and_leave_unrelated_reads_live(core, mo
     promoted = result["results"][0]
     assert promoted["promotion"]["catalogued"] is True
     assert set(promoted["originals_retained"]) == {
-        "Project/docs/paper.pdf", ".librarian/staging/files/paper.md",
+        "Project/docs/paper.pdf", clean_rel,
     }
 
     assert _stream_digest(raw) == (RAW_SIZE, raw_hash)
     assert _stream_digest(clean) == (CLEAN_SIZE, clean_hash)
+    assert _stream_digest(clean_conversion) == (CLEAN_SIZE, clean_hash)
     assert _stream_digest(raw_copy) == (RAW_SIZE, raw_hash)
-    assert _stream_digest(clean_copy) == (CLEAN_SIZE, clean_hash)
+    assert not clean_copy.exists()  # conversions stay at their registered hidden path
     assert not list(destination.glob(".*.tmp"))
 
     source = core.vault.root / promoted["promotion"]["path"]
     accepted = notes.load(source)
     assert accepted.frontmatter["file"] == "Sources/document/files/paper.pdf"
-    assert accepted.frontmatter["file_markdown"] == \
-        "Sources/document/files/paper (clean text).md"
+    assert accepted.frontmatter["file_markdown"] == clean_rel
     assert staging.StagingStore(core.vault).load("new-widget")["status"] == "accepted"
     indexed = core.index_service.run(lambda index: dict(index.note_row("New Widget")))
     assert indexed["path"] == source.relative_to(core.vault.root).as_posix()
@@ -197,7 +213,10 @@ def test_large_source_attachments_stream_and_leave_unrelated_reads_live(core, mo
     }
     print("INDEX05_LARGE_ATTACHMENT " + json.dumps(metrics, sort_keys=True))
     assert metrics["peak_read_bytes"] <= MIB
-    assert scanned >= logical_bytes * 2  # at least fingerprint plus streamed copy
+    assert metrics["by_path"]["Project/docs/paper.pdf"] >= RAW_SIZE
+    assert metrics["by_path"][clean_rel] >= CLEAN_SIZE
+    assert metrics["by_path"]["Sources/document/files/paper.pdf"] >= RAW_SIZE
+    assert scanned >= RAW_SIZE * 2 + CLEAN_SIZE  # raw fingerprint+copy; conversion integrity read
     assert scanned <= logical_bytes * 8  # two final source/destination checks remain
 
     writer = core.writer

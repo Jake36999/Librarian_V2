@@ -6048,8 +6048,10 @@ Result: ${info.result}` : info.does : "";
 
   // src/work.ts
   var _WorkBoard = class _WorkBoard {
-    constructor(api) {
+    constructor(api, onAdd = () => {
+    }) {
       this.api = api;
+      this.onAdd = onAdd;
       this.el = h("section", { class: "work-host", "aria-label": "Work tickets" });
       this.body = this.el;
       this.version = 0;
@@ -6160,7 +6162,18 @@ Result: ${info.result}` : info.does : "";
             return h(
               "section",
               { class: "work-column", "aria-label": title },
-              h("h3", {}, title, h("span", { class: "work-count" }, String(tickets.length))),
+              h(
+                "div",
+                { class: "work-column-head" },
+                h("h3", {}, title, h("span", { class: "work-count" }, String(tickets.length))),
+                h("button", {
+                  class: "work-add",
+                  type: "button",
+                  title: "Ask Librarian to create a ticket",
+                  "aria-label": "Create a work ticket",
+                  onclick: () => this.onAdd()
+                }, "+")
+              ),
               !tickets.length ? h("p", { class: "work-empty" }, "No tickets") : null,
               tickets.map((t) => h(
                 "button",
@@ -6642,7 +6655,8 @@ ${fence}
     /** `onMoved`: a note was renamed, so links to it elsewhere (the chat) can follow.
      *  `currentProject`: the open session's pursuit, if any - drives the ⋮ menu's Desk
      *  section and which pursuit a note opened here is touched against. */
-    constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "", openCheckpoints = () => void 0, openStaging = () => void 0, openMethods = () => void 0) {
+    constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "", openCheckpoints = () => void 0, openStaging = () => void 0, openMethods = () => void 0, onWorkAdd = () => {
+    }) {
       this.api = api;
       this.plan = plan;
       this.vaultName = vaultName;
@@ -6653,6 +6667,7 @@ ${fence}
       this.openCheckpoints = openCheckpoints;
       this.openStaging = openStaging;
       this.openMethods = openMethods;
+      this.onWorkAdd = onWorkAdd;
       this.el = h("aside", { class: "lib-pane", "aria-label": "Document" });
       this.crumbs = h("div", { class: "pane-crumbs" });
       this.menuButton = h("button", {
@@ -6707,7 +6722,7 @@ ${fence}
       };
       /** Set by the host: the chat takes a quoted line range from the viewer. */
       this.onAskLines = () => void 0;
-      this.workBoard = new WorkBoard(this.api);
+      this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
       this.menuButton.onclick = () => this.toggleMenu();
       const change = (view) => {
         this.showMenu(false);
@@ -7730,6 +7745,7 @@ ${fence}
     }, onBatch = () => {
     }, routeHint = () => "", libraryKey = () => "", findInSearch = () => {
     }, onWorkOpen = () => {
+    }, onWorkAdd = () => {
     }) {
       this.api = api;
       this.openNote = openNote;
@@ -7741,6 +7757,7 @@ ${fence}
       this.libraryKey = libraryKey;
       this.findInSearch = findInSearch;
       this.onWorkOpen = onWorkOpen;
+      this.onWorkAdd = onWorkAdd;
       this.el = h("div", { class: "view staging" });
       this.list = h("div", { class: "items", role: "listbox", "aria-label": "Staged items" });
       this.detail = h("div", { class: "detail" });
@@ -7761,6 +7778,7 @@ ${fence}
       // A person's Source draft, kept across an explicit reload after a stale-revision refusal.
       this.keptDrafts = /* @__PURE__ */ new Map();
       this.restoredLibrary = "";
+      this.positionSavePending = false;
       this.resumeScroll = null;
       // Several sources decided at once: the person ticks the ones they mean, never an
       // "approve all", and never opening each in turn. Each ticked item is sent on its
@@ -7804,7 +7822,7 @@ ${fence}
       this.evidenceMode = h("select", { "aria-label": "Review evidence layout" }, h("option", { value: "beside" }, "Evidence beside draft"), h("option", { value: "demand" }, "Evidence on demand"));
       this.stopped = false;
       this.pending = "";
-      this.workBoard = new WorkBoard(this.api);
+      this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
       this.workBoard.el.hidden = true;
       const heading = h("strong", {}, "Staging review");
       const intro = h("p", { class: "note" });
@@ -7996,6 +8014,14 @@ ${fence}
       if (this.kind === "work") this.workBoard.workChanged();
     }
     savePosition() {
+      if (this.resumeScroll !== null) return;
+      if (!this.restoredLibrary) {
+        this.positionSavePending = true;
+        return;
+      }
+      this.writePosition();
+    }
+    writePosition() {
       if (!this.restoredLibrary || this.resumeScroll !== null) return;
       try {
         sessionStorage.setItem("librarian.queue." + this.restoredLibrary, JSON.stringify({
@@ -8004,6 +8030,7 @@ ${fence}
           selected: this.selected,
           scroll: this.el.scrollTop
         }));
+        this.positionSavePending = false;
       } catch {
       }
     }
@@ -8011,6 +8038,10 @@ ${fence}
       const key = this.libraryKey();
       if (!key || key === this.restoredLibrary) return;
       this.restoredLibrary = key;
+      if (this.positionSavePending) {
+        this.writePosition();
+        return;
+      }
       if (this.pending) return;
       try {
         const saved = JSON.parse(sessionStorage.getItem("librarian.queue." + key) ?? "null");
@@ -8022,6 +8053,9 @@ ${fence}
         this.paintKinds();
       } catch {
       }
+    }
+    syncLibraryState() {
+      this.restorePosition();
     }
     async finishRestore(ids) {
       if (this.resumeScroll === null) return;
@@ -9645,6 +9679,7 @@ ${fence}
       this.tiersEpoch = 0;
       this.effects = /* @__PURE__ */ new Map();
       this.pipelines = [];
+      this.pipelineCatalog = "idle";
       /** Required inputs (no default) of this vault's pipelines: `path` for ingest-folder. */
       this.pipelineNeeds = {};
       this.session = null;
@@ -9663,6 +9698,7 @@ ${fence}
         h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
         " \u2197"
       );
+      this.geoStatusTimer = null;
       this.checkpointButton = h("button", { class: "ghost", title: "Decisions waiting for you" }, "Checkpoints \u25BE");
       // AR-F03: permission requests waiting for an answer, shown on the Chat tab from any view.
       this.waiting = /* @__PURE__ */ new Set();
@@ -9802,7 +9838,8 @@ ${fence}
           this.show("search");
           this.search.searchFor(query);
         },
-        () => this.showPane(false)
+        () => this.showPane(false),
+        () => this.startWorkRequest()
       );
       this.search = new Search(
         this.api,
@@ -9831,7 +9868,8 @@ ${fence}
         },
         () => {
           this.settings.open("methods");
-        }
+        },
+        () => this.startWorkRequest()
       );
       this.pane.onAskLines = (label, raw) => {
         this.insertIntoComposer(raw);
@@ -9922,23 +9960,36 @@ ${fence}
             }
           },
           addFolder: (path) => this.insertIntoComposer("`" + path + "`"),
-          workflows: (rerender) => renderWorkflows(
-            this.attachPop,
-            this.api,
-            this.state.queued_actions ?? [],
-            this.pipelines,
-            (msg) => this.warn(msg),
-            { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
-            this.ids.id("librarian-workflow"),
-            this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
-            rerender,
-            () => this.chat.recentSnapshot()
-          )
+          workflows: (rerender) => [
+            this.pipelineCatalog === "idle" || this.pipelineCatalog === "loading" ? h(
+              "p",
+              { class: "dim", role: "status", "data-pipeline-catalog-status": "loading" },
+              "Checking this library\u2019s pipelines\u2026"
+            ) : null,
+            this.pipelineCatalog === "failed" ? h(
+              "p",
+              { class: "error", role: "alert", "data-pipeline-catalog-status": "failed" },
+              "Could not load this library\u2019s pipelines. Built-in workflows remain available.",
+              h("button", { type: "button", class: "ghost", onclick: () => void this.loadPipelineCatalog() }, "Retry")
+            ) : null,
+            ...renderWorkflows(
+              this.attachPop,
+              this.api,
+              this.state.queued_actions ?? [],
+              this.pipelines,
+              (msg) => this.warn(msg),
+              { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
+              this.ids.id("librarian-workflow"),
+              this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
+              rerender,
+              () => this.chat.recentSnapshot()
+            )
+          ].filter((item) => item !== null)
         }
       );
       attachButton.onclick = () => {
         this.toggle(this.attachPop);
-        if (this.attachPop.open) this.attachPanel.render();
+        if (this.attachPop.open) this.openAttachPanel();
       };
       this.modeButton.onclick = () => this.toggle(this.modes);
       this.modelButton.onclick = async () => {
@@ -10194,12 +10245,6 @@ ${fence}
       try {
         const tools = await this.api.get("/api/tools");
         for (const t of tools.tools ?? []) this.effects.set(t.name, t.effect);
-        const listed = await this.api.tool("list_workflows").catch(() => ({ definitions: [] }));
-        const pipes = (listed.definitions ?? []).filter((d) => d.kind === "pipeline");
-        this.pipelines = pipes.map((d) => d.name);
-        this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
-          Object.entries(d.inputs ?? {}).filter(([, spec]) => !spec || !("default" in spec)).map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }])
-        )]));
         await this.refresh();
       } catch (e) {
         this.warn(`The core did not answer: ${e.message}. Is \`resource-librarian app\` running?`);
@@ -10222,11 +10267,37 @@ ${fence}
       });
       this.input.focus();
     }
+    async loadPipelineCatalog() {
+      if (this.pipelineCatalog === "loading" || this.pipelineCatalog === "ready") return;
+      this.pipelineCatalog = "loading";
+      if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+        this.attachPanel.render();
+      try {
+        const listed = await this.api.tool("list_workflows");
+        const pipes = (listed.definitions ?? []).filter((d) => d.kind === "pipeline");
+        this.pipelines = pipes.map((d) => d.name);
+        this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
+          Object.entries(d.inputs ?? {}).filter(([, spec]) => !spec || !("default" in spec)).map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }])
+        )]));
+        this.pipelineCatalog = "ready";
+      } catch {
+        this.pipelines = [];
+        this.pipelineNeeds = {};
+        this.pipelineCatalog = "failed";
+      }
+      if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+        this.attachPanel.render();
+    }
+    openAttachPanel() {
+      this.attachPanel.render();
+      if (this.pipelineCatalog === "idle") void this.loadPipelineCatalog();
+    }
     async refresh() {
       const epoch = this.tiersEpoch;
       const fresh = await this.api.get("/api/state");
       if (this.tiersEpoch !== epoch) fresh.tiers = this.state.tiers;
       this.state = fresh;
+      this.staging.syncLibraryState();
       if (this.settings.dialog.open) this.settings.syncState();
       this.paintSendButton();
       this.libraryButton.textContent = `${this.libraryName()} \u25BE`;
@@ -10719,7 +10790,7 @@ ${fence}
       }
       if (!this.attachPop.open) {
         this.toggle(this.attachPop);
-        this.attachPanel.render();
+        this.openAttachPanel();
       }
       const button = this.attachPop.el.querySelector(`[data-command="${id}"]`);
       if (button) {
@@ -10737,6 +10808,12 @@ ${fence}
       this.composer.hidden = view !== "chat";
       if (view === "staging" && refresh) void this.staging.load(true);
       if (view === "search") this.search.focus();
+    }
+    /** Start a properly specified work request through Librarian chat. The board's
+     *  plus buttons are shortcuts to the existing ticket creation workflow. */
+    startWorkRequest() {
+      this.show("chat");
+      this.insertIntoComposer("Please create a Librarian work ticket for:");
     }
     /** R17: Settings' "Choose…" for a service slot opens the model tile to pick one model
      *  for it; picking (or Cancel) returns to Settings. */
@@ -10812,8 +10889,10 @@ ${fence}
       );
       if (failed) {
         const errText = geo?.error ? String(geo.error) : "startup error";
-        this.geoButton.title = `Geo-Grapher failed to start: ${errText}. Click to retry or open \u23FB.`;
-        this.geoButton.setAttribute("aria-label", "Geo-Grapher (failed to start)");
+        const exitedAfterStart = errText.startsWith("GEOGRAPHER_EXITED");
+        const failureLabel = exitedAfterStart ? "Geo-Grapher stopped unexpectedly" : "Geo-Grapher failed to start";
+        this.geoButton.title = `${failureLabel}: ${errText}. Click to retry or open \u23FB.`;
+        this.geoButton.setAttribute("aria-label", `Geo-Grapher (${exitedAfterStart ? "stopped unexpectedly" : "failed to start"})`);
       } else if (disabled) {
         this.geoButton.title = "Geo-Grapher is not enabled for this library";
         this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
@@ -10829,10 +10908,17 @@ ${fence}
       }
     }
     async paintGeoStatus() {
+      if (this.geoStatusTimer !== null) window.clearTimeout(this.geoStatusTimer);
+      this.geoStatusTimer = null;
       try {
         const geo = await this.api.get("/api/geographer");
         this.applyGeoStatus(geo);
       } catch {
+      } finally {
+        this.geoStatusTimer = window.setTimeout(() => {
+          this.geoStatusTimer = null;
+          void this.paintGeoStatus();
+        }, 2e3);
       }
     }
     /** The Close menu: this library's Geo-Grapher, then the library itself. */

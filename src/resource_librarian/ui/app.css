@@ -673,7 +673,11 @@ dialog.lib-dialog .lib-settings-footer { border-top: 1px solid var(--line); padd
 .lib-app .lib-work-board { padding: 0; }
 .lib-app .lib-work-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px; }
 .lib-app .lib-work-column { background: var(--panel); border-color: var(--line); min-height: 150px; }
-.lib-app .lib-work-column h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lib-app .lib-work-column-head { position: relative; min-height: 48px; margin-bottom: 8px; }
+.lib-app .lib-work-column h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin: 0; }
+.lib-app .lib-work-add { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 20px; line-height: 1; background: var(--bg); border: 1px solid var(--line); color: var(--text); }
+.lib-app .lib-work-add:hover, .lib-app .lib-work-add:focus-visible { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .lib-app .lib-work-count { color: var(--muted); font-weight: normal; font-variant-numeric: tabular-nums; }
 .lib-app .lib-work-empty { color: var(--muted); font-size: 12px; padding-block: 16px; }
 .lib-app .lib-work-card { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 5px; box-shadow: 0 2px 4px #0001; padding: 12px; font-size: 12px; }

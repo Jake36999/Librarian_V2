@@ -1012,6 +1012,49 @@ def test_a_refused_post_is_answered_after_its_body_is_read(served):
         assert json.loads(answer.split(b"\r\n\r\n", 1)[1])["error"].startswith("refused:")
 
 
+def test_a_disconnected_client_does_not_trigger_a_second_response(vault, monkeypatch):
+    """A browser can leave while a response is being prepared; the Core must not
+    try writing a second JSON error to that closed connection."""
+    import socket
+    import struct
+
+    app = App(vault, token="disconnect-test", keys=KeyStore(use_keyring=False))
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    monkeypatch.setattr(app, "state", lambda: (entered.set(), release.wait(5), {})[-1])
+    server = build(app)
+    errors = []
+    server.handle_error = lambda *_: errors.append("unhandled request error")
+    shutdown_request = server.shutdown_request
+
+    def noted_shutdown(request):
+        try:
+            shutdown_request(request)
+        finally:
+            finished.set()
+
+    server.shutdown_request = noted_shutdown
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+        sock.sendall((f"GET /api/state HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                      "X-Librarian-Token: disconnect-test\r\nConnection: close\r\n\r\n").encode())
+        assert entered.wait(3)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 0))
+        sock.close()
+        release.set()
+        assert finished.wait(3)
+        assert errors == []
+        status, payload = Client(server, "disconnect-test").get("/api/state")
+        assert status == 200 and payload == {}
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+        if app.mcp is not None:
+            app.mcp.stop()
+
+
 def test_api_mcp_shows_a_library_owned_server_by_its_endpoint_never_its_token(served):
     """The library's own Geo (2026-11-18) is listed as what runs: its loopback endpoint and
     header names, never the token, and marked as standing in for the mcp.json entry."""

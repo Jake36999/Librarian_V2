@@ -114,6 +114,27 @@ def test_source_accept_owns_sql_and_files_and_copies_without_relocating_inputs(c
     assert all(p in done["precondition_fingerprints"] for p in out["results"][0]["originals_retained"])
 
 
+def test_retained_conversion_is_rechecked_on_the_final_acceptance_write(core):
+    from resource_librarian.coordination import PreconditionChangedError, fingerprint
+    from resource_librarian.promote import PromotionGuard
+
+    staged = _store(core).load("new-widget")
+    rel = staged["clean_file"]
+    conversion = core.vault.root / rel
+    plan = {"operation": "new_source", "copies": [],
+            "observed": [(rel, fingerprint(conversion))],
+            "retained_conversions": [rel], "targets": [
+                "Sources/document/New Widget.md"]}
+    guard = PromotionGuard(core.vault, plan)
+
+    conversion.write_text("changed after planning", encoding="utf-8")
+    # Intermediate publication checks can skip the large immutable input;
+    # the final acceptance check still rejects any changed bytes.
+    guard.check(include_attachments=False)
+    with pytest.raises(PreconditionChangedError):
+        guard.check(include_attachments=True)
+
+
 def test_source_encoder_releases_writer_and_reconciles_public_result(core, monkeypatch):
     np = pytest.importorskip("numpy")
     core.set_service("embeddings", "hash", "16")

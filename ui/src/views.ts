@@ -49,6 +49,7 @@ export class Staging {
   // A person's Source draft, kept across an explicit reload after a stale-revision refusal.
   private keptDrafts = new Map<string, KeptDraft>();
   private restoredLibrary = "";
+  private positionSavePending = false;
   private statuses: HTMLSelectElement;
   private resumeScroll: number | null = null;
   // Several sources decided at once: the person ticks the ones they mean, never an
@@ -74,11 +75,23 @@ export class Staging {
   private hasTickableItems = false;
 
   private savePosition(): void {
+    if (this.resumeScroll !== null) return;
+    if (!this.restoredLibrary) {
+      // The view can be opened before App.start() has received /api/state. Keep the
+      // user's selection in memory until the vault key is known, then persist it.
+      this.positionSavePending = true;
+      return;
+    }
+    this.writePosition();
+  }
+
+  private writePosition(): void {
     if (!this.restoredLibrary || this.resumeScroll !== null) return;
     try {
       sessionStorage.setItem("librarian.queue." + this.restoredLibrary, JSON.stringify({
         kind:this.kind, status:this.status, selected:this.selected, scroll:this.el.scrollTop,
       }));
+      this.positionSavePending = false;
     } catch { /* Storage can be unavailable in an embedded view. */ }
   }
 
@@ -86,6 +99,10 @@ export class Staging {
     const key = this.libraryKey();
     if (!key || key === this.restoredLibrary) return;
     this.restoredLibrary = key;
+    if (this.positionSavePending) {
+      this.writePosition();
+      return;
+    }
     if (this.pending) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem("librarian.queue." + key) ?? "null");
@@ -98,6 +115,8 @@ export class Staging {
       this.paintKinds();
     } catch { /* Old or unavailable preferences can be ignored. */ }
   }
+
+  syncLibraryState(): void { this.restorePosition(); }
 
   private async finishRestore(ids: string[]): Promise<void> {
     if (this.resumeScroll === null) return;
@@ -146,8 +165,9 @@ export class Staging {
               private openModels: () => void = () => {}, private onBatch: (event: "start" | "finish") => void = () => {},
               private routeHint: () => string = () => "", private libraryKey: () => string = () => "",
               private findInSearch: (query: string) => void = () => {},
-              private onWorkOpen: () => void = () => {}) {
-    this.workBoard = new WorkBoard(this.api);
+              private onWorkOpen: () => void = () => {},
+              private onWorkAdd: () => void = () => {}) {
+    this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
     this.workBoard.el.hidden = true;
     const heading = h("strong", {}, "Staging review");
     const intro = h("p", {class:"note"});

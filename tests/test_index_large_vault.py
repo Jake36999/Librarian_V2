@@ -19,6 +19,7 @@ from resource_librarian.file_access import file_identity
 import resource_librarian.index as index_module
 from resource_librarian.index import Index, IndexService
 from resource_librarian.notes import iter_paths
+from resource_librarian.workspace_documents import index_paths
 
 
 NOTE_COUNT = 5_000
@@ -109,7 +110,9 @@ def test_large_vault_refresh_is_incremental_and_convergent(vault, monkeypatch):
 
         assert initial.rebuilt is True
         assert set(initial.upserted) == all_initial_paths
-        assert snapshots == sorted(all_initial_paths)
+        expected_initial_order = [path.relative_to(vault.root).as_posix()
+                                  for path in index_paths(vault)]
+        assert snapshots == expected_initial_order
         metrics["initial_snapshot_bytes"] = sum(snapshot_bytes)
         metrics["initial_peak_snapshot_bytes"] = max(snapshot_bytes)
         assert service.stats()["notes"] == len(all_initial_paths)
@@ -162,7 +165,10 @@ def test_large_vault_refresh_is_incremental_and_convergent(vault, monkeypatch):
         assert changed.reason == ""
         # Modified and rename destinations are the only paths whose bytes are
         # snapshotted; deletions and every unchanged note require metadata only.
-        assert snapshots == sorted(expected_upserts)
+        expected_incremental_order = [path.relative_to(vault.root).as_posix()
+                                      for path in index_paths(vault)
+                                      if path.relative_to(vault.root).as_posix() in expected_upserts]
+        assert snapshots == expected_incremental_order
         metrics["incremental_snapshot_bytes"] = sum(snapshot_bytes)
         metrics["incremental_peak_snapshot_bytes"] = max(snapshot_bytes)
 

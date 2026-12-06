@@ -51,8 +51,9 @@ export class DocPane {
               private currentSession: () => string = () => "",
               private openCheckpoints: () => void = () => undefined,
               private openStaging: () => void = () => undefined,
-              private openMethods: () => void = () => undefined) {
-    this.workBoard = new WorkBoard(this.api);
+              private openMethods: () => void = () => undefined,
+              private onWorkAdd: () => void = () => {}) {
+    this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
     this.menuButton.onclick = () => this.toggleMenu();
     const change = (view: string) => {
       this.showMenu(false);

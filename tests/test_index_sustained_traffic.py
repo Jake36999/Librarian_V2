@@ -99,7 +99,7 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
                 with guard:
                     sql_threads.add(threading.current_thread())
                     if "wal_checkpoint" in sql.lower():
-                        checkpoints.append(sql)
+                        checkpoints.append("".join(sql.upper().split()))
             connection.set_trace_callback(trace)
         return connection
 
@@ -113,7 +113,7 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
     serving = threading.Thread(target=server.serve_forever, daemon=True,
                                name="sustained-loopback-server")
     serving.start()
-    request_ms: list[float] = []
+    request_ms: list[tuple[str, float]] = []
 
     class TimedClient(Client):
         def request(self, *args, **kwargs):
@@ -122,12 +122,16 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
                 return super().request(*args, **kwargs)
             finally:
                 with guard:
-                    request_ms.append((time.monotonic() - started) * 1000)
+                    request_ms.append((str(args[1]) if len(args) > 1 else "<unknown>",
+                                       (time.monotonic() - started) * 1000))
 
     client = TimedClient(server, app.token)
     barrier = threading.Barrier(WORKERS)
     counts = Counter()
     errors: list[tuple[str, BaseException]] = []
+    progress: dict[str, tuple[int, str]] = {}
+    current_action_started: dict[str, float] = {}
+    last_action_seconds: dict[str, float] = {}
     refresh_reasons: list[str] = []
     last_reads: dict[str, dict] = {}
     started = time.monotonic()
@@ -201,10 +205,17 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
 
     def run(label: str, action) -> None:
         for index in range(ROUNDS):
+            with guard:
+                progress[label] = (index, "starting round")
             barrier.wait(20)
+            with guard:
+                progress[label] = (index, "action")
+                current_action_started[label] = time.monotonic()
             action(index)
             with guard:
+                last_action_seconds[label] = round(time.monotonic() - current_action_started.pop(label), 3)
                 counts[label] += 1
+                progress[label] = (index, "round complete")
             barrier.wait(30)
 
     def bounded(label: str, action) -> None:
@@ -230,8 +241,29 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
         deadline = time.monotonic() + 120
         for worker in workers:
             worker.join(max(0, deadline - time.monotonic()))
-        assert not [worker.name for worker in workers if worker.is_alive()], \
-            "sustained workers exceeded their characterization bound"
+        alive = [worker.name for worker in workers if worker.is_alive()]
+        now = time.monotonic()
+        active_action_seconds = {label: round(now - started_at, 3)
+                                 for label, started_at in current_action_started.items()}
+        requests_by_path: dict[str, list[float]] = {}
+        for path, elapsed_ms in request_ms:
+            requests_by_path.setdefault(path, []).append(elapsed_ms)
+        request_diagnostics = {}
+        for path, values in requests_by_path.items():
+            ordered = sorted(values)
+            request_diagnostics[path] = {
+                "count": len(values),
+                "p50_ms": round(ordered[len(ordered) // 2], 2),
+                "p95_ms": round(ordered[int(0.95 * (len(ordered) - 1))], 2),
+                "max_ms": round(max(values), 2),
+            }
+        assert not alive, ("sustained workers exceeded their characterization bound: "
+                           f"alive={alive}, completed={dict(counts)}, "
+                           f"progress={progress}, elapsed={time.monotonic() - started:.1f}s, "
+                           f"last_action_seconds={last_action_seconds}, "
+                           f"active_action_seconds={active_action_seconds}, "
+                           f"request_diagnostics={request_diagnostics}, "
+                           f"errors={[(label, type(exc).__name__) for label, exc in errors]}")
         assert not errors, errors
         assert counts == Counter({label: ROUNDS for label in (
             "browser", "mcp", "external", "obsidian", "reader", "maintenance")})
@@ -280,7 +312,10 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
 
         assert last_reads["search"]["verdict"]
         assert last_reads["status"]["notes"] > NOTE_COUNT
-        assert len(checkpoints) == ROUNDS
+        # Refresh truncates the WAL before/after these rounds as well. Count
+        # the one bounded PASSIVE maintenance checkpoint issued by each round,
+        # rather than treating those refresh checkpoints as extra maintenance.
+        assert checkpoints.count("PRAGMAWAL_CHECKPOINT(PASSIVE)") == ROUNDS
         assert sql_threads == {app.index_service._thread}
         assert len([row for row in connections if row["path"] == "index.sqlite"]) == 1
     finally:
@@ -307,7 +342,10 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
     successor.acquire()
     successor.release()
 
-    latencies = sorted(request_ms)
+    latencies = sorted(value for _, value in request_ms)
+    requests_by_path: dict[str, list[float]] = {}
+    for path, elapsed_ms in request_ms:
+        requests_by_path.setdefault(path, []).append(elapsed_ms)
     print("SUSTAINED_INDEX_METRICS " + json.dumps({
         "seed_notes": NOTE_COUNT,
         "final_notes": len(list(iter_paths(vault.root))),
@@ -318,6 +356,8 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
         "request_p50_ms": round(latencies[len(latencies) // 2], 2),
         "request_p95_ms": round(latencies[int(0.95 * (len(latencies) - 1))], 2),
         "request_max_ms": round(max(latencies), 2),
+        "request_path_max_ms": {path: round(max(values), 2)
+                                for path, values in requests_by_path.items()},
         "elapsed_seconds": round(time.monotonic() - started, 2),
         "refreshes": len(refresh_reasons),
         "refreshes_with_reason": sum(bool(reason) for reason in refresh_reasons),

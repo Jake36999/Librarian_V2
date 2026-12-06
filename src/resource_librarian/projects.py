@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -347,6 +348,16 @@ def allowed(vault: Vault | None) -> bool:
 
 def revision(root: Path) -> str:
     """The project's git commit if it has one, else a digest of its file listing."""
+    # Resolve through Git rather than reading .git/HEAD directly: linked worktrees
+    # store a .git file pointing at the shared repository metadata.
+    try:
+        result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=10)
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()[:40]
+    except (OSError, subprocess.TimeoutExpired):
+        pass
     head = root / ".git" / "HEAD"
     try:
         ref = head.read_text(encoding="utf-8").strip()
@@ -365,6 +376,21 @@ def revision(root: Path) -> str:
         listing = sorted(f for f in structure._files(root)
                          if not any(part.startswith(".") for part in f.split("/")))[:5000]
         return "listing-" + hashlib.sha256("\n".join(listing).encode()).hexdigest()[:16]
+
+
+def file_dirty(root: Path, relative: str) -> bool | None:
+    """Whether a project file differs from Git's recorded working tree state.
+
+    Non-Git roots and unavailable Git status are unknown, not clean.
+    """
+    try:
+        result = subprocess.run(["git", "-C", str(root), "status", "--porcelain",
+                                 "--untracked-files=all", "--", relative],
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return bool(result.stdout.strip()) if result.returncode == 0 else None
 
 
 def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:

@@ -60,6 +60,21 @@ def land(repository: Path, candidate: str, branch: str, expected_head: str,
     return {"outcome": "landed", "commit": candidate, "branch": branch}
 
 
+def _sources_for_worker(context: dict, selected: dict) -> list[dict]:
+    """Drop duplicate source text only when it is the same byte version as the worker file."""
+    sources = []
+    for source in context.get("sources", []):
+        path = source.get("arguments", {}).get("path")
+        worker_file = selected.get(path)
+        source_sha = source.get("original_sha256")
+        base_sha = worker_file.get("base_sha256") if worker_file else None
+        if source_sha and base_sha and source_sha == base_sha:
+            sources.append({key: value for key, value in source.items() if key != "text"})
+        else:
+            sources.append(source)
+    return sources
+
+
 def implement(service, ticket_id: str, ctx, context: dict) -> dict:
     ticket = service.get(ticket_id)
     spec = ticket["spec"]
@@ -191,10 +206,8 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                     selected[name] = {"base_sha256": sha(data), "text": text}
                 prompt = canonical({"objective": spec["objective"], "acceptance": spec["acceptance"],
                                     "context_reference": ticket["context"],
-                                    "sources": {**context, "sources": [
-                                        {k: v for k, v in source.items() if k != "text"}
-                                        if source.get("arguments", {}).get("path") in selected else source
-                                        for source in context["sources"]]}, "files": selected,
+                                    "sources": {**context, "sources": _sources_for_worker(context, selected)},
+                                    "files": selected,
                                     "repair": instruction if round_no else "", "round": round_no})
                 text = service.call(ticket_id, ctx, repair_role if round_no else role,
                     'Propose changes only. Return JSON {"bases":{"path":"sha256"},'

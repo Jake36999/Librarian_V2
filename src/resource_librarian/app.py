@@ -4978,15 +4978,22 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
 
         def _send(self, status: int, body: bytes, kind: str, extra: dict[str, str] | None = None
                   ) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            for k, v in {**self._cors(), **(extra or {})}.items():
-                self.send_header(k, v)
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                for k, v in {**self._cors(), **(extra or {})}.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:
+                # Navigation and cancellation can close a browser connection while a
+                # response is being written. There is no client left to receive a 500;
+                # let the request handler finish without retrying the write or logging
+                # an unhandled socket traceback.
+                self.close_connection = True
 
         def _cors(self) -> dict[str, str]:
             """Only a host origin (the Obsidian view) is let read across origins;

@@ -162,7 +162,8 @@ class WorkLedger:
             return decoded
 
     def transact(self, namespace: str, request_key: str, arguments: dict,
-                 change: Callable[[dict], tuple[dict, list[dict]]]) -> dict:
+                 change: Callable[[dict], tuple[dict, list[dict]]], *,
+                 return_created: bool = False) -> dict | tuple[dict, bool]:
         """Durably commit state and deduplication together, before any side effect."""
         if not request_key or len(request_key) > 200:
             raise WorkError("a nonempty request_key of at most 200 characters is required")
@@ -176,7 +177,8 @@ class WorkLedger:
             if old:
                 if old["arguments_sha256"] != fingerprint:
                     raise WorkError("WORK_REQUEST_CONFLICT: request key was used with different arguments")
-                return copy.deepcopy(old["result"])
+                result = copy.deepcopy(old["result"])
+                return (result, False) if return_created else result
             result, events = change(copy.deepcopy(state))
             events.append({"type": "request", "key": key, "arguments_sha256": fingerprint,
                            "result": result})
@@ -193,7 +195,8 @@ class WorkLedger:
             atomic_write_text(self.watermark, canonical({"sequence": row["sequence"],
                                                         "sha256": row["sha256"]}))
             # Cache failure never undoes a committed transaction. Read/retry replays it.
-            return copy.deepcopy(result)
+            result = copy.deepcopy(result)
+            return (result, True) if return_created else result
 
     def reconcile(self, by: str, reason: str) -> dict:
         """Make a damaged, rewound or unanchored ledger writable again, visibly.

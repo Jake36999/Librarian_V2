@@ -23,6 +23,7 @@ from . import connection, process_identity
 
 PROBE_TIMEOUT = 3.0
 DECISION_TIMEOUT = 30 * 60          # an unanswered takeover page stops after this
+MAX_DECISION_BODY = 4096
 
 
 class CoreUnreachable(RuntimeError):
@@ -148,9 +149,20 @@ class _TakeoverHandler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if (origin and origin != self.server.origin) or not secrets.compare_digest(
                 self.headers.get("X-Takeover-Token", ""), self.server.token):
+            # Drain a bounded request body before refusing it. On Windows, closing
+            # a request with unread bytes can reset the socket before the client
+            # receives this 403.
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if 0 < length <= MAX_DECISION_BODY:
+                self.rfile.read(length)
+            elif length:
+                self.close_connection = True
             return self._send(403, b'{"error": "not allowed"}', "application/json")
         try:
-            length = min(int(self.headers.get("Content-Length") or 0), 4096)
+            length = min(int(self.headers.get("Content-Length") or 0), MAX_DECISION_BODY)
             body = json.loads(self.rfile.read(length) or b"{}")
             choice = str(body.get("choice") or "") if isinstance(body, dict) else ""
         except ValueError:

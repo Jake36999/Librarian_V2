@@ -11,6 +11,8 @@ import time
 import pytest
 
 from resource_librarian import tools  # noqa: F401
+from resource_librarian.app import App
+from resource_librarian.keys import KeyStore
 from resource_librarian.model_invocation import InvocationRuntime
 from resource_librarian.providers import OpenAICompatible, Reply
 from resource_librarian.registry import Context, REGISTRY
@@ -18,6 +20,8 @@ from resource_librarian.work_context import Artifacts, assemble, check_extracts,
 from resource_librarian.work_execution import land
 from resource_librarian.work_ledger import WorkError, WorkLedger, digest
 from resource_librarian.work_service import WorkService
+from resource_librarian.init import init
+from resource_librarian.vault import Vault
 
 
 def spec():
@@ -43,6 +47,36 @@ def test_create_is_durable_and_reconnect_idempotent(vault):
         WorkService(vault).create(b, {**spec(), "objective": "different"}, "request")
 
 
+def test_work_state_is_isolated_between_two_libraries(vault, tmp_path):
+    second_root = tmp_path / "second-library"
+    init(second_root, name="Second Test Vault")
+    second_vault = Vault(second_root)
+    first_core = App(vault, coordinate=True, keys=KeyStore(use_keyring=False), broker_timeout=5)
+    second_core = App(second_vault, coordinate=True, keys=KeyStore(use_keyring=False),
+                      broker_timeout=5)
+    try:
+        first_service, second_service = first_core._work_service(), second_core._work_service()
+
+        first = first_service.create(person(vault), spec(), "same-request")
+        second = second_service.create(person(second_vault), spec(), "same-request")
+
+        assert first_service.ledger.path != second_service.ledger.path
+        assert first_service.list()["tickets"] == [first_service.summary(first)]
+        assert second_service.list()["tickets"] == [second_service.summary(second)]
+        with pytest.raises(WorkError, match="unknown work ticket"):
+            first_service.get(second["id"])
+        with pytest.raises(WorkError, match="unknown work ticket"):
+            second_service.get(first["id"])
+
+        first_service.update(person(vault), first["id"], first["version"],
+                             {"objective": "First library only"}, "first-library-edit")
+        assert first_service.get(first["id"])["spec"]["objective"] == "First library only"
+        assert second_service.get(second["id"])["spec"]["objective"] == spec()["objective"]
+    finally:
+        assert second_core.close_runtime() is True
+        assert first_core.close_runtime() is True
+
+
 def test_delete_sqlite_rebuilds_without_execution(vault):
     service = WorkService(vault)
     ticket = service.create(person(vault), spec(), "new")
@@ -50,6 +84,61 @@ def test_delete_sqlite_rebuilds_without_execution(vault):
     service.ledger.index.unlink()
     assert WorkService(vault).get(ticket["id"])["status"] == "draft"
     assert service.ledger.index.exists()
+    assert not service._threads
+
+
+def test_sqlite_rebuild_does_not_replay_uncertain_approved_work(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    reservation = 0.125
+    attempt = {"id": "attempt-uncertain", "role": "lead", "status": "uncertain",
+               "reservation_usd": reservation, "cost_usd": None}
+    service._record(ticket["id"], status="queued", approval={"by": "person"},
+                    attempts=[attempt], usage={"calls": 1, "spent_usd": 0.0,
+                                              "reserved_usd": reservation, "active_seconds": 0})
+    before = service.get(ticket["id"])
+    ledger_before = service.ledger.path.read_bytes()
+    service.ledger.index.unlink()
+
+    rebuilt = WorkLedger(vault).read()["tickets"][ticket["id"]]
+
+    assert service.ledger.index.exists()
+    assert service.ledger.path.read_bytes() == ledger_before
+    assert rebuilt["status"] == "queued"
+    assert rebuilt["approval"] == before["approval"]
+    assert rebuilt["attempts"] == [attempt]
+    assert rebuilt["usage"]["reserved_usd"] == reservation
+    assert not service._threads
+
+
+def test_sqlite_rebuild_does_not_restore_withdrawn_approval(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    reservation = 0.125
+    attempt = {"id": "attempt-uncertain", "role": "lead", "status": "uncertain",
+               "reservation_usd": reservation, "cost_usd": None}
+    service._record(ticket["id"], status="queued", approval={"by": "person"},
+                    attempts=[attempt], usage={"calls": 1, "spent_usd": 0.0,
+                                              "reserved_usd": reservation, "active_seconds": 0})
+    approved_prefix = service.ledger.path.read_bytes()
+    service._record(ticket["id"], status="running")
+    service.ledger.path.write_bytes(approved_prefix)  # scratch-vault rewind
+    reconciliation = service.ledger.reconcile("person", "test rewind before index rebuild")
+    assert reconciliation["withdrawn"] == [ticket["id"]]
+    before = service.get(ticket["id"])
+    assert before["status"] == "blocked" and before["approval"] is None
+    assert before["attempts"] == [attempt]
+    assert before["usage"]["reserved_usd"] == reservation
+    ledger_before = service.ledger.path.read_bytes()
+    service.ledger.index.unlink()
+
+    rebuilt = WorkLedger(vault).read()["tickets"][ticket["id"]]
+
+    assert service.ledger.index.exists()
+    assert service.ledger.path.read_bytes() == ledger_before
+    assert rebuilt["status"] == "blocked" and rebuilt["approval"] is None
+    assert rebuilt["attempts"] == [attempt]
+    assert rebuilt["usage"]["reserved_usd"] == reservation
     assert not service._threads
 
 
@@ -104,6 +193,33 @@ def test_reconcile_quarantines_a_damaged_tail_and_keeps_authority(vault):
                                                             "detail": "the ledger is intact"}
 
 
+def test_complete_malformed_ledger_record_quarantines_suffix_and_keeps_prefix(vault):
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    prefix = service.ledger.path.read_bytes()
+    damaged = b'{"sequence":2,"sha256":"not-a-valid-transaction"}\n'
+    with service.ledger.path.open("ab") as handle:
+        handle.write(damaged)
+
+    assert service.get(ticket["id"])["status"] == "draft"
+    assert "invalid record" in service.ledger.events()["integrity"]
+    before_reconcile = service.ledger.path.read_bytes()
+    with pytest.raises(WorkError, match="invalid record"):
+        service.create(person(vault), spec(), "blocked-before-reconcile")
+    assert service.ledger.path.read_bytes() == before_reconcile
+
+    outcome = service.ledger.reconcile("person", "malformed complete suffix")
+    assert outcome["reconciled"] and not outcome["withdrawn"]
+    assert (vault.root / outcome["quarantined"]).read_bytes() == damaged
+    rows = service.ledger.events()["events"]
+    reconciled = [event for row in rows for event in row["events"]
+                  if event["type"] == "ledger_reconciled"]
+    assert reconciled[-1]["valid_sequence"] == 1
+    assert service.ledger.path.read_bytes().startswith(prefix)
+    assert service.get(ticket["id"])["status"] == "draft"
+    assert not service._threads
+
+
 def test_reconcile_after_rewind_withdraws_authority(vault):
     service = WorkService(vault)
     ticket = service.create(person(vault), spec(), "new")
@@ -112,6 +228,34 @@ def test_reconcile_after_rewind_withdraws_authority(vault):
     service._record(ticket["id"], status="running")
     service.ledger.path.write_bytes(first)
     outcome = service.ledger.reconcile("person", "restored an older vault")
+    assert outcome["withdrawn"] == [ticket["id"]]
+    restored = service.get(ticket["id"])
+    assert restored["status"] == "blocked" and restored["approval"] is None
+    assert "approve again" in restored["reason"]
+
+
+def test_git_rewind_of_work_ledger_keeps_runtime_watermark_and_withdraws_authority(vault):
+    root = str(vault.root)
+    subprocess.run(["git", "init", "--quiet", root], check=True)
+    subprocess.run(["git", "-C", root, "config", "user.name", "Librarian QA"], check=True)
+    subprocess.run(["git", "-C", root, "config", "user.email", "qa@example.invalid"], check=True)
+
+    service = WorkService(vault)
+    ticket = service.create(person(vault), spec(), "new")
+    service._record(ticket["id"], status="queued", approval={"by": "person"})
+    ledger_rel = ".librarian/work/events.jsonl"
+    subprocess.run(["git", "-C", root, "add", "-f", "--", ledger_rel], check=True)
+    subprocess.run(["git", "-C", root, "commit", "--quiet", "--no-gpg-sign", "-m",
+                    "approved work ledger prefix"], check=True)
+
+    # Advance the runtime watermark past the committed Git snapshot, then
+    # restore only the tracked ledger file to that older revision.
+    service._record(ticket["id"], status="running")
+    subprocess.run(["git", "-C", root, "checkout", "HEAD", "--", ledger_rel], check=True)
+    assert service.ledger.read()["integrity"].startswith("WORK_LEDGER_REWOUND")
+    assert service.get(ticket["id"])["approval"] == {"by": "person"}
+
+    outcome = service.ledger.reconcile("person", "restored the prior Git version")
     assert outcome["withdrawn"] == [ticket["id"]]
     restored = service.get(ticket["id"])
     assert restored["status"] == "blocked" and restored["approval"] is None
@@ -141,6 +285,28 @@ def test_concurrent_request_is_single_transaction(vault):
         thread.join()
     assert len(results) == 6 and len({r["id"] for r in results}) == 1
     assert len(WorkLedger(vault).path.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_concurrent_distinct_requests_commit_contiguous_ledger(vault):
+    barrier = threading.Barrier(6)
+    results = []
+
+    def create(index):
+        barrier.wait()
+        results.append(WorkService(vault).create(person(vault), spec(), f"distinct-{index}"))
+
+    threads = [threading.Thread(target=create, args=(index,)) for index in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    ledger = WorkLedger(vault)
+    events = ledger.events()
+    assert len(results) == 6 and len({row["id"] for row in results}) == 6
+    assert not events.get("integrity")
+    assert [row["sequence"] for row in events["events"]] == list(range(1, 7))
+    assert len(ledger.read()["tickets"]) == 6
 
 
 def test_stale_update_and_agent_approval_fail(vault):
@@ -457,6 +623,70 @@ def test_six_source_research_repeated_without_coverage_loss(vault, repeat):
     assert all(item["locator_verified"] for item in result["extracts"])
 
 
+def test_six_source_research_retains_counterevidence_and_marks_unsupported_claim(vault):
+    service, ctx, workers = configured(vault)
+    request = spec()
+    request["acceptance"] = ["retain exact source coverage, disagreement, and unsupported claims"]
+    request["sources"] = []
+    quotes = [
+        "Trial A reported a 12% µg-adjusted improvement.",
+        "Trial B reported a smaller improvement after six weeks.",
+        "The cohort's outcome improved on the primary measure.",
+        "Participants reported fewer symptoms — with wide uncertainty.",
+        "Trial E found no measurable benefit for the primary outcome.",
+        "No participants under 18 were enrolled.",
+    ]
+    for i, quote in enumerate(quotes):
+        name = f"counter-source-{i}.txt"
+        (vault.root / name).write_text(quote + "\n", encoding="utf-8")
+        request["sources"].append({"id": f"s{i}", "reason": "required research source",
+                                   "arguments": {"path": name}})
+    valid = {
+        "extracts": [{"source_id": f"s{i}", "quote": quote, "locator": "line 1",
+                      "use": "reported outcome"} for i, quote in enumerate(quotes)],
+        "findings": ["Trials A-D report some improvement; Trial E is direct counterevidence."],
+        "counterevidence": [{"source_id": "s4", "quote": quotes[4], "locator": "line 1",
+                             "against": "a universal benefit claim"}],
+        "gaps": ["Effectiveness in children is unsupported; source s5 enrolled no participants under 18."],
+    }
+    unsafe = {**valid, "findings": [*valid["findings"], "The treatment is proven effective in children."],
+              "counterevidence": [], "gaps": []}
+    workers["lead"].answers = iter(["Plan: inspect all six sources and compare results."] * 2)
+    workers["research_helper"].answers = iter([json.dumps(valid, ensure_ascii=False),
+                                                json.dumps(unsafe, ensure_ascii=False)])
+    workers["oracle"].answers = iter([
+        '{"accepted":true,"coverage_complete":true,"findings":[]}',
+        '{"accepted":false,"coverage_complete":false,"findings":["Counterevidence omitted; child efficacy is unsupported."]}',
+    ])
+
+    def run(request_key):
+        ticket = service.create(ctx, request, request_key)
+        service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+        planned = wait(service, ticket["id"])
+        service.approve(ctx, ticket["id"], planned["version"],
+                        planned["proposal"]["sha256"], "approve")
+        return wait(service, ticket["id"])
+
+    accepted = run("counterevidence-complete")
+    assert accepted["status"] == "completed", accepted
+    result = service.artifacts.get(accepted["result"])
+    assert len(result["source_coverage"]) == 6
+    by_source = {row["source_id"]: row for row in result["source_coverage"]}
+    assert by_source["s4"]["counterevidence"][0]["quote"] == quotes[4]
+    assert "children is unsupported" in result["gaps"][0]
+    assert all(item["locator_verified"] for item in result["extracts"])
+    reviewed_prompt = json.dumps(workers["oracle"].seen[0], ensure_ascii=False)
+    for quote in quotes:
+        assert quote in reviewed_prompt
+    assert "counterevidence" in reviewed_prompt and "children is unsupported" in reviewed_prompt
+
+    rejected = run("counterevidence-omitted")
+    assert rejected["status"] == "failed"
+    assert "WORK_REVIEW_FAILED" in rejected["reason"]
+    assert workers["research_helper"].calls == 2
+    assert workers["oracle"].calls == 2
+
+
 def test_restart_reuses_a_durable_result_without_another_worker(vault):
     service, ctx, workers = configured(vault)
     ticket = service.create(ctx, spec(), "new")
@@ -641,6 +871,44 @@ def test_parse_status_never_claims_a_parse_that_did_not_run(vault):
     assert all(s["text"] for s in result["sources"])          # original text always delivered
 
 
+def test_context_scope_override_secret_and_parse_results_are_explicit(vault):
+    subprocess.run(["git", "init", "--quiet", str(vault.root)], check=True)
+    (vault.root / ".gitignore").write_text("ignored.txt\n", encoding="utf-8")
+    (vault.root / "ignored.txt").write_text("Explicitly selected ignored material.\n", encoding="utf-8")
+    (vault.root / ".env").write_text("password=FAKE_SECRET_DO_NOT_ARCHIVE_9281\n", encoding="utf-8")
+    (vault.root / "broken.py").write_text("def invalid(:\n", encoding="utf-8")
+    (vault.root / "valid.py").write_text("value = 'ok'\n", encoding="utf-8")
+    (vault.root / "app.ts").write_text("const label: string = '漢字 — 🙂';\n", encoding="utf-8")
+    (vault.root / "view.tsx").write_text("export const V = () => <div>漢字🙂</div>;\n", encoding="utf-8")
+    (vault.root / "notes.md").write_text("# Notes\n\nMultilingual: 漢字 — 🙂\n", encoding="utf-8")
+    sources = [
+        {"id": "ignored", "reason": "explicit selection", "arguments": {"path": "ignored.txt"}},
+        {"id": "override", "reason": "verify an explicit exception", "ignored_override": "owner-selected fixture", "arguments": {"path": "ignored.txt"}},
+        {"id": "secret", "reason": "should remain excluded", "arguments": {"path": ".env"}},
+        *[{"id": name, "reason": "check parser and preserve original text", "arguments": {"path": name}}
+          for name in ("broken.py", "valid.py", "app.ts", "view.tsx", "notes.md")],
+    ]
+
+    result = assemble(person(vault), sources)
+    entries = {source["id"]: source for source in result["sources"]}
+
+    assert not result["complete"] and set(result["required_gaps"]) == {"ignored", "secret"}
+    assert entries["ignored"]["status"] == "missing"
+    assert "ignored_override" in entries["ignored"]["gap"]
+    assert entries["override"]["status"] == "supplied"
+    assert entries["override"]["ignored_override"] == "owner-selected fixture"
+    assert entries["override"]["text"] == "Explicitly selected ignored material.\n"
+    assert entries["secret"]["status"] == "missing"
+    assert "FAKE_SECRET_DO_NOT_ARCHIVE_9281" not in json.dumps(result)
+    assert entries["broken.py"]["parse_status"] == "parse_failed; original_text_available"
+    assert entries["broken.py"]["text"] == "def invalid(:\n"
+    assert entries["valid.py"]["parse_status"] == "parsed_python"
+    assert entries["app.ts"]["parse_status"].startswith("not_parsed: no parser")
+    assert entries["view.tsx"]["parse_status"].startswith("not_parsed: no parser")
+    assert entries["notes.md"]["parse_status"] == "decoded_text; structure_not_parsed"
+    assert "漢字 — 🙂" in entries["app.ts"]["text"] and "漢字 — 🙂" in entries["notes.md"]["text"]
+
+
 def test_oversized_source_is_split_into_parts_not_cut(vault):
     from resource_librarian.work_context import PART_CHARS
     lines = [f"line {i} " + "x" * 90 + "\n" for i in range(2 * PART_CHARS // 90)]
@@ -705,6 +973,89 @@ def test_helper_findings_are_durable_as_each_lands(vault):
     assert len(ready) == 1 and ready[0]["origin"] == "helper" and ready[0]["complete"]
     assert service.artifacts.get(ready[0]["reference"])
     assert workers["research_helper"].calls == 2
+
+
+def test_helper_finding_after_preview_reaches_downstream_synthesis(vault, monkeypatch):
+    import importlib
+
+    marker = "LATE_REQUIRED_FINDING_AFTER_4000_CHAR_PREVIEW"
+    long_answer = ("A supported observation with its locator. " * 140) + marker
+    assert long_answer.index(marker) > 4000
+    final = json.dumps({
+        "synthesis": "Integrated evidence: " + marker,
+        "extracts": [{"source_id": "a", "quote": "Evidence is useful.",
+                      "locator": "line 1", "use": "supports synthesis"}],
+        "findings": [marker], "counterevidence": [], "gaps": [],
+    })
+    service, ctx, workers = configured(vault, [final])
+    worker = workers["research_helper"]
+
+    def synthesize(system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
+        worker.calls += 1
+        worker.seen.append(copy.deepcopy(messages))
+        prompt = json.dumps(messages, ensure_ascii=False)
+        synthesis = ("Integrated evidence: " + marker) if marker in prompt else "late finding absent"
+        response = json.dumps({
+            "synthesis": synthesis,
+            "extracts": [{"source_id": "a", "quote": "Evidence is useful.",
+                          "locator": "line 1", "use": "supports synthesis"}],
+            "findings": ([marker] if marker in prompt else []),
+            "counterevidence": [], "gaps": [],
+        })
+        reply = Reply(text=response, model=worker.model,
+                      usage={"input_tokens": 100, "output_tokens": 100,
+                             "estimated_cost_usd": .001})
+        reply.effective_request = {"model": worker.model, "max_tokens": max_tokens}
+        return reply
+    worker.chat_cancellable = synthesize
+
+    request = {**spec(), "type": "research_synthesis", "execution_path": "helpers",
+               "tasks": [{"id": "t1", "question": "Synthesize the required evidence",
+                          "source_ids": ["a"]}]}
+    ticket = service.create(ctx, request, "late-evidence-synthesis")
+    delegate_module = importlib.import_module("resource_librarian.tools.delegate")
+
+    def scripted_delegate(child, questions, tier=2):
+        reference = service.artifacts.put({"answer": long_answer,
+                                           "question": "Synthesize the required evidence"})
+        item = {"question": questions[0], "answer": long_answer[:4000],
+                "answer_reference": reference, "tools": [], "steps": 1}
+        # The independent reader is reconstructed as if it reconnected after the helper event.
+        reopened = WorkService(vault).artifacts.get(reference)
+        assert reopened["answer"] == long_answer
+        paged_reader = person(vault)
+        chunks, offset = [], 0
+        while True:
+            page = REGISTRY.call("read_result", {"handle": reference, "offset": offset,
+                                                   "max_chars": 1000}, paged_reader)
+            assert "error" not in page, page
+            assert page["offset"] == offset
+            chunks.append(page["text"])
+            if page["complete"]:
+                break
+            assert page["next_offset"] > offset
+            offset = page["next_offset"]
+        assert len(chunks) > 4
+        assert marker not in chunks[0] and any(marker in chunk for chunk in chunks[1:])
+        assert json.loads("".join(chunks))["answer"] == long_answer
+        child.extras["helper_result"](item)
+        return {"agents": 1, "tier": tier, "effort": 1, "results": [item]}
+    monkeypatch.setattr(delegate_module, "delegate", scripted_delegate)
+
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    planned = wait(service, ticket["id"])
+    service.approve(ctx, ticket["id"], planned["version"],
+                    planned["proposal"]["sha256"], "approve")
+    done = wait(service, ticket["id"])
+    assert done["status"] == "completed", done["reason"]
+    assert marker in json.dumps(worker.seen[0], ensure_ascii=False)
+    assert service.artifacts.get(done["result"])["synthesis"] == "Integrated evidence: " + marker
+    upstream = service.artifacts.get(done["upstream"])
+    assert marker in upstream["results"][0]["answer"]
+    events = [event for row in WorkService(vault).ledger.events(ticket["id"])["events"]
+              for event in row["events"] if event.get("type") == "finding_ready"]
+    assert len(events) == 1 and events[0]["complete"]
+    assert WorkService(vault).artifacts.get(events[0]["reference"])["answer"] == long_answer
 
 
 def test_core_price_spelling_is_accepted_for_a_call(vault):
@@ -790,3 +1141,174 @@ def test_a_wholly_fenced_review_is_read_like_a_worker_reply(vault):
     service.approve(ctx, ticket["id"], ticket["version"], ticket["proposal"]["sha256"], "approve")
     ticket = wait(service, ticket["id"])
     assert ticket["status"] == "completed" and ticket["outcome"] == "verified_extracts", ticket.get("reason")
+
+
+def test_work_input_bound_counts_utf8_bytes_of_the_serialized_message(vault):
+    from resource_librarian.work_ledger import canonical
+
+    service, ctx, workers = configured(vault)
+    ticket = service.create(ctx, spec(), "utf8-bound")
+    system = "Ground the answer."
+    messages = [{"role": "user", "content": "漢字🙂" * 500}]
+    prompt = canonical(messages)
+
+    reply = service.call(ticket["id"], ctx, "research_helper", system, prompt,
+                         planning=True, messages=messages, return_reply=True)
+
+    attempt = service.get(ticket["id"])["attempts"][-1]
+    expected_bound = len((system + prompt + canonical([])).encode("utf-8")) + 1024
+    assert reply.text
+    assert attempt["input_bound"] == expected_bound
+    assert attempt["context_limit"] == 100000
+    assert attempt["input_bound"] + attempt["output_bound"] <= attempt["context_limit"]
+    assert workers["research_helper"].calls == 1  # scripted local provider only
+
+
+def test_work_fit_refuses_multibyte_overflow_before_reserving_or_dispatching(vault):
+    service, ctx, workers = configured(vault)
+    route = ctx.extras["work_route"]
+    ctx.extras["work_route"] = lambda role, context: {
+        **route(role, context), "context_tokens": 6000}
+    ticket = service.create(ctx, spec(), "utf8-overflow")
+    messages = [{"role": "user", "content": "漢字🙂" * 500}]
+    from resource_librarian.work_ledger import canonical
+
+    with pytest.raises(WorkError, match="WORK_CONTEXT_FIT"):
+        service.call(ticket["id"], ctx, "research_helper", "Ground the answer.",
+                     canonical(messages), planning=True, messages=messages,
+                     return_reply=True)
+
+    current = service.get(ticket["id"])
+    assert current["attempts"] == []
+    assert current["usage"]["calls"] == 0
+    assert current["usage"]["reserved_usd"] == 0
+    assert workers["research_helper"].calls == 0
+
+
+def test_dag_late_finding_after_preview_reaches_synthesis(vault, monkeypatch):
+    marker = "LATE_KEYED_DAG_FINDING_AFTER_4000_CHAR_PREVIEW"
+    late_claim = ("A verified graph observation with its citation. " * 120) + marker
+    assert late_claim.index(marker) > 4000
+    final = json.dumps({
+        "synthesis": "Integrated DAG evidence: " + marker,
+        "extracts": [{"source_id": "a", "quote": "Evidence is useful.",
+                      "locator": "line 1", "use": "supports synthesis"}],
+        "findings": [marker], "counterevidence": [], "gaps": [],
+    })
+    service, ctx, workers = configured(vault, [final])
+    workers["clerk"] = Worker("clerk-test", [])  # DAG readiness requires the independent Clerk role.
+    worker = workers["research_helper"]
+
+    def synthesize(system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
+        worker.calls += 1
+        worker.seen.append(copy.deepcopy(messages))
+        prompt = json.dumps(messages, ensure_ascii=False)
+        text = "Integrated DAG evidence: " + marker if marker in prompt else "late DAG evidence absent"
+        response = json.dumps({
+            "synthesis": text,
+            "extracts": [{"source_id": "a", "quote": "Evidence is useful.",
+                          "locator": "line 1", "use": "supports synthesis"}],
+            "findings": ([marker] if marker in prompt else []),
+            "counterevidence": [], "gaps": [],
+        })
+        reply = Reply(text=response, model=worker.model,
+                      usage={"input_tokens": 100, "output_tokens": 100,
+                             "estimated_cost_usd": .001})
+        reply.effective_request = {"model": worker.model, "max_tokens": max_tokens}
+        return reply
+    worker.chat_cancellable = synthesize
+
+    class GeoFixture:
+        def status(self):
+            return {"geo": {"enabled": True, "accepted": True, "connected": True}}
+        def tool_names(self, server):
+            assert server == "geo"
+            return ["mcp__geo__compile_task_packet", "mcp__geo__list_graphs"]
+    ctx.extras["mcp"] = GeoFixture()
+
+    plan = {"plan_id": "late-result", "server": "geo", "tasks": [{
+        "task_id": "late-source", "tier": 3, "graph_id": "g1",
+        "anchors": ["entity:f"], "instruction": "Return the bounded evidence.",
+        "depends_on": [],
+    }]}
+    request = {**spec(), "type": "research_synthesis", "execution_path": "dag",
+               "tasks": {"plan": plan}}
+    ticket = service.create(ctx, request, "late-dag-evidence-synthesis")
+
+    from resource_librarian.tools import plan_dispatch as pd
+    def external(_ctx, server, tool_name, arguments):
+        assert server == "geo"
+        if tool_name == "list_graphs":
+            return {"graphs": [{"graph_id": "g1", "snapshot_id": "snapshot-1"}]}
+        assert tool_name == "compile_task_packet"
+        return {"packet_version": "task-packet-v1", "graph_id": "g1",
+                "snapshot_id": "snapshot-1", "instruction": arguments["instruction"],
+                "anchors": [{"ref": "entity:f", "cite_as": "g/entity:f",
+                             "text": "def f(x): return x"}],
+                "boundary": [], "upstream": arguments["upstream"],
+                "handles": ["g/entity:f"]}
+    def run_task(_ctx, _tier, _packet):
+        answer = {"inputs": [], "outputs": [], "calls": [],
+                  "claims": [{"text": late_claim, "cite": "g/entity:f"}],
+                  "not_determinable": []}
+        return answer, {"model": "scripted-geo-worker", "attempts": 1}
+    monkeypatch.setattr(pd, "_call_external", external)
+    monkeypatch.setattr(pd, "_run_task", run_task)
+
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    planned = wait(service, ticket["id"])
+    assert planned["status"] == "awaiting_approval", planned["reason"]
+    service.approve(ctx, ticket["id"], planned["version"],
+                    planned["proposal"]["sha256"], "approve")
+    done = wait(service, ticket["id"])
+    assert done["status"] == "completed", done["reason"]
+    assert marker in json.dumps(worker.seen[0], ensure_ascii=False)
+    result = service.artifacts.get(done["result"])
+    assert result["synthesis"] == "Integrated DAG evidence: " + marker
+
+    upstream = service.artifacts.get(done["upstream"])
+    assert marker in upstream["results"]["late-source"]["answer"]["claims"][0]["text"]
+    events = [event for row in service.ledger.events(ticket["id"])["events"]
+              for event in row["events"] if event.get("type") == "finding_ready"]
+    assert len(events) == 1 and events[0]["origin"] == "dag" and events[0]["complete"]
+    finding = service.artifacts.get(events[0]["reference"])
+    assert marker in finding["answer"]["claims"][0]["text"]
+
+    reader = person(vault)
+    chunks, offset = [], 0
+    while True:
+        page = REGISTRY.call("read_result", {"handle": events[0]["reference"],
+                              "offset": offset, "max_chars": 1000}, reader)
+        assert "error" not in page, page
+        chunks.append(page["text"])
+        if page["complete"]:
+            break
+        assert page["next_offset"] > offset
+        offset = page["next_offset"]
+    assert marker not in chunks[0] and any(marker in chunk for chunk in chunks[1:])
+
+
+
+
+def test_idempotent_finding_note_is_committed_once(vault):
+    published = []
+    service = WorkService(vault, publish=published.append)
+    ticket = service.create(person(vault), spec(), "idempotent-finding-note")
+    event = {"type": "finding_ready", "origin": "helper",
+             "question_sha256": digest("same question"), "reference": "work:fixture",
+             "complete": True}
+    service.note(ticket["id"], event, idempotency_key="finding:stable")
+    first = service.ledger.events(ticket["id"], after=0)
+    first_version = service.get(ticket["id"])["version"]
+    service.note(ticket["id"], event, idempotency_key="finding:stable")
+    second = service.ledger.events(ticket["id"], after=0)
+    assert [e for row in first["events"] for e in row["events"] if e["type"] == "finding_ready"] == [{**event, "ticket_id": ticket["id"]}]
+    assert [e for row in second["events"] for e in row["events"] if e["type"] == "finding_ready"] == [{**event, "ticket_id": ticket["id"]}]
+    assert service.get(ticket["id"])["version"] == first_version
+    assert [row for row in published if row.get("type") == "finding_ready"] == [
+        {**event, "ticket_id": ticket["id"]}]
+    assert [row for row in published if row.get("type") == "work_changed"] == [{
+        "type": "work_changed", "ticket_id": ticket["id"],
+        "version": first_version, "status": "draft"}]
+    with pytest.raises(WorkError, match="WORK_REQUEST_CONFLICT"):
+        service.note(ticket["id"], {**event, "complete": False}, idempotency_key="finding:stable")

@@ -6,6 +6,7 @@ writes by phase and attach the envelope, so these functions only do the work.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -886,12 +887,24 @@ def read_project(ctx: Context, path: str = "", project: str = "") -> dict:
         raise TypeError(f"{path!r}: version-control and library state is not readable here")
     if root not in target.parents or not target.is_file():
         raise TypeError(f"{path!r} is not a file inside the project")
-    text = target.read_text(encoding="utf-8", errors="replace")
+    before_stat = target.stat()
+    revision_before = projects.revision(root)
+    raw = target.read_bytes()
+    after_stat = target.stat()
+    if (before_stat.st_mtime_ns, before_stat.st_size) != (after_stat.st_mtime_ns, after_stat.st_size):
+        raise TypeError(f"{path!r} changed while it was being read; read it again")
+    revision_after = projects.revision(root)
+    if revision_before != revision_after:
+        raise TypeError(f"{path!r} changed revision while it was being read; read it again")
+    text = raw.decode("utf-8", errors="replace")
+    relative = target.relative_to(root).as_posix()
     if ctx.session:
         _event(ctx, {"type": "plan", "fields": {"project_read": path}})
     return {"path": path, "text": text[:MAX_PROJECT_FILE],
             "truncated": len(text) > MAX_PROJECT_FILE,
-            "cite_as": f"project:{path}"}
+            "cite_as": f"project:{path}", "revision": revision_after,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "dirty": projects.file_dirty(root, relative)}
 
 
 # --------------------------------------------------------------- W2 · learn

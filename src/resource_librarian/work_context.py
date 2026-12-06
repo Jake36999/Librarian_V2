@@ -219,9 +219,14 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
             supplied = redact(content)
             entry.update(status="supplied", text=supplied,
                          delivered_sha256=sha(supplied.encode("utf-8")),
-                         original_sha256=result.get("sha256"),
                          locator=result.get("path", args), redacted=supplied != content,
                          parse_status="text_available; structure_not_requested")
+            if result.get("revision"):
+                entry["revision"] = result["revision"]
+            if isinstance(result.get("sha256"), str):
+                entry["original_sha256"] = result["sha256"]
+            if "dirty" in result:
+                entry["dirty"] = result["dirty"]
             if tool == "read_file" and target.is_file():
                 # The registered call above admitted this read. Retain the original-byte
                 # identity without substituting original bytes for its bounded delivery.

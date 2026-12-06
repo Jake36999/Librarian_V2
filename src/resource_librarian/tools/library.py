@@ -1,6 +1,7 @@
 """Index, search, notes and measurement: the read side of the library."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -426,6 +427,7 @@ def get_note(ctx: Context, name: str, sections: list[str] | None = None) -> dict
                 "sections": {h or "opening": t for h, t in body.items()
                              if not wanted or h.lower() in wanted},
                 "linked_from": engine.index.linked_from(row["name"])[:50],
+                "sha256": hashlib.sha256(data).hexdigest(),
                 # What a replace-existing write must bring back (CORE-05):
                 # this note as these exact bytes, to this session and caller.
                 **({'read_only': True, 'revision': '', 'read_limitations': [error] if error else []} if indexed_fm.get('_index_read_only') else

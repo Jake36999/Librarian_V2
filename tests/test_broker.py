@@ -73,6 +73,40 @@ def test_ask_waits_for_a_person_and_the_listener_hears(library):
     assert [e["type"] for e in heard] == ["permission_request", "permission_decided"]
 
 
+def test_work_create_stays_behind_ask_and_creates_only_a_draft(vault):
+    """Offering ticket intake to the Lead must not bypass the normal write checkpoint."""
+    from resource_librarian.work_service import WorkService
+
+    broker = Broker("ask")
+    service = WorkService(vault)
+    c = Context(tier="contribute", vault=vault,
+                extras={"broker": broker, "work_service": service})
+    spec = {"objective": "Collect one fixture extract", "owner": "person",
+            "type": "research_extraction", "acceptance": ["one supported extract"],
+            "sources": [{"id": "fixture", "reason": "exercise draft intake",
+                         "tool": "read_file", "arguments": {"path": "evidence.txt"}}],
+            "budget": {"usd": 1, "seconds": 60, "calls": 1, "output_tokens": 256}}
+
+    thread, denied = call_in_thread("work_create", {"spec": spec, "request_key": "ask-denied"}, c)
+    request = wait_for_pending(broker)[0]
+    assert request["tool"] == "work_create"
+    assert service.list()["tickets"] == []
+    broker.answer(request["id"], "deny")
+    thread.join(5)
+    assert not thread.is_alive()
+    assert denied["refused"] == "PERMISSION_DENIED"
+    assert service.list()["tickets"] == []
+
+    thread, allowed = call_in_thread("work_create", {"spec": spec, "request_key": "ask-allowed"}, c)
+    request = wait_for_pending(broker)[0]
+    broker.answer(request["id"], "allow_once")
+    thread.join(5)
+    assert not thread.is_alive()
+    assert allowed["status"] == "draft"
+    assert allowed["usage"] == {"spent_usd": 0.0, "reserved_usd": 0.0, "calls": 0}
+    assert service.list()["tickets"][0]["status"] == "draft"
+
+
 def test_mode_switch_releases_waiting_actions_without_resubmission(library):
     """M5 acceptance: a mode switch releases or denies a waiting action."""
     broker = Broker("ask")

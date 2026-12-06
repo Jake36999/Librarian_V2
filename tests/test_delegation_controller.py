@@ -333,6 +333,279 @@ def test_resume_continues_an_interrupted_implementation_run(toy, tmp_path):
     assert len(recovery[0].name) <= len("controller")
 
 
+def test_resume_reuses_patch_after_candidate_commit_before_controller_receipt(
+        toy, tmp_path, monkeypatch):
+    from resource_librarian.development import controller as native
+    from test_work_service import wait
+
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"],
+                                                          target="candidate")
+    original_write = native._write_and_return
+    committed = []
+
+    def interrupt_after_candidate_commit(package_value, out_dir, completion, execution):
+        if completion.get("artifact", {}).get("kind") == "commit" and not committed:
+            worktree = Path(execution["worktree"])
+            committed.append(git(worktree, "rev-parse", "HEAD").strip())
+            raise RuntimeError("simulated Core interruption after candidate commit before receipt")
+        return original_write(package_value, out_dir, completion, execution)
+
+    monkeypatch.setattr(native, "_write_and_return", interrupt_after_candidate_commit)
+    blocked = prepared_and_approved(service, ctx, ticket)
+    assert blocked["status"] == "blocked", blocked
+    assert len(committed) == 1
+    run_folder = service.ledger.root / "private" / "runs" / ticket["id"] / "g1"
+    first_worktree = run_folder / "controller" / "worktree"
+    assert git(first_worktree, "rev-parse", "HEAD").strip() == committed[0]
+    assert not (run_folder / "controller" / "package.json").exists()
+    assert service.get(ticket["id"]).get("candidate") is None
+    assert workers["clerk"].calls == 1
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+
+    monkeypatch.setattr(native, "_write_and_return", original_write)
+    service.resume(ctx, ticket["id"], blocked["version"],
+                   "resume from the durable worker reply", "resume-after-candidate-commit")
+    completed = wait(service, ticket["id"])
+
+    assert completed["status"] == "completed" and completed["outcome"] == "candidate", completed
+    assert completed["candidate"]
+    assert workers["clerk"].calls == 1  # the cached reply reapplied; no worker call was repeated
+    saved_receipts = [*run_folder.glob("controller*/package.json"),
+                      *run_folder.glob("r????????/package.json")]
+    assert len(saved_receipts) == 1
+    assert json.loads(saved_receipts[0].read_text(encoding="utf-8"))["completion"][
+        "artifact"]["ref"] == completed["candidate"]
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+
+
+def test_resume_replays_settled_patch_after_interruption_during_patch_application(
+        toy, tmp_path, monkeypatch):
+    from resource_librarian.development import controller as native
+    from test_work_service import wait
+
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"],
+                                                          target="candidate")
+    original_patch = native.patch_files
+    interrupted = []
+
+    def apply_then_interrupt(reply, work_package, worktree):
+        changes = original_patch(reply, work_package, worktree)
+        if not interrupted:
+            interrupted.append(Path(worktree))
+            raise RuntimeError("simulated Core interruption after patch application")
+        return changes
+
+    monkeypatch.setattr(native, "patch_files", apply_then_interrupt)
+    blocked = prepared_and_approved(service, ctx, ticket)
+    assert blocked["status"] == "blocked", blocked
+    abandoned_worktree = interrupted[0]
+    assert "def triple" in (abandoned_worktree / "src/toy/calc.py").read_text(encoding="utf-8")
+    assert "src/toy/calc.py" in git(abandoned_worktree, "diff", "--name-only").splitlines()
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+    assert workers["clerk"].calls == 1
+
+    monkeypatch.setattr(native, "patch_files", original_patch)
+    service.resume(ctx, ticket["id"], blocked["version"],
+                   "resume from the durable worker reply", "resume-after-patch-application")
+    completed = wait(service, ticket["id"])
+    assert completed["status"] == "completed" and completed["outcome"] == "candidate", completed
+    assert workers["clerk"].calls == 1
+    assert completed["candidate"]
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+
+
+def test_resume_repeats_declared_checks_after_interruption_after_suite_check(
+        toy, tmp_path, monkeypatch):
+    from resource_librarian.development import controller as native
+    from test_work_service import wait
+
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"],
+                                                          target="candidate")
+    original_check = native.run_check
+    suite_results = []
+
+    def check_then_interrupt(check, *args, **kwargs):
+        result = original_check(check, *args, **kwargs)
+        if check["id"] == "suite" and not suite_results:
+            suite_results.append(result)
+            raise RuntimeError("simulated Core interruption after declared checks")
+        return result
+
+    monkeypatch.setattr(native, "run_check", check_then_interrupt)
+    blocked = prepared_and_approved(service, ctx, ticket)
+    assert blocked["status"] == "blocked", blocked
+    assert len(suite_results) == 1 and suite_results[0].exit_code == 0
+    run_folder = service.ledger.root / "private" / "runs" / ticket["id"] / "g1"
+    first_output = run_folder / "controller"
+    assert (first_output / "logs" / "r0-suite.log").is_file()
+    assert not (first_output / "package.json").exists()
+    assert git(first_output / "worktree", "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+    assert workers["clerk"].calls == 1
+
+    monkeypatch.setattr(native, "run_check", original_check)
+    service.resume(ctx, ticket["id"], blocked["version"],
+                   "repeat checks from the durable worker reply", "resume-after-suite-check")
+    completed = wait(service, ticket["id"])
+    assert completed["status"] == "completed" and completed["outcome"] == "candidate", completed
+    assert workers["clerk"].calls == 1
+    assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+
+
+def test_resume_after_landing_result_is_idempotent(toy, tmp_path, monkeypatch):
+    from resource_librarian.work_execution import land as native_land
+    from test_work_service import wait
+
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"], target="landed")
+    base_count = int(git(toy, "rev-list", "--count", ticket["spec"]["target_head"]).strip())
+    landed = []
+
+    def land_then_interrupt(*args, **kwargs):
+        result = native_land(*args, **kwargs)
+        if result.get("outcome") == "landed" and not landed:
+            landed.append(result)
+            raise RuntimeError("simulated Core interruption after target fast-forward")
+        return result
+
+    monkeypatch.setattr("resource_librarian.work_execution.land", land_then_interrupt)
+    blocked = prepared_and_approved(service, ctx, ticket)
+    assert blocked["status"] == "blocked", blocked
+    assert landed and blocked["landing_intent"]["candidate"] == landed[0]["commit"]
+    candidate = landed[0]["commit"]
+    assert git(toy, "rev-parse", "HEAD").strip() == candidate
+    assert int(git(toy, "rev-list", "--count", "HEAD").strip()) == base_count + 1
+
+    monkeypatch.setattr("resource_librarian.work_execution.land", native_land)
+    service.resume(ctx, ticket["id"], blocked["version"],
+                   "inspect the already completed fast-forward", "resume-after-target-fast-forward")
+    completed = wait(service, ticket["id"])
+    assert completed["status"] == "completed" and completed["outcome"] == "landed", completed
+    assert completed["candidate"] == candidate
+    assert git(toy, "rev-parse", "HEAD").strip() == candidate
+    assert int(git(toy, "rev-list", "--count", "HEAD").strip()) == base_count + 1
+    assert workers["clerk"].calls == 1
+
+
+@pytest.mark.parametrize("mode", ["patch", "checks", "receipt", "landing"])
+def test_native_workservice_recovers_after_child_process_crash_at_controller_boundaries(
+        toy, tmp_path, monkeypatch, mode):
+    import os
+    import time
+    from test_work_service import wait
+    from resource_librarian.work_service import WorkService
+
+    target = "landed" if mode == "landing" else "candidate"
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"], target=target)
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    planned = wait(service, ticket["id"])
+    assert planned["status"] == "awaiting_approval", planned
+    launch = service._launch
+    monkeypatch.setattr(service, "_launch", lambda *args, **kwargs: None)
+    queued = service.approve(ctx, ticket["id"], planned["version"],
+                             planned["proposal"]["sha256"], "approve")
+    monkeypatch.setattr(service, "_launch", launch)
+    assert queued["status"] == "queued"
+
+    root = Path(__file__).resolve().parents[1]
+    markers = tmp_path / ("hard-crash-" + mode)
+    markers.mkdir()
+    log = tmp_path / ("hard-crash-" + mode + ".log")
+    environment = dict(os.environ)
+    environment["LIBRARIAN_CONFIG_DIR"] = str(tmp_path / ("child-config-" + mode))
+    python_paths = [str(root / "src"), str(root / "tests"), *(path for path in sys.path if path)]
+    environment["PYTHONPATH"] = os.pathsep.join(dict.fromkeys(python_paths))
+    command = [getattr(sys, "_base_executable", sys.executable),
+               str(root / "tests" / "fixtures" / "native_work_fault_worker.py"),
+               str(service.vault.root), str(toy), ticket["id"], str(markers), mode]
+    output = log.open("w", encoding="utf-8", newline="")
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output,
+                               stderr=subprocess.STDOUT, cwd=root, env=environment,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        boundary_path = markers / "boundary.json"
+        deadline = time.monotonic() + 90
+        boundary = None
+        while time.monotonic() < deadline:
+            try:
+                boundary = json.loads(boundary_path.read_text(encoding="utf-8"))
+            except (FileNotFoundError, PermissionError, json.JSONDecodeError):
+                boundary = None
+            if boundary:
+                break
+            if process.poll() is not None:
+                detail = log.read_text(encoding="utf-8", errors="replace")[-4000:]
+                raise AssertionError(f"fault child exited before {mode} boundary: {detail}")
+            time.sleep(0.02)
+        if not boundary:
+            detail = log.read_text(encoding="utf-8", errors="replace")[-4000:]
+            raise AssertionError(f"timed out waiting for {mode} boundary: {detail}")
+        assert boundary["pid"] == process.pid and boundary["mode"] == mode
+
+        if mode == "patch":
+            worktree = Path(boundary["worktree"])
+            assert "def triple" in (worktree / "src/toy/calc.py").read_text(encoding="utf-8")
+            assert "src/toy/calc.py" in git(worktree, "diff", "--name-only").splitlines()
+            assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+        elif mode == "checks":
+            assert boundary["check"] == "suite" and boundary["exit_code"] == 0
+            assert Path(boundary["log_ref"]).is_file()
+            assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+        elif mode == "receipt":
+            worktree = Path(boundary["worktree"])
+            assert git(worktree, "rev-parse", "HEAD").strip() == boundary["candidate"]
+            assert not Path(boundary["receipt"]).exists()
+            assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+        else:
+            assert boundary["outcome"] == "landed"
+            assert git(toy, "rev-parse", "HEAD").strip() == boundary["commit"]
+
+        (markers / "crash-now").write_bytes(b"terminate child after the recorded boundary\n")
+        assert process.wait(timeout=10) == 97
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+        output.close()
+
+    successor = WorkService(service.vault, context_factory=lambda: ctx)
+    ctx.extras["work_service"] = successor
+    before_recovery = successor.get(ticket["id"])
+    assert before_recovery["status"] in {"running", "validating"}
+    if mode == "landing":
+        assert before_recovery["landing_intent"]["candidate"] == boundary["commit"]
+    successor.recover()
+    deadline = time.monotonic() + 90
+    completed = successor.get(ticket["id"])
+    while completed["status"] not in {"completed", "failed", "blocked", "cancelled"} \
+            and time.monotonic() < deadline:
+        time.sleep(0.02)
+        completed = successor.get(ticket["id"])
+    assert completed["status"] == "completed", (mode, completed.get("reason"), completed.get("blockers"))
+    assert completed["outcome"] == target
+    clerk_attempts = [attempt for attempt in completed["attempts"] if attempt["role"] == "clerk"]
+    oracle_attempts = [attempt for attempt in completed["attempts"] if attempt["role"] == "oracle"]
+    assert len(clerk_attempts) == 1 and clerk_attempts[0]["status"] == "settled"
+    assert len(oracle_attempts) == 1 and oracle_attempts[0]["status"] == "settled"
+    assert completed["usage"]["reserved_usd"] == pytest.approx(0)
+    saved_result = successor.artifacts.get(completed["result"])
+    assert saved_result["outcome"] == target and saved_result["commit"] == completed["candidate"]
+    assert len(list(markers.glob("provider-clerk-*.json"))) + workers["clerk"].calls == 1
+    assert len(list(markers.glob("provider-oracle-*.json"))) + workers["oracle"].calls == 1
+    while successor.active() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert successor.active() == []
+    run_folder = successor.ledger.root / "private" / "runs" / ticket["id"] / "g1"
+    receipts = [*run_folder.glob("controller*/package.json"),
+                *run_folder.glob("r????????/package.json")]
+    assert len(receipts) == 1
+    receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+    assert receipt["completion"]["proposed_disposition"] == "accept"
+    assert all(check["exit_code"] == 0 for check in receipt["completion"]["check_results"])
+    if target == "candidate":
+        assert git(toy, "rev-parse", "HEAD").strip() == ticket["spec"]["target_head"]
+    else:
+        assert git(toy, "rev-parse", "HEAD").strip() == completed["candidate"]
+
+
 def run(toy, tmp_path, worker, **admission):
     brief = tmp_path / "brief.txt"
     brief.write_text("Add triple(x) returning three times x.", encoding="utf-8")

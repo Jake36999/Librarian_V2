@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 import dataclasses
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from .. import clerk, effort
 from ..packet_checks import content_sha256, verify_citations
 from ..registry import Card, Context, REGISTRY, tool
@@ -259,7 +259,10 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
             group = [tid for tid in ready if tasks[tid]['tier'] == tier]
             if group:
                 with ThreadPoolExecutor(max_workers=min(len(group), effort.of(ctx)[CAPS[tier]])) as pool:
-                    for tid, result in zip(group, pool.map(run, group)):
+                    futures = {pool.submit(run, tid): tid for tid in group}
+                    for future in as_completed(futures):
+                        tid = futures[future]
+                        result = future.result()
                         results[tid] = result
                         # A work ticket records each finished node durably as it lands.
                         finished = ctx.extras.get('task_result')

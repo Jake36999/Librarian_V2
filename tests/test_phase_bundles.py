@@ -48,6 +48,19 @@ def test_gate_hints_use_the_syntax_update_plan_accepts():
     assert not re.findall(r"update_plan\((?!fields=)[a-z_]+=", source)
 
 
+def test_no_session_lead_can_create_and_inspect_work_without_execution_controls():
+    """An explicit ticket request should be reachable from ordinary chat without forcing a
+    research session or giving the general surface approval/recovery controls."""
+    from resource_librarian.agent_runtime import WORK_INTAKE
+
+    selection = bundle_selection("contribute")
+    names = {spec.name for spec in selection.offered}
+    assert set(WORK_INTAKE) <= names
+    assert {"run_workflow", "search", "read_result"} <= names
+    assert not {"work_prepare", "work_approve", "work_resume", "work_reconcile"} & names
+    assert len(selection.offered) <= MAX_BUNDLE_TOOLS
+
+
 @pytest.mark.parametrize("purpose", sorted(PURPOSES))
 def test_a_phase_bundle_is_never_clipped_by_the_tool_cap(purpose):
     """Gate tools, required actions and the tail tools (read_result, macro_run, macro_plan) must

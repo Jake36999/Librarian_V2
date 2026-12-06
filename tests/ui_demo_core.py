@@ -67,6 +67,20 @@ REGISTRY.call("task_add", {"note": "duckdb", "text": "review the changelog"}, _a
 # Test Directive A2 (2026-10-01): three more flows the smoke check walks.
 from resource_librarian.staging import StagingStore
 _store = StagingStore(vault)
+# Opening Staging before the startup /api/state reply must not lose the person's
+# selected card when the library identity arrives and the page later reloads.
+_store.add({"id": "staging-startup-restore", "kind": "source",
+            "source_kind": "repository", "name": "Staging Startup Restore",
+            "title": "Staging Startup Restore", "canonical_url": "https://example.invalid/staging-startup-restore",
+            "topic": "QA", "fields": {"license_class": "unknown", "ecosystem": "Synthetic",
+                                         "category": "test_fixture"},
+            "sections": {"Evidence": "Synthetic review fixture for startup persistence."},
+            "evidence_text": "Synthetic review fixture for startup persistence.",
+            "evidence": [], "proposed_by": "ui-smoke", "status": "staged",
+            "review": {"reviewed_at": "2026-12-05T00:00:00+00:00",
+                        "draft": {"status": "ok", "bottom_line": "A synthetic UI persistence fixture.",
+                                  "what_it_solves": "Exercises Staging selection across startup and reload.",
+                                  "confident": True, "dropped": [], "model": "scripted"}}})
 _store.add({"id": "topic-smoke-safe", "kind": "topic", "name": "Smoke Topics",
             "what_belongs": "sources reviewed in the UI smoke walk", "members": ["osquery"]})
 # (a) a staged revision of an accepted note: its banner, and Accept merging it
@@ -281,6 +295,24 @@ def deep_read_answers(payload):
 _deep_read_ctx = Context(tier="contribute", vault=vault,
                          extras={"clerk": clerk.Scripted(deep_read_answers), "caller_kind": "person"})
 _person_call = app.person_call
+_batch_injection = threading.local()
+_batch_extras = app._extras
+
+def _demo_extras():
+    extras = _batch_extras()
+    if getattr(_batch_injection, "enabled", False):
+        # The approval journey needs a deterministic partial batch: the scripted Clerk can
+        # draft from the abstract, while Replay deliberately has no PDF response. Never call
+        # a network fetcher or a paid model from this UI fixture.
+        extras["clerk"] = clerk.Scripted(lambda payload: {
+            "bottom_line": "Reading a database write-ahead log captures each change once with bounded lag.",
+            "what_it_solves": "Capturing database changes from a write-ahead log with bounded lag.",
+            "confident": True,
+        } if payload.get("task") == "bottom_line" else {})
+        extras["fetcher"] = intake.Replay({})
+    return extras
+
+app._extras = _demo_extras
 
 
 def person_call(name, arguments, session="", actor=None):
@@ -290,6 +322,12 @@ def person_call(name, arguments, session="", actor=None):
         return REGISTRY.call(name, arguments, _profile_ctx)
     if name == "deep_read":
         return REGISTRY.call(name, arguments, _deep_read_ctx)
+    if name == "process_approved":
+        _batch_injection.enabled = True
+        try:
+            return _person_call(name, arguments, session, actor)
+        finally:
+            _batch_injection.enabled = False
     return _person_call(name, arguments, session, actor)
 
 

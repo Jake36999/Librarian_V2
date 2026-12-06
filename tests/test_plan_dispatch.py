@@ -196,12 +196,191 @@ def test_real_helper_path_keeps_helper_allowlist(tmp_path):
     assert answer['inputs']==[] and receipt['steps']==1
 
 
-def test_each_finished_node_is_reported_as_it_lands(world):
+def test_each_finished_node_is_reported_as_it_lands(world, vault, monkeypatch):
+    import threading
+    from dataclasses import replace
+    from resource_librarian.work_service import WorkService
+
     pd,ctx,calls=world
+    ctx = replace(ctx, vault=vault)
+    service = WorkService(vault)
+    ticket = service.create(ctx, {
+        "objective": "Collect two independent findings",
+        "owner": "person",
+        "type": "research_extraction",
+        "acceptance": ["both keyed findings are retained"],
+        "sources": [{"id": "a", "reason": "fixture", "tool": "read_file",
+                     "arguments": {"path": "evidence.txt"}}],
+        "budget": {"usd": 1, "seconds": 60, "calls": 10, "output_tokens": 1024},
+    }, "incremental-results")
+
+    original_call = pd._call_external
+    def call_with_task_instruction(c, server, tool_name, arguments):
+        packet = original_call(c, server, tool_name, arguments)
+        if tool_name == "compile_task_packet":
+            packet["instruction"] = arguments["instruction"]
+        return packet
+    monkeypatch.setattr(pd, "_call_external", call_with_task_instruction)
+
+    slow_started = threading.Event()
+    release_slow = threading.Event()
+    slow_finished = threading.Event()
+    fast_reported = threading.Event()
+    def run(ctx, tier, packet):
+        if packet["instruction"] == "slow":
+            slow_started.set()
+            assert release_slow.wait(5), "test did not release the slow task"
+            slow_finished.set()
+        else:
+            assert slow_started.wait(2), "slow sibling did not start"
+        return {"inputs": [], "outputs": [], "calls": [], "claims": [],
+                "not_determinable": []}, {"model": "scripted", "attempts": 1}
+    monkeypatch.setattr(pd, "_run_task", run)
+
     seen=[]
-    ctx.extras['task_result']=lambda tid,result: seen.append((tid,result['state']))
-    pd.dispatch_plan(ctx,plan([task('t2',['t1'],2),task('t1')]))
-    assert seen==[('t1','ok'),('t2','ok')]
+    def record(tid, result):
+        seen.append((tid, result["state"]))
+        reference = service.artifact(ticket["id"], {"task_id": tid, "finding": f"{tid} ready"})
+        service.note(ticket["id"], {"type": "finding_ready", "origin": "dag",
+                                    "task_id": tid, "reference": reference,
+                                    "complete": result["state"] == "ok"})
+        if tid == "z-fast":
+            fast_reported.set()
+    ctx.extras['task_result']=record
+
+    slow, fast = task("a-slow"), task("z-fast")
+    slow["instruction"], fast["instruction"] = "slow", "fast"
+    output = {}
+    errors = []
+    def dispatch():
+        try:
+            output.update(pd.dispatch_plan(ctx, plan([slow, fast])))
+        except BaseException as exc:  # surface worker-thread assertions in the test thread
+            errors.append(exc)
+    thread = threading.Thread(target=dispatch)
+    thread.start()
+    try:
+        assert slow_started.wait(2), repr(errors)
+        assert fast_reported.wait(2), "fast result waited for the slower sibling"
+        assert not slow_finished.is_set()
+
+        # A newly constructed service reads the durable keyed event and its full artifact.
+        reconnected = WorkService(vault)
+        first = reconnected.ledger.events(ticket["id"], after=0)
+        findings = [event for row in first["events"] for event in row["events"]
+                    if event.get("type") == "finding_ready"]
+        assert [(event["task_id"], event["complete"]) for event in findings] == [("z-fast", True)]
+        full_finding = reconnected.artifacts.get(findings[0]["reference"])
+        assert {key: full_finding[key] for key in ("task_id", "finding")} == {
+            "task_id": "z-fast", "finding": "z-fast ready"}
+        first_cursor = first["cursor"]
+        assert reconnected.ledger.events(ticket["id"], after=first_cursor)["events"] == []
+    finally:
+        release_slow.set()
+        thread.join(5)
+    assert not thread.is_alive()
+    assert not errors, errors
+    assert output["results"]["a-slow"]["state"] == output["results"]["z-fast"]["state"] == "ok"
+    assert seen == [("z-fast", "ok"), ("a-slow", "ok")]
+
+    after_reconnect = WorkService(vault).ledger.events(ticket["id"], after=first_cursor)
+    later_findings = [event for row in after_reconnect["events"] for event in row["events"]
+                      if event.get("type") == "finding_ready"]
+    assert [(event["task_id"], event["complete"]) for event in later_findings] == [("a-slow", True)]
+
     seen.clear()
-    pd.dispatch_plan(ctx,plan([task('t1')]),dry_run=True)
+    pd.dispatch_plan(ctx, plan([task('t1')]), dry_run=True)
     assert seen==[]                               # a preflight lands no findings
+
+
+def test_helper_answer_is_durable_before_slowest_sibling(vault, monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    from resource_librarian.tools.delegate import delegate
+    from resource_librarian.work_service import WorkService
+    from resource_librarian.work_ledger import digest
+
+    ctx = Context(tier="contribute", vault=vault, extras={
+        "effort": effort.profile(1),
+        "helper_provider": lambda tier: object(),
+    })
+    service = WorkService(vault)
+    ticket = service.create(ctx, {
+        "objective": "Collect two independent findings",
+        "owner": "person",
+        "type": "research_extraction",
+        "acceptance": ["both helper answers are retained"],
+        "sources": [{"id": "a", "reason": "fixture", "tool": "read_file",
+                     "arguments": {"path": "evidence.txt"}}],
+        "budget": {"usd": 1, "seconds": 60, "calls": 10, "output_tokens": 1024},
+    }, "helper-incremental-results")
+    ctx.extras["work_ticket_id"] = ticket["id"]
+
+    slow_started = threading.Event()
+    release_slow = threading.Event()
+    slow_finished = threading.Event()
+    fast_reported = threading.Event()
+    class FakeLoop:
+        def __init__(self, *args, **kwargs):
+            self._result_handles = SimpleNamespace(minted=[])
+            self.messages = []
+        def cap_turn_seconds(self, seconds):
+            return seconds
+        def send(self, question, **kwargs):
+            if question == "slow question":
+                slow_started.set()
+                assert release_slow.wait(5), "test did not release the slow helper"
+                slow_finished.set()
+            else:
+                assert slow_started.wait(2), "slow helper did not start"
+            return SimpleNamespace(reply=f"answer to {question}", calls=[], steps=1,
+                                   stopped=None, error=None)
+    monkeypatch.setattr("resource_librarian.loop.Loop", FakeLoop)
+
+    def record(result):
+        service.note(ticket["id"], {
+            "type": "finding_ready", "origin": "helper",
+            "question_sha256": digest(result.get("question", "")),
+            "reference": result.get("answer_reference"),
+            "complete": not (result.get("error") or result.get("stopped")),
+        })
+        if result.get("question") == "fast question":
+            fast_reported.set()
+    ctx.extras["helper_result"] = record
+
+    output = {}
+    errors = []
+    def run_helpers():
+        try:
+            output.update(delegate(ctx, ["slow question", "fast question"]))
+        except BaseException as exc:  # surface worker-thread assertions in the test thread
+            errors.append(exc)
+    thread = threading.Thread(target=run_helpers)
+    thread.start()
+    try:
+        assert slow_started.wait(2), f"errors={errors!r} output={output!r} alive={thread.is_alive()}"
+        assert fast_reported.wait(2), "fast helper result waited for the slower sibling"
+        assert not slow_finished.is_set()
+
+        reconnected = WorkService(vault)
+        first = reconnected.ledger.events(ticket["id"], after=0)
+        findings = [event for row in first["events"] for event in row["events"]
+                    if event.get("type") == "finding_ready"]
+        assert len(findings) == 1
+        assert findings[0]["question_sha256"] == digest("fast question")
+        artifact = reconnected.artifacts.get(findings[0]["reference"])
+        assert artifact["question"] == "fast question"
+        assert artifact["answer"] == "answer to fast question"
+        first_cursor = first["cursor"]
+        assert reconnected.ledger.events(ticket["id"], after=first_cursor)["events"] == []
+    finally:
+        release_slow.set()
+        thread.join(5)
+    assert not thread.is_alive()
+    assert not errors, errors
+    assert [item["question"] for item in output["results"]] == ["slow question", "fast question"]
+    after_reconnect = WorkService(vault).ledger.events(ticket["id"], after=first_cursor)
+    later = [event for row in after_reconnect["events"] for event in row["events"]
+             if event.get("type") == "finding_ready"]
+    assert len(later) == 1
+    assert later[0]["question_sha256"] == digest("slow question")

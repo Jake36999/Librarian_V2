@@ -498,6 +498,11 @@ FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "ru
                  "intake_run", "ingestion_begin", "ingestion_ledger", "run_resume", "run_workflow", "set_effort",
                  "read_project", "project_map", "project_scan")
 
+# A no-session Lead may turn an explicit request into a durable draft and inspect existing work.
+# Preparation, approval, resumption and reconciliation remain on their separately authorized
+# surfaces; draft creation still passes the normal write/checkpoint policy.
+WORK_INTAKE = ("work_contract", "work_create", "work_get", "work_list")
+
 BUNDLES = {
     **{name: ToolBundle(name, purpose, tools)
        for name, (purpose, tools) in _PHASE_DECLARATION.bundles.items()},
@@ -587,12 +592,12 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     if not names and phase_id:
         names = BUNDLES.get(phase_id, BUNDLES["session"]).names
     if not phase_id:
-        # Fast path for a plain question: with no session open, the read tools are offered next to
-        # the session tools, so a question the library can answer is a search and a cited answer in
-        # one turn, with no brief and no write approval. A request that needs a brief still opens a
-        # session with `open_session`, as before. Nothing is widened: these are reads, and the
-        # registry and the profile ceiling still decide each call.
-        names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names, *FOLDER_INTAKE]))
+        # Fast path for a plain question: with no session open, read tools sit beside session
+        # tools, so a grounded answer need not be forced through research progression. An explicit
+        # request may also create a durable work draft or inspect tickets. Draft creation remains a
+        # normal write/checkpoint; preparation, approval and execution are not exposed here. A
+        # request needing a research brief still opens a session with `open_session`.
+        names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names, *FOLDER_INTAKE, *WORK_INTAKE]))
     # Also offer folder intake tools for ingestion sessions (add_project/start_pursuit)
     elif purpose in ("add_project", "start_pursuit"):
         names = tuple(dict.fromkeys([*names, *FOLDER_INTAKE]))

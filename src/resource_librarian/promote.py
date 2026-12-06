@@ -427,7 +427,21 @@ class PromotionGuard:
         }
         if copies and len(self.copy_pairs) != len(copies):
             raise TypeError("promotion copy inventory is invalid or duplicated")
-        self.attachment_paths = {path for pair in self.copy_pairs for path in pair}
+        retained_conversions = plan.get("retained_conversions", ())
+        if (not isinstance(retained_conversions, (list, tuple)) or
+                any(not isinstance(path, str) for path in retained_conversions)):
+            raise TypeError("promotion retained-conversion inventory is invalid")
+        if retained_conversions:
+            from .conversions import is_conversion
+            if any(not is_conversion(vault, path) for path in retained_conversions):
+                raise TypeError("promotion retained-conversion inventory is outside the conversion store")
+            if not set(retained_conversions) <= set(self.expected):
+                raise TypeError("promotion retained conversion is outside the prepared footprint")
+        # Retained conversions are large immutable attachment inputs too. They
+        # are fingerprinted in the plan and again on the final acceptance-state
+        # write, while intermediate text writes can avoid re-reading them.
+        self.attachment_paths = ({path for pair in self.copy_pairs for path in pair} |
+                                 set(retained_conversions))
         if any(source not in self.expected or destination not in self.expected
                or destination not in self.targets for source, destination in self.copy_pairs):
             raise TypeError("promotion copy inventory is outside the prepared footprint")

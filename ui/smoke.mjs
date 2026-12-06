@@ -672,9 +672,14 @@ await page.waitForFunction(() => {
   const text = document.querySelector(".lib-staging .lib-batch-banner")?.textContent ?? "";
   return !text.includes("Processing") && !text.includes("awaiting ingestion");
 }, null, { timeout: 30000 });
-// The demo's clerk does not answer the full read, so the batch ends with that stage
-// unfinished: the source is "partial", never "enriched", and its note says so.
+// The scripted Clerk can draft from the abstract, while the replay fetcher has no PDF
+// response. The batch must therefore return the source as partial, never enriched.
 await page.selectOption(".lib-staging select[aria-label='Which sources']", "partial");
+await page.waitForFunction(() => {
+  const first = document.querySelector(".lib-staging .lib-items > p")?.textContent ?? "";
+  return !!first && !first.includes("Loading");
+});
+await page.waitForSelector(".lib-staging .lib-item:has-text('Lovelace')");
 await page.click(".lib-staging .lib-item:has-text('Lovelace')");
 await page.waitForSelector(".lib-staging .lib-detail >> text=/Ingested in batch-.* with gaps: coverage partial/");
 await expect(page.isVisible(".lib-staging .lib-detail >> text=/Not examined: .*waiting for the clerk model/"), "what was not examined is shown");
@@ -1440,6 +1445,53 @@ await skeletonRefresh;
 await page.waitForSelector(".lib-predicate-inspector .lib-inspector-skeleton pre");
 await expect(skeletonReads === 1, "an open skeleton is not fetched again on a state refresh");
 step("stop reasons, exact text-only revision, refusal persistence and one skeleton read across refresh");
+
+// Staging can be opened while startup /api/state is still pending. Keep the
+// selected card once the vault identity arrives, then restore it on reload.
+{
+  const stagingPage = await browser.newPage({ viewport: { width: 1200, height: 820 } });
+  const stagingErrors = [];
+  const stagingCalls = [];
+  stagingPage.on("pageerror", (e) => stagingErrors.push(String(e)));
+  stagingPage.on("request", (r) => {
+    if (r.url().includes("/api/")) stagingCalls.push(new URL(r.url()).pathname);
+  });
+  await stagingPage.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fulfill({ response });
+  });
+  await stagingPage.goto(url, { waitUntil: "domcontentloaded" });
+  await stagingPage.waitForSelector("header nav");
+  await stagingPage.getByRole("tab", { name: "Staging", exact: true }).click();
+  await stagingPage.locator('[data-item="staging-startup-restore"]').click();
+  await stagingPage.waitForFunction(() => document.querySelector("#lib-bl")?.value === "A synthetic UI persistence fixture.");
+  const beforeState = await stagingPage.evaluate(() => ({
+    library: document.querySelector("button.lib-switch")?.innerText ?? "",
+    positions: Object.fromEntries(Object.keys(sessionStorage).map((key) => [key, sessionStorage.getItem(key)])),
+  }));
+  await stagingPage.locator("button.lib-switch").filter({ hasText: "Test Vault" }).waitFor({ timeout: 15000 });
+  const afterState = await stagingPage.evaluate(() => ({
+    positions: Object.fromEntries(Object.keys(sessionStorage).map((key) => [key, sessionStorage.getItem(key)])),
+  }));
+  await expect(Object.keys(beforeState.positions).length === 0,
+    "a new page has no previous Staging position before Core state arrives");
+  await expect(Object.values(afterState.positions).some((value) => value &&
+    JSON.parse(value).selected === "staging-startup-restore"),
+    "the early selection is saved when the vault identity arrives");
+  await stagingPage.unroute("**/api/state");
+  await stagingPage.reload({ waitUntil: "domcontentloaded" });
+  await stagingPage.locator("button.lib-switch").filter({ hasText: "Test Vault" }).waitFor({ timeout: 15000 });
+  await stagingPage.getByRole("tab", { name: "Staging", exact: true }).click();
+  await stagingPage.waitForFunction(() => document.querySelector("#lib-bl")?.value === "A synthetic UI persistence fixture.");
+  await expect(await stagingPage.locator('[data-item="staging-startup-restore"]').getAttribute("aria-current") === "true",
+    "reload restores the selected Staging card");
+  await expect(!stagingCalls.some((path) => ["/api/tool/staging_decide", "/api/tool/staging_review", "/api/tool/ingest"].includes(path)),
+    "the persistence journey only reads the synthetic card");
+  await expect(stagingErrors.length === 0, `no browser errors during the Staging journey: ${stagingErrors.join(" | ")}`);
+  await stagingPage.close();
+  step("Staging selection made before /api/state is restored after state arrives and reloads");
+}
 
 // Phone width: nothing overflows sideways.
 await page.setViewportSize({ width: 390, height: 800 });

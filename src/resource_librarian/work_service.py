@@ -245,7 +245,7 @@ class WorkService:
 
     def _change(self, ticket_id: str, request_key: str, arguments: dict,
                 update: Callable[[dict], None], expected: int | None = None,
-                notes: list[dict] | None = None) -> dict:
+                notes: list[dict] | None = None, *, return_created: bool = False) -> dict | tuple[dict, bool]:
         """One ledger transaction. ``notes`` are visible events (model_mismatch,
         recovery, route_changed, finding_ready) committed with the ticket change."""
         def change(state):
@@ -259,11 +259,17 @@ class WorkService:
             ticket["updated_at"] = now_iso()
             return ticket, [{"type": "ticket", "ticket": ticket},
                             *({**note, "ticket_id": ticket_id} for note in notes or [])]
-        result = self.ledger.transact(ticket_id + ":" + arguments.get("operation", "record"),
-                                      request_key, arguments, change)
-        self.publish({"type": "work_changed", "ticket_id": ticket_id,
-                      "version": result["version"], "status": result["status"]})
-        return result
+        transaction = self.ledger.transact(ticket_id + ":" + arguments.get("operation", "record"),
+                                           request_key, arguments, change,
+                                           return_created=return_created)
+        if return_created:
+            result, created = transaction
+        else:
+            result, created = transaction, None
+        if created is not False:
+            self.publish({"type": "work_changed", "ticket_id": ticket_id,
+                          "version": result["version"], "status": result["status"]})
+        return (result, created) if return_created else result
 
     # -- observed output peaks per route (H3) -----------------------------------------
     @staticmethod
@@ -301,11 +307,19 @@ class WorkService:
             atomic_write_text(self._peaks_path(), json.dumps({"schema_version": 1, "peaks": rows},
                                                              indent=2, sort_keys=True))
 
-    def note(self, ticket_id: str, event: dict) -> None:
-        """Record a visible event on its own (it changes no ticket field)."""
-        self._change(ticket_id, "note:" + secrets.token_hex(16),
-                     {"operation": "note", "event": event["type"]}, lambda t: None, notes=[event])
-        self.publish({**event, "ticket_id": ticket_id})
+    def note(self, ticket_id: str, event: dict, *, idempotency_key: str | None = None) -> None:
+        """Record a visible event; keyed events are durable and publish only once."""
+        if idempotency_key is None:
+            self._change(ticket_id, "note:" + secrets.token_hex(16),
+                         {"operation": "note", "event": event["type"]}, lambda t: None, notes=[event])
+            self.publish({**event, "ticket_id": ticket_id})
+            return
+        if not isinstance(idempotency_key, str) or not idempotency_key:
+            raise WorkError("an idempotency_key must be a nonempty string")
+        _, created = self._change(ticket_id, "note:" + idempotency_key,
+            {"operation": "note", "event": event}, lambda t: None, notes=[event], return_created=True)
+        if created:
+            self.publish({**event, "ticket_id": ticket_id})
 
     def update(self, ctx: Context, ticket_id: str, version: int, changes: dict, key: str) -> dict:
         def update(t):
@@ -891,20 +905,25 @@ class WorkService:
                 def chat_cancellable(self, system, messages, tools, max_tokens=4096, temperature=None, cancel=None):
                     return self.chat(system, messages, tools, max_tokens, temperature)
 
+            generation = t.get("generation", 1)
+            def record_helper_result(result):
+                event = {"type": "finding_ready", "origin": "helper",
+                    "question_sha256": digest(result.get("question", "")),
+                    "reference": result.get("answer_reference") or self.artifact(ticket_id, result),
+                    "complete": not (result.get("error") or result.get("stopped"))}
+                self.note(ticket_id, event, idempotency_key="finding:" + digest([generation, event]))
+            def record_task_result(task_id, result):
+                event = {"type": "finding_ready", "origin": "dag", "task_id": task_id,
+                    "reference": self.artifact(ticket_id, result),
+                    "complete": result.get("state") == "ok"}
+                self.note(ticket_id, event, idempotency_key="finding:" + digest([generation, event]))
             child = replace(ctx, extras={**ctx.extras,
                 "helper_provider": lambda tier: MeteredProvider("lead" if tier == 1 else "research_helper"),
                 "helper_profile_guard": lambda profile, tier: self._route(ctx, "lead" if tier == 1 else "research_helper")["rate_card"],
                 # Each finding is durable as it lands, so a restart or a reader of the
                 # event stream sees partial progress, not only the final result.
-                "helper_result": lambda result: self.note(ticket_id, {
-                    "type": "finding_ready", "origin": "helper",
-                    "question_sha256": digest(result.get("question", "")),
-                    "reference": result.get("answer_reference") or self.artifact(ticket_id, result),
-                    "complete": not (result.get("error") or result.get("stopped"))}),
-                "task_result": lambda task_id, result: self.note(ticket_id, {
-                    "type": "finding_ready", "origin": "dag", "task_id": task_id,
-                    "reference": self.artifact(ticket_id, result),
-                    "complete": result.get("state") == "ok"})})
+                "helper_result": record_helper_result,
+                "task_result": record_task_result})
             if t["spec"]["execution_path"] == "helpers":
                 from .tools.delegate import delegate
                 questions = []

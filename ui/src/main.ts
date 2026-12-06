@@ -61,6 +61,7 @@ class App {
   private tiersEpoch = 0;
   private effects = new Map<string, string>();
   private pipelines: string[] = [];
+  private pipelineCatalog: "idle" | "loading" | "ready" | "failed" = "idle";
   /** Required inputs (no default) of this vault's pipelines: `path` for ingest-folder. */
   private pipelineNeeds: Record<string, Record<string, { type: string }>> = {};
   private session: Session = null;
@@ -85,6 +86,7 @@ class App {
     h("span", { class: "geo-full" }, "Geo-Grapher"),
     h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
     " ↗");
+  private geoStatusTimer: number | null = null;
   private checkpointButton = h("button", { class: "ghost", title: "Decisions waiting for you" }, "Checkpoints ▾");
   // AR-F03: permission requests waiting for an answer, shown on the Chat tab from any view.
   private waiting = new Set<string>();
@@ -164,7 +166,8 @@ class App {
         return "Library: " + this.libraryName() + ". " + (route ? "Chat small-task selection: " + route.provider + " / " + route.model + ". Individual steps can use other routes." : "No chat model selected.");
       }, () => String(this.state.vault_path || this.state.vault || ""),
       (query) => { this.show("search"); this.search.searchFor(query); },
-      () => this.showPane(false));
+      () => this.showPane(false),
+      () => this.startWorkRequest());
     this.search = new Search(this.api, openNote,
       (kind, id, status) => { this.show("staging", false); void this.staging.focusItem(kind, id, status); },
       (id) => { void this.attach(id); });
@@ -175,7 +178,8 @@ class App {
       () => this.session?.session ?? "",
       () => { if (!this.checkpoints.open) this.checkpointButton.click(); },
       () => { this.show("staging"); },
-      () => { this.settings.open("methods"); });
+      () => { this.settings.open("methods"); },
+      () => this.startWorkRequest());
     this.pane.onAskLines = (label, raw) => {
       this.insertIntoComposer(raw); this.addAttachment(label, raw);
       // In a narrow window the open pane covers the chat: step back to it so the chip and the
@@ -232,13 +236,27 @@ class App {
           } catch { return []; }
         },
         addFolder: (path) => this.insertIntoComposer("`" + path + "`"),
-        workflows: (rerender) => renderWorkflows(this.attachPop, this.api, this.state.queued_actions ?? [],
-          this.pipelines, (msg) => this.warn(msg), { ...this.pipelineNeeds, ...(this.state.queued_inputs ?? {}) },
-          this.ids.id("librarian-workflow"),
-          this.libraryName() + " · " + (this.session?.session ?? "no active conversation"), rerender,
-          () => this.chat.recentSnapshot()),
+        workflows: (rerender) => [
+          (this.pipelineCatalog === "idle" || this.pipelineCatalog === "loading")
+            ? h("p", { class: "dim", role: "status", "data-pipeline-catalog-status": "loading" },
+                "Checking this library’s pipelines…")
+            : null,
+          this.pipelineCatalog === "failed"
+            ? h("p", { class: "error", role: "alert", "data-pipeline-catalog-status": "failed" },
+                "Could not load this library’s pipelines. Built-in workflows remain available.",
+                h("button", { type: "button", class: "ghost", onclick: () => void this.loadPipelineCatalog() }, "Retry"))
+            : null,
+          ...renderWorkflows(this.attachPop, this.api, this.state.queued_actions ?? [],
+            this.pipelines, (msg) => this.warn(msg), { ...this.pipelineNeeds, ...(this.state.queued_inputs ?? {}) },
+            this.ids.id("librarian-workflow"),
+            this.libraryName() + " · " + (this.session?.session ?? "no active conversation"), rerender,
+            () => this.chat.recentSnapshot()),
+        ].filter((item): item is HTMLElement => item !== null),
       });
-    attachButton.onclick = () => { this.toggle(this.attachPop); if (this.attachPop.open) this.attachPanel.render(); };
+    attachButton.onclick = () => {
+      this.toggle(this.attachPop);
+      if (this.attachPop.open) this.openAttachPanel();
+    };
 
     this.modeButton.onclick = () => this.toggle(this.modes);
     this.modelButton.onclick = async () => {
@@ -480,12 +498,6 @@ class App {
     try {
       const tools = await this.api.get("/api/tools");
       for (const t of tools.tools ?? []) this.effects.set(t.name, t.effect);
-      const listed = await this.api.tool("list_workflows").catch(() => ({ definitions: [] }));
-      const pipes = ((listed.definitions ?? []) as any[]).filter((d) => d.kind === "pipeline");
-      this.pipelines = pipes.map((d) => d.name);
-      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
-        Object.entries((d.inputs ?? {}) as Record<string, any>).filter(([, spec]) => !spec || !("default" in spec))
-          .map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }]))]));
       await this.refresh();
     } catch (e) {
       this.warn(`The core did not answer: ${(e as Error).message}. Is \`resource-librarian app\` running?`);
@@ -512,11 +524,39 @@ class App {
     this.input.focus();
   }
 
+  private async loadPipelineCatalog(): Promise<void> {
+    if (this.pipelineCatalog === "loading" || this.pipelineCatalog === "ready") return;
+    this.pipelineCatalog = "loading";
+    if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+      this.attachPanel.render();
+    try {
+      const listed = await this.api.tool("list_workflows");
+      const pipes = ((listed.definitions ?? []) as any[]).filter((d) => d.kind === "pipeline");
+      this.pipelines = pipes.map((d) => d.name);
+      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
+        Object.entries((d.inputs ?? {}) as Record<string, any>).filter(([, spec]) => !spec || !("default" in spec))
+          .map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }]))]));
+      this.pipelineCatalog = "ready";
+    } catch {
+      this.pipelines = [];
+      this.pipelineNeeds = {};
+      this.pipelineCatalog = "failed";
+    }
+    if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+      this.attachPanel.render();
+  }
+
+  private openAttachPanel(): void {
+    this.attachPanel.render();
+    if (this.pipelineCatalog === "idle") void this.loadPipelineCatalog();
+  }
+
   private async refresh(): Promise<void> {
     const epoch = this.tiersEpoch;
     const fresh = await this.api.get("/api/state");
     if (this.tiersEpoch !== epoch) fresh.tiers = this.state.tiers;     // newer than this answer
     this.state = fresh;
+    this.staging.syncLibraryState();
     if (this.settings.dialog.open) this.settings.syncState();
     this.paintSendButton();
     this.libraryButton.textContent = `${this.libraryName()} ▾`;
@@ -931,7 +971,7 @@ class App {
       return;
     }
     // Workflows live in the paperclip menu: open it and focus the one asked for.
-    if (!this.attachPop.open) { this.toggle(this.attachPop); this.attachPanel.render(); }
+    if (!this.attachPop.open) { this.toggle(this.attachPop); this.openAttachPanel(); }
     const button = this.attachPop.el.querySelector<HTMLButtonElement>(`[data-command="${id}"]`);
     if (button) { button.focus(); button.scrollIntoView({block:"nearest"}); }
     else this.warn("This workflow is unavailable in " + this.libraryName() + ".");
@@ -944,6 +984,13 @@ class App {
     this.composer.hidden = view !== "chat";
     if (view === "staging" && refresh) void this.staging.load(true);
     if (view === "search") this.search.focus();
+  }
+
+  /** Start a properly specified work request through Librarian chat. The board's
+   *  plus buttons are shortcuts to the existing ticket creation workflow. */
+  private startWorkRequest(): void {
+    this.show("chat");
+    this.insertIntoComposer("Please create a Librarian work ticket for:");
   }
 
   /** R17: Settings' "Choose…" for a service slot opens the model tile to pick one model
@@ -1021,8 +1068,10 @@ class App {
       failed ? " ⚠" : " ↗");
     if (failed) {
       const errText = geo?.error ? String(geo.error) : "startup error";
-      this.geoButton.title = `Geo-Grapher failed to start: ${errText}. Click to retry or open ⏻.`;
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher (failed to start)");
+      const exitedAfterStart = errText.startsWith("GEOGRAPHER_EXITED");
+      const failureLabel = exitedAfterStart ? "Geo-Grapher stopped unexpectedly" : "Geo-Grapher failed to start";
+      this.geoButton.title = `${failureLabel}: ${errText}. Click to retry or open ⏻.`;
+      this.geoButton.setAttribute("aria-label", `Geo-Grapher (${exitedAfterStart ? "stopped unexpectedly" : "failed to start"})`);
     } else if (disabled) {
       this.geoButton.title = "Geo-Grapher is not enabled for this library";
       this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
@@ -1039,10 +1088,20 @@ class App {
   }
 
   private async paintGeoStatus(): Promise<void> {
+    if (this.geoStatusTimer !== null) window.clearTimeout(this.geoStatusTimer);
+    this.geoStatusTimer = null;
     try {
       const geo = await this.api.get("/api/geographer");
       this.applyGeoStatus(geo);
     } catch { /* non-fatal on boot or older core */ }
+    finally {
+      // A Geo process can exit without a UI action. Refresh often enough to show
+      // that interruption promptly, and keep retrying while the Core reconnects.
+      this.geoStatusTimer = window.setTimeout(() => {
+        this.geoStatusTimer = null;
+        void this.paintGeoStatus();
+      }, 2000);
+    }
   }
 
   /** The Close menu: this library's Geo-Grapher, then the library itself. */

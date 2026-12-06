@@ -296,7 +296,7 @@ def project_pages(ctx, units, **metadata):
     else:
         allocation = allocate(ctx.extras.get('read_route', {}), tier=ctx.extras.get('agent_tier', 1),
                               requested_tokens=ctx.extras.get('_source_read_tokens', 200000))
-        from .mcp_client import external_result_limit
+        from .tool_result_limits import external_result_limit
         cap = external_result_limit(allocation['context_tokens'])
     # A separate fixed allowance covers source identity, page flags and receipts.
     serialized_size = lambda value: len(json.dumps(value, ensure_ascii=True).encode('utf-8'))
@@ -328,7 +328,7 @@ def bound_raw_result(spec, result, ctx, arguments):
     if person(ctx) or (spec.name not in {'read_file', 'read_source_file', 'read_evidence', 'read_project'} and not quoted_catalogue) or 'error' in result:
         return result
     from copy import deepcopy
-    from .mcp_client import external_result_limit
+    from .tool_result_limits import external_result_limit
     route = ctx.extras.get('read_route', {})
     cap = external_result_limit(route.get('context_tokens'))
     allocation = allocate(route, tier=ctx.extras.get('agent_tier', 1)) if route.get('context_tokens') else None

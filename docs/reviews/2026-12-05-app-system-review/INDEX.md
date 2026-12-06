@@ -1,0 +1,199 @@
+# Librarian V3 application-system review
+
+**Status:** In progress. This index is a route to versioned acceptance evidence; it is not a V3 readiness verdict.
+
+**Candidate line:** `codex/work-tickets-2026-12-03` at `916ec08be417e7dd40528ce9cbaa856a77b3d216`, plus the seven pre-existing UI edits preserved in the worktree, plus the review fixes listed in the acceptance summary. No merge, commit, publication or deployment has occurred.
+
+## Scope and authority
+
+The campaign covers the installed Librarian, its user-visible journeys, conversational and agent-driven work, the native ticket service, the Core/plugin boundary, package and CI identity, and evidence-backed architecture consolidation. The approved V3 gates include a stable UI across supported capabilities; short and sustained agent task families; native ticket execution and recovery; clean installation; plugin compatibility; and the complete REX-01–REX-22 disposition.
+
+The existing seven UI changes and all other dirty work are preserved. The live Resource Library, its review cards, project registry, indexes and databases have not been changed by this campaign. Existing adapter source, provider configuration, route assignments and spending limits have not been changed. No paid model call, branch merge or deployment has occurred. PID 62200 and port 53731 were absent on the final recheck; the live app was not restarted against the library, and the reason it stopped is unknown.
+
+## Review documents
+
+- [Acceptance summary](acceptance-summary.md) — current build identity, verified journeys, fixes, limits and open gates.
+- [Approved 22-requirement inventory](../../../reports/2026-12-05-app-system-review/review-expansion-requirements.json) — source requirement definitions and priorities.
+
+## Evidence archive
+
+Raw logs, screenshots, package artifacts, hashes, the preserved UI patch and detailed branch/architecture/requirements reports are stored outside the product repository at:
+
+`G:\Librarian-work\2026-12-05-system-review\`
+
+The external archive contains `environment-branch-inventory.md`, `branch-feature-matrix-current.json`, `architecture-map.md`, `plugin-boundary-inventory.md`, `journey-evidence.md`, `findings.md`, `failed-attempts.md`, `requirements-disposition.json`, `preservation-manifest.json`, `work-ticket-ui-preexisting.patch`, test logs/JUnit, installed-wheel smoke output and screenshots. It contains no provider credentials or copied source-document contents.
+
+## Stable identifiers and evidence rules
+
+- Requirements: `REX-01` through `REX-22`.
+- Journeys: `JRN-01` through `JRN-68`.
+- Findings: `FND-01` through `FND-35`.
+- Evidence: `EVI-01` through `EVI-98`.
+
+Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
+
+## Current completion statement
+
+The installed source/package/UI identity has been checked on fresh candidate wheels. EVI-88 matched all 258 package files across source, wheel and site-packages and passed bounded Settings/Search/staging/ticket-board journeys once. EVI-90 used the official Windows CPython 3.13.17 runtime with the hash-locked CI dependencies: the full candidate Core pytest selection passed 3,528, skipped two, deselected five and emitted five deprecation warnings in 1,304.95 seconds. The formerly failing takeover-response test passed 30/30 repeats, and all nine reopen tests passed.
+
+The historical hosted run on committed `916ec08` remains failed in its Python 3.13.17 Core job; the exact candidate was tested locally and the hosted workflow was not rerun or pushed. This is not a hosted green result. Installed UI evidence remains bounded to one scratch run and does not establish representative performance, five-run stability or in-app agent task completion. The current application process is absent; the campaign did not restart against the live Resource Library.
+
+The prior Python 3.13.14 full-suite record had 3,510 passes plus one stale access-declaration failure, two skipped and five deselected. The declaration-only correction passed focused tests and the auditor, but that prior suite was not rerun after it. EVI-90 is a later exact-version run on the current preserved candidate and does not rewrite that history. No broad completion percentage or V3-ready claim is made.
+
+The historical `run_workflow` omission came from the older `feat/video-plugin@ae61281` build. The newer candidate bundle tests include `run_workflow`; evidence so far does not establish that workflow progression is broadly harmful or beneficial. Compare ordinary chat and workflow-assisted journeys by task family before changing that design. The code-intelligence catalog is large; EVI-78's issue was task-specific offer selection, not proof that those underlying tools do not exist. PDF filenames were only discovery leads: the 12 prior candidates were checked by DOI or exact title/author and SHA-256, then copied to recorded paths; that good outcome is not evidence of a reliable general resolver. `Resource Library` registration did not prove it is the intended Source Log; identity remains unresolved. The earlier 437 schema-completeness findings did not establish SQLite corruption. No adapter-layer change is supported by the current findings, and adapters/provider configuration remain protected.
+
+The hosted CI rerun, full native multi-file development ticket through the in-app Lead, short and sustained conversational task families, representative-scale performance, repeated final-candidate journeys, plugin failure modes, actual App Core takeover/recovery, intended Source Log identity, and the unresolved concurrent PDF spend overrun remain open. No broad completion percentage or V3-ready claim is made.
+
+## Latest CLI evidence increment
+
+EVI-60 records the installed `librarian --help` check and build-command follow-up. The CLI entry point ran from the clean no-MCP wheel; context/developer command behavior, hard ToolSet unavailability and plugin compatibility remain untested. See the external evidence manifest for hashes and the preserved success/failure outputs.
+
+## Latest native work and Geo increment
+
+JRN-36 records 104 deterministic native-work regression passes; JRN-37 records the installed no-MCP scripted Lead intake/permission/draft persistence journey; JRN-38 records why the November Geo graph cannot prove dependencies for this December candidate. FND-19 tracks that graph evidence limitation. See the external archive manifest for EVI-61 through EVI-63, full logs, harness failures and exact build identity.
+
+## Latest full-suite and access-review increment
+
+JRN-39 records the full default suite result and its single stale `dispatch_plan` access fingerprint. FND-20 records the cause and fingerprint-only correction. Focused access declaration tests and the complete tool-access audit passed after correction. See EVI-64/EVI-65 and the archive manifest; the post-correction full run later passed 3,501 tests (JRN-40/EVI-66); hosted Python 3.13.17 CI remains open.
+
+## Latest full-suite and Python-version increment
+
+JRN-40 records the passing default suite after the access-fingerprint refresh. FND-21 tracks the Python 3.14 tar extraction compatibility warning; 3.14 is outside current support. EVI-66 contains the complete run log and exit. See JRN-39/FND-20/EVI-64/EVI-65 for the first failed run, correction and focused retest.
+
+## Latest exact-interpreter CI increment
+
+JRN-41 records the hosted Python 3.13.17 failure test replayed locally on that exact Windows interpreter and the complete 9-test reopen module pass. FND-05/FND-13 distinguish this local evidence from the still-unrerun hosted workflow. EVI-67 includes Python.org runtime/manifest hashes, test logs and preserved setup failures.
+
+## Latest sustained-traffic increment
+
+JRN-42 and FND-12 record the repeated 30-round timeout and measured refresh/queue split. The checkpoint assertion was narrowed to the expected per-round PASSIVE maintenance calls; the 10-round profiled diagnostic passed, while unchanged 30-round acceptance remains failed. REX-14 stays partial pending representative and 2x-corpus latency/recall evidence. See EVI-68.
+
+## Latest work-isolation increment
+
+JRN-43 records a scratch-only two-library WorkService isolation test plus restart, patch and landing regressions (7 passed). This covers separate ledger roots in one process; separate Core-process isolation and crash-boundary state comparisons remain open under REX-03. See EVI-69.
+
+## Latest two-Core isolation increment
+
+JRN-44 records two coordinated App Core instances with separate scratch libraries and WorkService ledgers; the focused seven-test isolation/recovery/patch/landing slice passed. Separate OS-process interruption and execution-boundary recovery remain open under REX-03. See EVI-70.
+
+## Latest legacy library census — JRN-45
+
+The current read-only Resource Library census separates legacy Markdown schema gaps from SQLite integrity. The old V1 index is physically intact but stale; no V2 content-root manifest or derived index is configured at that path, and intended Source Log identity remains unresolved. See JRN-45/FND-22/EVI-71 for exact counts, source hashes, limitations and no-mutation evidence.
+
+## Latest native-work process recovery check — JRN-46
+
+A scripted native ticket was approved, interrupted in a reserved helper call and recovered by a successor Core without redispatch. The 60-test focused work-service slice passed; other crash boundaries remain open under REX-03. See EVI-72.
+
+## Latest cross-source context provenance — JRN-47 / FND-23 / EVI-73
+
+A scratch context package reproduced and fixed dropped Librarian-note and project provenance. Candidate manifests now retain note revision receipts and hashes, project Git revision/current-byte hash/dirty status, and linked-worktree revisions. Missing source/anchor gaps, synthetic Geo snapshot, readable artifact handle and changed-content reuse invalidation were verified; the focused regression group passed 110 tests on Python 3.11.3. REX-04 remains partial pending actual Geo packet/native WorkService page and range evidence. No live library, adapter or provider configuration was changed.
+
+## Historical evidence hash audit — JRN-48 / FND-24 / EVI-73
+
+Read-only validation found five unrecovered historical digest mismatches in EVI-31/EVI-43 (307 of 312 entries matched at audit time). Current EVI-73 artifacts validate. The old hashes were not rewritten to fit later files; claims that depend on those five exact artifacts remain blocked. See `evidence-manifest-validation-rex04.json` and FND-24.
+
+## REX-05 context-budget boundary — EVI-74
+
+The 160-test focused scratch run passed on Python 3.11.3. Two local scripted-worker tests verified UTF-8 byte accounting for serialized multilingual messages and refusal before attempt reservation/dispatch when the byte bound cannot fit. The configured model cache has no model-specific tokenizer JSON, so tokenizer, delivered-token and billing limits remain unverified. No provider call was made. EVI-74 records the current dirty test file, exact two-test excerpt, tokenizer-cache check, preservation snapshot and regression output. REX-05 remains partial.
+
+The same run passed one deterministic REX-06 helper path: a required finding after the preview reached scripted synthesis through a durable result handle. It does not cover restart-before-synthesis, late DAG synthesis or real-agent delivery. REX-06 remains partial.
+
+## REX-06 durable result recovery — FND-25 / EVI-75
+
+A real child-Core scratch test now stops immediately after a >4,000-character helper result is committed and before synthesis. Before the fix, successor recovery completed synthesis but appended the same `finding_ready` record twice. The cause was a fresh random ledger request key per note. The candidate now keys helper and DAG findings by ticket generation and full event digest; a replay emits no duplicate finding or `work_changed` event. After the fix, the successor reused the durable helper response, synthesized the late marker, stored one finding event and made one post-restart worker call for synthesis. A keyed-DAG late claim beyond the preview also reached synthesis and paged from its durable handle. The 184-test focused set passed on Python 3.13.14; three directly affected tests passed on Python 3.11.3. REX-03/06/08 remain partial pending broader boundaries and installed UI/real-agent evidence. Scratch-only, no provider call or live-library write.
+
+## Latest candidate evidence: UI, tool availability and spend control
+
+- JRN-49 / EVI-77: fresh-installed candidate wheel, scratch UI journeys, visible plugin absence and exact asset identity. Search first display was 2,249ms on an empty synthetic corpus; representative performance remains open.
+- EVI-78: candidate phase-bundle and native MCP suites passed together (26 tests; 66.58s; Python 3.13.14; scripted workers). No-session Lead includes run_workflow and ticket intake/read tools; execution controls remain withheld.
+- JRN-50 / FND-26 / EVI-76: fake PDF cleanup reproduced a spend-ceiling overrun with four concurrent calls and zero network traffic. Paid PDF cleanup is blocked pending an owner-approved accounting design.
+- Read-only project registry still has no project named Source Log. Identity unresolved; no registration, scan or database change.
+- Campaign spend remains $0/$6. Adapters and provider configuration are protected.
+
+## Accounting regression follow-up
+
+EVI-79 records 185 passing deterministic tests across nine accounting/service modules with provider credentials removed. The confirmed PDF ceiling overrun remains open; this suite does not clear that finding.
+
+## Full-suite result and access-review correction
+
+EVI-80 preserves the complete candidate run summary and correction: 3,510 passed, 1 stale get_note/read_project access fingerprint failure, 2 skipped, 5 deselected. Only source hashes/line references were refreshed after verifying access policy unchanged. Four focused tests and the 228-tool audit pass; full suite not rerun after correction, hosted CI remains open.
+## Native ticket path correction and Geo dependency investigation — JRN-53 / FND-28–29 / EVI-81
+
+The earlier graph-dependant refusal came from the legacy DELEG-06 script and does not block native WorkService. Native execution uses the native package validator, pins a committed base, sets patch_v1, and is currently gated by missing role readiness in the installed scratch UI. The detached worktree does not overlay dirty project files; context equivalence remains open. Geo's flat MCP dependant tool is incoming-only and excludes tests. The saved graph is stale and earlier scratch graph metadata is incomplete. Source-span evidence is not described as a graph witness.
+
+## Latest full-suite correction
+
+The latest full candidate run was 3,510 passed, one stale access-declaration failure, 2 skipped and 5 deselected. The declaration-only correction passed four focused tests and the auditor, but the full suite was not rerun.## Dirty-source worker context repair — JRN-54 / FND-29 / EVI-82
+
+
+
+Candidate WorkService now retains admitted dirty source text when its original hash differs from the committed worker file hash. Focused context/provenance and WorkService/MCP regressions passed. This was a Tier-0 reviewer fix, not an in-app Librarian ticket. Native ticket execution remains blocked by missing existing role prerequisites; REX-04/11 remain partial.
+
+## REX-02 rebuild and concurrency confirmation — JRN-55 / EVI-83
+
+Thirteen focused scratch-vault tests passed on Python 3.11.3. The added cases cover SQLite materialization with an uncertain reservation, no worker dispatch or JSONL rewrite, and rebuilding after rewind reconciliation without restoring withdrawn approval or releasing reserved spend. The set also covers distinct-key concurrent commits in addition to the existing same-key race. This supplements, rather than replaces, the earlier 159-test Python 3.13.14 ledger gate. REX-02 remains a scoped deterministic PASS; REX-03 crash/patch/check boundaries and installed-release acceptance remain separate open gates.
+
+## Native work process-restart confirmation — JRN-56 / EVI-84
+
+The two Windows child-Core interruption tests passed on Python 3.11.3. After a crash during an uncertain provider attempt, the successor blocked the ticket, retained its reservation and did not redispatch. After a crash immediately following a durable helper finding, the successor reused the result and completed synthesis without a second helper call. This is scripted-provider scratch evidence; REX-03 remains partial because patch/check/landing crash boundaries and two-Core isolation are not covered by these cases.
+
+## Controller recovery at patch, check and landing boundaries — JRN-57 / EVI-85
+
+The full native development-controller test module passed 30 tests on Python 3.11.3. Four new WorkService recovery cases injected exceptions after patch application, after the declared suite check, after candidate commit but before the controller receipt, and after target fast-forward. Resumption reused the durable worker reply; post-fast-forward landing was idempotent and did not add another commit. These are in-process fault injections, not hard process crashes. REX-03 remains partial pending child-process kills at those boundaries and two-Core isolation.
+
+## Child-Core hard-crash recovery at patch/check/landing boundaries — JRN-58 / EVI-86
+
+EVI-86 supersedes EVI-85's open item about hard process termination at these four boundaries. The full development-controller module passed 34 tests; the four child-process cases were also rerun after adding result, receipt, check, reservation and duplicate-call assertions. Each child used os._exit at patch application, after the suite check, after candidate commit but before receipt, or after target fast-forward. A successor WorkService completed from durable state, reused the settled Clerk reply, performed one independent Oracle review, retained no reservation, and produced an accepted controller receipt. Candidate-only runs left the target branch unchanged; landed recovery did not add a second commit. REX-03 remains partial pending the remaining concurrency and broader Core/runtime matrix.
+
+## Active cancellation, revocation and Core ownership — JRN-59 / EVI-87
+
+Three Python 3.11.3 scratch tests passed. Active cancellation left a possibly delivered provider attempt uncertain and retained its reservation. Revoking a ticket commission during the helper call allowed that result to settle, then blocked the next Oracle dispatch with `COMMISSION_REVOKED`. A coordinated App returned the same WorkService instance and refused a second Core owner for its library. The first harness run had two fixture errors, corrected and preserved in EVI-87. This is not installed UI/Lead acceptance or full App Core takeover evidence; REX-03 remains partial.
+
+## Fresh installed candidate UI — JRN-60 / EVI-88
+
+The current candidate wheel was installed into a clean Python 3.11.3 environment. All 258 package files matched across source, wheel and installed package; the served JavaScript and CSS matched installed assets. Settings/Search, synthetic staging acceptance through reload and search, and the board’s persistence/cancellation/readiness-refusal/disconnect/retry/390px checks passed once on a scratch vault. No provider credentials or optional `anyio` were present. The first-display search took 2.247 seconds on the empty scratch corpus; this is not representative performance evidence. Long and short in-app agent execution remains blocked/unverified; this installed UI run is not a V3 stability claim.
+
+## Hosted CI finding — JRN-61 / EVI-89
+
+The hosted run `47397035904` tested committed `916ec08`: six of seven jobs passed; Core Python 3.13.17 failed the stale-lease wrong-token POST with WinError 10053 before HTTP 403. The preserved dirty candidate already drains bounded unauthorized request bodies, a change present before this review turn. Thirty local Python 3.11.3 repetitions passed. At EVI-89 capture, Python 3.13.17 was unavailable, so the exact-version cause remained open. EVI-90 later supersedes that local-version limitation with an exact Python 3.13.17 candidate run. The hosted workflow itself remains failed and was not rerun or pushed.
+
+## Latest exact-version Core run — JRN-62 / EVI-90
+
+On official Windows CPython 3.13.17 with the hash-locked CI requirements and editable candidate, all nine reopen tests passed in 7.134 seconds, the previously failing test passed 30/30 repeats, and the full default Core pytest selection passed **3,528 tests**, skipped two and deselected five, with five deprecation warnings in 1,304.95 seconds. The historical hosted run on committed `916ec08` remains failed; it was not pushed or rerun. This is local exact-version candidate evidence, not hosted CI acceptance. REX-01 records it; REX-12 remains focused on clean installed/ToolSet isolation.
+
+### Latest installed UI and performance increment — JRN-63/64 / FND-30–33 / EVI-91
+
+The current FND-31 wheel matches all 258 source package files and served UI assets. The localized UI fix now loads the custom pipeline catalogue only when the paperclip menu opens. On a scratch installed build, actionable UI appeared in 1.273s with no startup catalogue request; delayed loading, visible HTTP-503 error and Retry worked. The Board persisted draft cancellation across reload, safely blocked missing-role preparation with zero calls, distinguished an offline list from an empty board, and fit 390px. The 26-test phase-bundle/MCP regression passed on fake workers.
+
+Five post-fix restarts per 403/806-note synthetic scale measured first Staging p95 4.308/8.919s, cold Search 7.374/15.060s and warm Search 1.713/3.316s. Startup meets the proposed synthetic screen; Staging misses at both sizes and 2× Search misses. Real 13,774-card performance, recall and in-app agent journeys remain open. An earlier background-load prototype worsened Staging and was replaced; both outcomes are recorded.
+
+The current no-session Lead offer has 54 tools against a 56 cap and includes `run_workflow` plus work contract/intake/read tools. Registered `work_*` tools remain distinct from the subset offered to Lead; execution controls remain person-facing. Current route readiness has no qualification evidence for Lead/Clerk and no Oracle/Repair assignment, so an actual native implementation task remains correctly blocked before model dispatch. No adapter/provider change, route change, paid call, live-library write, merge or deployment occurred. See `EVI-91/review-increment.md` and `EVI-91/performance-report.md` in the external evidence archive.
+
+## EVI-92 — installed Settings and identity follow-up
+
+JRN-65 passed once on the exact FND-31 wheel: Settings roles/services settled, Search stayed usable, and absent Geo-Grapher was clearly reported. Both public --help commands exited 0, but their wrappers came from a prior venv with PYTHONPATH selecting the exact wheel. The Settings footer still says commit no-git; app-visible source revision identity is open (FND-01/REX-12). Harness selector/timeout failures are preserved and were not product failures. No new product change was made in EVI-92. Details and raw evidence are in the external EVI-92 archive.
+
+## EVI-93 — source continuity deterministic checks
+
+Six existing ingestion and source-promotion test modules passed 103 tests on Python 3.13.14 with scratch fixtures and scripted providers. This adds evidence for conversion, staging, acceptance, indexing/quoting, interrupted promotion, moved sources and duplicate destination refusal. A full installed UI/MCP path through Geo publication and retrieval remains untested; REX-15 remains partial. Raw output is in the external EVI-93 archive.
+
+## EVI-94 — Geo service boundary checks
+
+Twenty-five deterministic tests passed on Python 3.13.14 using scratch libraries and fake Geo processes. They cover disabled and old-wheel states, failed startup, interruption/restart, token/loopback restrictions and MCP handoff. The current Geo-Grapher and Studio releases were not launched; installed healthy/failed-mode UI compatibility remains open. REX-18 remains partial. Raw output is in the external EVI-94 archive.
+
+
+## Latest plugin UI status evidence
+
+EVI-97 records a wheel-matched installed UI matrix for unavailable, incompatible and interrupted Geo-Grapher modes (five repetitions each), including FND-34/FND-35 candidate fixes. Raw evidence and versioned requirement snapshots remain in `G:\Librarian-work\2026-12-05-system-review\EVI-95` through `EVI-97`. Healthy Geo/Studio compatibility and standalone ToolSet/source isolation remain open.
+
+## EVI-98 — healthy Geo-Grapher UI/MCP path
+
+JRN-68 demonstrates one healthy scratch integration on the installed Librarian candidate: Geo service running, 12 Core MCP tools connected, an exact UI permission request and **Allow once** for read-only `list_graphs`, a useful result, and the matching graph displayed in the Geo workspace. Search remained usable and served Librarian assets matched the installed package. The Geo wheel is an untagged local candidate and Studio remains untested. REX-18/12 remain partial. Raw evidence: `G:\Librarian-work\2026-12-05-system-review\EVI-98\review-increment.md`.
+
+## FND-36 — evidence archive provenance
+
+A corrected whole-manifest check found four mismatching hashes in the older REX-06 preservation bundle. Nine mismatching root-register entries are rolling documents updated during review and now have EVI-98 immutable snapshots. All 16 original EVI-98 artifact rows validate; the 177-artifact EVI-97 scoped check remains recorded as passing. Cause and recovery of the four REX-06 originals remain unresolved. See `EVI-98/manifest-integrity-audit.json` and FND-36.
+
+## EVI-99 — Geo reconnect and permission boundary
+
+JRN-69: two scratch installed UI recovery cycles passed; a third list_graphs call was held pending, correlated across broker, named SSE, Chat and Checkpoints, then denied for cleanup. The Core stopped with no active request. This is not five-cycle or V3 acceptance. Raw evidence: G:/Librarian-work/2026-12-05-system-review/EVI-99/review-increment.md. REX-18 remains partial.

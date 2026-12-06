@@ -1303,7 +1303,7 @@
         "symbol": "dispatch_plan"
       },
       "fingerprint": {
-        "source_sha256": "a55ccabd9d8033d2b7160482594eb840bfaa48d0666550814226e04a7354b2b7",
+        "source_sha256": "37e7c92f7a4af7360d060c602f91ad48d41ddfa35501aa28d626ace3f5a9c747",
         "schema_sha256": "014df559b96d6adaf47447027fb013e5c988b9c0787e1e99f4e9a8685ef333ee",
         "effect": "read",
         "open_world": true,
@@ -1865,11 +1865,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/library.py",
-        "line": 399,
+        "line": 400,
         "symbol": "get_note"
       },
       "fingerprint": {
-        "source_sha256": "01d93561aaf85e19f096e5ceb7884114691d87206a0912a2195cd5971c597816",
+        "source_sha256": "8c7584c9d6f1772ba62290bf5807f51a48401688a9d441abc5dfb6c6a839f5ca",
         "schema_sha256": "7e907428eec9b3169972bf17d966c40d84e05054389d21f2083b49b9175b1edc",
         "effect": "read",
         "open_world": false,
@@ -3477,11 +3477,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 849,
+        "line": 850,
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "d7b9d9ada0c22f2096909ecde24b519666e08b4efa5ef56f5628b26217f9fc19",
+        "source_sha256": "551f3a6f34caac5d3d277a0918deb9638052d5d9629bedebb02e219530bfb7b7",
         "schema_sha256": "b70c3f1c5d07f5bcdbead688cfbf2ae0a1f48cdad2ce4ae3947599f243c1b0b4",
         "effect": "read",
         "open_world": false,

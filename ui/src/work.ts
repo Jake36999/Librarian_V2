@@ -6,7 +6,7 @@ export class WorkBoard {
   readonly el = h("section", {class:"work-host", "aria-label":"Work tickets"});
   private body = this.el;
   private version = 0;
-  constructor(private api: Api) {}
+  constructor(private api: Api, private onAdd: () => void = () => {}) {}
   dispose(): void { ++this.version; }
   private workNotice = h("span", {class:"dim", role:"status", "aria-live":"polite"});
   workChanged(): void {
@@ -105,7 +105,10 @@ export class WorkBoard {
         h("div", {class:"work-columns"}, groups.map(([title, states]) => {
           const tickets = rows.filter(t=>states.includes(t.status));
           return h("section", {class:"work-column", "aria-label":title},
-            h("h3", {}, title, h("span", {class:"work-count"}, String(tickets.length))),
+            h("div", {class:"work-column-head"},
+              h("h3", {}, title, h("span", {class:"work-count"}, String(tickets.length))),
+              h("button", {class:"work-add", type:"button", title:"Ask Librarian to create a ticket",
+                "aria-label":"Create a work ticket", onclick:()=>this.onAdd()}, "+")),
             !tickets.length ? h("p", {class:"work-empty"}, "No tickets") : null,
             tickets.map(t=>h("button", {
               class:"work-card", "data-status":t.status, onclick:()=>void this.openWork(t.id)},
