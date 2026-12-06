@@ -38,9 +38,9 @@ The external archive contains `environment-branch-inventory.md`, `branch-feature
 ## Stable identifiers and evidence rules
 
 - Requirements: `REX-01` through `REX-22`; branch requirements `BCR-01` through `BCR-16`.
-- Journeys: `JRN-01` through `JRN-74`.
+- Journeys: `JRN-01` through `JRN-75`.
 - Findings: `FND-01` through `FND-40`.
-- Evidence: `EVI-01` through `EVI-116`.
+- Evidence: `EVI-01` through `EVI-117`.
 
 Every result names the tested revision/build and fixture. Statuses distinguish pass, partial, blocked, untested and deferred. A listed tool, HTTP success, empty result or model narration alone is not acceptance. One-off scratch timings do not satisfy the approved p95 targets or repeated final-candidate gates.
 
@@ -266,3 +266,9 @@ On review HEAD `d76fcc16`, the focused Python 3.11.3 request-fit, result-limit a
 ## EVI-116 — REX-15 source lifecycle regression slice
 
 On the selected candidate, 11 deterministic source/conversion/ingest/Core acceptance/index/identity/metadata/staging/graph-evidence/Geo MCP test modules passed (142 tests, Python 3.11.3). Fixtures and helper/Geo endpoints were scratch or scripted. This does not prove one UI/MCP source lifecycle or actual graph publication; REX-15 remains PARTIAL. See the external [EVI-116 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-116-rex15-source-lifecycle/review-increment.md) and manifest.
+
+## EVI-117 — installed UI/MCP permission-denial journey
+
+[JRN-75](JRN-75.md) records the installed-wheel scratch path for an MCP `ingest` permission request, a visible UI denial, and the resulting empty Staging/Search state. The active request and the broker's `PERMISSION_DENIED` response agree; no source was staged or accepted. The earlier unanswered request correctly expired after 150 seconds. The screenshot named `permission-pending-ui.png` is post-expiry; the active request is shown in the separately named `permission-request-active-ui.png`.
+
+REX-15 remains PARTIAL: this is a permission and safe-denial check, not a successful ingestion, review, acceptance, or Geo publication journey. The installed app process and scratch Core were stopped and verified absent. See the external [EVI-117 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-117-source-ui-mcp/review-increment.md) and manifest. No paid call was made.

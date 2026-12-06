@@ -207,3 +207,7 @@ The focused Python 3.11.3 request-fit, result-limit and UTF-8 admission selectio
 ## EVI-116 — REX-15 component regression
 
 Eleven deterministic test modules passed 142 cases on Python 3.11.3, covering conversion preservation, scripted ingestion/enrichment, Core acceptance, in-place source indexing and quotes, moved/duplicate identity, staging and a fake library-owned Geo MCP endpoint. These are separate fixtures, not one source journey; no real Geo graph publication or installed UI/MCP run occurred. REX-15 remains PARTIAL pending its scratch end-to-end provenance journey. See the external [EVI-116 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-116-rex15-source-lifecycle/review-increment.md) and manifest.
+
+## EVI-117 — installed UI/MCP permission denial
+
+One installed-wheel scratch run showed the active `ingest` permission request in the UI; Deny cleared it and MCP returned `PERMISSION_DENIED`. Staging remained empty and a sentinel search was uncovered. A prior unanswered request expired after 150 seconds. The app Core was shut down and verified absent. This passes the named denial path only; no source was staged or accepted, so REX-15 remains PARTIAL. The harness corrections and all screenshots are retained in the external [EVI-117 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-117-source-ui-mcp/review-increment.md). No paid call was made. Native in-app short/long task acceptance, actual ingestion acceptance and representative-scale performance remain open.
