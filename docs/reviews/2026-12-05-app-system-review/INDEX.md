@@ -346,3 +346,7 @@ This is a reproducible QA candidate, not a V3 release claim. Hosted CI on 916ec0
 ## EVI-128 — clean-environment full candidate regression
 
 [JRN-87](JRN-87.md) records the complete default test suite on candidate source HEAD `6bab5fd697d7e00670b4637e274f619c0e0f3ccb` / tree `1837f10b41bff43221c9865013c6c1c9be3460ae`: 3,534 passed, 3 skipped, 5 deselected, zero failures/errors, in 1,324.78 seconds. The fresh Python 3.11.3 venv used hash-locked development requirements, `pip check` passed, and import identity resolved to this candidate. The 5 deselected `slow` scale/traffic tests and 3 skips are listed in JRN-87. This is a local source regression, not hosted CI, installed-browser acceptance, plugin compatibility, or in-app agent completion. Full logs, JUnit, artifact hashes and the corrected replay script are in external [EVI-128](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/review-increment.md). Stable UI, in-app short/long tasks, native ticket execution, hosted Python 3.13 CI and plugin compatibility remain open.
+
+## EVI-128 — review-document checkpoint
+
+The full-suite result above is tied to runtime source `6bab5fd`; subsequent commits on the selected review branch change only review documentation. The latest review HEAD/tree, Git bundle hash and clean reconstruction are recorded in the external [EVI-128 candidate checkpoint](file:///G:/Librarian-work/2026-12-05-system-review/EVI-128-clean-regression/candidate-checkpoint-EVI128-final.json). The earlier EVI-127 checkpoint remains the immutable source-test baseline.
