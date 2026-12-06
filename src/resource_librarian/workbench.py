@@ -290,9 +290,19 @@ def _extract_pinned_archive(archive: Path, destination: Path) -> Path:
     destination.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive, "r:gz") as bundle:
         root, safe = _validated_members(bundle)
-        # Members were validated above.  Do not preserve source ownership or
-        # permissions from an untrusted archive on the host filesystem.
-        bundle.extractall(destination, members=safe, numeric_owner=False)
+        # Members were validated above. Use Python's data filter where
+        # available to drop dangerous metadata. Python 3.11.0–3.11.3 lack
+        # that API, so normalize modes there, retaining only owner execution.
+        data_filter = getattr(tarfile, "data_filter", None)
+        if data_filter is not None:
+            bundle.extractall(destination, members=safe, numeric_owner=False, filter="data")
+        else:
+            for member in safe:
+                if member.isdir():
+                    member.mode = 0o700
+                else:
+                    member.mode = 0o600 | (int(member.mode or 0) & 0o100)
+            bundle.extractall(destination, members=safe, numeric_owner=False)
     source = destination / root
     if not source.is_dir():
         raise TypeError("revision archive did not contain a source directory")

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import stat
 import sys
 import tarfile
 from types import SimpleNamespace
@@ -257,6 +259,26 @@ def test_a_hostile_archive_is_refused_before_any_helper_sees_it(tmp_path, monkey
                                 "example/test", IMAGE, runner)
     assert not any(c[:2] in (["docker", "create"], ["docker", "cp"], ["docker", "start"])
                    for c in calls)
+
+
+@pytest.mark.parametrize("archive_mode", [0o444, 0o4755])
+def test_pinned_archive_does_not_preserve_unsafe_permission_bits(tmp_path, archive_mode):
+    archive = tmp_path / "source.tar.gz"
+    info = tarfile.TarInfo("repo-abc/source.txt")
+    info.size = 1
+    info.mode = archive_mode
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.addfile(info, io.BytesIO(b"x"))
+
+    source = workbench._extract_pinned_archive(archive, tmp_path / "extract")
+    mode = stat.S_IMODE((source / "source.txt").stat().st_mode)
+    assert mode & stat.S_IWUSR
+    assert not mode & (stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX)
+    if os.name == "nt":
+        return
+    else:
+        assert not mode & (stat.S_IWGRP | stat.S_IWOTH)
+        assert bool(mode & stat.S_IXUSR) == bool(archive_mode & stat.S_IXUSR)
 
 
 # ------------------------------------------------------------ bounded capture
