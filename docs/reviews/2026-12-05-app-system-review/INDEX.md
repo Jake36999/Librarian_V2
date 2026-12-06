@@ -314,3 +314,5 @@ The supplied BCR-01–16 inventory is incorporated. Current 24 primary and 21 su
 ## EVI-126 — native work lifecycle deterministic slice
 
 [JRN-83](JRN-83.md) records 87 passing work-service/MCP/runtime-boundary tests and 108 passing phase-bundle/reachability tests at `20db183` on the isolated review candidate. The no-session contributor surface offered the four intake/read work tools and `run_workflow`; preparation and execution remained separately commission-gated. This is deterministic source/MCP evidence with fake workers, not installed UI or conversational ticket completion. REX-03/09/11 remain partial. See the [EVI-126 report](file:///G:/Librarian-work/2026-12-05-system-review/EVI-126-native-work-deterministic/review-increment.md).
+
+The same 87-test slice exercised targeted REX-02 ticket-ledger cases: incomplete/malformed tails, prefix preservation, rebuild without dispatch, Git rewind/tamper handling, authority withdrawal and concurrent commits. These subcases passed; overall REX-02 remains partial pending complete divergence and state-comparison coverage.
