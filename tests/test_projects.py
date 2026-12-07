@@ -296,3 +296,32 @@ def test_the_edits_switch_on_the_projects_page(served, codebase):
     off = client.post("/api/projects/writes", {"id": root["id"], "allowed": False})[1]
     assert off["roots"][0]["writes"] is False
     assert client.post("/api/projects/writes", {"id": "nope", "allowed": True})[0] == 404
+
+
+def test_repo_dirty_status_and_scan_include_dirty_tree_state(vault, tmp_path):
+    import subprocess
+    repo = tmp_path / "dirty_proj"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "main.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "src/main.py"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "--quiet", "-m", "init"], check=True)
+
+    clean = projects.repo_dirty_status(repo)
+    assert clean == {"dirty": False, "dirty_count": 0, "dirty_files": []}
+
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(repo), project="DirtyProj")
+    (repo / "src" / "main.py").write_text("x = 2\n", encoding="utf-8")
+
+    dirty = projects.repo_dirty_status(repo)
+    assert dirty["dirty"] is True
+    assert dirty["dirty_count"] == 1
+    assert "src/main.py" in dirty["dirty_files"]
+
+    scanned = projects.scan(vault, repo, "DirtyProj")
+    assert scanned["dirty"] is True
+    assert scanned["dirty_count"] == 1
+    assert scanned["dirty_status"]["dirty_files"] == ["src/main.py"]

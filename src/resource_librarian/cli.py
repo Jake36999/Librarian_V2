@@ -160,9 +160,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--fingerprint", default="")
 
     p = sub.add_parser("mcp", help="serve the tools over MCP on stdio (needs the `mcp` extra)")
-    p.add_argument("--tier", dest="mcp_tier", default="consult", choices=TIERS,
+    p.add_argument("--tier", dest="mcp_tier", default="consult",
+                   choices=(*TIERS, "consult_readonly"),
                    help="the tier every client of this server runs at (default: consult, "
-                        "a Reader; the Cowork plugin launches at contribute)")
+                        "a Reader; consult_readonly enforces read-only grant scope; "
+                        "the Cowork plugin launches at contribute)")
+    p.add_argument("--grant-token", default="",
+                   help="optional per-grant bearer token (or LIBRARIAN_GRANT_TOKEN) for Gold/Silver read-only access")
 
     p = sub.add_parser("app", help="serve the interface and its local API on 127.0.0.1")
     p.add_argument("--port", type=int, default=8323, help="0 picks a free port")
@@ -239,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"the MCP server needs the `mcp` extra: pip install "
                       f"'resource-librarian[mcp]' ({exc})", file=sys.stderr)
                 return 1
-            return serve(args.vault, args.mcp_tier)
+            return serve(args.vault, args.mcp_tier, grant_token=args.grant_token)
         if args.command == "app":
             from .app import serve as serve_app
             if args.pick:

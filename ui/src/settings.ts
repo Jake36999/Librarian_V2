@@ -471,11 +471,14 @@ export class Settings {
       const link = out.dashboard ? h("a", { href: out.dashboard, target: "_blank", rel: "noreferrer noopener" },
         out.ok && out.balance !== undefined ? "Full billing details ↗" : "View on the provider's site ↗") : null;
       if (out.ok && out.balance !== undefined) {
+        const label = typeof out.amount_owed_usd === "number" && out.amount_owed_usd > 0
+          ? `Amount owed: $${out.amount_owed_usd}`
+          : `Available credit: $${typeof out.credit_remaining_usd === "number" ? out.credit_remaining_usd : out.balance}`;
         clear(usageBox, h("p", {},
-          `Balance: $${out.balance}${out.currency ? ` ${out.currency}` : ""}`,
+          `${label}${out.currency ? ` ${out.currency}` : ""}`,
           out.suspended ? h("strong", {}, " · account suspended") : null,
           out.billing_type ? h("span", { class: "dim" }, ` · ${out.billing_type}`) : null),
-          h("p", { class: "note" }, "Unofficial: read from an undocumented endpoint, not DeepInfra's published API. ", link));
+          h("p", { class: "note" }, "DeepInfra billing checklist (negative Stripe balance normalized to available credit). ", link));
       } else {
         clear(usageBox, h("p", { class: "dim" }, out.error || "Usage isn't available here for this provider."), link);
       }

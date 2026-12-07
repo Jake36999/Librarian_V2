@@ -27,6 +27,15 @@ from .vault import now_iso
 # 56 after Round 1-3 added FOLDER_INTAKE + vault-status tail tools (contribute no-session fast path
 # reaches 50 permitted tools; 40 silently clipped tickets/agenda/staging_list off the tail).
 MAX_BUNDLE_TOOLS = 56
+SMALL_WINDOW_TOKENS = 32768
+SMALL_WINDOW_CAP = 18
+SMALL_WINDOW_PRIORITY = (
+    "search", "get_note", "read_file", "list_files", "read_source_section", "verify_source_pages",
+    "check_quote", "open_session", "resume_session", "session_status", "advance", "ask_user",
+    "open_brief", "close_brief", "ingest", "decide", "record_synthesis", "draft_offering",
+    "promote_offering", "write_note", "edit_note", "work_contract", "work_create", "work_get",
+    "work_list", "read_result", "request_budget", "park_session",
+)
 
 
 class ProfileCapacityError(RuntimeError):
@@ -560,30 +569,56 @@ class BundleSelection:
     registered: tuple[str, ...]
     offered: tuple[ToolSpec, ...]
     fallback: str = ""
+    omitted: tuple[dict[str, str], ...] = ()
+
+    def offer_trace(self) -> dict[str, Any]:
+        """Compact diagnostic summary showing registered/offered counts and omitted reasons."""
+        by_reason: dict[str, int] = {}
+        for row in self.omitted:
+            why = str(row.get("reason") or "unknown")
+            by_reason[why] = by_reason.get(why, 0) + 1
+        return {
+            "bundle_id": self.bundle_id,
+            "purpose": self.purpose,
+            "registered_count": len(self.registered),
+            "offered_count": len(self.offered),
+            "omitted_count": len(self.omitted),
+            "omitted_by_reason": by_reason,
+            "omitted_sample": [dict(row) for row in self.omitted[:25]],
+            "fallback": self.fallback,
+        }
+
+
+def _small_window_narrow(selected: list[ToolSpec], *, required_names: set[str]) -> tuple[list[ToolSpec], list[ToolSpec]]:
+    priority_rank = {name: idx for idx, name in enumerate(SMALL_WINDOW_PRIORITY)}
+    ordered = sorted(
+        selected,
+        key=lambda spec: (
+            0 if spec.name in required_names else 1,
+            priority_rank.get(spec.name, len(SMALL_WINDOW_PRIORITY)),
+            spec.name,
+        ),
+    )
+    kept = ordered[:SMALL_WINDOW_CAP]
+    kept_names = {spec.name for spec in kept}
+    dropped = [spec for spec in selected if spec.name not in kept_names]
+    kept_in_order = [spec for spec in selected if spec.name in kept_names]
+    return kept_in_order, dropped
 
 
 def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
                      working: bool = False, profile: AgentProfile | None = None,
                      purpose: str = "", project: str = "",
-                     project_exists: bool = False) -> BundleSelection:
+                     project_exists: bool = False,
+                     context_limit: int = 0) -> BundleSelection:
     """Return the exact compact surface and why it was selected."""
     from .loop import narrowed  # avoids the loop/runtime import cycle at module load
-    # The UI surface and the execution boundary both cap the tier.  The
-    # second check in Registry.call means a stale prompt can never turn this
-    # display choice into more authority.
-    # The UPKEEP filter (loop.UPKEEP_TOOLS) trims the bundle-less list while a session is working. A
-    # bundle names its tools in standard/phases.yaml (a phase's tools, the shared tail) and in
-    # FOLDER_INTAKE, and those declarations are the authority: stripping a declared tool made
-    # run_pipeline/run_status vanish in every ingest phase and doctor/desk_show from the tail in all
-    # of them (F-01, deep analysis 2026-12-01). So names come from the unfiltered list; only the
-    # undeclared fallback below still honours `working`.
     effective = effective_tier(tier, profile)
     allowed = narrowed(effective, phase, projects_on, False)
     by_name = {s.name: s for s in allowed}
+    allowed_with_projects = {s.name for s in narrowed(effective, phase, True, False)}
+    tier_allowed_names = {s.name for s in REGISTRY.for_tier(effective)}
     working_names = {s.name for s in narrowed(effective, phase, projects_on, working)}
-    # Session phases are stored in lower case, but callers from adapters may
-    # carry a display label such as ``Check-out``.  Normalise the label before
-    # deciding the task-sized surface.
     phase_id = phase.strip().lower().replace("_", "-")
     bundle_id = phase_id if phase_id in BUNDLES else "session" if not phase_id else "research"
     bundle = BUNDLES.get(bundle_id, BUNDLES["session"])
@@ -592,13 +627,7 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     if not names and phase_id:
         names = BUNDLES.get(phase_id, BUNDLES["session"]).names
     if not phase_id:
-        # Fast path for a plain question: with no session open, read tools sit beside session
-        # tools, so a grounded answer need not be forced through research progression. An explicit
-        # request may also create a durable work draft or inspect tickets. Draft creation remains a
-        # normal write/checkpoint; preparation, approval and execution are not exposed here. A
-        # request needing a research brief still opens a session with `open_session`.
         names = tuple(dict.fromkeys([*names, *BUNDLES["read"].names, *FOLDER_INTAKE, *WORK_INTAKE]))
-    # Also offer folder intake tools for ingestion sessions (add_project/start_pursuit)
     elif purpose in ("add_project", "start_pursuit"):
         names = tuple(dict.fromkeys([*names, *FOLDER_INTAKE]))
     bundle_allowed = not (profile and profile.allowed_bundles and
@@ -607,59 +636,73 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     if not bundle_allowed:
         names = BUNDLES["read"].names
     selected = [by_name[name] for name in names if name in by_name]
-    # A transition may require one legal next action which a phase's compact
-    # generic bundle intentionally omits.  Add only that declared action and
-    # only when the profile permits this bundle.  In particular, do not turn
-    # every Frame turn into a broad project-write surface.
+    required_names: set[str] = set()
     if bundle_allowed:
         selected_names = {spec.name for spec in selected}
         for name in required_bundle_actions(phase_id, purpose=purpose, project=project,
                                             project_exists=project_exists):
+            required_names.add(name)
             if name in by_name and name not in selected_names:
                 selected.append(by_name[name])
                 selected_names.add(name)
-    # A macro is the single controlled expansion path.  Its contained calls
-    # are still registry calls; exposing it does not expose an arbitrary
-    # 60-tool catalogue to the model.
-    # Oversized reads are projected to a loop-local handle.  Its bounded
-    # reader belongs on every task surface so a result remains usable after a
-    # phase transition without reopening the registry.
-    # Prefer executable, registry-checked macros when a phase fills the cap;
-    # Each expanded call still passes the registry and checkpoint guards;
-    # source dispatch has its own explicit no-model dry run.
-    # park_session and request_budget are what a spent budget tells the model to use
-    # (Session.next_step), so they are offered in every phase; the registry still decides whether
-    # they may run. 2026-11-20: a Lead in Judge with its budget spent was told to request_budget,
-    # found no such tool, and asked with ask_user instead, which extends nothing.
-    # An audited round is a measured, byte-identical protocol (G5: its per-call cost is checked
-    # against a hard cap, test_the_cap_stops_a_call_before_it_is_sent), and every phase of it names
-    # the tools it needs. Its tail therefore keeps the working-session filter, so the upkeep tools of
-    # the shared tail (doctor, desk_show, run_list, ...) stay out of it, as they did before F-01.
     tail_pool = working_names if purpose == "audited" else by_name
     for name in BUNDLE_TAIL:
         if name in by_name and name in tail_pool and name not in {spec.name for spec in selected}:
             selected.append(by_name[name])
-    # A compact fallback gives a newly added phase usable reads without dumping
-    # the whole registry into the prompt.
     if not selected:
         selected = sorted((s for s in by_name.values() if s.name in working_names),
                           key=lambda s: s.name)[:MAX_BUNDLE_TOOLS]
+
+    omitted: list[dict[str, str]] = []
+    if context_limit and 0 < int(context_limit) <= SMALL_WINDOW_TOKENS and len(selected) > SMALL_WINDOW_CAP:
+        selected, dropped_sw = _small_window_narrow(selected, required_names=required_names)
+        for spec in dropped_sw:
+            omitted.append({"tool": spec.name, "reason": "small_window_narrowed"})
+
+    clipped = selected[MAX_BUNDLE_TOOLS:]
+    selected = selected[:MAX_BUNDLE_TOOLS]
+    for spec in clipped:
+        omitted.append({"tool": spec.name, "reason": "cap_clipped"})
+
+    offered_names = {spec.name for spec in selected}
+    candidate_pool = tuple(dict.fromkeys([*declared_names, *names]))
+    already_omitted = {row["tool"] for row in omitted}
+    for name in sorted(REGISTRY.names()):
+        if name in offered_names or name in already_omitted:
+            continue
+        if name not in tier_allowed_names:
+            omitted.append({"tool": name, "reason": "tier_disallowed"})
+        elif not projects_on and name in allowed_with_projects and name not in by_name:
+            omitted.append({"tool": name, "reason": "projects_disabled"})
+        elif name not in by_name:
+            omitted.append({"tool": name, "reason": "phase_write_gated"})
+        elif name in candidate_pool and not bundle_allowed:
+            omitted.append({"tool": name, "reason": "profile_disallowed"})
+        else:
+            omitted.append({"tool": name, "reason": "not_in_phase_bundle"})
+
     return BundleSelection(
         bundle_id=bundle_id, purpose=bundle.purpose, allowed=bundle_allowed,
         registered=tuple(name for name in declared_names if name in REGISTRY),
-        offered=tuple(selected[:MAX_BUNDLE_TOOLS]),
+        offered=tuple(selected),
         fallback="" if bundle_allowed else "profile_read_fallback",
+        omitted=tuple(omitted),
     )
 
 
 def select_bundle(tier: str, phase: str = "", *, projects_on: bool = True,
                   working: bool = False, profile: AgentProfile | None = None,
                   purpose: str = "", project: str = "",
-                  project_exists: bool = False) -> list[ToolSpec]:
+                  project_exists: bool = False,
+                  context_limit: int = 0) -> list[ToolSpec]:
     """Return a compact, policy-compatible subset for a loop turn."""
     return list(bundle_selection(
         tier, phase, projects_on=projects_on, working=working, profile=profile,
-        purpose=purpose, project=project, project_exists=project_exists).offered)
+        purpose=purpose, project=project, project_exists=project_exists,
+        context_limit=context_limit).offered)
+
+
+_DEFAULT_SELECT_BUNDLE = select_bundle
 
 
 @dataclass(frozen=True)

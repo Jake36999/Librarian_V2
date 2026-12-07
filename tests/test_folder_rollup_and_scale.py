@@ -82,3 +82,140 @@ def test_200_subfolder_tree_suppresses_over_emission_while_preserving_exclusions
     assert split_card["split_from"] == "pkg"
     res2 = review.survey(source)
     assert any(c["path"] == "pkg/mod_7" for c in res2["cards"])
+
+
+def test_conflict_propagation_resurvey_retirement_and_prune_legacy_noise(tmp_path) -> None:
+    lib_root = tmp_path / "lib_prune"
+    init(lib_root)
+    vault = Vault(lib_root)
+    source = tmp_path / "techno"
+    (source / "Design Theory" / "Reading List").mkdir(parents=True, exist_ok=True)
+    (source / "Design Theory" / "Reading List" / "p1.pdf").write_text("%PDF-1.4\n", encoding="utf-8")
+    (source / "Design Theory" / "Raw reading list suggestion printout.md").write_text("# Notes\n", encoding="utf-8")
+
+    def conflict_planner(found):
+        return {
+            "plan_version": "workspace-init-v1",
+            "shared_survey_fingerprint": found.fingerprint,
+            "excluded": [{"rel": "tmp_noise", "reason": "hygiene"}],
+            "partitions": [
+                {
+                    "key": "residual",
+                    "subtrees": [],
+                    "file_counts": {},
+                    "bytes": 0,
+                    "suggestion": {"purpose": "own-current", "reasons": ["residual"]},
+                },
+                {
+                    "key": "Design Theory",
+                    "subtrees": ["Design Theory"],
+                    "file_counts": {".md": 1, ".pdf": 1},
+                    "bytes": 16,
+                    "conflict": True,
+                    "ambiguous": True,
+                    "auto_classified_children": ["Design Theory/Reading List"],
+                    "suggestion": {
+                        "purpose": "research-docs",
+                        "reasons": ["mixed-parent conflict"],
+                        "conflict": True,
+                        "ambiguous": True,
+                        "auto_classified_children": ["Design Theory/Reading List"],
+                    },
+                },
+            ],
+        }
+
+    review = FolderReview(vault, planner=conflict_planner, applier=lambda _: {"graphs": []})
+    store = StagingStore(vault)
+
+    # Seed legacy noise cards + preserved cards on disk before survey/prune.
+    noise_inherited = {
+        "id": "folder-legacy-inherited-01",
+        "kind": "folder",
+        "status": "staged",
+        "name": "old/sub",
+        "path": "old/sub",
+        "source_root": str(source.resolve()),
+        "folder_fingerprint": "fp-noise-inherited",
+        "description": {"state": "awaiting_model_draft", "text": "", "draft": True},
+        "inherited": True,
+        "suggested_purpose": "own-current",
+        "partition": {"key": "old/sub", "subtrees": ["old/sub"]},
+    }
+    noise_exclude = {
+        "id": "folder-legacy-exclude-01",
+        "kind": "folder",
+        "status": "staged",
+        "name": "tmp_noise",
+        "path": "tmp_noise",
+        "source_root": str(source.resolve()),
+        "folder_fingerprint": "fp-noise-exclude",
+        "description": {"state": "awaiting_model_draft", "text": "", "draft": True},
+        "inherited": False,
+        "suggested_purpose": "exclude",
+        "partition": {"key": "exclude:tmp_noise", "subtrees": ["tmp_noise"]},
+    }
+    kept_accepted = {
+        "id": "folder-kept-accepted-01",
+        "kind": "folder",
+        "status": "accepted",
+        "name": "Design Theory/Reading List",
+        "path": "Design Theory/Reading List",
+        "source_root": str(source.resolve()),
+        "folder_fingerprint": "fp-kept-accepted",
+        "description": {"state": "drafted", "text": "Accepted research papers."},
+        "inherited": True,
+        "decision": {"purpose": "research-docs"},
+        "suggested_purpose": "research-docs",
+        "partition": {"key": "x", "subtrees": ["Design Theory/Reading List"]},
+    }
+    kept_split = {
+        "id": "folder-kept-split-01",
+        "kind": "folder",
+        "status": "staged",
+        "name": "Design Theory/Split",
+        "path": "Design Theory/Split",
+        "source_root": str(source.resolve()),
+        "folder_fingerprint": "fp-kept-split",
+        "description": {"state": "drafted", "text": "Explicit subfolder split."},
+        "inherited": True,
+        "split_from": "Design Theory",
+        "suggested_purpose": "research-docs",
+        "partition": {"key": "s", "subtrees": ["Design Theory/Split"]},
+    }
+    kept_sensitive = {
+        "id": "folder-kept-sensitive-01",
+        "kind": "folder",
+        "status": "staged",
+        "name": "Secrets",
+        "path": "Secrets",
+        "source_root": str(source.resolve()),
+        "folder_fingerprint": "fp-kept-sensitive",
+        "description": {"state": "drafted", "text": "Held for review."},
+        "inherited": True,
+        "sensitivity": {"sensitivity": "review_required", "reason": "hold"},
+        "suggested_purpose": "own-current",
+        "partition": {"key": "h", "subtrees": ["Secrets"]},
+    }
+    for item in (noise_inherited, noise_exclude, kept_accepted, kept_split, kept_sensitive):
+        store.add(item)
+
+    pruned = review.prune_legacy_noise()
+    assert pruned["removed"] == 2
+    assert pruned["preserved"] == 3
+    ids_after_prune = {c["id"] for c in store.items("folder")}
+    assert "folder-legacy-inherited-01" not in ids_after_prune
+    assert "folder-legacy-exclude-01" not in ids_after_prune
+    assert {"folder-kept-accepted-01", "folder-kept-split-01", "folder-kept-sensitive-01"} <= ids_after_prune
+
+    # Re-add unreviewed noise matching a surveyed root and confirm survey retires unreviewed inherited/exclude.
+    store.add(noise_inherited)
+    store.add(noise_exclude)
+    res = review.survey(source)
+    dt_card = next(c for c in res["cards"] if c["path"] == "Design Theory")
+    assert dt_card["conflict"] is True
+    assert dt_card["ambiguous"] is True
+    assert dt_card["auto_classified_children"] == ["Design Theory/Reading List"]
+    post_survey_ids = {c["id"] for c in store.items("folder")}
+    assert "folder-legacy-inherited-01" not in post_survey_ids
+    assert "folder-legacy-exclude-01" not in post_survey_ids

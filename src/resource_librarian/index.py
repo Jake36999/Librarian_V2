@@ -30,6 +30,7 @@ import queue
 import re
 import sqlite3
 import threading
+import time
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -553,7 +554,9 @@ class Index:
             if changed_any or report.removed:
                 self.conn.commit()
             report.unchanged = unchanged
-            if self._indexed_metadata() == self._filesystem_metadata():
+            if (not transient_error and not changed_any and not report.removed) or (
+                self._indexed_metadata() == self._filesystem_metadata()
+            ):
                 settled = True
                 break
         if not settled:
@@ -943,7 +946,9 @@ class IndexService:
 
         if (rebuild or threading.current_thread() is self._thread
                 or getattr(type(self._index), "refresh", None) is not Index.refresh):
-            return self.run(do)
+            report = self.run(do)
+            self._index._refreshed_at = time.monotonic()
+            return report
 
         with self._refresh_lock:
             stale, known, has_orphans = self.run(lambda idx: (
@@ -955,81 +960,102 @@ class IndexService:
                 ).fetchone()),
             ))
             if stale or has_orphans:
-                return self.run(do)
+                report = self.run(do)
+                self._index._refreshed_at = time.monotonic()
+                return report
 
             # Scan the filesystem off the SQLite worker so read queries (search, stats)
             # do not stall behind directory walks or file stat calls (FND-12).
-            seen: set[str] = set()
-            changed_paths: list[Path] = []
-            unchanged = 0
-            transient_error = False
-            for path in self._index._index_paths():
-                rel = self._index._path_key(path)
-                try:
-                    with file_access(path):
-                        stat = path.stat()
-                    identity = file_identity(stat)
-                    seen.add(rel)
-                    if known.get(rel) == (stat.st_mtime_ns, stat.st_size, identity):
-                        unchanged += 1
-                    else:
-                        changed_paths.append(path)
-                except (FileNotFoundError, FileChangedError):
-                    transient_error = True
-            removed_rels = sorted(set(known) - seen)
-
-            if removed_rels or transient_error:
-                return self.run(do)
-
-            if not changed_paths:
-                return RefreshReport(unchanged=unchanged)
-
-            report = RefreshReport(unchanged=unchanged)
-            batch_size = 25
-            for start in range(0, len(changed_paths), batch_size):
-                chunk = changed_paths[start:start + batch_size]
-
-                def apply_chunk(idx: Index, paths: list[Path] = chunk) -> tuple[list[str], int, bool]:
-                    upserted_rels: list[str] = []
-                    extra_unchanged = 0
-                    err = False
+            report = RefreshReport()
+            settled = False
+            for attempt in range(REFRESH_RECONCILIATION_PASSES):
+                if attempt > 0:
+                    known = self.run(lambda idx: idx._indexed_metadata())
+                seen: set[str] = set()
+                changed_paths: list[Path] = []
+                unchanged = 0
+                transient_error = False
+                for path in self._index._index_paths():
+                    rel = self._index._path_key(path)
                     try:
-                        for item in paths:
-                            rel = idx._path_key(item)
-                            try:
-                                changed = idx.upsert(item, commit=False)
-                            except (FileNotFoundError, FileChangedError):
-                                err = True
-                                continue
-                            if changed:
-                                upserted_rels.append(rel)
-                            else:
-                                extra_unchanged += 1
-                    except BaseException:
-                        idx.conn.rollback()
-                        raise
-                    if idx.conn.in_transaction:
-                        idx.conn.commit()
-                    return upserted_rels, extra_unchanged, err
+                        with file_access(path):
+                            stat = path.stat()
+                        identity = file_identity(stat)
+                        seen.add(rel)
+                        if known.get(rel) == (stat.st_mtime_ns, stat.st_size, identity):
+                            unchanged += 1
+                        else:
+                            changed_paths.append(path)
+                    except (FileNotFoundError, FileChangedError):
+                        transient_error = True
+                removed_rels = sorted(set(known) - seen)
 
-                ups, extra_unc, chunk_err = self.run(apply_chunk)
-                for rel in ups:
-                    if rel not in report.upserted:
-                        report.upserted.append(rel)
-                report.unchanged += extra_unc
-                if chunk_err:
-                    transient_error = True
+                batch_size = 25
+                for start in range(0, len(changed_paths), batch_size):
+                    chunk = changed_paths[start:start + batch_size]
 
-            if transient_error:
-                return self.run(do)
+                    def apply_chunk(idx: Index, paths: list[Path] = chunk) -> tuple[list[str], int, bool]:
+                        upserted_rels: list[str] = []
+                        extra_unchanged = 0
+                        err = False
+                        try:
+                            for item in paths:
+                                rel = idx._path_key(item)
+                                try:
+                                    changed = idx.upsert(item, commit=False)
+                                except (FileNotFoundError, FileChangedError):
+                                    err = True
+                                    continue
+                                if changed:
+                                    upserted_rels.append(rel)
+                                else:
+                                    extra_unchanged += 1
+                        except BaseException:
+                            idx.conn.rollback()
+                            raise
+                        if idx.conn.in_transaction:
+                            idx.conn.commit()
+                        return upserted_rels, extra_unchanged, err
 
-            if report.upserted:
+                    ups, extra_unc, chunk_err = self.run(apply_chunk)
+                    for rel in ups:
+                        if rel not in report.upserted:
+                            report.upserted.append(rel)
+                    unchanged += extra_unc
+                    if chunk_err:
+                        transient_error = True
+
+                if removed_rels:
+                    def apply_removed(idx: Index, rels: list[str] = removed_rels) -> None:
+                        try:
+                            for rel in rels:
+                                idx._delete_rows(rel)
+                        except BaseException:
+                            idx.conn.rollback()
+                            raise
+                        if idx.conn.in_transaction:
+                            idx.conn.commit()
+
+                    self.run(apply_removed)
+                    for rel in removed_rels:
+                        if rel not in report.removed:
+                            report.removed.append(rel)
+
+                report.unchanged = unchanged
+                if not transient_error:
+                    settled = True
+                    break
+
+            if not settled:
+                report.reason = "the Markdown tree remained active; refresh again to observe later changes"
+
+            if report.upserted or report.removed:
                 def finish_added(idx: Index) -> RefreshReport:
                     from .document_identity import reconcile
                     try:
                         idx._mark_orphaned_text()
                         report.moved = reconcile(idx.conn)
-                        report.document_text = idx._settle_document_text(report.moved, True)
+                        report.document_text = idx._settle_document_text(report.moved, settled)
                     except BaseException:
                         idx.conn.rollback()
                         raise
@@ -1037,9 +1063,8 @@ class IndexService:
                     idx.truncate_wal()
                     return report
 
-                return self.run(finish_added)
-
-            self.run(lambda idx: idx.truncate_wal())
+                report = self.run(finish_added)
+            self._index._refreshed_at = time.monotonic()
             return report
 
     def stats(self) -> dict[str, Any]:

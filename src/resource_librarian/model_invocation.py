@@ -244,6 +244,7 @@ class InvocationScope:
     session_id: str = ""
     behavior_mode: str = "provider_default"
     reasoning_intent: str = "balanced"  # economical | balanced | thorough
+    capability_offer_trace: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "role", _slug(self.role, "legacy"))
@@ -1428,12 +1429,15 @@ class InvocationRuntime:
         return plan, compatibility, chosen_binding
 
     def _record(self, plan: InvocationPlan, result: InvocationResult,
-                compatibility: CompatibilityResult) -> None:
+                compatibility: CompatibilityResult,
+                capability_offer_trace: dict[str, Any] | None = None) -> None:
         row = {"plan": plan.trace(), "compatibility": {
             "accepted": compatibility.accepted, "disposition": compatibility.disposition,
             "errors": list(compatibility.errors), "warnings": list(compatibility.warnings),
             "expectation_id": compatibility.expectation_id,
         }, "result": result.trace()}
+        if capability_offer_trace:
+            row["capability_offer_trace"] = dict(capability_offer_trace)
         with self._lock:
             self._records.append(copy.deepcopy(row))
         if self.trace_sink is not None:
@@ -1466,15 +1470,17 @@ class InvocationRuntime:
                scope: InvocationScope | None = None,
                binding: InvocationBinding | None = None,
                cancel: threading.Event | None = None) -> Reply:
-        plan, compatibility, chosen_binding = self.plan_for(provider, payload, scope=scope,
+        chosen_scope = scope or self._scope.get() or InvocationScope()
+        plan, compatibility, chosen_binding = self.plan_for(provider, payload, scope=chosen_scope,
                                                              binding=binding)
+        offer_trace = dict(chosen_scope.capability_offer_trace or {})
         if not compatibility.accepted:
             failure = AdapterFailure("route_configuration", False,
                                      "the selected route is incompatible with this task")
             result = InvocationResult(plan.plan_id, plan.config_hash, plan.adapter_id,
                                       plan.adapter_version, plan.model_id, "", "failed", "", 0,
                                       failure=failure, model_identity="not_applicable")
-            self._record(plan, result, compatibility)
+            self._record(plan, result, compatibility, offer_trace)
             raise InvocationCompatibilityError(compatibility)
         if payload.json_reply and not json_reply_allowed(payload, chosen_binding.expectation):
             payload = replace(payload, json_reply=False)
@@ -1517,11 +1523,17 @@ class InvocationRuntime:
                 err = self._blocked_model_identity(plan, result, compatibility, None)
                 if reservation is not None:
                     from . import usage_log
+                    actual = (result.usage or {}).get("estimated_cost_usd") if isinstance(result.usage, dict) else None
+                    logged_usd = isinstance(actual, (int, float)) and not isinstance(actual, bool)
                     usage_log.settle_budget(
-                        self.budget_vault, reservation["id"], outcome="unknown", request_id=result.request_id
+                        self.budget_vault,
+                        reservation["id"],
+                        actual_usd=actual if logged_usd else None,
+                        outcome="charged" if logged_usd else "unknown",
+                        request_id=result.request_id,
                     )
                 raise err from error
-            self._record(plan, result, compatibility)
+            self._record(plan, result, compatibility, offer_trace)
             if reservation is not None:
                 from . import usage_log
                 from .providers import provider_failure_category
@@ -1543,11 +1555,17 @@ class InvocationRuntime:
             err = self._blocked_model_identity(plan, result, compatibility, reply)
             if reservation is not None:
                 from . import usage_log
+                actual = (result.usage or {}).get("estimated_cost_usd") if isinstance(result.usage, dict) else None
+                logged_usd = isinstance(actual, (int, float)) and not isinstance(actual, bool)
                 usage_log.settle_budget(
-                    self.budget_vault, reservation["id"], outcome="unknown", request_id=result.request_id
+                    self.budget_vault,
+                    reservation["id"],
+                    actual_usd=actual if logged_usd else None,
+                    outcome="charged" if logged_usd else "unknown",
+                    request_id=result.request_id,
                 )
             raise err
-        self._record(plan, result, compatibility)
+        self._record(plan, result, compatibility, offer_trace)
         if reservation is not None:
             from . import usage_log
             actual = (result.usage or {}).get("estimated_cost_usd") if isinstance(result.usage, dict) else None

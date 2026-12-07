@@ -25,8 +25,11 @@ def roots(vault):
 
 
 def classification(vault, path, *, declared=None):
+    items = roots(vault) if declared is None else declared
+    if not items:
+        return None
     path = Path(path).resolve()
-    matches = [r for r in (roots(vault) if declared is None else declared) if path.is_relative_to(r['base'])]
+    matches = [r for r in items if path.is_relative_to(r['base'])]
     return max(matches, key=lambda r: len(r['base'].parts)) if matches else None
 
 

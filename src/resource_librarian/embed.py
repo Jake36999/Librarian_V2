@@ -126,8 +126,45 @@ def _api_encoder(provider: str, model: str, *, representation_kind: str = "", ro
                 expected_dimension = contract.expectation.dimension
         out: list[list[float]] = []
         for start in range(0, len(rendered), API_BATCH):
-            key = _key(key_env)
-            body: dict[str, Any] = {"model": model, "input": rendered[start:start + API_BATCH]}
+            batch_inputs = rendered[start:start + API_BATCH]
+            from . import usage_log
+
+            reservation: dict[str, Any] | None = None
+            has_ceiling = (
+                vault is not None
+                and isinstance(vault.setting("budget", "ceiling_usd"), (int, float))
+                and not isinstance(vault.setting("budget", "ceiling_usd"), bool)
+            )
+            if has_ceiling:
+                chars = sum(len(t) for t in batch_inputs)
+                est = usage_log.estimate_call_usd(
+                    vault,
+                    role="embeddings",
+                    model=model,
+                    input_chars=chars,
+                    max_tokens=0,
+                    rate_card={"usd_per_mtok_in": 0.05, "usd_per_mtok_out": 0.0},
+                )
+                try:
+                    reservation = usage_log.reserve_budget(
+                        vault,
+                        estimate_usd=est,
+                        role="embeddings",
+                        task="embed",
+                        model=model,
+                        host=getattr(route, "host_id", "") if route else "",
+                    )
+                except usage_log.BudgetCeilingError as exc:
+                    raise EncoderUnavailable(str(exc)) from exc
+
+            try:
+                key = _key(key_env)
+            except ProviderError as exc:
+                if reservation is not None and vault is not None:
+                    usage_log.release_budget(vault, reservation["id"], why="credentials")
+                raise EncoderUnavailable(f"{provider}:{model}: {exc}") from exc
+
+            body: dict[str, Any] = {"model": model, "input": batch_inputs}
             # DeepInfra's documented OpenAI-compatible embedding examples
             # request ordinary JSON float arrays.  Do not send this optional
             # field to an arbitrary compatible/local server unless it has the
@@ -138,15 +175,47 @@ def _api_encoder(provider: str, model: str, *, representation_kind: str = "", ro
                 url, method="POST", data=json.dumps(body).encode(),
                 headers={"Content-Type": "application/json",
                          **({"Authorization": f"Bearer {key}"} if key else {})})
+            dispatched = False
             try:
                 def send():
+                    nonlocal dispatched
+                    dispatched = True
                     with urllib.request.urlopen(request, timeout=120) as response:
                         return json.loads(response.read())
                 data = service_routes.run(vault, route, send) if route and vault else send()
                 batch = [row["embedding"] for row in sorted(data["data"],
                                                                key=lambda row: row["index"])]
             except (KeyError, TypeError, ValueError, urllib.error.URLError, TimeoutError, ProviderError) as exc:
+                if reservation is not None and vault is not None:
+                    if not dispatched:
+                        usage_log.release_budget(vault, reservation["id"], why=f"{type(exc).__name__}")
+                    else:
+                        usage_log.settle_budget(vault, reservation["id"], outcome="unknown")
                 raise EncoderUnavailable(f"{provider}:{model}: {exc}") from exc
+            if vault is not None:
+                emb_usage = data.get("usage") if isinstance(data, dict) and isinstance(data.get("usage"), dict) else {}
+                raw_cost = emb_usage.get("estimated_cost_usd", emb_usage.get("estimated_cost"))
+                cost_usd = float(raw_cost) if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool) else None
+                tokens_in = emb_usage.get("prompt_tokens", emb_usage.get("total_tokens"))
+                rid_hdr = str(data.get("request_id") or "") if isinstance(data, dict) else ""
+                usage_log.record_call(
+                    vault,
+                    role="embeddings",
+                    task="embed",
+                    model=model,
+                    host=getattr(route, "host_id", "") if route else "",
+                    tokens_in=tokens_in if isinstance(tokens_in, int) else None,
+                    usd=cost_usd,
+                    request_id=rid_hdr,
+                )
+                if reservation is not None:
+                    usage_log.settle_budget(
+                        vault,
+                        reservation["id"],
+                        actual_usd=cost_usd,
+                        outcome="charged",
+                        request_id=rid_hdr,
+                    )
             if expected_dimension and any(len(vector) != expected_dimension for vector in batch):
                 raise EncoderUnavailable(
                     f"{provider}:{model}: returned an embedding dimension other than the "

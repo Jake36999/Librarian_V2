@@ -416,3 +416,48 @@ def test_the_stdio_server_runs_as_the_plugin_launches_it(vault, live_core):
     assert names == {s.name for s in REGISTRY.for_tier("contribute")}
     assert status["session"]["session"] == opened["opened"]
     assert (vault.root / ".librarian" / "sessions" / f"{opened['opened']}.jsonl").is_file()
+
+
+def test_stdio_server_with_grant_token_enforces_gold_silver_consult_readonly(vault, live_core):
+    from mcp import StdioServerParameters
+    from resource_librarian.library_grants import ALLOWED_GRANT_TOOLS, LibraryGrantStore
+
+    gold = vault.root / "Sources" / "Gold Note.md"
+    gold.parent.mkdir(parents=True, exist_ok=True)
+    gold.write_text(
+        "---\ntype: source\ntier: gold\nauthorship: third_party\nstatus: accepted\n---\n\n"
+        "# Results\nVerified stdio grant reading.\n",
+        encoding="utf-8",
+    )
+    bronze = vault.root / "Sources" / "Bronze Draft.md"
+    bronze.write_text("---\ntype: source\ntier: bronze\nstatus: staged\n---\n\nBronze only.\n", encoding="utf-8")
+
+    grant = LibraryGrantStore(vault).create("stdio-consumer", label="Stdio Consumer")
+    live_core(vault)
+
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "resource_librarian", "mcp", "--tier", "consult_readonly", "--grant-token", grant["grant_token"]],
+        env={**os.environ, "LIBRARIAN_VAULT": str(vault.root)},
+    )
+
+    async def main():
+        async with Client(params) as c:
+            tools = {t.name for t in (await c.list_tools()).tools}
+            quote_res = await c.call_tool(
+                "check_quote",
+                {"source": "Sources/Gold Note.md", "quote": "Verified stdio grant reading."},
+            )
+            write_res = await c.call_tool("open_session", {"purpose": "explore"})
+            bronze_res = await c.call_tool(
+                "check_quote",
+                {"source": "Sources/Bronze Draft.md", "quote": "Bronze only."},
+            )
+            return tools, quote_res, write_res, bronze_res
+
+    tools, quote_res, write_res, bronze_res = anyio.run(main)
+    assert tools == set(ALLOWED_GRANT_TOOLS)
+    assert quote_res.is_error is False
+    assert quote_res.structured_content["found"] is True
+    assert write_res.is_error is True
+    assert bronze_res.is_error is True

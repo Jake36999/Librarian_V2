@@ -1,25 +1,78 @@
-"""Read-only DeepInfra account, usage, and billing reconciliation client (REX-05 / FND-15)."""
+"""DeepInfra account, tokenize, scoped-JWT, pricing, and billing reconciliation client (REX-05 / FND-15)."""
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from typing import Any, Callable
 
 BALANCE_URL = "https://api.deepinfra.com/payment/checklist?compute_owed=true"
-USAGE_URL = "https://api.deepinfra.com/v1/usage"
+REQUEST_COSTS_URL = "https://api.deepinfra.com/v1/request-costs"
+TOKENIZE_URL = "https://api.deepinfra.com/v1/tokenize"
+SCOPED_JWT_URL = "https://api.deepinfra.com/v1/scoped-jwt"
 MODELS_URL = "https://api.deepinfra.com/v1/models"
+OPENAI_MODELS_META_URL = "https://api.deepinfra.com/v1/openai/models?filter=with_meta"
+RATE_LIMIT_URL = "https://api.deepinfra.com/v1/me/rate_limit"
 
-Transport = Callable[[str, str, dict[str, str], float], dict[str, Any]]
+_TOKENIZE_CACHE_LOCK = threading.Lock()
+_TOKENIZE_CACHE: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
+_TOKENIZE_CACHE_MAX = 512
+
+_META_CACHE_LOCK = threading.Lock()
+_META_CACHE: dict[str, Any] = {"fetched_at": 0.0, "models": {}}
+
+Transport = Callable[..., dict[str, Any]]
 
 
-def _default_transport(method: str, url: str, headers: dict[str, str], timeout: float) -> dict[str, Any]:
-    req = urllib.request.Request(url, method=method, headers=headers)
+def _default_transport(
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    body: Any = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req_headers = dict(headers)
+    if data is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, method=method, headers=req_headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8", "replace")
-        body = json.loads(raw) if raw.strip() else {}
-        return {"status": int(getattr(resp, "status", 200)), "body": body}
+        parsed = json.loads(raw) if raw.strip() else {}
+        return {"status": int(getattr(resp, "status", 200)), "body": parsed}
+
+
+def _invoke_transport(
+    transport: Transport | None,
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    body: Any,
+    timeout: float,
+) -> dict[str, Any]:
+    if transport is None:
+        return _default_transport(method, url, headers, body=body, timeout=timeout)
+    try:
+        sig = inspect.signature(transport)
+        positional = [
+            p
+            for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
+    except (TypeError, ValueError):
+        positional, has_varargs = [], False
+    if has_varargs or len(positional) >= 5:
+        return transport(method, url, headers, body, timeout)
+    if "body" in getattr(sig, "parameters", {}) if "sig" in locals() else False:
+        return transport(method, url, headers, timeout, body=body)
+    return transport(method, url, headers, timeout)
 
 
 def _auth_headers(api_key: str) -> dict[str, str]:
@@ -29,31 +82,50 @@ def _auth_headers(api_key: str) -> dict[str, str]:
     return headers
 
 
-def _get_json(
+def _request_json(
+    method: str,
     url: str,
-    api_key: str,
+    api_key: str = "",
     *,
+    body: Any = None,
+    require_auth: bool = True,
+    missing_scope_hint: str = "",
     timeout: float = 30.0,
     transport: Transport | None = None,
-) -> tuple[bool, int, Any, str]:
-    if not api_key:
-        return False, 0, None, "DEEPINFRA_API_KEY is not set"
-    call = transport or _default_transport
+) -> tuple[bool, int, Any, str, str]:
+    if require_auth and not api_key:
+        return False, 0, None, "DEEPINFRA_API_KEY is not set", ""
+    headers = _auth_headers(api_key)
     try:
-        result = call("GET", url, _auth_headers(api_key), timeout)
+        result = _invoke_transport(transport, method, url, headers, body, timeout)
         if isinstance(result, dict) and "status" in result and "body" in result:
             status = int(result.get("status") or 200)
-            body = result.get("body")
+            payload = result.get("body")
         else:
             status = 200
-            body = result
+            payload = result
         if status >= 400:
-            return False, status, body, f"DeepInfra HTTP {status}"
-        return True, status, body, ""
+            missing_scope = missing_scope_hint if status == 403 and missing_scope_hint else ""
+            err = f"DeepInfra HTTP {status}"
+            if missing_scope:
+                err += f" (missing {missing_scope} scope)"
+            return False, status, payload, err, missing_scope
+        return True, status, payload, "", ""
     except urllib.error.HTTPError as exc:
-        return False, int(exc.code), None, f"DeepInfra HTTP {exc.code}"
+        code = int(exc.code)
+        missing_scope = missing_scope_hint if code == 403 and missing_scope_hint else ""
+        err = f"DeepInfra HTTP {code}"
+        if missing_scope:
+            err += f" (missing {missing_scope} scope)"
+        return False, code, None, err, missing_scope
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError) as exc:
-        return False, 0, None, f"{type(exc).__name__}: {exc}"
+        return False, 0, None, f"{type(exc).__name__}: {exc}", ""
+
+
+def _finite_number(val: Any) -> float | None:
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        return float(val)
+    return None
 
 
 def account_balance(
@@ -62,74 +134,449 @@ def account_balance(
     timeout: float = 30.0,
     transport: Transport | None = None,
 ) -> dict[str, Any]:
-    ok, status, body, error = _get_json(BALANCE_URL, api_key, timeout=timeout, transport=transport)
+    ok, status, body, error, missing_scope = _request_json(
+        "GET",
+        BALANCE_URL,
+        api_key,
+        missing_scope_hint="billing:read",
+        timeout=timeout,
+        transport=transport,
+    )
     if not ok or not isinstance(body, dict):
         return {
             "ok": False,
             "status": status,
             "balance_usd": None,
+            "credit_remaining_usd": None,
+            "amount_owed_usd": None,
+            "raw_stripe_balance": None,
+            "balance_sign_convention": "positive_credit",
             "currency": "USD",
             "suspended": None,
             "billing_type": "",
+            "missing_scope": missing_scope,
             "raw": body if isinstance(body, dict) else {},
             "error": error or "invalid balance payload",
         }
-    bal = body.get("stripe_balance")
-    balance_usd = float(bal) if isinstance(bal, (int, float)) and not isinstance(bal, bool) else None
+    raw_bal = _finite_number(body.get("stripe_balance"))
+    # Stripe customer_balance convention: negative = prepaid credit remaining; positive = amount owed.
+    credit_remaining = round(-raw_bal, 6) if raw_bal is not None and raw_bal < 0 else (0.0 if raw_bal is not None else None)
+    amount_owed = round(raw_bal, 6) if raw_bal is not None and raw_bal > 0 else (0.0 if raw_bal is not None else None)
+    normalized_balance = round(-raw_bal, 6) if raw_bal is not None else None
     return {
         "ok": True,
         "status": status,
-        "balance_usd": balance_usd,
+        "balance_usd": normalized_balance,
+        "credit_remaining_usd": credit_remaining,
+        "amount_owed_usd": amount_owed,
+        "raw_stripe_balance": raw_bal,
+        "balance_sign_convention": "positive_credit",
         "currency": "USD",
         "suspended": bool(body.get("suspended")),
+        "suspend_reason": str(body.get("suspend_reason") or ""),
+        "topup_failed": bool(body.get("topup_failed")),
         "billing_type": str(body.get("billing_type") or ""),
+        "missing_scope": "",
         "raw": dict(body),
         "error": "",
     }
 
 
-def usage_records(
+def _parse_cost_usd(entry: Any) -> float | None:
+    if isinstance(entry, (int, float)) and not isinstance(entry, bool):
+        return float(entry) / 1_000_000_000.0
+    if not isinstance(entry, dict):
+        return None
+    nano = _finite_number(entry.get("costNanoUsd", entry.get("cost_nano_usd")))
+    if nano is not None:
+        return nano / 1_000_000_000.0
+    for key in ("cost_usd", "estimated_cost", "cost"):
+        direct = _finite_number(entry.get(key))
+        if direct is not None:
+            return direct
+    return None
+
+
+def _extract_request_costs(body: Any) -> dict[str, float]:
+    out: dict[str, float] = {}
+    if isinstance(body, list):
+        for rec in body:
+            if not isinstance(rec, dict):
+                continue
+            rid = str(rec.get("requestId") or rec.get("request_id") or rec.get("id") or "").strip()
+            cost = _parse_cost_usd(rec)
+            if rid and cost is not None:
+                out[rid] = round(cost, 9)
+        return out
+    if isinstance(body, dict):
+        for key in ("costs", "requestCosts", "request_costs", "records", "items", "results", "data", "requests"):
+            val = body.get(key)
+            if isinstance(val, (list, dict)):
+                parsed = _extract_request_costs(val)
+                if parsed:
+                    return parsed
+        rid_single = str(body.get("requestId") or body.get("request_id") or body.get("id") or "").strip()
+        if rid_single:
+            cost = _parse_cost_usd(body)
+            if cost is not None:
+                out[rid_single] = round(cost, 9)
+                return out
+        for k, v in body.items():
+            if not isinstance(k, str) or k in ("status", "error", "ok"):
+                continue
+            cost = _parse_cost_usd(v)
+            if cost is not None:
+                out[k] = round(cost, 9)
+    return out
+
+
+def request_costs(
     api_key: str,
+    request_ids: list[str],
     *,
-    start_time: str = "",
-    end_time: str = "",
-    request_id: str = "",
+    batch_size: int = 100,
     timeout: float = 30.0,
     transport: Transport | None = None,
 ) -> dict[str, Any]:
-    params: dict[str, str] = {}
-    if start_time:
-        params["start_time"] = start_time
-    if end_time:
-        params["end_time"] = end_time
-    if request_id:
-        params["request_id"] = request_id
-    url = USAGE_URL + (f"?{urllib.parse.urlencode(params)}" if params else "")
-    ok, status, body, error = _get_json(url, api_key, timeout=timeout, transport=transport)
-    if not ok:
-        return {"ok": False, "status": status, "records": [], "total_cost_usd": None, "error": error}
-    records: list[dict[str, Any]] = []
-    if isinstance(body, list):
-        records = [dict(r) for r in body if isinstance(r, dict)]
-    elif isinstance(body, dict):
-        for key in ("records", "items", "usage", "data", "requests"):
-            if isinstance(body.get(key), list):
-                records = [dict(r) for r in body[key] if isinstance(r, dict)]
-                break
-        if not records and ("request_id" in body or "cost" in body or "cost_usd" in body or "estimated_cost" in body):
-            records = [dict(body)]
-    total = 0.0
-    priced_count = 0
-    for rec in records:
-        val = rec.get("cost_usd", rec.get("estimated_cost", rec.get("cost")))
-        if isinstance(val, (int, float)) and not isinstance(val, bool):
-            total += float(val)
-            priced_count += 1
+    """Query exact per-request nano-USD billing via ``POST /v1/request-costs``."""
+    clean_ids = sorted({str(rid).strip() for rid in (request_ids or []) if str(rid).strip()})
+    if not clean_ids:
+        return {
+            "ok": True,
+            "status": 200,
+            "costs": {},
+            "matched": [],
+            "missing": [],
+            "total_cost_usd": 0.0,
+            "missing_scope": "",
+            "error": "",
+        }
+    costs: dict[str, float] = {}
+    last_status = 200
+    chunk_n = max(1, min(int(batch_size), 500))
+    for idx in range(0, len(clean_ids), chunk_n):
+        chunk = clean_ids[idx : idx + chunk_n]
+        ok, status, body, error, missing_scope = _request_json(
+            "POST",
+            REQUEST_COSTS_URL,
+            api_key,
+            body={"requestIds": chunk},
+            missing_scope_hint="billing:read",
+            timeout=timeout,
+            transport=transport,
+        )
+        last_status = status
+        if not ok:
+            return {
+                "ok": False,
+                "status": status,
+                "costs": costs,
+                "matched": sorted(costs),
+                "missing": [rid for rid in clean_ids if rid not in costs],
+                "total_cost_usd": round(sum(costs.values()), 6) if costs else None,
+                "missing_scope": missing_scope,
+                "error": error,
+            }
+        costs.update(_extract_request_costs(body))
+    matched = [rid for rid in clean_ids if rid in costs]
+    missing = [rid for rid in clean_ids if rid not in costs]
+    return {
+        "ok": True,
+        "status": last_status,
+        "costs": costs,
+        "matched": matched,
+        "missing": missing,
+        "total_cost_usd": round(sum(costs.values()), 6),
+        "missing_scope": "",
+        "error": "",
+    }
+
+
+def tokenize(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    *,
+    tools: list[dict[str, Any]] | None = None,
+    add_generation_prompt: bool = True,
+    use_cache: bool = True,
+    timeout: float = 15.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """Tokenize messages (+ optional tools) via ``POST /v1/tokenize`` and return count + ``max_model_len``."""
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "add_generation_prompt": bool(add_generation_prompt),
+    }
+    if tools:
+        payload["tools"] = tools
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+    ).hexdigest()
+    cache_key = (str(model), digest)
+    if use_cache:
+        with _TOKENIZE_CACHE_LOCK:
+            cached = _TOKENIZE_CACHE.get(cache_key)
+            if cached is not None:
+                _TOKENIZE_CACHE.move_to_end(cache_key)
+                return {**cached, "cached": True}
+
+    ok, status, body, error, missing_scope = _request_json(
+        "POST",
+        TOKENIZE_URL,
+        api_key,
+        body=payload,
+        missing_scope_hint="inference",
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok or not isinstance(body, dict):
+        return {
+            "ok": False,
+            "status": status,
+            "token_count": None,
+            "max_model_len": None,
+            "payload_sha256": digest,
+            "cached": False,
+            "missing_scope": missing_scope,
+            "error": error or "invalid tokenize payload",
+        }
+    token_count: int | None = None
+    for key in ("token_count", "num_tokens", "count"):
+        raw_n = body.get(key)
+        if isinstance(raw_n, int) and not isinstance(raw_n, bool) and raw_n >= 0:
+            token_count = raw_n
+            break
+    if token_count is None and isinstance(body.get("tokens"), list):
+        token_count = len(body["tokens"])
+    if token_count is None and isinstance(body.get("input_ids"), list):
+        token_count = len(body["input_ids"])
+
+    raw_max = body.get("max_model_len")
+    max_model_len = (
+        int(raw_max) if isinstance(raw_max, int) and not isinstance(raw_max, bool) and raw_max > 0 else None
+    )
+    result = {
+        "ok": token_count is not None,
+        "status": status,
+        "token_count": token_count,
+        "max_model_len": max_model_len,
+        "payload_sha256": digest,
+        "cached": False,
+        "missing_scope": "",
+        "error": "" if token_count is not None else "tokenize reply missing token count",
+    }
+    if result["ok"] and use_cache:
+        with _TOKENIZE_CACHE_LOCK:
+            _TOKENIZE_CACHE[cache_key] = dict(result)
+            _TOKENIZE_CACHE.move_to_end(cache_key)
+            while len(_TOKENIZE_CACHE) > _TOKENIZE_CACHE_MAX:
+                _TOKENIZE_CACHE.popitem(last=False)
+    return result
+
+
+def clear_tokenize_cache() -> None:
+    with _TOKENIZE_CACHE_LOCK:
+        _TOKENIZE_CACHE.clear()
+
+
+def create_scoped_jwt(
+    api_key: str,
+    *,
+    models: list[str] | None = None,
+    expires_delta: int = 3600,
+    spending_limit: float | None = None,
+    timeout: float = 20.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """Mint a bounded short-lived DeepInfra JWT (``POST /v1/scoped-jwt``)."""
+    payload: dict[str, Any] = {"expires_delta": max(60, int(expires_delta))}
+    if models:
+        payload["models"] = list(models)
+    if spending_limit is not None:
+        payload["spending_limit"] = round(float(spending_limit), 6)
+    ok, status, body, error, missing_scope = _request_json(
+        "POST",
+        SCOPED_JWT_URL,
+        api_key,
+        body=payload,
+        missing_scope_hint="account_scoped_jwt",
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok or not isinstance(body, dict):
+        return {
+            "ok": False,
+            "status": status,
+            "token": "",
+            "token_id": "",
+            "spending_limit": None,
+            "missing_scope": missing_scope,
+            "error": error or "invalid scoped-jwt payload",
+        }
     return {
         "ok": True,
         "status": status,
-        "records": records,
-        "total_cost_usd": round(total, 6) if priced_count or not records else None,
+        "token": str(body.get("token") or ""),
+        "token_id": str(body.get("token_id") or body.get("id") or ""),
+        "spending_limit": _finite_number(body.get("spending_limit")),
+        "missing_scope": "",
+        "error": "",
+    }
+
+
+def inspect_scoped_jwt(
+    api_key: str,
+    token_id: str = "",
+    *,
+    timeout: float = 20.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """Read live scoped-JWT spend status via ``GET /v1/scoped-jwt``."""
+    url = SCOPED_JWT_URL
+    if token_id:
+        url = f"{SCOPED_JWT_URL}?{urllib.parse.urlencode({'token_id': token_id})}"
+    ok, status, body, error, missing_scope = _request_json(
+        "GET",
+        url,
+        api_key,
+        missing_scope_hint="account_scoped_jwt:read",
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok:
+        return {
+            "ok": False,
+            "status": status,
+            "spending_current": None,
+            "spending_limit": None,
+            "missing_scope": missing_scope,
+            "error": error,
+        }
+    record: dict[str, Any] = {}
+    if isinstance(body, dict):
+        items = body.get("tokens") or body.get("data") or body.get("items")
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict) and (not token_id or str(item.get("token_id") or item.get("id") or "") == token_id):
+                    record = item
+                    break
+        else:
+            record = body
+    elif isinstance(body, list):
+        for item in body:
+            if isinstance(item, dict) and (not token_id or str(item.get("token_id") or item.get("id") or "") == token_id):
+                record = item
+                break
+    return {
+        "ok": True,
+        "status": status,
+        "spending_current": _finite_number(record.get("spending_current")),
+        "spending_limit": _finite_number(record.get("spending_limit")),
+        "raw": record,
+        "missing_scope": "",
+        "error": "",
+    }
+
+
+def list_models_with_meta(
+    *,
+    timeout: float = 15.0,
+    transport: Transport | None = None,
+    ttl_seconds: float = 600.0,
+) -> dict[str, Any]:
+    """Fetch public model metadata (pricing & context length) from ``with_meta``."""
+    now = time.monotonic()
+    if ttl_seconds > 0 and transport is None:
+        with _META_CACHE_LOCK:
+            if _META_CACHE["models"] and (now - float(_META_CACHE["fetched_at"])) < ttl_seconds:
+                return {"ok": True, "status": 200, "models": dict(_META_CACHE["models"]), "error": ""}
+
+    ok, status, body, error, _ = _request_json(
+        "GET",
+        OPENAI_MODELS_META_URL,
+        "",
+        require_auth=False,
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok or not isinstance(body, dict):
+        return {"ok": False, "status": status, "models": {}, "error": error or "invalid models metadata"}
+    parsed: dict[str, dict[str, Any]] = {}
+    for row in body.get("data") or []:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        mid = str(row["id"])
+        meta = row.get("metadata") if isinstance(row.get("metadata"), dict) else row
+        pricing = meta.get("pricing") if isinstance(meta.get("pricing"), dict) else {}
+        ctx = meta.get("context_length") or meta.get("max_model_len") or row.get("context_length")
+        max_out = meta.get("max_tokens") or row.get("max_tokens")
+        pin = _finite_number(pricing.get("input_tokens"))
+        pout = _finite_number(pricing.get("output_tokens"))
+        # DeepInfra with_meta pricing values can be USD/token (<0.01) or USD/1M tokens.
+        def _to_mtok(v: float | None) -> float | None:
+            if v is None:
+                return None
+            return round(v * 1_000_000.0, 6) if 0 < v < 0.01 else round(v, 6)
+
+        parsed[mid] = {
+            "id": mid,
+            "context_length": int(ctx) if isinstance(ctx, int) and not isinstance(ctx, bool) and ctx > 0 else None,
+            "max_tokens": int(max_out) if isinstance(max_out, int) and not isinstance(max_out, bool) and max_out > 0 else None,
+            "usd_per_mtok_in": _to_mtok(pin),
+            "usd_per_mtok_out": _to_mtok(pout),
+        }
+    if parsed and transport is None:
+        with _META_CACHE_LOCK:
+            _META_CACHE["fetched_at"] = now
+            _META_CACHE["models"] = dict(parsed)
+    return {"ok": True, "status": status, "models": parsed, "error": ""}
+
+
+def cached_model_pricing(model: str) -> dict[str, float] | None:
+    """Return cached live per-1M pricing for ``model`` without performing network I/O."""
+    wanted = str(model or "").strip().casefold()
+    if not wanted:
+        return None
+    with _META_CACHE_LOCK:
+        for mid, info in (_META_CACHE.get("models") or {}).items():
+            if mid.casefold() == wanted:
+                pin, pout = info.get("usd_per_mtok_in"), info.get("usd_per_mtok_out")
+                if isinstance(pin, (int, float)) and isinstance(pout, (int, float)):
+                    return {"usd_per_mtok_in": float(pin), "usd_per_mtok_out": float(pout)}
+    return None
+
+
+def rate_limits(
+    api_key: str,
+    *,
+    timeout: float = 20.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    ok, status, body, error, missing_scope = _request_json(
+        "GET",
+        RATE_LIMIT_URL,
+        api_key,
+        missing_scope_hint="account:read",
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok or not isinstance(body, dict):
+        return {
+            "ok": False,
+            "status": status,
+            "rate_limit": None,
+            "tpm_rate_limit": None,
+            "missing_scope": missing_scope,
+            "error": error or "invalid rate limit payload",
+        }
+    return {
+        "ok": True,
+        "status": status,
+        "rate_limit": body.get("rate_limit"),
+        "tpm_rate_limit": body.get("tpm_rate_limit"),
+        "missing_scope": "",
         "error": "",
     }
 
@@ -140,11 +587,18 @@ def list_models(
     timeout: float = 30.0,
     transport: Transport | None = None,
 ) -> dict[str, Any]:
-    ok, status, body, error = _get_json(MODELS_URL, api_key, timeout=timeout, transport=transport)
+    ok, status, body, error, missing_scope = _request_json(
+        "GET",
+        MODELS_URL,
+        api_key,
+        missing_scope_hint="models:read",
+        timeout=timeout,
+        transport=transport,
+    )
     if not ok or not isinstance(body, dict):
-        return {"ok": False, "status": status, "models": [], "error": error or "invalid model payload"}
+        return {"ok": False, "status": status, "models": [], "missing_scope": missing_scope, "error": error or "invalid model payload"}
     models = sorted(str(m.get("id")) for m in (body.get("data") or []) if isinstance(m, dict) and m.get("id"))
-    return {"ok": True, "status": status, "models": models, "error": ""}
+    return {"ok": True, "status": status, "models": models, "missing_scope": "", "error": ""}
 
 
 def _local_request_rows(vault: Any, *, start_time: str = "", end_time: str = "") -> list[dict[str, Any]]:
@@ -173,65 +627,86 @@ def _local_request_rows(vault: Any, *, start_time: str = "", end_time: str = "")
     return rows
 
 
+def _window_spend_summary(vault: Any, rows: list[dict[str, Any]]) -> tuple[float, int]:
+    pin = vault.setting("budget", "cleanup_usd_per_mtok_in") if vault is not None else None
+    pout = vault.setting("budget", "cleanup_usd_per_mtok_out") if vault is not None else None
+    priced_cleanup = isinstance(pin, (int, float)) and isinstance(pout, (int, float))
+    total = 0.0
+    unpriced = 0
+    for row in rows:
+        if isinstance(row.get("usd"), (int, float)) and not isinstance(row.get("usd"), bool):
+            total += float(row["usd"])
+        elif row.get("role") == "cleanup" and priced_cleanup:
+            total += ((row.get("in") or 0) * float(pin) + (row.get("out") or 0) * float(pout)) / 1e6
+        elif row.get("in"):
+            unpriced += 1
+    return round(total, 6), unpriced
+
+
 def reconcile_spend(
     vault: Any,
     *,
     api_key: str = "",
     start_time: str = "",
     end_time: str = "",
+    scoped_jwt_id: str = "",
     timeout: float = 30.0,
     transport: Transport | None = None,
 ) -> dict[str, Any]:
-    """Compare local ``usage_log`` + ``budget-reservations.jsonl`` against DeepInfra billing APIs."""
+    """Compare windowed local ``usage_log`` + ``budget-reservations.jsonl`` against DeepInfra billing APIs."""
     from .usage_log import budget_details
 
     local = budget_details(vault)
     local_rows = _local_request_rows(vault, start_time=start_time, end_time=end_time)
+    window_local_usd, window_unpriced = _window_spend_summary(vault, local_rows)
     local_rids = sorted({str(r.get("request_id")) for r in local_rows if r.get("request_id")})
 
     if not api_key:
         return {
             "status": "remote_unavailable",
             "local_spent_usd": local["spent_usd"],
+            "window_local_usd": window_local_usd,
+            "all_time_local_usd": local["spent_usd"],
             "local_reserved_usd": local["reserved_usd"],
             "local_unknown_liability_usd": local["unknown_liability_usd"],
             "local_committed_usd": local["committed_usd"],
-            "unpriced_calls": local["unpriced_calls"],
+            "unpriced_calls": window_unpriced if (start_time or end_time) else local["unpriced_calls"],
+            "all_time_unpriced_calls": local["unpriced_calls"],
             "local_request_ids": local_rids,
             "matched_request_ids": [],
             "unmatched_local_request_ids": local_rids,
             "remote_balance_usd": None,
+            "remote_credit_remaining_usd": None,
+            "remote_amount_owed_usd": None,
             "remote_usage_usd": None,
+            "remote_costs": {},
+            "scoped_jwt": None,
             "delta_usd": None,
             "errors": ["DEEPINFRA_API_KEY is not set"],
         }
 
     balance = account_balance(api_key, timeout=timeout, transport=transport)
-    usage = usage_records(api_key, start_time=start_time, end_time=end_time, timeout=timeout, transport=transport)
-    errors = [e for e in (balance.get("error"), usage.get("error")) if e]
+    costs_res = request_costs(api_key, local_rids, timeout=timeout, transport=transport)
+    jwt_res = inspect_scoped_jwt(api_key, scoped_jwt_id, timeout=timeout, transport=transport) if scoped_jwt_id else None
+    errors = [e for e in (balance.get("error"), costs_res.get("error"), (jwt_res or {}).get("error")) if e]
 
-    remote_rids = {
-        str(rec.get("request_id") or rec.get("id") or "")
-        for rec in usage.get("records", [])
-        if rec.get("request_id") or rec.get("id")
-    }
-    matched = [rid for rid in local_rids if rid in remote_rids]
-    unmatched = [rid for rid in local_rids if rid not in remote_rids]
-
-    remote_usage_usd = usage.get("total_cost_usd") if usage.get("ok") else None
+    remote_usage_usd = costs_res.get("total_cost_usd") if costs_res.get("ok") else None
+    matched = list(costs_res.get("matched") or []) if costs_res.get("ok") else []
+    unmatched = list(costs_res.get("missing") or []) if costs_res.get("ok") else local_rids
+    effective_unpriced = window_unpriced if (start_time or end_time) else local["unpriced_calls"]
     delta_usd = (
-        round(float(remote_usage_usd) - float(local["spent_usd"]), 6)
+        round(float(remote_usage_usd) - float(window_local_usd), 6)
         if isinstance(remote_usage_usd, (int, float))
         else None
     )
 
-    if not usage.get("ok") and not balance.get("ok"):
+    if not costs_res.get("ok") and not balance.get("ok"):
         status = "remote_unavailable"
     elif isinstance(delta_usd, float) and abs(delta_usd) > 0.01:
         status = "mismatch"
-    elif local["unpriced_calls"] > 0:
+    elif effective_unpriced > 0:
         status = "unpriced_local_calls"
-    elif not usage.get("ok"):
+    elif not costs_res.get("ok"):
         status = "remote_unavailable"
     else:
         status = "reconciled"
@@ -239,15 +714,22 @@ def reconcile_spend(
     return {
         "status": status,
         "local_spent_usd": local["spent_usd"],
+        "window_local_usd": window_local_usd,
+        "all_time_local_usd": local["spent_usd"],
         "local_reserved_usd": local["reserved_usd"],
         "local_unknown_liability_usd": local["unknown_liability_usd"],
         "local_committed_usd": local["committed_usd"],
-        "unpriced_calls": local["unpriced_calls"],
+        "unpriced_calls": effective_unpriced,
+        "all_time_unpriced_calls": local["unpriced_calls"],
         "local_request_ids": local_rids,
         "matched_request_ids": matched,
         "unmatched_local_request_ids": unmatched,
         "remote_balance_usd": balance.get("balance_usd") if balance.get("ok") else None,
+        "remote_credit_remaining_usd": balance.get("credit_remaining_usd") if balance.get("ok") else None,
+        "remote_amount_owed_usd": balance.get("amount_owed_usd") if balance.get("ok") else None,
         "remote_usage_usd": remote_usage_usd,
+        "remote_costs": dict(costs_res.get("costs") or {}),
+        "scoped_jwt": jwt_res,
         "delta_usd": delta_usd,
         "errors": errors,
     }

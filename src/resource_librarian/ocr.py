@@ -244,7 +244,10 @@ def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, 
                     pages[i], metadata = future.result()
                     ocr.last_response = metadata
                     if on_page is not None:
-                        on_page(i, pages[i])
+                        try:
+                            on_page(i, pages[i], metadata)
+                        except TypeError:
+                            on_page(i, pages[i])
                     if finish_page is not None and token is not None:
                         finish_page(i, token, metadata, None)
                     done += 1

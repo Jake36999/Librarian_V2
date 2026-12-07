@@ -908,6 +908,52 @@ def is_deepinfra(base_url: str) -> bool:
 
 
 _LIMITS_CACHE: dict[str, dict[str, dict[str, Any]]] = {}
+_OBSERVED_LIMITS_LOCK = threading.Lock()
+_OBSERVED_CONTEXT_LIMITS: dict[tuple[str, str], int] = {}
+
+
+def record_observed_context_limit(host_or_provider: str, model: str, limit: int) -> None:
+    """Record a serving engine's live ``max_model_len`` or HTTP 400 ``max_num_tokens`` ceiling."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
+        return
+    key = (str(host_or_provider or "").casefold(), str(model or "").casefold())
+    if not key[1]:
+        return
+    with _OBSERVED_LIMITS_LOCK:
+        prev = _OBSERVED_CONTEXT_LIMITS.get(key)
+        _OBSERVED_CONTEXT_LIMITS[key] = limit if prev is None else min(prev, limit)
+
+
+def observed_context_limit(host_or_provider: str, model: str) -> int:
+    key = (str(host_or_provider or "").casefold(), str(model or "").casefold())
+    with _OBSERVED_LIMITS_LOCK:
+        if key in _OBSERVED_CONTEXT_LIMITS:
+            return _OBSERVED_CONTEXT_LIMITS[key]
+        # Allow wildcard match by model alone if host differs (e.g. preset vs endpoint).
+        for (h, m), val in _OBSERVED_CONTEXT_LIMITS.items():
+            if m == key[1] and (not key[0] or not h or h == key[0]):
+                return val
+    return 0
+
+
+def _extract_context_cap_from_error(message: str) -> int | None:
+    patterns = (
+        r"maximum context length is\s+(\d+)\s+tokens",
+        r"max_num_tokens[^\d]{0,16}(\d+)",
+        r"max_model_len[^\d]{0,16}(\d+)",
+        r"exceeds the limit of\s+(\d+)\s+tokens",
+    )
+    text = str(message or "")
+    for pat in patterns:
+        m = re.search(pat, text, re.IGNORECASE)
+        if m:
+            try:
+                val = int(m.group(1))
+                if 256 <= val <= 4_000_000:
+                    return val
+            except ValueError:
+                pass
+    return None
 
 
 def published_limits(provider: str, model: str) -> dict[str, Any]:
@@ -972,7 +1018,12 @@ class OpenAICompatible(Provider):
         )
         if not result.get("ok"):
             raise ProviderError(str(result.get("error") or "DeepInfra balance request failed"))
-        return dict(result.get("raw") or {})
+        raw = dict(result.get("raw") or {})
+        raw.setdefault("credit_remaining_usd", result.get("credit_remaining_usd"))
+        raw.setdefault("amount_owed_usd", result.get("amount_owed_usd"))
+        raw.setdefault("balance_usd", result.get("balance_usd"))
+        raw.setdefault("balance_sign_convention", result.get("balance_sign_convention"))
+        return raw
 
     @staticmethod
     def wire_messages(system: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1029,6 +1080,10 @@ class OpenAICompatible(Provider):
             parsed.effective_request = summary
             return parsed
         except ProviderError as exc:
+            if getattr(exc, "status_code", None) == 400:
+                cap = _extract_context_cap_from_error(str(exc))
+                if cap is not None:
+                    record_observed_context_limit("deepinfra" if is_deepinfra(self.base_url) else self.name, body.get("model", self.model), cap)
             if hasattr(exc, "transport_attempts"):
                 summary["transport_attempts"] = exc.transport_attempts
             exc.effective_request = summary

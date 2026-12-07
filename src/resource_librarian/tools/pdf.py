@@ -182,8 +182,8 @@ def ocr_pdf_tool(ctx: Context, file: str, staged_item: str = "",
                 usage_log.settle_budget(ctx.vault, token["id"], outcome="unknown")
 
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="ocr-page-commit") as persistence:
-        def save_page(i, value):
-            metadata = getattr(reader, 'last_response', {})
+        def save_page(i, value, page_meta=None):
+            metadata = page_meta if page_meta is not None else getattr(reader, 'last_response', {})
             usage = (metadata or {}).get('usage') or {}
             usage_log.record_call(ctx.vault, role='ocr', task='page', model=ocr_model,
                                   tokens_in=usage.get('prompt_tokens'), tokens_out=usage.get('completion_tokens'),

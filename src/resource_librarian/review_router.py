@@ -83,7 +83,7 @@ def _run_paid(vault: Vault, route: service_routes.ServiceRoute, key: str, *, ser
     if estimate > ceiling + 1e-12:
         raise MediaNotSent(f"estimated cost ${estimate:.4f} exceeds per-call max_cost_usd (${ceiling:.4f})")
     limit = media_router.cap_usd(vault)
-    rid, so_far = media_router.reserve(estimate, service, model, limit=limit)
+    rid, so_far = media_router.reserve(estimate, service, model, limit=limit, vault=vault)
     dispatched = False
     try:
         def _call() -> dict[str, Any]:
@@ -94,9 +94,9 @@ def _run_paid(vault: Vault, route: service_routes.ServiceRoute, key: str, *, ser
     except BaseException as exc:
         clean = media_router._scrub(f"{type(exc).__name__}: {exc}", key)
         if isinstance(exc, MediaNotSent) or not dispatched:
-            media_router.release(rid, clean)
+            media_router.release(rid, clean, vault=vault)
         else:
-            media_router.settle(rid, estimate, outcome="unknown")
+            media_router.settle(rid, estimate, outcome="unknown", vault=vault)
         if isinstance(exc, service_routes.ServiceRouteError):
             raise (MediaNotSent if not dispatched else MediaRouterError)(media_router._scrub(str(exc), key)) from exc
         if isinstance(exc, MediaNotSent):

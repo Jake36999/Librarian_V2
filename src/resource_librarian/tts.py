@@ -163,11 +163,16 @@ def _entries() -> list[dict[str, Any]]:
             if line.strip()]
 
 
-def committed(entries: list[dict[str, Any]]) -> float:
+def committed(entries: list[dict[str, Any]], *, vault: Vault | None = None) -> float:
     """What counts against the cap: every charge, plus every reservation not yet
     settled or released. A reservation whose outcome is unknown keeps counting."""
+    from .usage_log import vault_spend_key
+
+    vkey = vault_spend_key(vault) if vault is not None else None
     total, reserved, settled, released = 0.0, {}, {}, set()
     for entry in entries:
+        if vkey is not None and entry.get("vault") and entry.get("vault") != vkey:
+            continue
         kind = entry.get("type", "charge")              # a line from before MF-019
         rid = str(entry.get("id") or "")
         if kind == "charge":
@@ -183,8 +188,8 @@ def committed(entries: list[dict[str, Any]]) -> float:
     return total + sum(settled.values()) + open_
 
 
-def spent() -> float:
-    return committed(_entries())
+def spent(*, vault: Vault | None = None) -> float:
+    return committed(_entries(), vault=vault)
 
 
 def _append(entry: dict[str, Any]) -> None:
@@ -208,35 +213,54 @@ def _ledger() -> Any:
                          "try again in a moment") from exc
 
 
-def reserve(amount: float, chars: int, model: str, mode: str) -> tuple[str, float]:
+def reserve(amount: float, chars: int, model: str, mode: str, *, vault: Vault | None = None) -> tuple[str, float]:
     """Hold `amount` against the cap before sending; refused if it would not fit."""
-    with _ledger():
-        so_far = committed(_entries())
-        if so_far + amount > CAP_USD:
-            raise TtsNotSent(f"text to speech has spent ${so_far:.2f} of its ${CAP_USD:.2f} "
-                             f"cap; this part would cost ${amount:.4f}")
-        rid = secrets.token_hex(8)
-        _append({"type": "reserve", "id": rid, "amount": amount, "chars": chars,
-                 "model": model, "mode": mode})
+    from .usage_log import BudgetCeilingError, external_budget_guard, vault_spend_key
+
+    vkey = vault_spend_key(vault) if vault is not None else ""
+    try:
+        with external_budget_guard(vault, amount, kind="tts"):
+            with _ledger():
+                so_far = committed(_entries(), vault=vault)
+                if so_far + amount > CAP_USD:
+                    raise TtsNotSent(f"text to speech has spent ${so_far:.2f} of its ${CAP_USD:.2f} "
+                                     f"cap; this part would cost ${amount:.4f}")
+                rid = secrets.token_hex(8)
+                entry = {"type": "reserve", "id": rid, "amount": amount, "chars": chars,
+                         "model": model, "mode": mode}
+                if vkey:
+                    entry["vault"] = vkey
+                _append(entry)
+    except BudgetCeilingError as exc:
+        raise TtsNotSent(str(exc)) from exc
     return rid, so_far
 
 
-def _close(rid: str, entry: dict[str, Any]) -> bool:
+def _close(rid: str, entry: dict[str, Any], *, vault: Vault | None = None) -> bool:
     """Settle or release a reservation, once; a second close changes nothing."""
+    from .usage_log import vault_spend_key
+
+    vkey = vault_spend_key(vault) if vault is not None else ""
     with _ledger():
         for row in _entries():
-            if row.get("id") == rid and row.get("type") in ("settle", "release"):
-                return False
-        _append({**entry, "id": rid})
+            if row.get("id") == rid:
+                if row.get("type") in ("settle", "release"):
+                    return False
+                if not vkey and row.get("vault"):
+                    vkey = str(row["vault"])
+        row_out = {**entry, "id": rid}
+        if vkey:
+            row_out["vault"] = vkey
+        _append(row_out)
     return True
 
 
-def settle(rid: str, cost: float, outcome: str = "charged") -> bool:
-    return _close(rid, {"type": "settle", "cost_usd": cost, "outcome": outcome})
+def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:
+    return _close(rid, {"type": "settle", "cost_usd": cost, "outcome": outcome}, vault=vault)
 
 
-def release(rid: str, why: str) -> bool:
-    return _close(rid, {"type": "release", "why": why[:200]})
+def release(rid: str, why: str, *, vault: Vault | None = None) -> bool:
+    return _close(rid, {"type": "release", "why": why[:200]}, vault=vault)
 
 
 def estimate(text: str, model: str) -> float:
@@ -348,7 +372,7 @@ def speak(vault: Vault, text: str, mode: str = "message",
     # One chunk asked for twice at once (a replay while it is still being
     # spoken) is sent once: the second waits, then plays the cached audio.
     with _chunk_lock(f"{folder}|{digest}"):
-        cached = _cached(folder, digest)
+        cached = _cached(folder, digest, vault=vault)
         if cached is not None:
             return cached
         return _speak_once(vault, text, mode, model, body, folder, digest, post)
@@ -366,13 +390,13 @@ def _chunk_lock(key: str) -> Any:
         yield
 
 
-def _cached(folder: Path, digest: str) -> dict[str, Any] | None:
+def _cached(folder: Path, digest: str, *, vault: Vault | None = None) -> dict[str, Any] | None:
     for ext, mime in (("mp3", "audio/mp3"), ("wav", "audio/wav"), ("ogg", "audio/ogg"),
                       ("flac", "audio/flac"), ("opus", "audio/opus")):
         cache = folder / f"{digest}.{ext}"
         if cache.is_file():
             return {"audio": _data_uri(mime, cache.read_bytes()), "cost_usd": 0.0,
-                    "cached": True, "spent_usd": round(spent(), 6), "cap_usd": CAP_USD}
+                    "cached": True, "spent_usd": round(spent(vault=vault), 6), "cap_usd": CAP_USD}
     return None
 
 
@@ -380,7 +404,7 @@ def _speak_once(vault: Vault, text: str, mode: str, model: str, body: dict[str, 
                 folder: Path, digest: str, post: Callable[..., dict[str, Any]] | None
                 ) -> dict[str, Any]:
     cost = estimate(text, model)
-    rid, so_far = reserve(cost, len(text), model, mode)
+    rid, so_far = reserve(cost, len(text), model, mode, vault=vault)
     sent = False
     try:
         route = service_routes.resolve(vault, "tts", validate=True)
@@ -400,16 +424,16 @@ def _speak_once(vault: Vault, text: str, mode: str, model: str, body: dict[str, 
         # Released only when the request certainly cost nothing; otherwise the
         # reservation stays as a liability (a timeout, a reset, a late result).
         if isinstance(exc, TtsNotSent) or not sent:
-            release(rid, f"{type(exc).__name__}: {exc}")
+            release(rid, f"{type(exc).__name__}: {exc}", vault=vault)
         else:
-            settle(rid, cost, outcome="unknown")
+            settle(rid, cost, outcome="unknown", vault=vault)
         if isinstance(exc, (service_routes.ServiceRouteError, ProviderError)):
             raise TtsError(str(exc)) from exc
         raise
     # A result came back, so the work was done: its cost is owed from here on,
     # whatever the audio turns out to be.
     actual = float((out.get("inference_status") or {}).get("cost") or cost)
-    settle(rid, actual)
+    settle(rid, actual, vault=vault)
     audio = str(out.get("audio") or "")
     if not audio.startswith("data:audio"):
         raise TtsError(f"the model returned no audio ({str(out)[:200]})")

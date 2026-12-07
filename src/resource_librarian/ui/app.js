@@ -4153,16 +4153,17 @@ Result: ${info.result}` : info.does : "";
           out.ok && out.balance !== void 0 ? "Full billing details \u2197" : "View on the provider's site \u2197"
         ) : null;
         if (out.ok && out.balance !== void 0) {
+          const label = typeof out.amount_owed_usd === "number" && out.amount_owed_usd > 0 ? `Amount owed: $${out.amount_owed_usd}` : `Available credit: $${typeof out.credit_remaining_usd === "number" ? out.credit_remaining_usd : out.balance}`;
           clear(
             usageBox,
             h(
               "p",
               {},
-              `Balance: $${out.balance}${out.currency ? ` ${out.currency}` : ""}`,
+              `${label}${out.currency ? ` ${out.currency}` : ""}`,
               out.suspended ? h("strong", {}, " \xB7 account suspended") : null,
               out.billing_type ? h("span", { class: "dim" }, ` \xB7 ${out.billing_type}`) : null
             ),
-            h("p", { class: "note" }, "Unofficial: read from an undocumented endpoint, not DeepInfra's published API. ", link2)
+            h("p", { class: "note" }, "DeepInfra billing checklist (negative Stripe balance normalized to available credit). ", link2)
           );
         } else {
           clear(usageBox, h("p", { class: "dim" }, out.error || "Usage isn't available here for this provider."), link2);

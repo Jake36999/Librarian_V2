@@ -168,17 +168,73 @@ def transcribe(vault: Vault, audio: bytes, *, filename: str = "recording.wav",
         raise SttError("no speech-to-text model is chosen (Settings -> Connections, slot 7)")
     selected = validate_choice(chosen["provider"], chosen["model"])
     provider = selected.provider
+    from . import usage_log
+
+    reservation: dict[str, Any] | None = None
+    has_ceiling = isinstance(vault.setting("budget", "ceiling_usd"), (int, float)) and not isinstance(
+        vault.setting("budget", "ceiling_usd"), bool
+    )
+    if has_ceiling:
+        from .review_router import AUDIO_BYTES_PER_SECOND_BOUND, STT_PRICES
+
+        per_sec = STT_PRICES.get(selected.model_id, 0.0000167)
+        est = max(0.000001, (len(audio) / AUDIO_BYTES_PER_SECOND_BOUND) * per_sec)
+        try:
+            reservation = usage_log.reserve_budget(
+                vault, estimate_usd=est, role="stt", task="transcribe", model=selected.model_id
+            )
+        except usage_log.BudgetCeilingError as exc:
+            raise SttError(str(exc)) from exc
+
+    dispatched = False
     try:
         route = service_routes.resolve(vault, "stt", validate=True)
         if route is None or route.model != selected.model_id:
             raise service_routes.ServiceRouteError("speech assignment changed; restart the operation")
         key = _key(route.key_env)
-        data = service_routes.run(vault, route, lambda: (post or _post)(
-            f"{route.native_base()}/{selected.model_id}", audio, _safe_filename(filename),
-            _safe_content_type(content_type), key))
-    except (service_routes.ServiceRouteError, ProviderError) as exc:
+
+        def _send():
+            nonlocal dispatched
+            dispatched = True
+            return (post or _post)(
+                f"{route.native_base()}/{selected.model_id}", audio, _safe_filename(filename),
+                _safe_content_type(content_type), key)
+
+        data = service_routes.run(vault, route, _send)
+    except (service_routes.ServiceRouteError, ProviderError, SttError) as exc:
+        if reservation is not None:
+            if not dispatched:
+                usage_log.release_budget(vault, reservation["id"], why=f"{type(exc).__name__}")
+            else:
+                usage_log.settle_budget(vault, reservation["id"], outcome="unknown")
+        if isinstance(exc, SttError):
+            raise
         raise SttError(str(exc)) from exc
+    except BaseException:
+        if reservation is not None:
+            if not dispatched:
+                usage_log.release_budget(vault, reservation["id"], why="aborted")
+            else:
+                usage_log.settle_budget(vault, reservation["id"], outcome="unknown")
+        raise
     out = _normalise(data)
+    usage_log.record_call(
+        vault,
+        role="stt",
+        task="transcribe",
+        model=selected.model_id,
+        host=getattr(route, "host_id", ""),
+        usd=out.get("cost_usd"),
+        request_id=out.get("request_id", ""),
+    )
+    if reservation is not None:
+        usage_log.settle_budget(
+            vault,
+            reservation["id"],
+            actual_usd=out.get("cost_usd"),
+            outcome="charged",
+            request_id=out.get("request_id", ""),
+        )
     out["model"] = f"{selected.provider}:{selected.model_id}"
     out["adapter"] = selected.adapter_id
     out["expectation_id"] = selected.expectation.id if selected.expectation else ""

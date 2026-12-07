@@ -1,83 +1,207 @@
-"""Offline unit and API route tests for deepinfra_api billing reconciliation (REX-05 / FND-15)."""
+"""Offline unit and API route tests for DeepInfra endpoints and billing reconciliation (REX-05 / FND-15)."""
 from __future__ import annotations
 
 import threading
 import urllib.error
 
-from resource_librarian import deepinfra_api, usage_log
+import pytest
+
+from resource_librarian import agent_runtime, deepinfra_api, providers, usage_log
 from resource_librarian.app import App, build
 from resource_librarian.keys import KeyStore
+from resource_librarian.loop import Loop
+from resource_librarian.providers import Reply, Scripted
 from test_app import Client
 
 
-def test_account_balance_and_list_models() -> None:
-    def transport(method: str, url: str, headers: dict, timeout: float):
+def test_account_balance_sign_and_list_models() -> None:
+    def transport(method: str, url: str, headers: dict, body, timeout: float):
         assert headers["Authorization"] == "Bearer test-di-key"
         if "payment/checklist" in url:
-            return {"status": 200, "body": {"stripe_balance": 14.75, "suspended": False, "billing_type": "prepaid"}}
+            return {"status": 200, "body": {"stripe_balance": -14.75, "suspended": False, "billing_type": "prepaid"}}
         if url == deepinfra_api.MODELS_URL:
             return {"status": 200, "body": {"data": [{"id": "b-model"}, {"id": "a-model"}]}}
         return {"status": 404, "body": {}}
 
     bal = deepinfra_api.account_balance("test-di-key", transport=transport)
     assert bal["ok"] is True
+    assert bal["raw_stripe_balance"] == -14.75
+    assert bal["credit_remaining_usd"] == 14.75
+    assert bal["amount_owed_usd"] == 0.0
     assert bal["balance_usd"] == 14.75
+    assert bal["balance_sign_convention"] == "positive_credit"
     assert bal["billing_type"] == "prepaid"
     assert bal["suspended"] is False
 
+    # Positive stripe_balance represents amount owed, never prepaid credit.
+    owed = deepinfra_api.account_balance(
+        "test-di-key",
+        transport=lambda m, u, h, t: {"status": 200, "body": {"stripe_balance": 3.25, "suspended": False}},
+    )
+    assert owed["credit_remaining_usd"] == 0.0
+    assert owed["amount_owed_usd"] == 3.25
+    assert owed["balance_usd"] == -3.25
+
     models = deepinfra_api.list_models("test-di-key", transport=transport)
-    assert models == {"ok": True, "status": 200, "models": ["a-model", "b-model"], "error": ""}
+    assert models == {"ok": True, "status": 200, "models": ["a-model", "b-model"], "missing_scope": "", "error": ""}
 
 
-def test_usage_records_handles_http_errors_gracefully() -> None:
-    def err_404(method: str, url: str, headers: dict, timeout: float):
-        raise urllib.error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+def test_request_costs_nano_usd_and_scope_errors() -> None:
+    seen_bodies = []
 
-    res = deepinfra_api.usage_records("test-di-key", transport=err_404)
-    assert res["ok"] is False
-    assert res["status"] == 404
-    assert res["records"] == []
-    assert "404" in res["error"]
+    def ok_transport(method: str, url: str, headers: dict, body, timeout: float):
+        assert method == "POST"
+        assert url == deepinfra_api.REQUEST_COSTS_URL
+        seen_bodies.append(body)
+        return {
+            "status": 200,
+            "body": {
+                "costs": [
+                    {"requestId": "R1", "costNanoUsd": 25_000_000},  # $0.025
+                    {"requestId": "R2", "costNanoUsd": 1_500_000},   # $0.0015
+                ]
+            },
+        }
+
+    res = deepinfra_api.request_costs("k", ["R1", "R2", "R1"], transport=ok_transport)
+    assert res["ok"] is True
+    assert res["matched"] == ["R1", "R2"]
+    assert res["missing"] == []
+    assert res["total_cost_usd"] == pytest.approx(0.0265)
+    assert seen_bodies == [{"requestIds": ["R1", "R2"]}]
+
+    def err_403(method: str, url: str, headers: dict, body, timeout: float):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", hdrs=None, fp=None)
+
+    forbidden = deepinfra_api.request_costs("k", ["R1"], transport=err_403)
+    assert forbidden["ok"] is False
+    assert forbidden["status"] == 403
+    assert forbidden["missing_scope"] == "billing:read"
 
 
-def test_reconcile_spend_states(vault) -> None:
+def test_tokenize_scoped_jwt_and_models_meta_endpoints() -> None:
+    deepinfra_api.clear_tokenize_cache()
+    calls = {"tokenize": 0}
+
+    def transport(method: str, url: str, headers: dict, body, timeout: float):
+        if url == deepinfra_api.TOKENIZE_URL:
+            calls["tokenize"] += 1
+            return {"status": 200, "body": {"token_count": 321, "max_model_len": 32768}}
+        if url == deepinfra_api.SCOPED_JWT_URL and method == "POST":
+            return {"status": 200, "body": {"token": "jwt_abc", "token_id": "tok_1", "spending_limit": 2.5}}
+        if deepinfra_api.SCOPED_JWT_URL in url and method == "GET":
+            return {"status": 200, "body": {"token_id": "tok_1", "spending_current": 0.125, "spending_limit": 2.5}}
+        if url == deepinfra_api.OPENAI_MODELS_META_URL:
+            return {
+                "status": 200,
+                "body": {
+                    "data": [
+                        {
+                            "id": "deepseek/v3",
+                            "metadata": {
+                                "context_length": 65536,
+                                "max_tokens": 8192,
+                                "pricing": {"input_tokens": 0.0000003, "output_tokens": 0.0000009},
+                            },
+                        }
+                    ]
+                },
+            }
+        if url == deepinfra_api.RATE_LIMIT_URL:
+            return {"status": 200, "body": {"rate_limit": 200, "tpm_rate_limit": 500000}}
+        return {"status": 404, "body": {}}
+
+    tok1 = deepinfra_api.tokenize("k", "deepseek/v3", [{"role": "user", "content": "hello"}], transport=transport)
+    tok2 = deepinfra_api.tokenize("k", "deepseek/v3", [{"role": "user", "content": "hello"}], transport=transport)
+    assert tok1["ok"] is True and tok1["token_count"] == 321 and tok1["max_model_len"] == 32768 and not tok1["cached"]
+    assert tok2["cached"] is True and calls["tokenize"] == 1
+
+    created = deepinfra_api.create_scoped_jwt("k", models=["deepseek/v3"], expires_delta=900, spending_limit=2.5, transport=transport)
+    assert created["ok"] is True and created["token"] == "jwt_abc" and created["token_id"] == "tok_1"
+    inspected = deepinfra_api.inspect_scoped_jwt("k", "tok_1", transport=transport)
+    assert inspected["ok"] is True and inspected["spending_current"] == 0.125
+
+    meta = deepinfra_api.list_models_with_meta(transport=transport, ttl_seconds=0)
+    assert meta["ok"] is True
+    assert meta["models"]["deepseek/v3"]["usd_per_mtok_in"] == pytest.approx(0.3)
+    assert meta["models"]["deepseek/v3"]["usd_per_mtok_out"] == pytest.approx(0.9)
+
+    limits = deepinfra_api.rate_limits("k", transport=transport)
+    assert limits["ok"] is True and limits["rate_limit"] == 200
+
+
+def test_reconcile_spend_windowed_states(vault) -> None:
+    # Old-day call ($1.00) must not break a windowed reconciliation starting today.
+    old_file = usage_log.UsageLog(vault).folder() / "usage-20261201.jsonl"
+    old_file.parent.mkdir(parents=True, exist_ok=True)
+    old_file.write_text('{"ts":"2026-12-01T10:00:00+00:00","role":"lead","usd":1.0,"request_id":"rid-old"}\n', encoding="utf-8")
+
     usage_log.record_call(vault, role="lead", task="chat", model="m1", usd=0.025, request_id="rid-1")
     rid_res = usage_log.reserve_budget(vault, estimate_usd=0.01, role="lead", task="pending")
     usage_log.settle_budget(vault, rid_res["id"], outcome="unknown")
 
-    # 1) Reconciled
-    def ok_transport(method: str, url: str, headers: dict, timeout: float):
+    def ok_transport(method: str, url: str, headers: dict, body, timeout: float):
         if "payment/checklist" in url:
-            return {"status": 200, "body": {"stripe_balance": 9.95, "suspended": False, "billing_type": "prepaid"}}
-        return {"status": 200, "body": {"records": [{"request_id": "rid-1", "cost_usd": 0.025}]}}
+            return {"status": 200, "body": {"stripe_balance": -9.95, "suspended": False, "billing_type": "prepaid"}}
+        if url == deepinfra_api.REQUEST_COSTS_URL:
+            assert body == {"requestIds": ["rid-1"]}
+            return {"status": 200, "body": [{"requestId": "rid-1", "costNanoUsd": 25_000_000}]}
+        return {"status": 404, "body": {}}
 
-    rec = deepinfra_api.reconcile_spend(vault, api_key="k", transport=ok_transport)
+    rec = deepinfra_api.reconcile_spend(vault, api_key="k", start_time="2026-12-06T00:00:00", transport=ok_transport)
     assert rec["status"] == "reconciled"
+    assert rec["window_local_usd"] == pytest.approx(0.025)
+    assert rec["all_time_local_usd"] == pytest.approx(1.025)
     assert rec["matched_request_ids"] == ["rid-1"]
     assert rec["unmatched_local_request_ids"] == []
-    assert rec["local_unknown_liability_usd"] == 0.01
-    assert rec["remote_balance_usd"] == 9.95
+    assert rec["remote_credit_remaining_usd"] == 9.95
     assert rec["delta_usd"] == 0.0
 
-    # 2) Mismatch (> $0.01 delta)
-    def mismatch_transport(method: str, url: str, headers: dict, timeout: float):
+    # Mismatch (> $0.01 delta)
+    def mismatch_transport(method: str, url: str, headers: dict, body, timeout: float):
         if "payment/checklist" in url:
-            return {"status": 200, "body": {"stripe_balance": 9.90}}
-        return {"status": 200, "body": {"records": [{"request_id": "rid-1", "cost_usd": 0.15}]}}
+            return {"status": 200, "body": {"stripe_balance": -9.90}}
+        return {"status": 200, "body": [{"requestId": "rid-1", "costNanoUsd": 150_000_000}]}
 
-    mis = deepinfra_api.reconcile_spend(vault, api_key="k", transport=mismatch_transport)
+    mis = deepinfra_api.reconcile_spend(vault, api_key="k", start_time="2026-12-06T00:00:00", transport=mismatch_transport)
     assert mis["status"] == "mismatch"
-    assert mis["delta_usd"] == 0.125
+    assert mis["delta_usd"] == pytest.approx(0.125)
 
-    # 3) Remote unavailable when no key / unreachable
     no_key = deepinfra_api.reconcile_spend(vault, api_key="")
     assert no_key["status"] == "remote_unavailable"
 
-    # 4) Unpriced local calls flagged cleanly
     usage_log.record_call(vault, role="lead", task="chat", model="m1", tokens_in=500, tokens_out=100)
-    unpriced = deepinfra_api.reconcile_spend(vault, api_key="k", transport=ok_transport)
+    unpriced = deepinfra_api.reconcile_spend(vault, api_key="k", start_time="2026-12-06T00:00:00", transport=ok_transport)
     assert unpriced["status"] == "unpriced_local_calls"
     assert unpriced["unpriced_calls"] == 1
+
+
+def test_loop_fit_context_clamps_observed_max_model_len_and_narrows_small_window(vault) -> None:
+    providers.record_observed_context_limit("deepinfra", "deepseek/v3-test", 32768)
+    assert providers.observed_context_limit("deepinfra", "deepseek/v3-test") == 32768
+
+    prov = Scripted(lambda s, m, t: Reply(text="ok"))
+    prov.name = "deepinfra"
+    prov.model = "deepseek/v3-test"
+    loop = Loop(vault, prov, tier="contribute", extras={"use_tool_bundles": True})
+    loop.context_limit = 131072
+    loop.profile_output_budget = 4096
+
+    # Small window (32768) clamps bound and narrows tools to <= 18 core tools (FND-15).
+    tools = loop.tools()
+    assert len(tools) <= agent_runtime.SMALL_WINDOW_CAP
+    trace = loop.ctx.extras.get("bundle_offer_trace") or {}
+    assert trace.get("omitted_by_reason", {}).get("small_window_narrowed", 0) > 0
+
+    # Inject tokenize_fn returning live max_model_len = 8192 and verify clamping.
+    loop.ctx.extras["tokenize_fn"] = lambda model, msgs, tdefs: {
+        "ok": True,
+        "token_count": 500 if len(msgs) <= 1 else 1500,
+        "max_model_len": 8192,
+    }
+    sys_out, view_out, report = loop._fit_context("sys", [{"role": "user", "content": "hi"}], tools)
+    assert report["bound"] == 8192
+    assert report["bound_source"] == "observed_limit"
 
 
 def test_budget_and_reconcile_http_routes(vault, tmp_path, monkeypatch) -> None:
@@ -98,6 +222,7 @@ def test_budget_and_reconcile_http_routes(vault, tmp_path, monkeypatch) -> None:
         assert body["committed_usd"] == 0.25
         assert body["remaining_usd"] == 1.25
         assert body["over"] is False
+        assert "by_ledger" in body
 
         status, rec = client.get("/api/spend/reconcile")
         assert status == 200

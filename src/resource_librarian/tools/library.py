@@ -209,8 +209,21 @@ def with_engine(ctx: Context, operation: Callable[[Engine], R], *, refresh: bool
     """
     service = index_service_for(ctx)
     if service is not None:
-        return service.run(lambda index: operation(_prepared_engine(ctx, index, refresh,
-                                                                   include_vectors=include_vectors)))
+        did_refresh = False
+        if refresh and not _refreshed_recently(ctx, service._index):
+            service.refresh()
+            did_refresh = True
+
+        def _run(index: Index) -> R:
+            documents = text.sync_documents(index) if did_refresh else {"indexed": 0}
+            if did_refresh:
+                index._refreshed_at = time.monotonic()
+            engine = _prepared_engine(ctx, index, False, include_vectors=include_vectors)
+            if documents.get("indexed"):
+                engine.forget()
+            return operation(engine)
+
+        return service.run(_run)
     if not include_vectors:
         return with_index(ctx, lambda index: operation(_prepared_engine(ctx, index, refresh, include_vectors=False)))
     return operation(engine_for(ctx, refresh=refresh))

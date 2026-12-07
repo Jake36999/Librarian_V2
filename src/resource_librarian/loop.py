@@ -676,6 +676,52 @@ class Loop:
         self._turn_reserved_cost += reserved_cost
         return True, ""
 
+    def _effective_context_limit(self) -> tuple[int, str]:
+        from .providers import observed_context_limit
+        base = int(self.context_limit or 0) or DEFAULT_CONTEXT_TOKENS
+        base_source = "route" if self.context_limit else "default"
+        model = str(getattr(self.provider, "model", "") or "")
+        host = str(getattr(getattr(self.provider, "host", None), "id", "") or getattr(self.provider, "name", "") or "")
+        observed = observed_context_limit(host, model)
+        if observed > 0 and observed < base:
+            return observed, "observed_limit"
+        return base, base_source
+
+    def _tokenize_payload(self, system: str, view: list[dict[str, Any]], tools: list[ToolDef],
+                          *, use_cache: bool = True) -> tuple[int | None, int | None]:
+        """Try server-side DeepInfra /v1/tokenize (or test tokenize_fn), returning (count, max_model_len)."""
+        from . import deepinfra_api
+        from .providers import is_deepinfra, record_observed_context_limit
+        extras = getattr(getattr(self, "ctx", None), "extras", {}) or {}
+        tok_fn = extras.get("tokenize_fn")
+        carrier = getattr(self.provider, "provider", self.provider)
+        model = str(getattr(carrier, "model", "") or getattr(self.provider, "model", "") or "")
+        base_url = str(getattr(carrier, "base_url", "") or getattr(self.provider, "base_url", "") or "")
+        wire_tools = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}} for t in tools]
+        messages = ([{"role": "system", "content": system}] if system else []) + view
+        if callable(tok_fn):
+            res = tok_fn(model, messages, wire_tools)
+        elif model and is_deepinfra(base_url):
+            import os
+            key_env = str(getattr(carrier, "key_env", "") or "DEEPINFRA_API_KEY")
+            api_key = os.environ.get(key_env, "")
+            if not api_key:
+                return None, None
+            res = deepinfra_api.tokenize(
+                api_key, model, messages, tools=wire_tools or None, use_cache=use_cache, timeout=5.0
+            )
+        else:
+            return None, None
+        if not isinstance(res, dict) or not res.get("ok"):
+            return None, None
+        max_len = res.get("max_model_len")
+        if isinstance(max_len, int) and not isinstance(max_len, bool) and max_len > 0:
+            record_observed_context_limit("deepinfra", model, max_len)
+        count = res.get("token_count")
+        return (int(count) if isinstance(count, int) and not isinstance(count, bool) else None), (
+            int(max_len) if isinstance(max_len, int) and not isinstance(max_len, bool) and max_len > 0 else None
+        )
+
     def _fit_context(self, system: str, view: list[dict[str, Any]], tools: list[ToolDef]
                      ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
         """Fit the whole request into the route's context window (MF-011).
@@ -685,14 +731,29 @@ class Loop:
         The first round (the original ask), the current turn with its library
         context, the system prompt and the tool schemas are never cut. When
         even they do not fit, `parked` is set and nothing is sent."""
-        bound = self.context_limit or DEFAULT_CONTEXT_TOKENS
+        bound, bound_source = self._effective_context_limit()
         reserve = self.profile_output_budget
+        # Query cached (model, system+tools) prefix tokens once per bundle/model when on DeepInfra.
+        prefix_toks, live_max = self._tokenize_payload(system, [], tools, use_cache=True)
+        if live_max is not None and live_max < bound:
+            bound, bound_source = live_max, "observed_limit"
         usable = int(bound * (1 - CONTEXT_MARGIN)) - reserve
-        fixed = self._token_estimate({"system": system, "tools": [t.__dict__ for t in tools]})
+        fixed = prefix_toks if prefix_toks is not None else self._token_estimate({"system": system, "tools": [t.__dict__ for t in tools]})
         sizes = [self._token_estimate(m) for m in view]
-        report: dict[str, Any] = {"method": CONTEXT_METHOD, "bound": bound,
-                                  "bound_source": "route" if self.context_limit else "default",
-                                  "reserve": reserve, "estimated": fixed + sum(sizes),
+        estimated = fixed + sum(sizes)
+        method = CONTEXT_METHOD if prefix_toks is None else "deepinfra /v1/tokenize prefix + char/4 messages"
+        # Near-limit or tight-fit verification via /v1/tokenize on the full payload.
+        if prefix_toks is not None and estimated >= int(usable * 0.75):
+            exact_full, live_max2 = self._tokenize_payload(system, view, tools, use_cache=False)
+            if live_max2 is not None and live_max2 < bound:
+                bound, bound_source = live_max2, "observed_limit"
+                usable = int(bound * (1 - CONTEXT_MARGIN)) - reserve
+            if exact_full is not None:
+                estimated = exact_full
+                method = "deepinfra /v1/tokenize exact"
+        report: dict[str, Any] = {"method": method, "bound": bound,
+                                  "bound_source": bound_source,
+                                  "reserve": reserve, "estimated": estimated,
                                   "trimmed_rounds": 0}
         if report["estimated"] <= usable:
             return system, view, report
@@ -958,41 +1019,54 @@ class Loop:
         working = session is not None and session.status == "open" and \
             session.phase != session.phases[-1]
         if self.ctx.extras.get("use_tool_bundles", True):
-            from .agent_runtime import DEFAULT_PROFILES, required_bundle_actions, select_bundle
+            from . import agent_runtime
             profile_id = str(self.ctx.extras.get("agent_profile") or "lead")
             store = self.ctx.extras.get("profile_store")
             try:
-                profile = store.get(profile_id) if store is not None else DEFAULT_PROFILES.get(profile_id)
+                profile = store.get(profile_id) if store is not None else agent_runtime.DEFAULT_PROFILES.get(profile_id)
             except (KeyError, ValueError, TypeError):
-                profile = DEFAULT_PROFILES.get(profile_id)
+                profile = agent_runtime.DEFAULT_PROFILES.get(profile_id)
             project = str(getattr(session, "project", "") or "")
             project_exists = False
             if project and self.ctx.vault is not None:
                 try:
                     project_exists = self.ctx.vault.project_note(project).exists()
                 except (OSError, TypeError, ValueError):
-                    # Treat an unreadable/non-existent project as absent.  The
-                    # registry will still validate the create_project call and
-                    # its path; this only preserves its legitimate Frame
-                    # affordance rather than guessing from model text.
                     project_exists = False
             purpose = str(getattr(session, "purpose", "") or "")
-            selected = select_bundle(self.ctx.tier, self.phase(),
-                                     projects_on=_projects_on(self.ctx.vault), working=working,
-                                     profile=profile, purpose=purpose, project=project,
-                                     project_exists=project_exists)
+            eff_limit, _ = self._effective_context_limit()
+            clamped_ctx = eff_limit if self.context_limit or eff_limit < DEFAULT_CONTEXT_TOKENS else 0
+            selection = agent_runtime.bundle_selection(
+                self.ctx.tier, self.phase(),
+                projects_on=_projects_on(self.ctx.vault), working=working,
+                profile=profile, purpose=purpose, project=project,
+                project_exists=project_exists,
+                context_limit=clamped_ctx,
+            )
+            if agent_runtime.select_bundle is not agent_runtime._DEFAULT_SELECT_BUNDLE:
+                selected = list(agent_runtime.select_bundle(
+                    self.ctx.tier, self.phase(),
+                    projects_on=_projects_on(self.ctx.vault), working=working,
+                    profile=profile, purpose=purpose, project=project,
+                    project_exists=project_exists,
+                ))
+                trace = selection.offer_trace()
+                trace["offered"] = [s.name for s in selected]
+                trace["offered_count"] = len(selected)
+            else:
+                selected = list(selection.offered)
+                trace = selection.offer_trace()
+            self.ctx.extras["bundle_offer_trace"] = trace
             self.ctx.extras["active_bundle"] = frozenset(s.name for s in selected)
             self.ctx.extras["bundle_tool_count"] = len(selected)
-            self.ctx.extras["bundle_required_actions"] = required_bundle_actions(
+            self.ctx.extras["bundle_required_actions"] = agent_runtime.required_bundle_actions(
                 self.phase(), purpose=purpose, project=project, project_exists=project_exists)
-            # The schema list is not merely a prompt optimisation.  Keep the
-            # exact offered names in Context so Registry.call can refuse a
-            # permissive provider's invented/replayed hidden tool call.
             self.ctx.extras["enforce_active_bundle"] = True
             return [tool_def(s) for s in selected]
         self.ctx.extras.pop("active_bundle", None)
         self.ctx.extras.pop("bundle_tool_count", None)
         self.ctx.extras.pop("bundle_required_actions", None)
+        self.ctx.extras.pop("bundle_offer_trace", None)
         self.ctx.extras.pop("enforce_active_bundle", None)
         return [tool_def(s) for s in narrowed(self.ctx.tier, self.phase(),
                                               _projects_on(self.ctx.vault), working)]
@@ -1236,7 +1310,8 @@ class Loop:
         task=TaskContract(id='agent-walk',kind=self.purpose() or 'research',
             interaction='tool_loop' if tools else 'single_turn',required_capabilities=frozenset({'tool_use'}) if tools else frozenset(),output_contract='text')
         scope=InvocationScope(role=self.profile_role or self.profile_id or 'lead',task=task,
-            phase=self.phase(),session_id=self.ctx.session or '',behavior_mode='provider_default')
+            phase=self.phase(),session_id=self.ctx.session or '',behavior_mode='provider_default',
+            capability_offer_trace=dict(self.ctx.extras.get("bundle_offer_trace") or {}))
         invocation=InvocationPayload.from_legacy(system,view,tools,max_tokens=self.profile_output_budget,temperature=self.profile_temperature)
         with bind_model_session_events(self.ctx.vault,self.ctx.session,self._pending_model_events):
             return runtime.invoke(provider,invocation,scope=scope,binding=binding,cancel=cancel)

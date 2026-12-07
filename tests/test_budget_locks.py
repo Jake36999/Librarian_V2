@@ -187,3 +187,61 @@ def test_invocation_runtime_reserves_settles_releases_and_records_request_id(vau
 
     rows = [json.loads(line) for line in log.today_path().read_text(encoding="utf-8").splitlines()]
     assert rows[0]["request_id"] == "req-good-001"
+
+
+def test_mismatch_does_not_double_count_and_per_vault_media_tts_unification(vault, tmp_path, monkeypatch) -> None:
+    from resource_librarian import media_router, service_routes, stt, tts
+    from resource_librarian.init import init
+    from resource_librarian.vault import Vault
+
+    monkeypatch.setenv("LIBRARIAN_CONFIG_DIR", str(tmp_path / "cfg"))
+    vault.set_setting("budget", "ceiling_usd", 0.50)
+    init(tmp_path / "vault_b")
+    vault_b = Vault(tmp_path / "vault_b")
+    vault_b.set_setting("media", "cap_usd", 0.05)
+
+    # 1) ModelIdentityMismatchError with reported cost must settle as charged (zero double-counting).
+    log = usage_log.UsageLog(vault)
+    runtime = InvocationRuntime(trace_sink=log.record, budget_vault=vault, cost_estimator=lambda _p, _pl: 0.02)
+    payload = InvocationPayload.from_legacy("sys", [{"role": "user", "content": "hi"}], [])
+    scope = InvocationScope(role="lead", task=TaskContract(id="m1", kind="chat"))
+
+    class MismatchPriced(providers.Scripted):
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            return Reply(
+                text="wrong",
+                model="other-model",
+                usage={"prompt_tokens": 10, "completion_tokens": 5, "estimated_cost_usd": 0.015},
+            )
+
+    from resource_librarian.model_invocation import ModelIdentityMismatchError
+    mp = MismatchPriced(lambda s, m, t: Reply(text="ok"))
+    mp.model = "expected-model"
+    with pytest.raises(ModelIdentityMismatchError):
+        runtime.invoke(mp, payload, scope=scope)
+    det = usage_log.budget_details(vault)
+    assert det["unknown_liability_usd"] == 0.0
+    assert det["spent_usd"] == pytest.approx(0.015)
+
+    # 2) Media spend on vault A isolates vault B's media cap and rolls into vault A's unified budget.
+    rid_m, _ = media_router.reserve(0.04, "video", "m-vid", limit=0.05, vault=vault)
+    media_router.settle(rid_m, 0.04, outcome="charged", vault=vault)
+    assert media_router.spent(vault=vault) == pytest.approx(0.04)
+    assert media_router.spent(vault=vault_b) == pytest.approx(0.0)
+    rid_b, _ = media_router.reserve(0.04, "video", "m-vid", limit=0.05, vault=vault_b)
+    media_router.settle(rid_b, 0.04, outcome="charged", vault=vault_b)
+
+    # 3) TTS spend counts toward the vault's unified ledger without bleeding into vault_b.
+    rid_t, _ = tts.reserve(0.02, 500, "hexgrad/Kokoro-82M", "message", vault=vault)
+    tts.settle(rid_t, 0.02, outcome="charged", vault=vault)
+    det_after = usage_log.budget_details(vault)
+    assert det_after["by_ledger"]["media"] == pytest.approx(0.04)
+    assert det_after["by_ledger"]["tts"] == pytest.approx(0.02)
+    assert det_after["committed_usd"] == pytest.approx(0.075)
+
+    # 4) STT pre-flight ceiling enforcement refuses calls over [budget] ceiling_usd.
+    vault.set_setting("services", "stt", "deepinfra:openai/whisper-large-v3-turbo")
+    vault.set_setting("budget", "ceiling_usd", 0.075)
+    monkeypatch.setenv("DEEPINFRA_API_KEY", "test-stt-key")
+    with pytest.raises(stt.SttError, match="budget ceiling"):
+        stt.transcribe(vault, b"0" * 160_000, post=lambda *a: {"text": "never"})

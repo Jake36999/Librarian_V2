@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -110,6 +111,8 @@ class LibraryGrantStore:
             raise ValueError("grantee is required")
         if scope != GRANT_SCOPE_GOLD_SILVER_RO:
             raise ValueError(f"unsupported grant scope: {scope!r}")
+        grant_token = "lgt_" + secrets.token_urlsafe(24)
+        token_sha256 = hashlib.sha256(grant_token.encode("utf-8")).hexdigest()
         grants = self._load()
         record = {
             "id": "grant_" + secrets.token_hex(8),
@@ -119,10 +122,38 @@ class LibraryGrantStore:
             "created_at": now_iso(),
             "revoked_at": "",
             "active": True,
+            "token_sha256": token_sha256,
         }
         grants.append(record)
         self._save(grants)
-        return record
+        return {**record, "grant_token": grant_token}
+
+    def authenticate_token(self, token: str) -> dict[str, Any] | None:
+        clean = str(token or "").strip()
+        if not clean:
+            return None
+        token_digest = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+        for row in self._load():
+            stored = str(row.get("token_sha256") or "")
+            if not stored:
+                continue
+            if secrets.compare_digest(stored, token_digest):
+                if not row.get("active") or row.get("revoked_at"):
+                    return None
+                if row.get("scope") != GRANT_SCOPE_GOLD_SILVER_RO:
+                    return None
+                expires_at = str(row.get("expires_at") or "").strip()
+                if expires_at:
+                    try:
+                        exp = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                        if exp.tzinfo is None:
+                            exp = exp.replace(tzinfo=timezone.utc)
+                        if exp <= datetime.now(timezone.utc):
+                            return None
+                    except ValueError:
+                        return None
+                return dict(row)
+        return None
 
     def revoke(self, grant_id: str) -> dict[str, Any]:
         wanted = str(grant_id or "").strip()
@@ -288,37 +319,47 @@ def _locate_in_markdown(
     norm_quote = _normalize_text(quote)
     if not norm_quote:
         return (False, False, "none", {}, "")
-    # Map normalized text back to line numbers by scanning windows of lines.
-    lines = text.splitlines()
-    joined_all = _normalize_text(text)
-    if norm_quote not in joined_all:
+    # Single-pass O(N) normalization tracking each normalized char back to its 1-based source line.
+    cleaned = text.replace("\u00ad", "").replace("\r\n", "\n").replace("\r", "\n")
+    norm_chars: list[str] = []
+    norm_lines: list[int] = []
+    line_no = 1
+    in_ws = False
+    started = False
+    for ch in cleaned:
+        if ch.isspace():
+            if ch == "\n":
+                line_no += 1
+            if started:
+                in_ws = True
+        else:
+            if in_ws:
+                norm_chars.append(" ")
+                norm_lines.append(line_no)
+                in_ws = False
+            norm_chars.append(ch)
+            norm_lines.append(line_no)
+            started = True
+    joined_all = "".join(norm_chars)
+    pos = joined_all.find(norm_quote)
+    if pos < 0:
         return (False, False, "none", {}, "")
-
-    for start_idx in range(len(lines)):
-        acc: list[str] = []
-        heading = ""
-        for k in range(start_idx - 1, -1, -1):
-            if lines[k].lstrip().startswith("#"):
-                heading = lines[k].strip()
-                break
-        for end_idx in range(start_idx, len(lines)):
-            acc.append(lines[end_idx])
-            block = _normalize_text("\n".join(acc))
-            if norm_quote in block:
-                pos = block.find(norm_quote)
-                excerpt = _safe_excerpt(block, pos, pos + len(norm_quote), max_context_chars)
-                return (
-                    True,
-                    False,
-                    "normalized",
-                    {
-                        "line_start": start_idx + 1,
-                        "line_end": end_idx + 1,
-                        **({"section": heading} if heading else {}),
-                    },
-                    excerpt,
-                )
-    return (True, False, "normalized", {}, _safe_excerpt(joined_all, joined_all.find(norm_quote), joined_all.find(norm_quote) + len(norm_quote), max_context_chars))
+    end_pos = pos + len(norm_quote) - 1
+    line_start = norm_lines[pos]
+    line_end = norm_lines[end_pos]
+    lines = cleaned.split("\n")
+    heading = ""
+    for line in reversed(lines[:line_start]):
+        if line.lstrip().startswith("#"):
+            heading = line.strip()
+            break
+    return (
+        True,
+        False,
+        "normalized",
+        {"line_start": line_start, "line_end": line_end, **({"section": heading} if heading else {})},
+        _safe_excerpt(joined_all, pos, pos + len(norm_quote), max_context_chars),
+    )
 
 
 def _locate_in_pdf(
@@ -517,14 +558,18 @@ def granted_read(
     if search_fn is not None:
         raw_search = search_fn(str(query or ""))
     else:
-        from .registry import Context
-        from .search import search as run_search
-        from .tools.library import with_engine
+        from .index import IndexService
+        from .search import Engine, search as run_search
 
-        raw_search = with_engine(
-            Context(tier="consult", vault=vault),
-            lambda engine: run_search(engine, str(query or "")),
-        )
+        svc = IndexService(vault)
+        try:
+            def _run(idx: Any) -> dict[str, Any]:
+                idx.refresh()
+                return run_search(Engine(idx, vault.config()["heuristics"]), str(query or "")).to_dict()
+
+            raw_search = svc.run(_run)
+        finally:
+            svc.close()
     if hasattr(raw_search, "to_dict"):
         raw_search = raw_search.to_dict()
 

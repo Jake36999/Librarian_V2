@@ -462,7 +462,7 @@ class App:
         self.shutdown_phases: list[dict[str, Any]] = []
         # Synchronous calls running here - a person's own and an MCP client's
         # (CORE-04A) - so a stop waits for them rather than closing under them.
-        self._calls = {"person": 0, "mcp": 0}
+        self._calls = {"person": 0, "mcp": 0, "grant": 0}
         # Direct app/HTTP mutations which are neither chat turns nor registry
         # calls.  Admission and this count are changed under ``_lock`` so a
         # stop either refuses a new mutation or waits for its writer work.
@@ -555,7 +555,11 @@ class App:
         from .call_log import CallLog
         self.usage_log = UsageLog(vault)
         self.call_log = CallLog(vault)       # every outside call into the Core (plan M0)
-        self.invocation_runtime = InvocationRuntime(trace_sink=self.usage_log.record, budget_vault=vault)
+        self.invocation_runtime = InvocationRuntime(
+            trace_sink=self.usage_log.record,
+            budget_vault=vault,
+            cost_estimator=self._estimate_invocation_cost,
+        )
         self.broker = Broker(mode=self.settings.data.get("mode", "ask"),
                              timeout=broker_timeout)
         self.broker.subscribe(self.hub.publish)
@@ -2377,6 +2381,38 @@ class App:
         profile = self.profiles.get(profile_id)
         return self.role_provider(self._profile_binding_role(profile))
 
+    def _estimate_invocation_cost(self, plan: Any, payload: Any) -> float:
+        """Estimate worst-case call USD for pre-flight reservations using route rate cards."""
+        from .usage_log import estimate_call_usd
+
+        msg_chars = sum(len(str(m.get("content") or "")) for m in (getattr(payload, "messages", None) or []))
+        sys_chars = len(str(getattr(payload, "system", "") or ""))
+        tool_chars = sum(len(str(t)) for t in (getattr(payload, "tools", None) or []))
+        role = str(getattr(plan, "role", "") or "")
+        route_info = None
+        if getattr(self, "role_routes", None) is not None and role:
+            try:
+                binding = self.role_routes.resolve(role)
+            except Exception:
+                binding = None
+            if binding is not None:
+                route_info = {
+                    "host_id": binding.host_id,
+                    "provider": binding.host_id,
+                    "model": binding.model,
+                }
+        if route_info is None and getattr(plan, "model_id", ""):
+            route_info = {"provider": getattr(plan, "host_id", "deepinfra"), "model": getattr(plan, "model_id", "")}
+        rate_card = self._route_rate_card(route_info, None) if route_info else None
+        return estimate_call_usd(
+            self.vault,
+            role=role,
+            model=getattr(plan, "model_id", ""),
+            input_chars=sys_chars + msg_chars + tool_chars,
+            max_tokens=int(getattr(payload, "max_tokens", 0) or 0),
+            rate_card=rate_card,
+        )
+
     def _route_rate_card(self, route: dict[str, Any] | None, profile: Any) -> dict[str, Any] | None:
         """Find an auditable price card for conservative profile cost caps.
 
@@ -3373,21 +3409,25 @@ class App:
     #: contribute.  `curate` is a person's own authority (person_call).
     MCP_TIER_CEILING = "contribute"
 
-    def mcp_tools(self, tier: str = "consult") -> dict[str, Any]:
+    def mcp_tools(self, tier: str = "consult", grant: dict[str, Any] | None = None) -> dict[str, Any]:
         """Describe this Core's tools; discovery grants no execution authority."""
+        from .library_grants import ALLOWED_GRANT_TOOLS
         from .tool_surface import descriptor
+        if tier == "consult_readonly":
+            tier = "consult"
         if tier not in TIERS:
             raise ApiError(400, f"tier is one of {list(TIERS)}")
-        granted = TIERS[min(TIERS.index(tier), TIERS.index(self.MCP_TIER_CEILING))]
+        granted = "consult" if grant is not None else TIERS[min(TIERS.index(tier), TIERS.index(self.MCP_TIER_CEILING))]
         # The registry is process-wide; only this library's connected services
         # belong in its inventory (also important during library handovers).
         external = set(self.mcp.connected_tool_names()) if self.mcp is not None else set()
         return {"tier": granted, "tools": [descriptor(spec)
                 for spec in sorted(REGISTRY.for_tier(granted), key=lambda spec: spec.name)
-                if not spec.external or spec.name in external]}
+                if (not spec.external or spec.name in external)
+                and (grant is None or spec.name in ALLOWED_GRANT_TOOLS)]}
 
     def mcp_call(self, name: str, arguments: Any, session: str = "",
-                 tier: str = "consult") -> dict[str, Any]:
+                 tier: str = "consult", grant: dict[str, Any] | None = None) -> dict[str, Any]:
         """One tool call from an MCP connection (CORE-04A).
 
         The MCP process holds no vault state: it forwards each call here, and
@@ -3396,10 +3436,83 @@ class App:
         index service, document leases and checkpoints as every Core call.
         Returns the tool's result and the session the call left attached.
         """
+        if tier == "consult_readonly":
+            tier = "consult"
         if tier not in TIERS:
             raise ApiError(400, f"tier is one of {list(TIERS)}")
         if not isinstance(arguments, dict):
             raise ApiError(400, "arguments is a JSON object")
+        if grant is not None:
+            from .library_grants import (
+                LibraryGrantStore,
+                _is_blocked_prefix,
+                _norm_rel,
+                check_quote_in_vault,
+                check_tool_allowed,
+                granted_read,
+                source_tier,
+            )
+            from .search import Engine, search as run_search
+            from .read_access import source_path
+
+            with self._counted_call("grant", f"the granted MCP call {name!r}"):
+                started = time.monotonic()
+                try:
+                    active_grant = LibraryGrantStore(self.vault).require_active(str(grant.get("id") or ""))
+                    check_tool_allowed(active_grant, name)
+                    if name == "check_quote":
+                        result = check_quote_in_vault(
+                            self.vault,
+                            str(arguments.get("source") or ""),
+                            str(arguments.get("quote") or ""),
+                            normalize_whitespace=bool(arguments.get("normalize_whitespace", True)),
+                            grant_id=active_grant["id"],
+                        )
+                    elif name == "search":
+                        result = granted_read(
+                            self.vault,
+                            active_grant["id"],
+                            action="search",
+                            query=str(arguments.get("query") or ""),
+                            search_fn=lambda q: self.index_service.run(
+                                lambda idx: run_search(Engine(idx, self.vault.config()["heuristics"]), q).to_dict()
+                            ),
+                        )
+                    elif name in ("read_source_section", "verify_source_pages"):
+                        ctx = Context(tier="consult", vault=self.vault, extras={})
+                        target = source_path(ctx, str(arguments.get("source") or ""))
+                        rel = _norm_rel(target.resolve().relative_to(self.vault.root.resolve()).as_posix())
+                        allowed, tier_or_reason, _ = source_tier(self.vault, rel)
+                        if not allowed:
+                            raise PermissionError(
+                                f"GRANT_SOURCE_REFUSED: {rel!r} is not accessible ({tier_or_reason})"
+                            )
+                        result = REGISTRY.call(name, arguments, ctx)
+                    elif name == "list_files":
+                        ctx = Context(tier="consult", vault=self.vault, extras={})
+                        raw = REGISTRY.call(name, arguments, ctx)
+                        if "error" in raw:
+                            result = raw
+                        else:
+                            base = _norm_rel(str(raw.get("folder") or ""))
+                            kept_entries = []
+                            for entry in raw.get("entries") or []:
+                                ename = str(entry.get("name") or "")
+                                rel = f"{base}/{ename}".strip("/") if base else ename
+                                if entry.get("kind") == "folder":
+                                    if not _is_blocked_prefix(rel + "/"):
+                                        kept_entries.append(entry)
+                                else:
+                                    ok, _, _ = source_tier(self.vault, rel)
+                                    if ok:
+                                        kept_entries.append(entry)
+                            result = {**raw, "entries": kept_entries}
+                    else:
+                        raise PermissionError(f"GRANT_WRITE_FORBIDDEN: tool {name!r} is not allowed")
+                except (PermissionError, Refusal, FileNotFoundError, ValueError, TypeError) as exc:
+                    result = {"error": "refused", "refused": "GRANT_FORBIDDEN", "detail": str(exc)}
+                self.call_log.record(surface="grant-mcp", tool=name, started=started, result=result, session="")
+            return {"result": result, "session": "", "tier": "consult"}
         granted = TIERS[min(TIERS.index(tier), TIERS.index(self.MCP_TIER_CEILING))]
         with self._counted_call("mcp", f"the MCP call {name!r}"):
             extras = {**self._extras(), "caller_kind": "mcp", "caller": "mcp",
@@ -3720,9 +3833,19 @@ class App:
             return {"ok": False, "error": str(exc), "dashboard": dashboard}
         out: dict[str, Any] = {"ok": True, "dashboard": dashboard, "unofficial": True}
         if provider == "deepinfra" and isinstance(data, dict) and "stripe_balance" in data:
-            out.update(balance=data.get("stripe_balance"), currency="USD",
-                      suspended=bool(data.get("suspended")),
-                      billing_type=str(data.get("billing_type") or ""))
+            credit_rem = data.get("credit_remaining_usd")
+            owed = data.get("amount_owed_usd")
+            bal_norm = data.get("balance_usd")
+            out.update(
+                balance=bal_norm if bal_norm is not None else data.get("stripe_balance"),
+                credit_remaining_usd=credit_rem,
+                amount_owed_usd=owed,
+                raw_stripe_balance=data.get("stripe_balance"),
+                balance_sign_convention=data.get("balance_sign_convention") or "positive_credit",
+                currency="USD",
+                suspended=bool(data.get("suspended")),
+                billing_type=str(data.get("billing_type") or ""),
+            )
         return out
 
     def budget_status(self) -> dict[str, Any]:
@@ -5189,6 +5312,17 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             given = self.headers.get("X-Librarian-Token") or (query.get("token") or [""])[0]
             return secrets.compare_digest(given, app.token)
 
+        def _grant_auth(self) -> dict[str, Any] | None:
+            raw = str(self.headers.get("X-Librarian-Grant-Token") or "").strip()
+            if not raw:
+                auth = str(self.headers.get("Authorization") or "").strip()
+                if auth.lower().startswith("bearer "):
+                    raw = auth[7:].strip()
+            if not raw or not raw.startswith("lgt_"):
+                return None
+            from .library_grants import LibraryGrantStore
+            return LibraryGrantStore(app.vault).authenticate_token(raw)
+
         def _send(self, status: int, body: bytes, kind: str, extra: dict[str, str] | None = None
                   ) -> None:
             try:
@@ -5222,7 +5356,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return self._json(403, {"error": "refused"})
             self._send(204, b"", "text/plain", {
                 "Access-Control-Allow-Methods": "GET, POST",
-                "Access-Control-Allow-Headers": "Content-Type, X-Librarian-Token",
+                "Access-Control-Allow-Headers": "Content-Type, X-Librarian-Token, X-Librarian-Grant-Token, Authorization",
                 "Access-Control-Max-Age": "600"})
 
         def _json(self, status: int, payload: Any) -> None:
@@ -5250,9 +5384,13 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return self._json(403, {"error": "refused: not a loopback host"})
             if not url.path.startswith("/api/"):
                 return self._static(url.path)
-            if not self._token_ok(query):
+            is_owner = self._token_ok(query)
+            grant = None if is_owner else self._grant_auth()
+            if not is_owner and grant is None:
                 return self._json(403, {"error": "refused: missing or stale page token; "
                                                  "reload the page"})
+            if grant is not None and url.path != "/api/mcp/tools":
+                return self._json(403, {"error": "GRANT_ROUTE_FORBIDDEN: grant tokens cannot access owner routes"})
             try:
                 if url.path == "/api/events":
                     raw_since = (query.get("since") or ["0"])[0]
@@ -5281,7 +5419,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                          "tier": s.tier, "schema": s.json_schema()}
                         for s in sorted(REGISTRY.for_tier("curate"), key=lambda s: s.name)]})
                 if url.path == "/api/mcp/tools":
-                    return self._json(200, app.mcp_tools((query.get("tier") or ["consult"])[0]))
+                    return self._json(200, app.mcp_tools((query.get("tier") or ["consult"])[0], grant=grant))
                 if url.path == "/api/skills":
                     return self._json(200, app.skill_registry())
                 if url.path == "/api/models":
@@ -5436,20 +5574,25 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return self._refuse_unread({"error": "refused: not a loopback host"})
             if not self._origin_ok():
                 return self._refuse_unread({"error": "refused: a page on another origin"})
-            if not self._token_ok(parse_qs(url.query)):
+            query = parse_qs(url.query)
+            is_owner = self._token_ok(query)
+            grant = None if is_owner else self._grant_auth()
+            if not is_owner and grant is None:
                 return self._refuse_unread({"error": "refused: missing or stale page token; "
                                                      "reload the page"})
+            if grant is not None and url.path not in ("/api/mcp/call", "/api/grants/read", "/api/grants/check-quote"):
+                return self._refuse_unread({"error": "GRANT_ROUTE_FORBIDDEN: grant tokens cannot access owner routes"})
             try:
                 if url.path == "/api/attach":
                     with app._counted_mutation(f"the HTTP mutation {url.path!r}"):
-                        return self._attach(parse_qs(url.query))
+                        return self._attach(query)
                 body = self._body()
                 # Every HTTP POST is a potentially state-changing control
                 # surface.  This outer admission/count closes the gaps left
                 # by legacy handlers which mutate broker/key/MCP state
                 # directly rather than through an App helper.
                 with app._counted_mutation(f"the HTTP mutation {url.path!r}"):
-                    return self._json(200, self._post(url.path, body))
+                    return self._json(200, self._post(url.path, body, grant=grant))
             except ApiError as exc:
                 return self._json(exc.status, exc.body)
             except Exception as exc:                        # noqa: BLE001
@@ -5472,7 +5615,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             folder = (query.get("dir") or ["Inbox"])[0]
             return self._json(200, app.upload_file(folder, name, data))
 
-        def _post(self, path: str, body: dict[str, Any]) -> Any:
+        def _post(self, path: str, body: dict[str, Any], *, grant: dict[str, Any] | None = None) -> Any:
             if path == "/api/host/stop":
                 out = app.request_host_stop(force=bool(body.get("force")))
                 # Send the confirmation before stopping the serving thread;
@@ -5547,65 +5690,100 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ApiError(400, str(exc)) from exc
             if path == "/api/library/mode":
                 from .plugin_contract import set_library_mode
+                started = time.monotonic()
                 try:
-                    return set_library_mode(app.vault, str(body.get("library_type") or ""),
-                                            str(body.get("skin") or ""))
+                    out = app._serialized(
+                        "library-mode",
+                        lambda: set_library_mode(
+                            app.vault,
+                            str(body.get("library_type") or ""),
+                            str(body.get("skin") or ""),
+                        ),
+                    )
+                    app.call_log.record(surface="person", tool="library_mode", started=started, result=out, session="")
+                    return out
                 except ValueError as exc:
                     raise ApiError(400, str(exc)) from exc
             if path == "/api/grants":
                 from .library_grants import LibraryGrantStore, GRANT_SCOPE_GOLD_SILVER_RO
                 store = LibraryGrantStore(app.vault)
+                started = time.monotonic()
                 if body.get("revoke"):
                     try:
-                        return store.revoke(str(body.get("grant_id") or ""))
+                        out = app._serialized("grants", lambda: store.revoke(str(body.get("grant_id") or "")))
+                        app.call_log.record(surface="person", tool="grants_revoke", started=started, result=out, session="")
+                        return out
                     except LookupError as exc:
                         raise ApiError(404, str(exc)) from exc
                 try:
-                    return store.create(
-                        str(body.get("grantee") or ""),
-                        scope=str(body.get("scope") or GRANT_SCOPE_GOLD_SILVER_RO),
-                        label=str(body.get("label") or ""),
+                    out = app._serialized(
+                        "grants",
+                        lambda: store.create(
+                            str(body.get("grantee") or ""),
+                            scope=str(body.get("scope") or GRANT_SCOPE_GOLD_SILVER_RO),
+                            label=str(body.get("label") or ""),
+                        ),
                     )
+                    app.call_log.record(surface="person", tool="grants_create", started=started, result=out, session="")
+                    return out
                 except ValueError as exc:
                     raise ApiError(400, str(exc)) from exc
             if path == "/api/grants/check-quote":
                 from .library_grants import check_quote_in_vault
-                try:
-                    return check_quote_in_vault(
-                        app.vault,
-                        str(body.get("source") or ""),
-                        str(body.get("quote") or ""),
-                        normalize_whitespace=bool(body.get("normalize_whitespace", True)),
-                        grant_id=str(body.get("grant_id") or ""),
-                    )
-                except PermissionError as exc:
-                    raise ApiError(403, str(exc)) from exc
-                except FileNotFoundError as exc:
-                    raise ApiError(404, str(exc)) from exc
-                except ValueError as exc:
-                    raise ApiError(400, str(exc)) from exc
+                req_gid = str(body.get("grant_id") or "")
+                if grant is not None:
+                    if req_gid and req_gid != grant["id"]:
+                        raise ApiError(403, "GRANT_ID_MISMATCH: grant token does not match grant_id")
+                    req_gid = grant["id"]
+                with app._counted_call("grant", "grant check_quote"):
+                    started = time.monotonic()
+                    try:
+                        out = check_quote_in_vault(
+                            app.vault,
+                            str(body.get("source") or ""),
+                            str(body.get("quote") or ""),
+                            normalize_whitespace=bool(body.get("normalize_whitespace", True)),
+                            grant_id=req_gid,
+                        )
+                        app.call_log.record(surface="grant", tool="check_quote", started=started, result=out, session="")
+                        return out
+                    except PermissionError as exc:
+                        raise ApiError(403, str(exc)) from exc
+                    except FileNotFoundError as exc:
+                        raise ApiError(404, str(exc)) from exc
+                    except ValueError as exc:
+                        raise ApiError(400, str(exc)) from exc
             if path == "/api/grants/read":
                 from .library_grants import granted_read
                 from .search import Engine, search as run_search
-                try:
-                    return granted_read(
-                        app.vault,
-                        str(body.get("grant_id") or ""),
-                        action=str(body.get("action") or ""),
-                        path=str(body.get("path") or ""),
-                        query=str(body.get("query") or ""),
-                        quote=str(body.get("quote") or ""),
-                        normalize_whitespace=bool(body.get("normalize_whitespace", True)),
-                        search_fn=lambda q: app.index_service.run(
-                            lambda idx: run_search(Engine(idx, app.vault.config()["heuristics"]), q).to_dict()
-                        ),
-                    )
-                except PermissionError as exc:
-                    raise ApiError(403, str(exc)) from exc
-                except FileNotFoundError as exc:
-                    raise ApiError(404, str(exc)) from exc
-                except ValueError as exc:
-                    raise ApiError(400, str(exc)) from exc
+                req_gid = str(body.get("grant_id") or "")
+                if grant is not None:
+                    if req_gid and req_gid != grant["id"]:
+                        raise ApiError(403, "GRANT_ID_MISMATCH: grant token does not match grant_id")
+                    req_gid = grant["id"]
+                with app._counted_call("grant", "grant read"):
+                    started = time.monotonic()
+                    try:
+                        out = granted_read(
+                            app.vault,
+                            req_gid,
+                            action=str(body.get("action") or ""),
+                            path=str(body.get("path") or ""),
+                            query=str(body.get("query") or ""),
+                            quote=str(body.get("quote") or ""),
+                            normalize_whitespace=bool(body.get("normalize_whitespace", True)),
+                            search_fn=lambda q: app.index_service.run(
+                                lambda idx: run_search(Engine(idx, app.vault.config()["heuristics"]), q).to_dict()
+                            ),
+                        )
+                        app.call_log.record(surface="grant", tool="granted_read", started=started, result=out, session="")
+                        return out
+                    except PermissionError as exc:
+                        raise ApiError(403, str(exc)) from exc
+                    except FileNotFoundError as exc:
+                        raise ApiError(404, str(exc)) from exc
+                    except ValueError as exc:
+                        raise ApiError(400, str(exc)) from exc
             if path == "/api/mode":
                 return app.set_mode(str(body.get("mode") or ""))
             if path == "/api/permission":
@@ -5717,9 +5895,10 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                      str(body.get("checkpoint_id") or ""))
             if path == "/api/mcp/call":
                 # The MCP server's only way into this vault (CORE-04A).  It
-                # authenticates with the owner-only connection record's token.
+                # authenticates with the owner-only connection record's token or a per-grant bearer token.
                 return app.mcp_call(str(body.get("tool") or ""), body.get("arguments") or {},
-                                    str(body.get("session") or ""), str(body.get("tier") or "consult"))
+                                    str(body.get("session") or ""), str(body.get("tier") or "consult"),
+                                    grant=grant)
             if path == "/api/routes/role":
                 # One non-lead role's model (configuration); its own qualification still gates use.
                 return app.set_role_route(str(body.get("role") or ""), body.get("route"))

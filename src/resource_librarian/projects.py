@@ -393,29 +393,60 @@ def file_dirty(root: Path, relative: str) -> bool | None:
     return bool(result.stdout.strip()) if result.returncode == 0 else None
 
 
+def repo_dirty_status(root: Path) -> dict[str, Any]:
+    """Return repository-wide working-tree dirty state and modified file paths."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {"dirty": False, "dirty_count": 0, "dirty_files": []}
+    if result.returncode != 0:
+        return {"dirty": False, "dirty_count": 0, "dirty_files": []}
+    files: list[str] = []
+    for raw in result.stdout.splitlines():
+        if len(raw) >= 4:
+            entry = raw[3:].strip()
+            if " -> " in entry:
+                entry = entry.split(" -> ", 1)[1].strip()
+            norm = entry.strip('"').replace("\\", "/").rstrip("/")
+            if not norm or norm == "librarian-app" or norm.startswith("librarian-app/"):
+                continue
+            files.append(norm)
+    return {"dirty": bool(files), "dirty_count": len(files), "dirty_files": files[:200]}
+
+
 def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
     """Read the project's structure (never its files' contents into the sidecar) and write its
     Data and Information maps into `librarian-app/`."""
     from . import dik, structure
     survey = structure.survey(root)
     rev = revision(root)
+    dirty_status = repo_dirty_status(root)
     record = dik.from_survey(project, survey, rev, method="static structure (project scan)",
                              files=structure._files(root)[:2000])
     app = sidecar(vault, root)
     (app / "data" / "components.json").write_text(json.dumps(
-        {"project": project, "revision": rev, "scanned_at": now_iso(), "data": record["data"]},
+        {"project": project, "revision": rev, "dirty_status": dirty_status,
+         "scanned_at": now_iso(), "data": record["data"]},
         indent=1, ensure_ascii=False), encoding="utf-8")
     (app / "information" / "map.json").write_text(json.dumps(
-        {"project": project, "revision": rev, "information": record["information"]},
+        {"project": project, "revision": rev, "dirty_status": dirty_status,
+         "information": record["information"]},
         indent=1, ensure_ascii=False), encoding="utf-8")
     data = state(vault)
     for r in data["roots"]:
         if r["path"] == str(root):
-            r["last_scan"] = {"at": now_iso(), "revision": rev, "components": len(record["data"])}
+            r["last_scan"] = {"at": now_iso(), "revision": rev, "dirty": dirty_status["dirty"],
+                              "dirty_count": dirty_status["dirty_count"], "components": len(record["data"])}
     _save(vault, data)
     log(root, {"event": "scan", "project": project, "revision": rev,
+               "dirty": dirty_status["dirty"], "dirty_count": dirty_status["dirty_count"],
                "components": len(record["data"]), "relations": len(record["information"])}, vault=vault)
-    return {"project": project, "revision": rev, "components": len(record["data"]),
+    return {"project": project, "revision": rev, "dirty": dirty_status["dirty"],
+            "dirty_count": dirty_status["dirty_count"], "dirty_status": dirty_status,
+            "components": len(record["data"]),
             "relations": len(record["information"]),
             "written": [str(app / 'data/components.json'), str(app / 'information/map.json')] if app != root / 'librarian-app'
                        else ['librarian-app/data/components.json', 'librarian-app/information/map.json']}

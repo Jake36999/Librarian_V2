@@ -1,16 +1,15 @@
-"""A durable, compact record of every model call's usage.
+"""A durable, compact record of every model call's usage and spend reservations.
 
-The Core's InvocationRuntime already emits a bounded trace row per call: role, task, models, outcome,
-elapsed time and normalised token usage. It never carries prompts, source text or hidden reasoning.
-This writes the useful part of each row to `.librarian/runtime/usage-YYYYMMDD.jsonl`, one short line
-per call, so a large ingestion can be audited and capped after the fact. Tokens are always recorded;
-dollars too when the provider reports them (DeepInfra's `estimated_cost`), which the ceiling counts.
-
-Logging never breaks a model call: any failure is swallowed.
+The Core's InvocationRuntime emits a bounded trace row per call: role, task, models,
+outcome, elapsed time and normalised token usage. It never carries prompts, source text
+or hidden reasoning. This writes the useful part of each row to
+``.librarian/runtime/usage-YYYYMMDD.jsonl`` and tracks atomic cross-process pre-flight
+reservations in ``.librarian/runtime/budget-reservations.jsonl``.
 """
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -21,13 +20,27 @@ from pathlib import Path
 from typing import Any
 
 _WRITE = threading.Lock()
+_CACHE_LOCK = threading.Lock()
 _LOCK_TIMEOUT = 10.0
 _EPS = 1e-12
 _UNPRICED_RESERVE_USD = 0.0005
 
+# Per-vault incremental byte-offset cache for ``usage-*.jsonl`` so callers holding
+# ``_spend_lock`` do not re-parse full historical ledgers twice per check.
+# Maps resolved runtime folder str -> {"cleanup_prices": tuple|None, "files": {path_str: (offset, spent, unpriced)}}
+_USAGE_SCAN_CACHE: dict[str, dict[str, Any]] = {}
+_CATALOG_PRICE_LOCK = threading.Lock()
+_CATALOG_PRICES: dict[str, tuple[float, float]] | None = None
+
 
 class BudgetCeilingError(ValueError):
     """Raised when a pre-flight spend reservation would reach or exceed ``[budget] ceiling_usd``."""
+
+
+def vault_spend_key(vault: Any) -> str:
+    """Stable per-vault identifier used to tag entries in shared media/TTS ledgers."""
+    root = getattr(vault, "root", vault)
+    return hashlib.sha256(str(Path(root).resolve()).casefold().encode("utf-8")).hexdigest()[:16]
 
 
 def reservation_ledger_path(vault: Any) -> Path:
@@ -111,23 +124,157 @@ def _ceiling_value(vault: Any, ceiling_usd: float | None = None) -> float | None
     return None
 
 
-def _spent_usd_unlocked(vault: Any) -> float:
-    price_in = vault.setting("budget", "cleanup_usd_per_mtok_in")
-    price_out = vault.setting("budget", "cleanup_usd_per_mtok_out")
-    priced = isinstance(price_in, (int, float)) and isinstance(price_out, (int, float))
-    total = 0.0
+def _cleanup_prices(vault: Any) -> tuple[float, float] | None:
+    pin = vault.setting("budget", "cleanup_usd_per_mtok_in")
+    pout = vault.setting("budget", "cleanup_usd_per_mtok_out")
+    if (
+        isinstance(pin, (int, float))
+        and not isinstance(pin, bool)
+        and isinstance(pout, (int, float))
+        and not isinstance(pout, bool)
+    ):
+        return float(pin), float(pout)
+    return None
+
+
+def _scan_usage_totals_unlocked(vault: Any) -> tuple[float, int]:
+    """Incrementally scan ``usage-*.jsonl`` for ``(spent_usd, unpriced_calls)``."""
     folder = UsageLog(vault).folder()
-    for path in sorted(folder.glob("usage-*.jsonl")):
-        for text in path.read_text(encoding="utf-8").splitlines():
+    if not folder.is_dir():
+        return 0.0, 0
+    cleanup = _cleanup_prices(vault)
+    cache_key = str(folder.resolve())
+    paths = sorted(folder.glob("usage-*.jsonl"))
+
+    with _CACHE_LOCK:
+        entry = _USAGE_SCAN_CACHE.get(cache_key)
+        if entry is None or entry.get("cleanup") != cleanup:
+            entry = {"cleanup": cleanup, "files": {}}
+            _USAGE_SCAN_CACHE[cache_key] = entry
+        files_cache: dict[str, list[Any]] = entry["files"]
+
+        present = {str(p.resolve()) for p in paths}
+        for stale_key in [k for k in files_cache if k not in present]:
+            del files_cache[stale_key]
+
+        total_spent = 0.0
+        total_unpriced = 0
+        for path in paths:
+            pkey = str(path.resolve())
             try:
-                line = json.loads(text)
-            except ValueError:
+                size = path.stat().st_size
+            except OSError:
                 continue
-            if isinstance(line.get("usd"), (int, float)):
-                total += line["usd"]
-            elif line.get("role") == "cleanup" and priced:
-                total += (line.get("in") or 0) * price_in / 1e6 + (line.get("out") or 0) * price_out / 1e6
-    return total
+            state = files_cache.get(pkey)
+            if state is None or size < int(state[0]):
+                state = [0, 0.0, 0]
+                files_cache[pkey] = state
+            offset = int(state[0])
+            if size > offset:
+                try:
+                    with open(path, "rb") as handle:
+                        handle.seek(offset)
+                        chunk = handle.read(size - offset)
+                except OSError:
+                    chunk = b""
+                complete = chunk.rfind(b"\n") + 1
+                # If file ends without trailing newline and wasn't modified concurrently, still inspect tail
+                # only when caller just wrote an atomic line (complete covers newline-terminated lines).
+                if complete > 0:
+                    fspent = float(state[1])
+                    funpriced = int(state[2])
+                    for text in chunk[:complete].decode("utf-8", "replace").splitlines():
+                        if not text.strip():
+                            continue
+                        try:
+                            line = json.loads(text)
+                        except ValueError:
+                            continue
+                        if not isinstance(line, dict):
+                            continue
+                        usd = line.get("usd")
+                        if isinstance(usd, (int, float)) and not isinstance(usd, bool):
+                            fspent += float(usd)
+                        elif line.get("role") == "cleanup" and cleanup is not None:
+                            fspent += (
+                                (line.get("in") or 0) * cleanup[0]
+                                + (line.get("out") or 0) * cleanup[1]
+                            ) / 1e6
+                        elif line.get("in"):
+                            funpriced += 1
+                    state[0] = offset + complete
+                    state[1] = fspent
+                    state[2] = funpriced
+            total_spent += float(state[1])
+            total_unpriced += int(state[2])
+        return total_spent, total_unpriced
+
+
+def _spent_usd_unlocked(vault: Any) -> float:
+    spent, _ = _scan_usage_totals_unlocked(vault)
+    return spent
+
+
+def _catalog_rate_card(model: str) -> tuple[float, float] | None:
+    """Resolve ``(usd_per_mtok_in, usd_per_mtok_out)`` from shipped catalog or live meta cache."""
+    clean = str(model or "").strip()
+    if not clean:
+        return None
+    if ":" in clean and clean.split(":", 1)[0].lower() in ("deepinfra", "openai", "anthropic"):
+        clean = clean.split(":", 1)[1].strip()
+
+    from . import deepinfra_api
+
+    live = deepinfra_api.cached_model_pricing(clean)
+    if live is not None:
+        return live["usd_per_mtok_in"], live["usd_per_mtok_out"]
+
+    global _CATALOG_PRICES
+    with _CATALOG_PRICE_LOCK:
+        if _CATALOG_PRICES is None:
+            loaded: dict[str, tuple[float, float]] = {}
+            catalog_dir = Path(__file__).parent / "standard" / "model_catalog"
+            for path in sorted(catalog_dir.glob("*.json")):
+                try:
+                    rows = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                for row in rows if isinstance(rows, list) else []:
+                    fields = (row or {}).get("fields") or {}
+                    mid = str(fields.get("model_id") or "").strip().casefold()
+                    pin = fields.get("price_input_per_1m")
+                    pout = fields.get("price_output_per_1m")
+                    if (
+                        mid
+                        and isinstance(pin, (int, float))
+                        and not isinstance(pin, bool)
+                        and isinstance(pout, (int, float))
+                        and not isinstance(pout, bool)
+                    ):
+                        loaded[mid] = (float(pin), float(pout))
+            _CATALOG_PRICES = loaded
+        return _CATALOG_PRICES.get(clean.casefold())
+
+
+def _extract_rate_pair(rate_card: dict[str, Any] | None) -> tuple[float, float] | None:
+    if not isinstance(rate_card, dict):
+        return None
+    pin = rate_card.get(
+        "usd_per_mtok_in",
+        rate_card.get("input_per_1m", rate_card.get("price_input_per_1m")),
+    )
+    pout = rate_card.get(
+        "usd_per_mtok_out",
+        rate_card.get("output_per_1m", rate_card.get("price_output_per_1m")),
+    )
+    if (
+        isinstance(pin, (int, float))
+        and not isinstance(pin, bool)
+        and isinstance(pout, (int, float))
+        and not isinstance(pout, bool)
+    ):
+        return max(0.0, float(pin)), max(0.0, float(pout))
+    return None
 
 
 def estimate_call_usd(
@@ -142,17 +289,73 @@ def estimate_call_usd(
     """Conservative upper-bound USD estimate for pre-flight budget reservation."""
     in_toks = max(1.0, float(max(0, int(input_chars))) / 3.0)
     out_toks = float(max(0, int(max_tokens)))
-    if isinstance(rate_card, dict):
-        pin = rate_card.get("usd_per_mtok_in")
-        pout = rate_card.get("usd_per_mtok_out")
-        if isinstance(pin, (int, float)) and isinstance(pout, (int, float)):
-            return round((in_toks * float(pin) + out_toks * float(pout)) / 1e6, 8)
+    pair = _extract_rate_pair(rate_card)
+    if pair is not None:
+        return round((in_toks * pair[0] + out_toks * pair[1]) / 1e6, 8)
     if role == "cleanup" and vault is not None:
-        pin = vault.setting("budget", "cleanup_usd_per_mtok_in")
-        pout = vault.setting("budget", "cleanup_usd_per_mtok_out")
-        if isinstance(pin, (int, float)) and isinstance(pout, (int, float)):
-            return round((in_toks * float(pin) + out_toks * float(pout)) / 1e6, 8)
+        cleanup = _cleanup_prices(vault)
+        if cleanup is not None:
+            return round((in_toks * cleanup[0] + out_toks * cleanup[1]) / 1e6, 8)
+    cat_pair = _catalog_rate_card(model)
+    if cat_pair is not None:
+        return round((in_toks * cat_pair[0] + out_toks * cat_pair[1]) / 1e6, 8)
+    # Fallback when no rate card exists: scale with token volume above small tiny-call floor
+    # so large unpriced turns do not reserve a flat $0.0005.
+    if input_chars > 0 or max_tokens > 0:
+        scaled = (in_toks * 0.50 + out_toks * 1.50) / 1e6
+        return round(max(_UNPRICED_RESERVE_USD, scaled), 8)
     return _UNPRICED_RESERVE_USD
+
+
+def _external_ledgers_unlocked(vault: Any) -> dict[str, float]:
+    """Read per-vault committed spend from shared ``media-spend.jsonl`` and ``tts-spend.jsonl``."""
+    vkey = vault_spend_key(vault)
+    media_usd = 0.0
+    tts_usd = 0.0
+    try:
+        from . import media_router
+
+        with media_router._ledger():
+            entries = [e for e in media_router._entries() if e.get("vault") == vkey]
+            media_usd = round(media_router.committed(entries), 8)
+    except Exception:
+        media_usd = 0.0
+    try:
+        from . import tts
+
+        with tts._ledger():
+            entries = [e for e in tts._entries() if e.get("vault") == vkey]
+            tts_usd = round(tts.committed(entries), 8)
+    except Exception:
+        tts_usd = 0.0
+    return {"media": media_usd, "tts": tts_usd}
+
+
+def _committed_total_unlocked(vault: Any) -> float:
+    spent = _spent_usd_unlocked(vault)
+    open_reserved, unknown_liability = _reservation_totals_unlocked(vault)
+    external = _external_ledgers_unlocked(vault)
+    return round(spent + open_reserved + unknown_liability + external["media"] + external["tts"], 8)
+
+
+@contextlib.contextmanager
+def external_budget_guard(vault: Any, estimate_usd: float, *, kind: str = "media"):
+    """Enforce ``[budget] ceiling_usd`` around shared media/TTS ledger reservations without ABBA lock inversion."""
+    if vault is None:
+        yield
+        return
+    estimate = _finite_nonneg(estimate_usd, "estimate_usd")
+    with _spend_lock(vault):
+        ceiling = _ceiling_value(vault)
+        if ceiling is not None:
+            committed = _committed_total_unlocked(vault)
+            if committed >= ceiling - _EPS or committed + estimate > ceiling + _EPS:
+                raise BudgetCeilingError(
+                    f"the library's budget ceiling (${ceiling:.4f}) would be exceeded "
+                    f"by {kind} (committed=${committed:.4f}, estimate=${estimate:.4f}); "
+                    "raise [budget] ceiling_usd to continue"
+                )
+        yield
 
 
 def reserve_budget(
@@ -171,7 +374,8 @@ def reserve_budget(
         ceiling = _ceiling_value(vault, ceiling_usd)
         spent = _spent_usd_unlocked(vault)
         open_reserved, unknown_liability = _reservation_totals_unlocked(vault)
-        committed = spent + open_reserved + unknown_liability
+        external = _external_ledgers_unlocked(vault)
+        committed = spent + open_reserved + unknown_liability + external["media"] + external["tts"]
         if ceiling is not None:
             if committed >= ceiling - _EPS or committed + estimate > ceiling + _EPS:
                 raise BudgetCeilingError(
@@ -259,11 +463,12 @@ def release_budget(vault: Any, rid: str, *, why: str = "") -> bool:
 
 
 def committed_usd(vault: Any) -> float:
-    """Spent dollars plus open reservations and retained unknown-outcome liabilities."""
+    """Spent dollars plus open reservations and retained unknown-outcome liabilities across all ledgers."""
     with _spend_lock(vault):
         spent = _spent_usd_unlocked(vault)
         open_reserved, unknown_liability = _reservation_totals_unlocked(vault)
-        return round(spent + open_reserved + unknown_liability, 8)
+        external = _external_ledgers_unlocked(vault)
+        return round(spent + open_reserved + unknown_liability + external["media"] + external["tts"], 8)
 
 
 class UsageLog:
@@ -391,14 +596,10 @@ class UsageLog:
         return totals
 
 
-# -- calls that do not go through the InvocationRuntime (OCR pages, PDF cleanup) --------------
-
-
 def record_call(vault: Any, *, role: str, task: str, model: str = "", host: str = "",
                 tokens_in: int | None = None, tokens_out: int | None = None,
                 usd: float | None = None, outcome: str = "ok", request_id: str = "") -> None:
-    """One paid call made outside the runtime: its tokens and, when the provider reported it,
-    its dollar cost. Same file and line shape as `UsageLog.record`, plus `usd`."""
+    """One paid call made outside InvocationRuntime: tokens and dollar cost."""
     try:
         line = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "role": role,
                 "task": task, "host": host, "model": model, "outcome": outcome, "ms": None,
@@ -419,30 +620,39 @@ def record_call(vault: Any, *, role: str, task: str, model: str = "", host: str 
 
 
 def spent_usd(vault: Any) -> float:
-    """Dollars known to be spent: reported costs, plus unpriced cleanup tokens at the library's
-    own `[budget] cleanup_usd_per_mtok_in/out`. Tokens with no price are never guessed."""
+    """Dollars known to be spent: reported costs plus priced cleanup tokens (and per-vault media/TTS)."""
     with _spend_lock(vault):
-        return _spent_usd_unlocked(vault)
+        usage_spent = _spent_usd_unlocked(vault)
+        external = _external_ledgers_unlocked(vault)
+        return round(usage_spent + external["media"] + external["tts"], 8)
 
 
 def budget_details(vault: Any) -> dict[str, Any]:
-    """Full atomic spend breakdown including in-flight reservations and unknown liabilities."""
+    """Full atomic spend breakdown including in-flight reservations, unknown liabilities, and all ledgers."""
     with _spend_lock(vault):
         ceiling = _ceiling_value(vault)
-        spent = _spent_usd_unlocked(vault)
+        usage_spent, unpriced = _scan_usage_totals_unlocked(vault)
         open_reserved, unknown_liability = _reservation_totals_unlocked(vault)
-        committed = round(spent + open_reserved + unknown_liability, 8)
+        external = _external_ledgers_unlocked(vault)
+        usage_committed = round(usage_spent + open_reserved + unknown_liability, 8)
+        spent_total = round(usage_spent + external["media"] + external["tts"], 8)
+        committed = round(usage_committed + external["media"] + external["tts"], 8)
         remaining = max(0.0, round(ceiling - committed, 6)) if ceiling is not None else None
         over = ceiling is not None and committed >= ceiling - _EPS
         return {
             "ceiling_usd": ceiling,
-            "spent_usd": spent,
+            "spent_usd": spent_total,
             "reserved_usd": open_reserved,
             "unknown_liability_usd": unknown_liability,
             "committed_usd": committed,
             "remaining_usd": remaining,
             "over": over,
-            "unpriced_calls": unpriced_calls(vault),
+            "unpriced_calls": unpriced,
+            "by_ledger": {
+                "usage_log": usage_committed,
+                "media": external["media"],
+                "tts": external["tts"],
+            },
         }
 
 
@@ -458,19 +668,7 @@ def budget(vault: Any) -> dict[str, Any]:
 
 
 def unpriced_calls(vault: Any) -> int:
-    """Successful calls the ceiling cannot price: tokens but no reported cost (and, for cleanup,
-    no configured price). Shown beside the spend, so a cap that cannot see a route is visible."""
-    priced_cleanup = all(isinstance(vault.setting("budget", key), (int, float))
-                         for key in ("cleanup_usd_per_mtok_in", "cleanup_usd_per_mtok_out"))
-    count = 0
-    for path in sorted(UsageLog(vault).folder().glob("usage-*.jsonl")):
-        for text in path.read_text(encoding="utf-8").splitlines():
-            try:
-                line = json.loads(text)
-            except ValueError:
-                continue
-            if isinstance(line.get("usd"), (int, float)) or (line.get("role") == "cleanup" and priced_cleanup):
-                continue
-            if line.get("in"):
-                count += 1
-    return count
+    """Successful calls the ceiling cannot price: tokens but no reported cost."""
+    with _spend_lock(vault):
+        _, unpriced = _scan_usage_totals_unlocked(vault)
+        return unpriced

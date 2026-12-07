@@ -28,6 +28,30 @@ READ_ONLY = {'research-docs', 'third-party', 'data'}
 TRACKED_CHANGES = ('unchanged', 'moved', 'removed')
 
 
+def _is_preserved_card(card: dict | None) -> bool:
+    """Keep folder cards that represent a person decision, explicit split, or sensitivity hold."""
+    if not isinstance(card, dict):
+        return False
+    if card.get('status') == 'accepted' or bool(card.get('decision')) or bool(card.get('split_from')):
+        return True
+    raw_sens = card.get('sensitivity')
+    sens = raw_sens.get('sensitivity') if isinstance(raw_sens, dict) else raw_sens
+    return sens not in (None, '', 'normal')
+
+
+def _is_legacy_noise_card(card: dict | None) -> bool:
+    """Identify legacy inherited or auto-excluded noise cards safe to retire when unreviewed."""
+    if not isinstance(card, dict):
+        return False
+    part = card.get('partition') or {}
+    part_key = str(part.get('key') or '') if isinstance(part, dict) else ''
+    return bool(
+        card.get('inherited') is True
+        or card.get('suggested_purpose') == 'exclude'
+        or part_key.startswith('exclude:')
+    )
+
+
 def _change_files(rows, rel, skip):
     """{path: (size, mtime_ns)} of the files at or below `rel`, leaving out `skip` subtrees."""
     out = {}
@@ -385,7 +409,8 @@ class FolderReview:
             authorship = decision.get('authorship') or PURPOSE_AUTHORSHIP.get(decision.get('purpose'))
             card.update(authorship=authorship, authorship_resolution='declared' if authorship else
                         'excluded' if decision.get('purpose') == 'exclude' else 'unclassified')
-            card['description'].setdefault('authorship', 'generated')
+            desc = card.setdefault('description', dict(state='awaiting_model_draft', text='', draft=True))
+            desc.setdefault('authorship', 'generated')
             from . import provenance
             # No prose, no claims to check: reading each card's evidence first made the overview of
             # 15,543 undrafted cards (Parallax, 2026-12-03) take over ten minutes.
@@ -444,7 +469,7 @@ class FolderReview:
             dict(key='exclude:' + e['rel'], subtrees=[e['rel']], file_counts={}, bytes=0,
                  suggestion=dict(purpose='exclude', reasons=[e['reason']]))
             for e in auto_excluded
-            if ('folder-' + digest([str(root), e['rel']])[:24]) in existing]]
+            if _is_preserved_card(existing.get('folder-' + digest([str(root), e['rel']])[:24]))]]
         proposed = {(p.get('subtrees') or ['.'])[0] or '.' for p in proposals}
         subtrees = Subtrees(found.entries)
         eligible_names = {r[0] for r in folder_intake.eligible(found.entries)}
@@ -485,7 +510,7 @@ class FolderReview:
             item_id = 'folder-' + digest([str(root), rel])[:24]
             # Clean inherited=True subfolders only stay in survey metadata unless already staged/split
             # or flagged by a content signal (FND-40 / D17).
-            if signal is not None or item_id in existing:
+            if signal is not None or _is_preserved_card(existing.get(item_id)):
                 proposals.append(node)
                 idx = len(proposals) - 1
             else:
@@ -523,6 +548,10 @@ class FolderReview:
             tracked = old is not None and (change is None or change['kind'] in TRACKED_CHANGES)
             # Keep a decision across a re-survey that changed nothing a review is for: unchanged
             # content, files that moved (same size and time) or files removed. Flag it yellow.
+            sug = part.get('suggestion') if isinstance(part.get('suggestion'), dict) else {}
+            conflict = bool(part.get('conflict') or sug.get('conflict'))
+            ambiguous = bool(part.get('ambiguous') or sug.get('ambiguous'))
+            auto_children = list(part.get('auto_classified_children') or sug.get('auto_classified_children') or [])
             if decided and tracked:
                 if change is not None:
                     if change['kind'] != 'unchanged':
@@ -530,6 +559,9 @@ class FolderReview:
                                                       previous_fingerprint=old['folder_fingerprint'])
                     old['folder_fingerprint'] = fp
                 old['survey_fingerprint'] = found.fingerprint
+                old['conflict'] = conflict
+                old['ambiguous'] = ambiguous
+                old['auto_classified_children'] = auto_children
                 folder_intake.prepare_card(self.vault, old, selected, old)
                 self.store.save(old); cards.append(old); continue
             purpose = part['suggestion']['purpose']
@@ -543,6 +575,7 @@ class FolderReview:
                 file_counts=part['file_counts'], bytes=part['bytes'], suggested_purpose=purpose,
                 suggested_graph=graph, reasons=part['suggestion']['reasons'], partition=part,
                 inherited=inherited_from is not None, inherited_from=inherited_from,
+                conflict=conflict, ambiguous=ambiguous, auto_classified_children=auto_children,
                 authorship=None, authorship_resolution='unclassified',
                 description=dict(state='awaiting_model_draft', text='', draft=True, authorship='generated'),
                 previous_decision=old.get('decision') if old else None)
@@ -566,9 +599,13 @@ class FolderReview:
         followed = follow_moves(self.vault, root, moved)
         # A vanished folder must not leave an accepted, invisible stale decision.
         live = {c['id'] for c in cards}
+        folder_dir = self.store.folder('folder')
         for old in existing.values():
             if old['source_root'] == str(root) and old['id'] not in live:
-                old.update(status='deferred', stale_reason='folder no longer present'); self.store.save(old)
+                if not _is_preserved_card(old) and _is_legacy_noise_card(old):
+                    (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
+                else:
+                    old.update(status='deferred', stale_reason='folder no longer present'); self.store.save(old)
         return dict(enabled=True, cards=cards, duplicates=folder_intake.duplicates(cards),
                     survey_fingerprint=found.fingerprint, moved_files=len(moved), followed_sources=followed,
                     credential_refusals=found.credential_refusals)
@@ -642,6 +679,23 @@ class FolderReview:
         folder_intake.prepare_card(self.vault, card, selected, None)
         self.store.add(card)
         return card
+
+    def prune_legacy_noise(self) -> dict[str, int]:
+        """Remove unreviewed legacy inherited/exclude folder cards while keeping reviewed/split/held cards."""
+        folder_dir = self.store.folder('folder')
+        removed = 0
+        preserved = 0
+        remaining = 0
+        for card in list(self.store.items('folder')):
+            is_kept = _is_preserved_card(card)
+            if not is_kept and _is_legacy_noise_card(card):
+                (folder_dir / f"{card['id']}.json").unlink(missing_ok=True)
+                removed += 1
+            else:
+                if is_kept:
+                    preserved += 1
+                remaining += 1
+        return {'removed': removed, 'preserved': preserved, 'remaining': remaining}
 
     def approve_batch(self, item_ids, *, person=False):
         """Queue one bounded exact set; the existing batch processes, not accepts."""

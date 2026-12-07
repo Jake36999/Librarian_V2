@@ -192,9 +192,14 @@ def _ledger_amount(raw: Any) -> float:
     return val
 
 
-def committed(entries: list[dict[str, Any]]) -> float:
+def committed(entries: list[dict[str, Any]], *, vault: Vault | None = None) -> float:
+    from .usage_log import vault_spend_key
+
+    vkey = vault_spend_key(vault) if vault is not None else None
     total, reserved, settled, released = 0.0, {}, {}, set()
     for entry in entries:
+        if vkey is not None and entry.get("vault") and entry.get("vault") != vkey:
+            continue
         kind = entry.get("type", "charge")
         rid = str(entry.get("id") or "")
         if kind == "charge":
@@ -212,9 +217,9 @@ def committed(entries: list[dict[str, Any]]) -> float:
     return total + sum(settled.values()) + open_
 
 
-def spent() -> float:
+def spent(*, vault: Vault | None = None) -> float:
     with _ledger():
-        return committed(_entries())
+        return committed(_entries(), vault=vault)
 
 
 def _append(entry: dict[str, Any]) -> None:
@@ -239,42 +244,65 @@ def _ledger() -> Any:
         ) from exc
 
 
-def reserve(amount: float, service: str, model: str, *, limit: float) -> tuple[str, float]:
+def reserve(amount: float, service: str, model: str, *, limit: float, vault: Vault | None = None) -> tuple[str, float]:
+    from .usage_log import BudgetCeilingError, external_budget_guard, vault_spend_key
+
     amt = _finite_nonneg(amount, "estimate_usd", err_cls=MediaNotSent)
     lim = _finite_nonneg(limit, "cap_usd", err_cls=MediaNotSent)
-    with _ledger():
-        so_far = committed(_entries())
-        if not math.isfinite(so_far) or so_far < 0.0:
-            raise MediaNotSent("media spend ledger is in an invalid state; refusing to spend")
-        if so_far + amt > lim + 1e-12:
-            raise MediaNotSent(
-                f"media router has spent ${so_far:.4f} of its ${lim:.2f} cap; "
-                f"this call is estimated at ${amt:.4f}"
-            )
-        rid = secrets.token_hex(8)
-        _append({
-            "type": "reserve", "id": rid, "amount": round(amt, 6),
-            "service": service, "model": model,
-        })
+    vkey = vault_spend_key(vault) if vault is not None else ""
+    try:
+        guard = external_budget_guard(vault, amt, kind="media")
+    except Exception:
+        guard = contextlib.nullcontext()
+    try:
+        with guard:
+            with _ledger():
+                so_far = committed(_entries(), vault=vault)
+                if not math.isfinite(so_far) or so_far < 0.0:
+                    raise MediaNotSent("media spend ledger is in an invalid state; refusing to spend")
+                if so_far + amt > lim + 1e-12:
+                    raise MediaNotSent(
+                        f"media router has spent ${so_far:.4f} of its ${lim:.2f} cap; "
+                        f"this call is estimated at ${amt:.4f}"
+                    )
+                rid = secrets.token_hex(8)
+                entry = {
+                    "type": "reserve", "id": rid, "amount": round(amt, 6),
+                    "service": service, "model": model,
+                }
+                if vkey:
+                    entry["vault"] = vkey
+                _append(entry)
+    except BudgetCeilingError as exc:
+        raise MediaNotSent(str(exc)) from exc
     return rid, so_far
 
 
-def _close(rid: str, entry: dict[str, Any]) -> bool:
+def _close(rid: str, entry: dict[str, Any], *, vault: Vault | None = None) -> bool:
+    from .usage_log import vault_spend_key
+
+    vkey = vault_spend_key(vault) if vault is not None else ""
     with _ledger():
         for row in _entries():
-            if row.get("id") == rid and row.get("type") in ("settle", "release"):
-                return False
-        _append({**entry, "id": rid})
+            if row.get("id") == rid:
+                if row.get("type") in ("settle", "release"):
+                    return False
+                if not vkey and row.get("vault"):
+                    vkey = str(row["vault"])
+        row_out = {**entry, "id": rid}
+        if vkey:
+            row_out["vault"] = vkey
+        _append(row_out)
     return True
 
 
-def settle(rid: str, cost: float, outcome: str = "charged") -> bool:
+def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:
     amt = _finite_nonneg(cost, "cost_usd", err_cls=MediaRouterError)
-    return _close(rid, {"type": "settle", "cost_usd": round(amt, 6), "outcome": outcome})
+    return _close(rid, {"type": "settle", "cost_usd": round(amt, 6), "outcome": outcome}, vault=vault)
 
 
-def release(rid: str, why: str) -> bool:
-    return _close(rid, {"type": "release", "why": str(why)[:200]})
+def release(rid: str, why: str, *, vault: Vault | None = None) -> bool:
+    return _close(rid, {"type": "release", "why": str(why)[:200]}, vault=vault)
 
 
 # ------------------------------------------------------------------ transport
@@ -593,7 +621,7 @@ def list_models(vault: Vault | None = None, *, service: str = "",
     return {
         "models": models,
         "count": len(models),
-        "spent_usd": round(spent(), 6),
+        "spent_usd": round(spent(vault=vault), 6),
         "cap_usd": cap_usd(vault),
     }
 
@@ -610,7 +638,7 @@ def estimate(vault: Vault, *, service: str, model: str,
         )
     except ServiceContractError as exc:
         raise MediaNotSent(str(exc)) from exc
-    so_far = spent()
+    so_far = spent(vault=vault)
     limit = cap_usd(vault)
     return {
         "service": req.service,
@@ -677,7 +705,7 @@ def invoke(vault: Vault, *, service: str, model: str,
         raise MediaNotSent(f"{route.key_env} is not set in Librarian Core (Settings -> Connections)")
 
     limit = cap_usd(vault)
-    rid, so_far = reserve(est_usd, req.service, req.model_id, limit=limit)
+    rid, so_far = reserve(est_usd, req.service, req.model_id, limit=limit, vault=vault)
     timeout = TIMEOUTS.get(req.service, 300.0)
     dispatched = False
     try:
@@ -691,9 +719,9 @@ def invoke(vault: Vault, *, service: str, model: str,
     except BaseException as exc:
         clean_msg = _scrub(f"{type(exc).__name__}: {exc}", key)
         if isinstance(exc, MediaNotSent) or not dispatched:
-            release(rid, clean_msg)
+            release(rid, clean_msg, vault=vault)
         else:
-            settle(rid, est_usd, outcome="unknown")
+            settle(rid, est_usd, outcome="unknown", vault=vault)
         if isinstance(exc, (service_routes.ServiceRouteError, ProviderError)):
             raise (MediaNotSent if not dispatched else MediaRouterError)(_scrub(str(exc), key)) from exc
         if isinstance(exc, MediaNotSent):
@@ -726,7 +754,7 @@ def invoke(vault: Vault, *, service: str, model: str,
         raise MediaRouterError(str(exc)) from exc
 
     actual_cost = parsed.cost_usd if parsed.cost_usd is not None else est_usd
-    settle(rid, actual_cost, outcome="charged")
+    settle(rid, actual_cost, outcome="charged", vault=vault)
 
     out_root.mkdir(parents=True, exist_ok=True)
     written: list[str] = []

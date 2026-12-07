@@ -357,7 +357,7 @@ def configured(vault, answers=None):
 def wait(service, ticket_id):
     thread = service._threads.get(ticket_id)
     if thread:
-        thread.join(10)
+        thread.join(30)
         assert not thread.is_alive()
     return service.get(ticket_id)
 

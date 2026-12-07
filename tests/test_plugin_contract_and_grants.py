@@ -343,3 +343,160 @@ def test_cross_core_check_quote_without_read_route_required(tmp_path: Path):
     assert pdf_res["found"] is True
     assert pdf_res["exact"] is True
     assert pdf_res["locator"] == {"page": 2}
+
+
+def _api_headers(url: str, headers: dict[str, str], path: str, body: dict | None = None) -> tuple[int, dict]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib_request.Request(
+        f"{url}{path}",
+        data=data,
+        method="POST" if body is not None else "GET",
+        headers={
+            **headers,
+            **({"Content-Type": "application/json"} if data is not None else {}),
+        },
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib_error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
+def test_grant_bearer_token_isolation_mcp_enforcement_multiline_and_standalone_search(tmp_path):
+    research_root = tmp_path / "research_lib"
+    init(research_root)
+    vault = Vault(research_root)
+
+    gold = research_root / "Sources" / "Multi Line Study.md"
+    gold.parent.mkdir(parents=True, exist_ok=True)
+    gold.write_text(
+        "---\ntype: source\ntier: gold\nauthorship: third_party\nstatus: accepted\n---\n\n"
+        "# Intro\nUnrelated paragraph.\n\n"
+        "# Experiments\nLine one says deterministic\n"
+        "reservation locks prevent overspend\n"
+        "across concurrent workers.\n",
+        encoding="utf-8",
+    )
+    bronze = research_root / "Sources" / "Unreviewed Bronze.md"
+    bronze.write_text(
+        "---\ntype: source\ntier: bronze\nstatus: staged\n---\n\nBronze secret text.\n",
+        encoding="utf-8",
+    )
+    offering = research_root / "Offerings" / "Secret Offering.md"
+    offering.parent.mkdir(parents=True, exist_ok=True)
+    offering.write_text("# Private Offering\nInternal strategy.\n", encoding="utf-8")
+
+    # 1) O(N) normalized multi-line quote locator checks exact start/end line & nearest # heading.
+    quote_res = check_quote_in_vault(
+        vault,
+        "Sources/Multi Line Study.md",
+        "deterministic reservation locks prevent overspend across concurrent workers.",
+    )
+    assert quote_res["found"] is True
+    assert quote_res["match_mode"] == "normalized"
+    assert quote_res["locator"]["line_start"] == 12
+    assert quote_res["locator"]["line_end"] == 14
+    assert quote_res["locator"]["section"] == "# Experiments"
+
+    # 2) Standalone granted_read(..., action="search", search_fn=None) uses IndexService and closes cleanly.
+    store = LibraryGrantStore(vault)
+    created = store.create("peer-agent", label="Peer Reader")
+    grant_id = created["id"]
+    grant_token = created["grant_token"]
+    assert grant_token.startswith("lgt_")
+    stored_grants = json.loads((vault.librarian / "library-grants.json").read_text(encoding="utf-8"))
+    grant_rows = stored_grants.get("grants", stored_grants) if isinstance(stored_grants, dict) else stored_grants
+    assert "grant_token" not in grant_rows[0]
+    assert grant_rows[0]["token_sha256"]
+    assert store.authenticate_token(grant_token)["id"] == grant_id
+
+    standalone = granted_read(vault, grant_id, action="search", query="reservation")
+    assert any("Multi Line Study" in str(r.get("name") or (r.get("fields") or {}).get("path") or "") for r in standalone["results"])
+    assert all("Bronze" not in str(r.get("name") or "") for r in standalone["results"])
+
+    # Create second grant to verify grant_id mismatch rejection.
+    other = store.create("other-agent", label="Other Reader")
+
+    # 3) HTTP server tests for per-grant bearer token & MCP consult enforcement.
+    app = App(vault, token="owner-secret", keys=KeyStore(use_keyring=False), broker_timeout=5, host_managed=False)
+    server = build(app)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        grant_hdr = {"X-Librarian-Grant-Token": grant_token}
+
+        # Owner routes reject grant tokens with 403.
+        assert _api_headers(url, grant_hdr, "/api/state")[0] == 403
+        assert _api_headers(url, grant_hdr, "/api/libraries")[0] == 403
+        assert _api_headers(url, grant_hdr, "/api/chat", {"text": "hi"})[0] == 403
+        assert _api_headers(url, grant_hdr, "/api/grants", {"grantee": "x"})[0] == 403
+
+        # MCP tools only list ALLOWED_GRANT_TOOLS at consult tier.
+        t_code, t_res = _api_headers(url, grant_hdr, "/api/mcp/tools?tier=contribute")
+        assert t_code == 200
+        assert t_res["tier"] == "consult"
+        tool_names = {t["name"] for t in t_res["tools"]}
+        assert tool_names == {"check_quote", "list_files", "read_source_section", "search", "verify_source_pages"}
+
+        # MCP call allows check_quote and list_files (Gold/Silver filtered), refuses writes and Bronze.
+        cq_code, cq_res = _api_headers(
+            url,
+            grant_hdr,
+            "/api/mcp/call",
+            {
+                "tool": "check_quote",
+                "tier": "contribute",
+                "arguments": {"source": "Sources/Multi Line Study.md", "quote": "deterministic reservation locks"},
+            },
+        )
+        assert cq_code == 200
+        assert cq_res["tier"] == "consult"
+        assert cq_res["result"]["found"] is True
+
+        lf_code, lf_res = _api_headers(
+            url,
+            grant_hdr,
+            "/api/mcp/call",
+            {"tool": "list_files", "arguments": {"folder": "Sources"}},
+        )
+        assert lf_code == 200
+        listed_names = {e["name"] for e in lf_res["result"]["entries"]}
+        assert "Multi Line Study.md" in listed_names
+        assert "Unreviewed Bronze.md" not in listed_names
+
+        wr_code, wr_res = _api_headers(
+            url,
+            grant_hdr,
+            "/api/mcp/call",
+            {"tool": "queue_source", "arguments": {"url": "https://example.com"}},
+        )
+        assert wr_code == 200
+        assert "error" in wr_res["result"]
+
+        # /api/grants/read & /api/grants/check-quote accept matching grant_id (or omitted), reject mismatch.
+        gr_code, gr_res = _api_headers(
+            url,
+            {"Authorization": f"Bearer {grant_token}"},
+            "/api/grants/read",
+            {"action": "read_source", "path": "Sources/Multi Line Study.md"},
+        )
+        assert gr_code == 200 and gr_res["tier"] == "gold"
+
+        bad_code, _ = _api_headers(
+            url,
+            grant_hdr,
+            "/api/grants/check-quote",
+            {"grant_id": other["id"], "source": "Sources/Multi Line Study.md", "quote": "deterministic"},
+        )
+        assert bad_code == 403
+
+        # Revoking the grant immediately invalidates its bearer token.
+        r_code, _ = _api(url, app.token, "/api/grants", {"revoke": True, "grant_id": grant_id})
+        assert r_code == 200
+        assert _api_headers(url, grant_hdr, "/api/mcp/tools")[0] == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        if app.mcp is not None:
+            app.mcp.stop()

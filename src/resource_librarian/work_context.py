@@ -227,6 +227,25 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
                 entry["original_sha256"] = result["sha256"]
             if "dirty" in result:
                 entry["dirty"] = result["dirty"]
+            if tool == "read_project":
+                if not entry.get("revision") or "dirty" not in entry or "original_sha256" not in entry:
+                    from . import projects as _projects
+                    try:
+                        proj_root = _projects.root_for(
+                            ctx.vault, str(args.get("project") or ""), str(args.get("repository") or "")
+                        )
+                    except Refusal:
+                        proj_root = None
+                    if proj_root is not None:
+                        entry.setdefault("revision", _projects.revision(proj_root))
+                        if "dirty" not in entry:
+                            rel_p = str(args.get("path") or "").strip()
+                            if rel_p:
+                                d = _projects.file_dirty(proj_root, rel_p)
+                                entry["dirty"] = bool(d) if d is not None else _projects.repo_dirty_status(proj_root)["dirty"]
+                            else:
+                                entry["dirty"] = _projects.repo_dirty_status(proj_root)["dirty"]
+                entry.setdefault("original_sha256", entry["delivered_sha256"])
             if tool == "read_file" and target.is_file():
                 # The registered call above admitted this read. Retain the original-byte
                 # identity without substituting original bytes for its bounded delivery.

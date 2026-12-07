@@ -40,6 +40,7 @@ and the vault's own rules (`PERSON_CONFIRMS`, `SENSITIVITY_REVIEW`) hold either 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -105,7 +106,8 @@ def _core_required(detail: str) -> dict[str, Any]:
 
 
 def call_core(root: Path | None, payload: dict[str, Any], *,
-              timeout: float = CALL_TIMEOUT) -> dict[str, Any]:
+              timeout: float = CALL_TIMEOUT,
+              grant_token: str = "") -> dict[str, Any]:
     """Run one tool call in the vault's active Core, or refuse.
 
     The Core is found through its owner-only connection record and checked
@@ -113,11 +115,13 @@ def call_core(root: Path | None, payload: dict[str, Any], *,
     unreachable or non-loopback Core is a `CORE_REQUIRED` refusal - never a
     reason to open the vault here instead.
     """
-    return _request_core(root, "/api/mcp/call", payload=payload, timeout=timeout)
+    return _request_core(root, "/api/mcp/call", payload=payload, timeout=timeout,
+                         grant_token=grant_token)
 
 
 def _request_core(root: Path | None, path: str, *, payload: dict | None = None,
-                  timeout: float = CALL_TIMEOUT) -> dict[str, Any]:
+                  timeout: float = CALL_TIMEOUT,
+                  grant_token: str = "") -> dict[str, Any]:
     if root is None:
         return _core_required("no vault: launch with --vault, set LIBRARIAN_VAULT, or start "
                               "from inside a vault")
@@ -130,11 +134,16 @@ def _request_core(root: Path | None, path: str, *, payload: dict | None = None,
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1", "localhost"):
         return _core_required("the recorded Core is not on a loopback address; refusing to connect")
+    clean_grant = str(grant_token or os.environ.get("LIBRARIAN_GRANT_TOKEN") or "").strip()
+    headers = {"Content-Type": "application/json", "Origin": url}
+    if clean_grant:
+        headers["X-Librarian-Grant-Token"] = clean_grant
+    else:
+        headers["X-Librarian-Token"] = str(record.get("token") or "")
     request = urllib.request.Request(
         url + path, data=json.dumps(payload).encode("utf-8") if payload is not None else None,
         method="POST" if payload is not None else "GET",
-        headers={"Content-Type": "application/json",
-                 "X-Librarian-Token": str(record.get("token") or ""), "Origin": url})
+        headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8"))
@@ -160,7 +169,11 @@ def _request_core(root: Path | None, path: str, *, payload: dict | None = None,
 class LibrarianServer:
     """The registry's tools for one MCP client process; their calls, the Core's."""
 
-    def __init__(self, vault: Any, tier: str = "consult", *, timeout: float = CALL_TIMEOUT):
+    def __init__(self, vault: Any, tier: str = "consult", *, timeout: float = CALL_TIMEOUT,
+                 grant_token: str = ""):
+        self.readonly_alias = (tier == "consult_readonly")
+        if self.readonly_alias:
+            tier = "consult"
         if tier not in TIERS:
             raise ValueError(f"tier is one of {TIERS}")
         if TIERS.index(tier) > TIERS.index(MCP_TIER_CEILING):
@@ -173,6 +186,7 @@ class LibrarianServer:
         self.root = Path(root).resolve() if root else None
         self.tier = tier
         self.timeout = timeout
+        self.grant_token = str(grant_token or os.environ.get("LIBRARIAN_GRANT_TOKEN") or "").strip()
         self._states: dict[str, dict[str, Any]] = {}
         self.server: Server[Any] = Server(
             "resource-librarian", version=__version__,
@@ -196,9 +210,13 @@ class LibrarianServer:
     # -- handlers ------------------------------------------------------------
     def tools(self) -> list[types.Tool]:
         outcome = _request_core(self.root, "/api/mcp/tools?" + urllib.parse.urlencode({"tier": self.tier}),
-                                timeout=self.timeout)
+                                timeout=self.timeout, grant_token=self.grant_token)
         if "tools" in outcome:
             return [types.Tool.model_validate(item) for item in outcome["tools"]]
+        if self.grant_token or self.readonly_alias:
+            from .library_grants import ALLOWED_GRANT_TOOLS
+            return [describe_tool(s) for s in sorted(REGISTRY.for_tier("consult"), key=lambda s: s.name)
+                    if not s.external and s.name in ALLOWED_GRANT_TOOLS]
         print("resource-librarian mcp: connected tools could not be discovered; listing built-ins only: "
               + str(outcome.get("detail") or outcome.get("error")), file=sys.stderr)
         return [describe_tool(s) for s in sorted(REGISTRY.for_tier(self.tier), key=lambda s: s.name)
@@ -219,7 +237,7 @@ class LibrarianServer:
         goes in, and the session the call opened, resumed or closed comes out."""
         outcome = call_core(self.root, {"tool": name, "arguments": arguments,
                                         "session": state.get("session") or "", "tier": self.tier},
-                            timeout=self.timeout)
+                            timeout=self.timeout, grant_token=self.grant_token)
         if "result" not in outcome:
             return outcome
         result = outcome["result"]
@@ -236,11 +254,10 @@ class LibrarianServer:
             await self.server.run(read, write, self.server.create_initialization_options())
 
 
-def serve(vault_path: str | None, tier: str = "consult") -> int:
+def serve(vault_path: str | None, tier: str = "consult", grant_token: str = "") -> int:
     """`--vault`, else `LIBRARIAN_VAULT`, else the vault holding the working
     directory (the plugin launches without a path; the host sets one of these).
     Only the vault's root is kept, to find its Core."""
-    import os
     from .vault import Vault
     try:
         root: Path | None = Vault.find(vault_path or os.environ.get("LIBRARIAN_VAULT") or None).root
@@ -250,5 +267,5 @@ def serve(vault_path: str | None, tier: str = "consult") -> int:
         print(f"resource-librarian mcp: no vault ({refusal}); serving without one",
               file=sys.stderr)
         root = None
-    anyio.run(LibrarianServer(root, tier).run_stdio)
+    anyio.run(LibrarianServer(root, tier, grant_token=grant_token).run_stdio)
     return 0
