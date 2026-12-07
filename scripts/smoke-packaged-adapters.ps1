@@ -34,6 +34,20 @@ function Test-Inside([string]$Path, [string]$Root) {
             [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Format-ArgumentString([string[]]$Arguments) {
+    $encoded = foreach ($arg in $Arguments) {
+        if ($arg -eq "") { '""' }
+        elseif ($arg -notmatch '[\s"]') { $arg }
+        else { '"' + ($arg -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+    }
+    return $encoded -join " "
+}
+
+function Stop-IsolatedProcess($Process) {
+    if ($PSVersionTable.PSVersion.Major -ge 6) { $Process.Kill($true) }
+    else { $Process.Kill() }
+}
+
 function New-IsolatedStartInfo {
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
@@ -48,7 +62,11 @@ function New-IsolatedStartInfo {
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
+    if ($null -ne $start.PSObject.Properties["ArgumentList"]) {
+        foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
+    } else {
+        $start.Arguments = Format-ArgumentString $Arguments
+    }
     [void]$start.Environment.Remove("PYTHONPATH")
     [void]$start.Environment.Remove("PYTHONHOME")
     foreach ($entry in $Environment.GetEnumerator()) {
@@ -83,7 +101,7 @@ function Wait-IsolatedProcess {
     )
     $process = $Running.Process
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-        $process.Kill($true)
+        Stop-IsolatedProcess $process
         throw "$($process.StartInfo.FileName) timed out after $TimeoutSeconds seconds"
     }
     $Running.Stdout.Wait()
@@ -124,7 +142,7 @@ function Convert-CommandJson($Result, [string]$Description) {
 }
 
 function Expand-SafeZip([string]$ArchivePath, [string]$Destination) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     New-Item -ItemType Directory -Path $Destination | Out-Null
     $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
     try {
@@ -332,7 +350,7 @@ anyio.run(main)
             [IO.File]::WriteAllText((Join-Path $RunRoot "browser-release"), "cleanup`n",
                 [Text.UTF8Encoding]::new($false))
         }
-        if (-not $BrowserRunning.Process.WaitForExit(5000)) { $BrowserRunning.Process.Kill($true) }
+        if (-not $BrowserRunning.Process.WaitForExit(5000)) { Stop-IsolatedProcess $BrowserRunning.Process }
         $BrowserRunning.Process.Dispose()
     }
     if ($HostStarted) {

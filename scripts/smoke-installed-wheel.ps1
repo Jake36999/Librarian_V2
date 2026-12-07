@@ -37,6 +37,20 @@ function Test-Inside([string]$Path, [string]$Root) {
             [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Format-ArgumentString([string[]]$Arguments) {
+    $encoded = foreach ($arg in $Arguments) {
+        if ($arg -eq "") { '""' }
+        elseif ($arg -notmatch '[\s"]') { $arg }
+        else { '"' + ($arg -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+    }
+    return $encoded -join " "
+}
+
+function Stop-IsolatedProcess($Process) {
+    if ($PSVersionTable.PSVersion.Major -ge 6) { $Process.Kill($true) }
+    else { $Process.Kill() }
+}
+
 function Invoke-Isolated {
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
@@ -54,7 +68,11 @@ function Invoke-Isolated {
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
+    if ($null -ne $start.PSObject.Properties["ArgumentList"]) {
+        foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
+    } else {
+        $start.Arguments = Format-ArgumentString $Arguments
+    }
     # These are removed even when absent. A caller's editable checkout must
     # never satisfy an import made by the supposedly isolated installation.
     [void]$start.Environment.Remove("PYTHONPATH")
@@ -70,7 +88,7 @@ function Invoke-Isolated {
     $stderrTask = $process.StandardError.ReadToEndAsync()
     try {
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-            $process.Kill($true)
+            Stop-IsolatedProcess $process
             throw "$FilePath timed out after $TimeoutSeconds seconds"
         }
         $stdoutTask.Wait()
