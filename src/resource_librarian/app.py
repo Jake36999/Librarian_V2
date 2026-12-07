@@ -2382,12 +2382,19 @@ class App:
         return self.role_provider(self._profile_binding_role(profile))
 
     def _estimate_invocation_cost(self, plan: Any, payload: Any) -> float:
-        """Estimate worst-case call USD for pre-flight reservations using route rate cards."""
+        """Estimate the full input/output reservation using current route pricing."""
+        import json
+
         from .usage_log import estimate_call_usd
 
-        msg_chars = sum(len(str(m.get("content") or "")) for m in (getattr(payload, "messages", None) or []))
         sys_chars = len(str(getattr(payload, "system", "") or ""))
-        tool_chars = sum(len(str(t)) for t in (getattr(payload, "tools", None) or []))
+        messages = [dict(m) for m in (getattr(payload, "messages", None) or [])]
+        msg_chars = len(json.dumps(messages, ensure_ascii=False, default=str, separators=(",", ":")))
+        tool_rows = [
+            {"name": t.name, "description": t.description, "parameters": t.parameters}
+            for t in (getattr(payload, "tools", None) or [])
+        ]
+        tool_chars = len(json.dumps(tool_rows, ensure_ascii=False, default=str, separators=(",", ":")))
         role = str(getattr(plan, "role", "") or "")
         route_info = None
         if getattr(self, "role_routes", None) is not None and role:
@@ -2403,24 +2410,51 @@ class App:
                 }
         if route_info is None and getattr(plan, "model_id", ""):
             route_info = {"provider": getattr(plan, "host_id", "deepinfra"), "model": getattr(plan, "model_id", "")}
-        rate_card = self._route_rate_card(route_info, None) if route_info else None
+        provider = str((route_info or {}).get("provider") or getattr(plan, "host_id", ""))
+        provider_key = provider.casefold().replace("_", "-")
+        if provider_key in {"deepinfra", "preset-deepinfra"}:
+            from . import deepinfra_api, usage_log
+
+            pricing = deepinfra_api.model_pricing(getattr(plan, "model_id", ""))
+            if not pricing.get("ok"):
+                raise usage_log.UnpricedModelError(
+                    f"cannot reserve a paid call for {getattr(plan, 'model_id', 'unknown model')}: "
+                    f"{pricing.get('error') or 'live DeepInfra pricing is unavailable'}"
+                )
+            rate_card = {
+                "price_input_per_1m": pricing["usd_per_mtok_in"],
+                "price_output_per_1m": pricing["usd_per_mtok_out"],
+            }
+        else:
+            rate_card = self._route_rate_card(route_info, None) if route_info else None
         return estimate_call_usd(
             self.vault,
             role=role,
             model=getattr(plan, "model_id", ""),
-            input_chars=sys_chars + msg_chars + tool_chars,
+            input_chars=sys_chars + msg_chars,
+            tool_chars=tool_chars,
             max_tokens=int(getattr(payload, "max_tokens", 0) or 0),
             rate_card=rate_card,
+            provider=provider,
         )
 
     def _route_rate_card(self, route: dict[str, Any] | None, profile: Any) -> dict[str, Any] | None:
         """Find an auditable price card for conservative profile cost caps.
 
-        A profile-supplied card is intentional for a personal/custom endpoint.
-        For a known preset, reuse a catalogued model profile only when both
-        input and output prices are present.  Unknown prices never become a
-        guessed zero: a non-zero cost budget then stops before the call.
+        DeepInfra uses its live model catalogue. Other known presets may use a
+        complete model profile; unknown prices never become a guessed zero.
         """
+        route_key = self._route_catalogue_key(route)
+        if route_key is not None and route_key[0] == "deepinfra":
+            from . import deepinfra_api
+
+            pricing = deepinfra_api.model_pricing(route_key[1])
+            if not pricing.get("ok"):
+                return None
+            return {
+                "price_input_per_1m": pricing["usd_per_mtok_in"],
+                "price_output_per_1m": pricing["usd_per_mtok_out"],
+            }
         policy = getattr(profile, "route_policy", {}) or {}
         direct = policy.get("rate_card") if isinstance(policy, dict) else None
         if isinstance(direct, dict):
@@ -3833,15 +3867,21 @@ class App:
             return {"ok": False, "error": str(exc), "dashboard": dashboard}
         out: dict[str, Any] = {"ok": True, "dashboard": dashboard, "unofficial": True}
         if provider == "deepinfra" and isinstance(data, dict) and "stripe_balance" in data:
+            from . import deepinfra_api
+
+            normalized = deepinfra_api.normalize_stripe_balance(data.get("stripe_balance"))
             credit_rem = data.get("credit_remaining_usd")
             owed = data.get("amount_owed_usd")
             bal_norm = data.get("balance_usd")
             out.update(
-                balance=bal_norm if bal_norm is not None else data.get("stripe_balance"),
-                credit_remaining_usd=credit_rem,
-                amount_owed_usd=owed,
+                balance=bal_norm if bal_norm is not None else normalized["balance_usd"],
+                credit_remaining_usd=(
+                    credit_rem if credit_rem is not None else normalized["credit_remaining_usd"]
+                ),
+                amount_owed_usd=owed if owed is not None else normalized["amount_owed_usd"],
                 raw_stripe_balance=data.get("stripe_balance"),
-                balance_sign_convention=data.get("balance_sign_convention") or "positive_credit",
+                balance_sign_convention=data.get("balance_sign_convention") or
+                normalized["balance_sign_convention"],
                 currency="USD",
                 suspended=bool(data.get("suspended")),
                 billing_type=str(data.get("billing_type") or ""),

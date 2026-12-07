@@ -30,8 +30,18 @@ def _loop(vault, server, protocol):
 
 
 def _fixed(loop) -> int:
-    return loop._token_estimate({"system": loop.system_prompt(),
-                                 "tools": [t.__dict__ for t in loop.tools()]})
+    return (loop._token_estimate({"system": loop.system_prompt()})
+            + loop._tool_token_estimate(loop.tools()))
+
+
+def test_local_token_estimate_uses_three_characters_and_tool_headroom(vault):
+    loop = Loop(vault, Scripted(lambda *_: Reply(text="ok")), max_steps=1)
+    sample = "x" * 300
+
+    assert loop._token_estimate(sample) == math.ceil((len(sample) + 2) / 3)
+    tools = loop.tools()
+    base = loop._token_estimate([tool.__dict__ for tool in tools])
+    assert loop._tool_token_estimate(tools) == math.ceil(base * 1.25)
 
 
 @pytest.mark.parametrize("protocol", ["openai", "anthropic"])

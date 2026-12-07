@@ -217,21 +217,18 @@ def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, 
                                    "budget": True})
                 i = None
             token = None
+            png = None
+            if i is not None:
+                png = render_page(path, i)
             if i is not None and reserve_page is not None:
                 try:
-                    token = reserve_page(i)
+                    token = reserve_page(i, png)
                 except BudgetCeilingError:
                     if not any(e.get("budget") for e in errors):
                         errors.append({"page": i + 1, "error": "stopped: the library's budget ceiling was reached",
                                        "budget": True})
                     i = None
             if i is not None:
-                try:
-                    png = render_page(path, i)
-                except Exception as exc:  # noqa: BLE001
-                    if finish_page is not None and token is not None:
-                        finish_page(i, token, None, exc)
-                    raise
                 # PDFium rendering and all durable writes stay on the caller.
                 active[pool.submit(transcribe, png)] = (i, token)
         for _ in range(concurrency):

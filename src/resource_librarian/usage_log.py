@@ -23,18 +23,19 @@ _WRITE = threading.Lock()
 _CACHE_LOCK = threading.Lock()
 _LOCK_TIMEOUT = 10.0
 _EPS = 1e-12
-_UNPRICED_RESERVE_USD = 0.0005
 
 # Per-vault incremental byte-offset cache for ``usage-*.jsonl`` so callers holding
 # ``_spend_lock`` do not re-parse full historical ledgers twice per check.
 # Maps resolved runtime folder str -> {"cleanup_prices": tuple|None, "files": {path_str: (offset, spent, unpriced)}}
 _USAGE_SCAN_CACHE: dict[str, dict[str, Any]] = {}
-_CATALOG_PRICE_LOCK = threading.Lock()
-_CATALOG_PRICES: dict[str, tuple[float, float]] | None = None
 
 
 class BudgetCeilingError(ValueError):
     """Raised when a pre-flight spend reservation would reach or exceed ``[budget] ceiling_usd``."""
+
+
+class UnpricedModelError(ValueError):
+    """Raised when a paid call has no usable input and output price card."""
 
 
 def vault_spend_key(vault: Any) -> str:
@@ -132,6 +133,10 @@ def _cleanup_prices(vault: Any) -> tuple[float, float] | None:
         and not isinstance(pin, bool)
         and isinstance(pout, (int, float))
         and not isinstance(pout, bool)
+        and math.isfinite(float(pin))
+        and math.isfinite(float(pout))
+        and float(pin) >= 0.0
+        and float(pout) >= 0.0
     ):
         return float(pin), float(pout)
     return None
@@ -216,7 +221,7 @@ def _spent_usd_unlocked(vault: Any) -> float:
 
 
 def _catalog_rate_card(model: str) -> tuple[float, float] | None:
-    """Resolve ``(usd_per_mtok_in, usd_per_mtok_out)`` from shipped catalog or live meta cache."""
+    """Resolve ``(usd_per_mtok_in, usd_per_mtok_out)`` from live model metadata."""
     clean = str(model or "").strip()
     if not clean:
         return None
@@ -227,33 +232,8 @@ def _catalog_rate_card(model: str) -> tuple[float, float] | None:
 
     live = deepinfra_api.cached_model_pricing(clean)
     if live is not None:
-        return live["usd_per_mtok_in"], live["usd_per_mtok_out"]
-
-    global _CATALOG_PRICES
-    with _CATALOG_PRICE_LOCK:
-        if _CATALOG_PRICES is None:
-            loaded: dict[str, tuple[float, float]] = {}
-            catalog_dir = Path(__file__).parent / "standard" / "model_catalog"
-            for path in sorted(catalog_dir.glob("*.json")):
-                try:
-                    rows = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                for row in rows if isinstance(rows, list) else []:
-                    fields = (row or {}).get("fields") or {}
-                    mid = str(fields.get("model_id") or "").strip().casefold()
-                    pin = fields.get("price_input_per_1m")
-                    pout = fields.get("price_output_per_1m")
-                    if (
-                        mid
-                        and isinstance(pin, (int, float))
-                        and not isinstance(pin, bool)
-                        and isinstance(pout, (int, float))
-                        and not isinstance(pout, bool)
-                    ):
-                        loaded[mid] = (float(pin), float(pout))
-            _CATALOG_PRICES = loaded
-        return _CATALOG_PRICES.get(clean.casefold())
+        return _extract_rate_pair(live)
+    return None
 
 
 def _extract_rate_pair(rate_card: dict[str, Any] | None) -> tuple[float, float] | None:
@@ -272,8 +252,12 @@ def _extract_rate_pair(rate_card: dict[str, Any] | None) -> tuple[float, float] 
         and not isinstance(pin, bool)
         and isinstance(pout, (int, float))
         and not isinstance(pout, bool)
+        and math.isfinite(float(pin))
+        and math.isfinite(float(pout))
+        and float(pin) >= 0.0
+        and float(pout) >= 0.0
     ):
-        return max(0.0, float(pin)), max(0.0, float(pout))
+        return float(pin), float(pout)
     return None
 
 
@@ -283,28 +267,46 @@ def estimate_call_usd(
     role: str = "",
     model: str = "",
     input_chars: int = 0,
+    tool_chars: int = 0,
     max_tokens: int = 0,
     rate_card: dict[str, Any] | None = None,
+    provider: str = "",
+    attempts: int = 1,
 ) -> float:
-    """Conservative upper-bound USD estimate for pre-flight budget reservation."""
-    in_toks = max(1.0, float(max(0, int(input_chars))) / 3.0)
-    out_toks = float(max(0, int(max_tokens)))
+    """Reserve input/output volume at a known price; refuse unpriced paid calls."""
+    in_chars = _finite_nonneg(input_chars, "input_chars")
+    tool_size = _finite_nonneg(tool_chars, "tool_chars")
+    output_tokens = _finite_nonneg(max_tokens, "max_tokens")
+    attempts_value = _finite_nonneg(attempts, "attempts")
+    call_attempts = int(attempts_value)
+    if call_attempts < 1 or attempts_value != call_attempts:
+        raise ValueError("attempts must be at least one")
+
+    provider_name = str(provider or "").casefold().replace("_", "-")
+    is_deepinfra = provider_name in {"deepinfra", "preset-deepinfra"}
     pair = _extract_rate_pair(rate_card)
-    if pair is not None:
-        return round((in_toks * pair[0] + out_toks * pair[1]) / 1e6, 8)
-    if role == "cleanup" and vault is not None:
-        cleanup = _cleanup_prices(vault)
-        if cleanup is not None:
-            return round((in_toks * cleanup[0] + out_toks * cleanup[1]) / 1e6, 8)
-    cat_pair = _catalog_rate_card(model)
-    if cat_pair is not None:
-        return round((in_toks * cat_pair[0] + out_toks * cat_pair[1]) / 1e6, 8)
-    # Fallback when no rate card exists: scale with token volume above small tiny-call floor
-    # so large unpriced turns do not reserve a flat $0.0005.
-    if input_chars > 0 or max_tokens > 0:
-        scaled = (in_toks * 0.50 + out_toks * 1.50) / 1e6
-        return round(max(_UNPRICED_RESERVE_USD, scaled), 8)
-    return _UNPRICED_RESERVE_USD
+    if pair is None:
+        pair = _catalog_rate_card(model)
+    if pair is None and role == "cleanup" and vault is not None and not is_deepinfra:
+        pair = _cleanup_prices(vault)
+
+    if pair is None:
+        route = f" on {provider}" if provider else ""
+        raise UnpricedModelError(
+            f"cannot reserve a paid call for {model or 'unknown model'}{route}: "
+            "a complete current input/output price is unavailable"
+        )
+
+    # One token per three characters errs high for text. Tool definitions receive
+    # an additional 25% allowance because JSON schemas can tokenize densely.
+    input_tokens = max(1, math.ceil(in_chars / 3.0))
+    tool_tokens = math.ceil(math.ceil(tool_size / 3.0) * 1.25)
+    total_input_tokens = input_tokens + tool_tokens
+    unrounded = (
+        total_input_tokens * pair[0] + output_tokens * pair[1]
+    ) * call_attempts / 1_000_000.0
+    # Round up to a ledger precision of $0.00000001; never round a reservation down.
+    return math.ceil(unrounded * 100_000_000) / 100_000_000
 
 
 def _external_ledgers_unlocked(vault: Any) -> dict[str, float]:

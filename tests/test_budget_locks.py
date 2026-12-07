@@ -101,13 +101,15 @@ def test_unknown_outcome_retains_liability_while_credentials_release(vault) -> N
     assert third["id"] != second["id"]
 
 
-def test_concurrent_ocr_and_cleanup_respect_ceiling(vault) -> None:
+def test_concurrent_ocr_and_cleanup_respect_ceiling(vault, monkeypatch) -> None:
     (vault.root / "Inbox").mkdir(exist_ok=True)
     (vault.root / "Inbox" / "scan.pdf").write_bytes(pdf_bytes([[], [], [], [], [], []]))
     vault.set_setting("budget", "ceiling_usd", 0.0025)
 
     class ConcurrentReader:
         name = "fake:ocr"
+        provider = "test-provider"
+        rate_card = {"price_input_per_1m": 0.1, "price_output_per_1m": 0.1}
         concurrency = 4
         last_response = {}
 
@@ -130,6 +132,15 @@ def test_concurrent_ocr_and_cleanup_respect_ceiling(vault) -> None:
     vault.set_setting("budget", "ceiling_usd", 0.001)
     vault.set_setting("budget", "cleanup_usd_per_mtok_in", 100.0)
     vault.set_setting("budget", "cleanup_usd_per_mtok_out", 100.0)
+    monkeypatch.setattr(
+        "resource_librarian.deepinfra_api.model_pricing",
+        lambda model: {
+            "ok": True,
+            "model": model,
+            "usd_per_mtok_in": 0.1,
+            "usd_per_mtok_out": 0.1,
+        },
+    )
     (vault.root / "Inbox" / "clean.pdf").write_bytes(pdf_bytes([["word " * 1600]]))
 
     class CleanEndpoint:

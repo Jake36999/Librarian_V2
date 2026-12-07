@@ -3261,7 +3261,7 @@
         "symbol": "ocr_pdf_tool"
       },
       "fingerprint": {
-        "source_sha256": "bb0d23e14133837f11a6178efc9068fdb6deb757bac4b303baa3d90ed270259c",
+        "source_sha256": "65144b45dfdb96e9f263eaa7486d50dc1c6e7a03604099888d3b2a1063f7d891",
         "schema_sha256": "c0ed618c07ce2bc5d2c89031133be3d552be0113a78189872c418488dd8d980d",
         "effect": "write",
         "open_world": true,
@@ -3393,7 +3393,7 @@
         "symbol": "pdf_to_markdown_tool"
       },
       "fingerprint": {
-        "source_sha256": "4cbf916d1c56aba32cc9dde82820d2284e88031c724add2c701d66c3816f9be6",
+        "source_sha256": "f2a94697f827966d1995b4774a6611efd2e425990a04489b8d1f0f72b862a6b0",
         "schema_sha256": "a26de509015c627856703e51d4a693b638e645d261fddf2c4676a9187a67f2ed",
         "effect": "write",
         "open_world": true,

@@ -185,6 +185,7 @@ def repo_vault(vault, tmp_path):
     for args in (("init", "-b", "main"), ("config", "user.email", "t@example.org"),
                  ("config", "user.name", "Test"), ("remote", "add", "origin", str(remote))):
         _git(*args, cwd=vault.root)
+    _git("checkout", "-B", "main", cwd=vault.root)
     return vault, remote
 
 
@@ -196,8 +197,8 @@ def test_sync_vault_commits_and_pushes_as_a_person(repo_vault):
     tracked = subprocess.run(["git", "ls-files"], cwd=vault.root, capture_output=True,
                              text=True).stdout
     assert "About/Rules.md" in tracked and "junk.bin" not in tracked
-    log = subprocess.run(["git", "log", "--oneline", "main"], cwd=remote, capture_output=True,
-                         text=True).stdout
+    log = subprocess.run(["git", "--git-dir", str(remote), "log", "--oneline", "main"],
+                         cwd=vault.root, capture_output=True, text=True).stdout
     assert "sync the vault" in log
     # The run's own log (tracked, like sessions) gained its closing events after
     # the commit, so the next commit carries them; after that, nothing is left.

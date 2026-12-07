@@ -1493,13 +1493,29 @@ class InvocationRuntime:
                 if self.cost_estimator is not None:
                     est = float(self.cost_estimator(plan, payload))
                 else:
-                    msg_chars = sum(len(str(m.get("content") or "")) for m in payload.messages)
+                    msg_chars = len(json.dumps(
+                        [dict(m) for m in payload.messages],
+                        ensure_ascii=False,
+                        default=str,
+                        separators=(",", ":"),
+                    ))
+                    tool_chars = len(json.dumps(
+                        [
+                            {"name": t.name, "description": t.description, "parameters": t.parameters}
+                            for t in payload.tools
+                        ],
+                        ensure_ascii=False,
+                        default=str,
+                        separators=(",", ":"),
+                    ))
                     est = usage_log.estimate_call_usd(
                         self.budget_vault,
                         role=plan.role,
                         model=plan.model_id,
                         input_chars=len(payload.system) + msg_chars,
+                        tool_chars=tool_chars,
                         max_tokens=payload.max_tokens,
+                        provider=plan.host_id,
                     )
                 reservation = usage_log.reserve_budget(
                     self.budget_vault,

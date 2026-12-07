@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import urllib.error
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +11,8 @@ from resource_librarian import agent_runtime, deepinfra_api, providers, usage_lo
 from resource_librarian.app import App, build
 from resource_librarian.keys import KeyStore
 from resource_librarian.loop import Loop
-from resource_librarian.providers import Reply, Scripted
+from resource_librarian.providers import OpenAICompatible, Reply, Scripted
+from resource_librarian.model_invocation import InvocationPayload
 from test_app import Client
 
 
@@ -44,6 +46,35 @@ def test_account_balance_sign_and_list_models() -> None:
 
     models = deepinfra_api.list_models("test-di-key", transport=transport)
     assert models == {"ok": True, "status": 200, "models": ["a-model", "b-model"], "missing_scope": "", "error": ""}
+
+
+def test_payment_usage_returns_account_aggregate_by_model() -> None:
+    seen = []
+
+    def transport(method: str, url: str, headers: dict, body, timeout: float):
+        seen.append((method, url, headers))
+        return {
+            "status": 200,
+            "body": {
+                "months": [{
+                    "period": "2026.12",
+                    "items": [
+                        {"model": {"model_name": "Qwen/Model"}, "cost": 0.75},
+                        {"model": {"model_name": "ACE-Step/model"}, "cost": 12.5},
+                    ],
+                }],
+                "initial_month": "2026.12",
+            },
+        }
+
+    result = deepinfra_api.payment_usage("test-key", transport=transport)
+
+    assert seen[0][0] == "GET"
+    assert seen[0][1] == f"{deepinfra_api.PAYMENT_USAGE_URL}?from=current"
+    assert seen[0][2]["Authorization"] == "Bearer test-key"
+    assert result["ok"] is True
+    assert result["total_cost_usd"] == pytest.approx(13.25)
+    assert result["by_model"] == {"ACE-Step/model": 12.5, "Qwen/Model": 0.75}
 
 
 def test_request_costs_nano_usd_and_scope_errors() -> None:
@@ -87,6 +118,8 @@ def test_tokenize_scoped_jwt_and_models_meta_endpoints() -> None:
         if url == deepinfra_api.TOKENIZE_URL:
             calls["tokenize"] += 1
             return {"status": 200, "body": {"token_count": 321, "max_model_len": 32768}}
+        if url == deepinfra_api.ANTHROPIC_COUNT_TOKENS_URL:
+            return {"status": 200, "body": {"input_tokens": 123}}
         if url == deepinfra_api.SCOPED_JWT_URL and method == "POST":
             return {"status": 200, "body": {"token": "jwt_abc", "token_id": "tok_1", "spending_limit": 2.5}}
         if deepinfra_api.SCOPED_JWT_URL in url and method == "GET":
@@ -125,9 +158,48 @@ def test_tokenize_scoped_jwt_and_models_meta_endpoints() -> None:
     assert meta["ok"] is True
     assert meta["models"]["deepseek/v3"]["usd_per_mtok_in"] == pytest.approx(0.3)
     assert meta["models"]["deepseek/v3"]["usd_per_mtok_out"] == pytest.approx(0.9)
+    pricing = deepinfra_api.model_pricing("deepseek/v3", transport=transport)
+    assert pricing["ok"] is True
+    assert pricing["usd_per_mtok_in"] == pytest.approx(0.3)
+    assert pricing["usd_per_mtok_out"] == pytest.approx(0.9)
+
+    counted = deepinfra_api.count_tokens(
+        "k", "deepseek/v3", [{"role": "user", "content": "hello"}],
+        system="sys", transport=transport,
+    )
+    assert counted["ok"] is True and counted["input_tokens"] == 123
 
     limits = deepinfra_api.rate_limits("k", transport=transport)
     assert limits["ok"] is True and limits["rate_limit"] == 200
+
+
+def test_core_reservation_uses_live_deepinfra_price_and_full_payload(vault, monkeypatch) -> None:
+    live = {
+        "ok": True,
+        "model": "listed/model",
+        "usd_per_mtok_in": 0.4,
+        "usd_per_mtok_out": 2.0,
+    }
+    seen = []
+    monkeypatch.setattr(
+        deepinfra_api,
+        "model_pricing",
+        lambda model: (seen.append(model), live)[1],
+    )
+    payload = InvocationPayload.from_legacy(
+        "s", [{"role": "user", "content": "q" * 300}], [], max_tokens=50
+    )
+    plan = SimpleNamespace(role="lead", model_id="listed/model", host_id="preset-deepinfra")
+    shell = SimpleNamespace(vault=vault, role_routes=None)
+
+    estimate = App._estimate_invocation_cost(shell, plan, payload)
+
+    assert seen == ["listed/model"]
+    serialized_messages = '[{"role":"user","content":"' + ("q" * 300) + '"}]'
+    input_tokens = (len("s") + len(serialized_messages) + 2) // 3
+    tool_tokens = 2  # the empty tools JSON plus 25% headroom
+    expected_usd = ((input_tokens + tool_tokens) * 0.4 + 50 * 2.0) / 1_000_000
+    assert estimate == pytest.approx(expected_usd)
 
 
 def test_reconcile_spend_windowed_states(vault) -> None:
@@ -176,6 +248,48 @@ def test_reconcile_spend_windowed_states(vault) -> None:
     assert unpriced["unpriced_calls"] == 1
 
 
+def test_reconcile_reports_aggregate_only_when_request_costs_are_unavailable(vault) -> None:
+    usage_log.record_call(vault, role="lead", task="chat", model="Qwen/Model",
+                          usd=0.02, request_id="rid-aggregate")
+
+    def transport(method: str, url: str, headers: dict, body, timeout: float):
+        if "payment/checklist" in url:
+            return {"status": 200, "body": {"stripe_balance": -10.0}}
+        if url == deepinfra_api.REQUEST_COSTS_URL:
+            return {"status": 404, "body": {"detail": "Not Found"}}
+        if url.startswith(deepinfra_api.PAYMENT_USAGE_URL):
+            return {"status": 200, "body": {"months": [{
+                "period": "2026.12",
+                "items": [
+                    {"model": {"model_name": "Qwen/Model"}, "cost": 0.02},
+                    {"model": {"model_name": "ACE-Step/model"}, "cost": 12.5},
+                ],
+            }]}}
+        return {"status": 404, "body": {}}
+
+    result = deepinfra_api.reconcile_spend(vault, api_key="test-key", transport=transport)
+
+    assert result["status"] == "aggregate_only"
+    assert result["billing_precision"] == "account_aggregate"
+    assert result["matched_request_ids"] == []
+    assert result["remote_usage_usd"] is None
+    assert result["remote_aggregate_usage_usd"] == pytest.approx(12.52)
+    assert result["remote_aggregate_by_model"]["ACE-Step/model"] == pytest.approx(12.5)
+    assert result["remote_aggregate_periods"] == ["2026.12"]
+    assert result["remote_aggregate_window_aligned"] is True
+    assert any("HTTP 404" in error for error in result["errors"])
+
+    windowed = deepinfra_api.reconcile_spend(
+        vault,
+        api_key="test-key",
+        start_time="2026-12-07T00:00:00Z",
+        transport=transport,
+    )
+    assert windowed["status"] == "aggregate_only"
+    assert windowed["remote_aggregate_periods"] == ["2026.12"]
+    assert windowed["remote_aggregate_window_aligned"] is False
+
+
 def test_loop_fit_context_clamps_observed_max_model_len_and_narrows_small_window(vault) -> None:
     providers.record_observed_context_limit("deepinfra", "deepseek/v3-test", 32768)
     assert providers.observed_context_limit("deepinfra", "deepseek/v3-test") == 32768
@@ -202,6 +316,35 @@ def test_loop_fit_context_clamps_observed_max_model_len_and_narrows_small_window
     sys_out, view_out, report = loop._fit_context("sys", [{"role": "user", "content": "hi"}], tools)
     assert report["bound"] == 8192
     assert report["bound_source"] == "observed_limit"
+
+
+def test_loop_uses_count_tokens_as_an_approximate_fallback(vault, monkeypatch) -> None:
+    monkeypatch.setenv("DEEPINFRA_API_KEY", "test-token")
+    loop = Loop(vault, OpenAICompatible("https://api.deepinfra.com/v1", model="listed/model"))
+    monkeypatch.setattr(
+        deepinfra_api,
+        "tokenize",
+        lambda *args, **kwargs: {"ok": False, "error": "model_not_found"},
+    )
+    seen = {}
+
+    def count(api_key, model, messages, *, system="", timeout=15.0, transport=None):
+        seen.update(api_key=api_key, model=model, messages=messages, system=system)
+        return {"ok": True, "input_tokens": 9}
+
+    monkeypatch.setattr(deepinfra_api, "count_tokens", count)
+    count, max_len, method = loop._tokenize_payload(
+        "system prompt", [{"role": "user", "content": "question"}], []
+    )
+
+    assert (count, max_len) == (9, None)
+    assert method == "DeepInfra count_tokens approximate"
+    assert seen == {
+        "api_key": "test-token",
+        "model": "listed/model",
+        "messages": [{"role": "user", "content": "question"}],
+        "system": "system prompt",
+    }
 
 
 def test_budget_and_reconcile_http_routes(vault, tmp_path, monkeypatch) -> None:

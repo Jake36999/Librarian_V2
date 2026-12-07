@@ -807,7 +807,9 @@ def test_api_usage_reports_a_working_deepinfra_balance(served, monkeypatch):
                                     "billing_type": "prepaid"}
     out = client.get("/api/usage?provider=deepinfra")[1]
     assert out == {"ok": True, "dashboard": "https://deepinfra.com/dash", "unofficial": True,
-                  "balance": 4.2, "currency": "USD", "suspended": False,
+                  "balance": -4.2, "credit_remaining_usd": 0.0, "amount_owed_usd": 4.2,
+                  "raw_stripe_balance": 4.2, "balance_sign_convention": "positive_credit",
+                  "currency": "USD", "suspended": False,
                   "billing_type": "prepaid"}
 
 

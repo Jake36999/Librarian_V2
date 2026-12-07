@@ -285,9 +285,9 @@ def test_the_task_file_must_name_a_verifier_for_every_authoritative_predicate(tm
 # --- the budget is a hard cap per call (Codex review F6) ---------------------------
 
 def test_the_cap_stops_a_call_before_it_is_sent(tmp_path):
-    """Each call reports 20,000 input tokens at $1 per million ($0.02). With a $0.05
-    cap the third call is refused before dispatch; the old after-turn check let
-    every call in the turn through."""
+    """Each call reports 5,000 input tokens at $1 per million ($0.005). With a
+    $0.05 cap the third call is refused before dispatch; the old after-turn
+    check let every call in the turn through."""
     from resource_librarian.init import init
     init(tmp_path / "library", name="budget")
     sent = []
@@ -295,7 +295,7 @@ def test_the_cap_stops_a_call_before_it_is_sent(tmp_path):
     def model(system, messages, tools):
         sent.append(1)
         return Reply(tool_calls=[ToolCall(f"c{len(sent)}", "audit_projection", {})],
-                     usage={"input_tokens": 20_000, "output_tokens": 0})
+                     usage={"input_tokens": 5_000, "output_tokens": 0})
 
     row = g5.run_task({"id": "b", "question": "q", "requirements": [
         {"requirement_id": "R1", "text": "t", "closure": "human_judgment"}]},

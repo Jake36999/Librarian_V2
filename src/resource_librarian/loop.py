@@ -147,8 +147,8 @@ OLD_ARGUMENT_CHARS = 300
 # A route's window comes from its profile (`route_policy.context_tokens`) or
 # its catalogued model (`context_length`); an unknown one gets 128k tokens,
 # the common window of current hosted models - a smaller local model should
-# declare its own. The estimate is the budget check's (canonical JSON
-# characters / 4), with a margin for tokenizers that count more densely.
+# declare its own. The estimate is canonical JSON characters / 3, with a
+# separate allowance for tool definitions and a margin for denser tokenizers.
 # A tool call a model wrote into its prose: closed, or cut off at the end of the text.
 _TEXT_TOOL_CALL = re.compile(r"<tool_call\b[\s\S]*?(?:</tool_call>|\Z)")
 # Closing or half tags left behind when only part of a model's own call syntax reached the text
@@ -156,7 +156,7 @@ _TEXT_TOOL_CALL = re.compile(r"<tool_call\b[\s\S]*?(?:</tool_call>|\Z)")
 _STRAY_CALL_TAG = re.compile(r"</?(?:tool_calls?|function|invoke|parameter)\b[^>\n]*>")
 DEFAULT_CONTEXT_TOKENS = 131_072
 CONTEXT_MARGIN = 0.20
-CONTEXT_METHOD = "canonical JSON characters / 4, with a 20% margin"
+CONTEXT_METHOD = "canonical JSON characters / 3 plus tool-definition headroom, with a 20% margin"
 # Upkeep tools: offered outside a session and in its last phase, not while it is working -
 # none was called in any M0 run, and together they are a quarter of the tool list.
 # `capabilities` still names every tool.
@@ -641,21 +641,26 @@ class Loop:
 
     @staticmethod
     def _token_estimate(value: Any) -> int:
-        """A stable, provider-neutral upper-bound approximation for a request."""
+        """A deliberately high provider-neutral estimate: approximately 1 token per 3 chars."""
         try:
             text = json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))
         except (TypeError, ValueError):
             text = str(value)
-        # Four characters is intentionally conservative enough to make a
-        # budget a protection across the common hosted tokenizers.  Add one
-        # token so a short request cannot round down to zero.
-        return max(1, (len(text) + 3) // 4)
+        return max(1, (len(text) + 2) // 3)
+
+    @classmethod
+    def _tool_token_estimate(cls, tools: list[ToolDef]) -> int:
+        """Add 25% headroom because tool-schema JSON can tokenize densely."""
+        schema_tokens = cls._token_estimate([tool.__dict__ for tool in tools])
+        return (schema_tokens * 5 + 3) // 4
 
     def _reserve_profile_budget(self, system: str, messages: list[dict[str, Any]],
                                 tools: list[ToolDef]) -> tuple[bool, str]:
         """Reserve the worst-case cost of one provider call before sending it."""
-        prompt_tokens = self._token_estimate({"system": system, "messages": messages,
-                                              "tools": [t.__dict__ for t in tools]})
+        prompt_tokens = (
+            self._token_estimate({"system": system, "messages": messages})
+            + self._tool_token_estimate(tools)
+        )
         reserved_tokens = prompt_tokens + self.profile_output_budget
         if self.profile_token_budget and \
                 self._turn_reserved_tokens + reserved_tokens > self.profile_token_budget:
@@ -688,8 +693,8 @@ class Loop:
         return base, base_source
 
     def _tokenize_payload(self, system: str, view: list[dict[str, Any]], tools: list[ToolDef],
-                          *, use_cache: bool = True) -> tuple[int | None, int | None]:
-        """Try server-side DeepInfra /v1/tokenize (or test tokenize_fn), returning (count, max_model_len)."""
+                          *, use_cache: bool = True) -> tuple[int | None, int | None, str]:
+        """Use DeepInfra tokenization, then approximate count_tokens when available."""
         from . import deepinfra_api
         from .providers import is_deepinfra, record_observed_context_limit
         extras = getattr(getattr(self, "ctx", None), "extras", {}) or {}
@@ -706,21 +711,36 @@ class Loop:
             key_env = str(getattr(carrier, "key_env", "") or "DEEPINFRA_API_KEY")
             api_key = os.environ.get(key_env, "")
             if not api_key:
-                return None, None
+                return None, None, ""
             res = deepinfra_api.tokenize(
                 api_key, model, messages, tools=wire_tools or None, use_cache=use_cache, timeout=5.0
             )
+            if not isinstance(res, dict) or not res.get("ok"):
+                count_messages = []
+                for message in view:
+                    role = str(message.get("role") or "user")
+                    if role not in {"user", "assistant"}:
+                        role = "user"
+                    content = message.get("content")
+                    if not isinstance(content, (str, list)):
+                        content = json.dumps(content, ensure_ascii=False, default=str)
+                    count_messages.append({"role": role, "content": content})
+                counted = deepinfra_api.count_tokens(
+                    api_key, model, count_messages, system=system, timeout=5.0
+                )
+                if counted.get("ok"):
+                    return int(counted["input_tokens"]), None, "DeepInfra count_tokens approximate"
         else:
-            return None, None
+            return None, None, ""
         if not isinstance(res, dict) or not res.get("ok"):
-            return None, None
+            return None, None, ""
         max_len = res.get("max_model_len")
         if isinstance(max_len, int) and not isinstance(max_len, bool) and max_len > 0:
             record_observed_context_limit("deepinfra", model, max_len)
         count = res.get("token_count")
         return (int(count) if isinstance(count, int) and not isinstance(count, bool) else None), (
             int(max_len) if isinstance(max_len, int) and not isinstance(max_len, bool) and max_len > 0 else None
-        )
+        ), "DeepInfra /v1/tokenize"
 
     def _fit_context(self, system: str, view: list[dict[str, Any]], tools: list[ToolDef]
                      ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
@@ -734,23 +754,36 @@ class Loop:
         bound, bound_source = self._effective_context_limit()
         reserve = self.profile_output_budget
         # Query cached (model, system+tools) prefix tokens once per bundle/model when on DeepInfra.
-        prefix_toks, live_max = self._tokenize_payload(system, [], tools, use_cache=True)
+        prefix_toks, live_max, prefix_method = self._tokenize_payload(system, [], tools, use_cache=True)
         if live_max is not None and live_max < bound:
             bound, bound_source = live_max, "observed_limit"
         usable = int(bound * (1 - CONTEXT_MARGIN)) - reserve
-        fixed = prefix_toks if prefix_toks is not None else self._token_estimate({"system": system, "tools": [t.__dict__ for t in tools]})
+        tool_tokens = self._tool_token_estimate(tools)
+        if prefix_toks is None:
+            fixed = self._token_estimate({"system": system}) + tool_tokens
+        elif prefix_method == "DeepInfra /v1/tokenize":
+            fixed = prefix_toks
+        else:
+            fixed = (prefix_toks * 5 + 3) // 4 + tool_tokens
         sizes = [self._token_estimate(m) for m in view]
         estimated = fixed + sum(sizes)
-        method = CONTEXT_METHOD if prefix_toks is None else "deepinfra /v1/tokenize prefix + char/4 messages"
+        method = CONTEXT_METHOD if prefix_toks is None else (
+            prefix_method if prefix_method == "DeepInfra /v1/tokenize"
+            else f"{prefix_method} + local tool-definition headroom"
+        )
         # Near-limit or tight-fit verification via /v1/tokenize on the full payload.
         if prefix_toks is not None and estimated >= int(usable * 0.75):
-            exact_full, live_max2 = self._tokenize_payload(system, view, tools, use_cache=False)
+            exact_full, live_max2, full_method = self._tokenize_payload(system, view, tools, use_cache=False)
             if live_max2 is not None and live_max2 < bound:
                 bound, bound_source = live_max2, "observed_limit"
                 usable = int(bound * (1 - CONTEXT_MARGIN)) - reserve
             if exact_full is not None:
-                estimated = exact_full
-                method = "deepinfra /v1/tokenize exact"
+                if full_method == "DeepInfra /v1/tokenize":
+                    estimated = exact_full
+                    method = "DeepInfra /v1/tokenize"
+                else:
+                    estimated = (exact_full * 5 + 3) // 4 + tool_tokens
+                    method = f"{full_method} + local tool-definition headroom"
         report: dict[str, Any] = {"method": method, "bound": bound,
                                   "bound_source": bound_source,
                                   "reserve": reserve, "estimated": estimated,

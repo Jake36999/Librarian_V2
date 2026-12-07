@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -19,6 +20,8 @@ SCOPED_JWT_URL = "https://api.deepinfra.com/v1/scoped-jwt"
 MODELS_URL = "https://api.deepinfra.com/v1/models"
 OPENAI_MODELS_META_URL = "https://api.deepinfra.com/v1/openai/models?filter=with_meta"
 RATE_LIMIT_URL = "https://api.deepinfra.com/v1/me/rate_limit"
+ANTHROPIC_COUNT_TOKENS_URL = "https://api.deepinfra.com/anthropic/v1/messages/count_tokens"
+PAYMENT_USAGE_URL = "https://api.deepinfra.com/payment/usage"
 
 _TOKENIZE_CACHE_LOCK = threading.Lock()
 _TOKENIZE_CACHE: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
@@ -128,6 +131,22 @@ def _finite_number(val: Any) -> float | None:
     return None
 
 
+def normalize_stripe_balance(raw_balance: Any) -> dict[str, Any]:
+    """Normalize Stripe's negative-credit/positive-debt balance convention."""
+    raw = _finite_number(raw_balance)
+    if raw is not None and not math.isfinite(raw):
+        raw = None
+    credit = round(-raw, 6) if raw is not None and raw < 0 else (0.0 if raw is not None else None)
+    owed = round(raw, 6) if raw is not None and raw > 0 else (0.0 if raw is not None else None)
+    return {
+        "balance_usd": round(-raw, 6) if raw is not None else None,
+        "credit_remaining_usd": credit,
+        "amount_owed_usd": owed,
+        "raw_stripe_balance": raw,
+        "balance_sign_convention": "positive_credit",
+    }
+
+
 def account_balance(
     api_key: str,
     *,
@@ -158,19 +177,11 @@ def account_balance(
             "raw": body if isinstance(body, dict) else {},
             "error": error or "invalid balance payload",
         }
-    raw_bal = _finite_number(body.get("stripe_balance"))
-    # Stripe customer_balance convention: negative = prepaid credit remaining; positive = amount owed.
-    credit_remaining = round(-raw_bal, 6) if raw_bal is not None and raw_bal < 0 else (0.0 if raw_bal is not None else None)
-    amount_owed = round(raw_bal, 6) if raw_bal is not None and raw_bal > 0 else (0.0 if raw_bal is not None else None)
-    normalized_balance = round(-raw_bal, 6) if raw_bal is not None else None
+    normalized = normalize_stripe_balance(body.get("stripe_balance"))
     return {
         "ok": True,
         "status": status,
-        "balance_usd": normalized_balance,
-        "credit_remaining_usd": credit_remaining,
-        "amount_owed_usd": amount_owed,
-        "raw_stripe_balance": raw_bal,
-        "balance_sign_convention": "positive_credit",
+        **normalized,
         "currency": "USD",
         "suspended": bool(body.get("suspended")),
         "suspend_reason": str(body.get("suspend_reason") or ""),
@@ -178,6 +189,93 @@ def account_balance(
         "billing_type": str(body.get("billing_type") or ""),
         "missing_scope": "",
         "raw": dict(body),
+        "error": "",
+    }
+
+
+def payment_usage(
+    api_key: str,
+    *,
+    from_period: str = "current",
+    to_period: str = "",
+    timeout: float = 30.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """Fetch account-wide aggregate spend by model; this is not request-level billing."""
+    params = {"from": str(from_period or "current")}
+    if to_period:
+        params["to"] = str(to_period)
+    url = f"{PAYMENT_USAGE_URL}?{urllib.parse.urlencode(params)}"
+    ok, status, body, error, missing_scope = _request_json(
+        "GET",
+        url,
+        api_key,
+        missing_scope_hint="billing:read",
+        timeout=timeout,
+        transport=transport,
+    )
+    if not ok or not isinstance(body, dict):
+        return {
+            "ok": False,
+            "status": status,
+            "total_cost_usd": None,
+            "by_model": {},
+            "periods": [],
+            "missing_scope": missing_scope,
+            "error": error or "invalid payment usage payload",
+        }
+
+    total = 0.0
+    by_model: dict[str, float] = {}
+    periods: list[dict[str, Any]] = []
+    months = body.get("months")
+    if not isinstance(months, list):
+        return {
+            "ok": False,
+            "status": status,
+            "total_cost_usd": None,
+            "by_model": {},
+            "periods": [],
+            "missing_scope": "",
+            "error": "payment usage payload has no months list",
+        }
+    for month in months:
+        if not isinstance(month, dict):
+            continue
+        period_name = str(month.get("period") or "")
+        month_total = 0.0
+        month_models: dict[str, float] = {}
+        items = month.get("items")
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            cost = _finite_number(item.get("cost"))
+            if cost is None or not math.isfinite(cost) or cost < 0:
+                continue
+            model_info = item.get("model")
+            model_name = (
+                str(model_info.get("model_name") or "unknown")
+                if isinstance(model_info, dict)
+                else "unknown"
+            )
+            total += cost
+            month_total += cost
+            by_model[model_name] = by_model.get(model_name, 0.0) + cost
+            month_models[model_name] = month_models.get(model_name, 0.0) + cost
+        periods.append({
+            "period": period_name,
+            "total_cost_usd": round(month_total, 6),
+            "by_model": {name: round(cost, 6) for name, cost in sorted(month_models.items())},
+        })
+    return {
+        "ok": True,
+        "status": status,
+        "from": params["from"],
+        "to": params.get("to", ""),
+        "total_cost_usd": round(total, 6),
+        "by_model": {name: round(cost, 6) for name, cost in sorted(by_model.items())},
+        "periods": periods,
+        "missing_scope": "",
         "error": "",
     }
 
@@ -381,6 +479,46 @@ def clear_tokenize_cache() -> None:
         _TOKENIZE_CACHE.clear()
 
 
+def count_tokens(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    *,
+    system: str = "",
+    timeout: float = 15.0,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    """Return DeepInfra's Anthropic-compatible input-token estimate for messages."""
+    payload: dict[str, Any] = {"model": model, "messages": messages}
+    if system:
+        payload["system"] = system
+    ok, status, body, error, missing_scope = _request_json(
+        "POST",
+        ANTHROPIC_COUNT_TOKENS_URL,
+        api_key,
+        body=payload,
+        missing_scope_hint="inference",
+        timeout=timeout,
+        transport=transport,
+    )
+    count = body.get("input_tokens") if isinstance(body, dict) else None
+    if not ok or not isinstance(count, int) or isinstance(count, bool) or count < 0:
+        return {
+            "ok": False,
+            "status": status,
+            "input_tokens": None,
+            "missing_scope": missing_scope,
+            "error": error or "invalid token-count payload",
+        }
+    return {
+        "ok": True,
+        "status": status,
+        "input_tokens": count,
+        "missing_scope": "",
+        "error": "",
+    }
+
+
 def create_scoped_jwt(
     api_key: str,
     *,
@@ -543,9 +681,75 @@ def cached_model_pricing(model: str) -> dict[str, float] | None:
         for mid, info in (_META_CACHE.get("models") or {}).items():
             if mid.casefold() == wanted:
                 pin, pout = info.get("usd_per_mtok_in"), info.get("usd_per_mtok_out")
-                if isinstance(pin, (int, float)) and isinstance(pout, (int, float)):
+                if (
+                    isinstance(pin, (int, float))
+                    and not isinstance(pin, bool)
+                    and isinstance(pout, (int, float))
+                    and not isinstance(pout, bool)
+                    and math.isfinite(float(pin))
+                    and math.isfinite(float(pout))
+                    and float(pin) >= 0.0
+                    and float(pout) >= 0.0
+                ):
                     return {"usd_per_mtok_in": float(pin), "usd_per_mtok_out": float(pout)}
     return None
+
+
+def model_pricing(
+    model: str,
+    *,
+    timeout: float = 15.0,
+    transport: Transport | None = None,
+    refresh_after_seconds: float = 60.0,
+) -> dict[str, Any]:
+    """Return current public DeepInfra input/output prices for a listed model."""
+    wanted = str(model or "").strip()
+    if ":" in wanted and wanted.split(":", 1)[0].casefold() == "deepinfra":
+        wanted = wanted.split(":", 1)[1].strip()
+    if not wanted:
+        return {"ok": False, "model": "", "error": "model is required"}
+
+    result = list_models_with_meta(
+        timeout=timeout,
+        transport=transport,
+        ttl_seconds=refresh_after_seconds,
+    )
+    if not result.get("ok"):
+        return {
+            "ok": False,
+            "model": wanted,
+            "status": result.get("status", 0),
+            "error": result.get("error") or "live model pricing unavailable",
+        }
+
+    record = next(
+        (row for model_id, row in result["models"].items() if model_id.casefold() == wanted.casefold()),
+        None,
+    )
+    if not isinstance(record, dict):
+        return {"ok": False, "model": wanted, "error": "model is not present in the live model catalogue"}
+
+    input_price = record.get("usd_per_mtok_in")
+    output_price = record.get("usd_per_mtok_out")
+    if (
+        not isinstance(input_price, (int, float))
+        or isinstance(input_price, bool)
+        or not isinstance(output_price, (int, float))
+        or isinstance(output_price, bool)
+        or not math.isfinite(float(input_price))
+        or not math.isfinite(float(output_price))
+        or float(input_price) < 0.0
+        or float(output_price) < 0.0
+    ):
+        return {"ok": False, "model": wanted, "error": "live model catalogue has no complete price"}
+    return {
+        "ok": True,
+        "model": str(record.get("id") or wanted),
+        "usd_per_mtok_in": float(input_price),
+        "usd_per_mtok_out": float(output_price),
+        "source": "deepinfra_live_model_catalogue",
+        "error": "",
+    }
 
 
 def rate_limits(
@@ -679,6 +883,11 @@ def reconcile_spend(
             "remote_credit_remaining_usd": None,
             "remote_amount_owed_usd": None,
             "remote_usage_usd": None,
+            "remote_aggregate_usage_usd": None,
+            "remote_aggregate_by_model": {},
+            "remote_aggregate_periods": [],
+            "remote_aggregate_window_aligned": None,
+            "billing_precision": "unavailable",
             "remote_costs": {},
             "scoped_jwt": None,
             "delta_usd": None,
@@ -687,8 +896,20 @@ def reconcile_spend(
 
     balance = account_balance(api_key, timeout=timeout, transport=transport)
     costs_res = request_costs(api_key, local_rids, timeout=timeout, transport=transport)
+    aggregate_usage = (
+        payment_usage(api_key, timeout=timeout, transport=transport)
+        if not costs_res.get("ok")
+        else None
+    )
     jwt_res = inspect_scoped_jwt(api_key, scoped_jwt_id, timeout=timeout, transport=transport) if scoped_jwt_id else None
-    errors = [e for e in (balance.get("error"), costs_res.get("error"), (jwt_res or {}).get("error")) if e]
+    errors = [
+        e for e in (
+            balance.get("error"),
+            costs_res.get("error"),
+            (aggregate_usage or {}).get("error"),
+            (jwt_res or {}).get("error"),
+        ) if e
+    ]
 
     remote_usage_usd = costs_res.get("total_cost_usd") if costs_res.get("ok") else None
     matched = list(costs_res.get("matched") or []) if costs_res.get("ok") else []
@@ -700,7 +921,9 @@ def reconcile_spend(
         else None
     )
 
-    if not costs_res.get("ok") and not balance.get("ok"):
+    if aggregate_usage and aggregate_usage.get("ok"):
+        status = "aggregate_only"
+    elif not costs_res.get("ok") and not balance.get("ok"):
         status = "remote_unavailable"
     elif isinstance(delta_usd, float) and abs(delta_usd) > 0.01:
         status = "mismatch"
@@ -728,6 +951,30 @@ def reconcile_spend(
         "remote_credit_remaining_usd": balance.get("credit_remaining_usd") if balance.get("ok") else None,
         "remote_amount_owed_usd": balance.get("amount_owed_usd") if balance.get("ok") else None,
         "remote_usage_usd": remote_usage_usd,
+        "remote_aggregate_usage_usd": (
+            aggregate_usage.get("total_cost_usd") if aggregate_usage and aggregate_usage.get("ok") else None
+        ),
+        "remote_aggregate_by_model": (
+            dict(aggregate_usage.get("by_model") or {})
+            if aggregate_usage and aggregate_usage.get("ok") else {}
+        ),
+        "remote_aggregate_periods": (
+            [
+                str(p.get("period"))
+                for p in (aggregate_usage.get("periods") or [])
+                if isinstance(p, dict) and p.get("period")
+            ]
+            if aggregate_usage and aggregate_usage.get("ok") else []
+        ),
+        "remote_aggregate_window_aligned": (
+            not bool(start_time or end_time)
+            if aggregate_usage and aggregate_usage.get("ok") else None
+        ),
+        "billing_precision": (
+            "per_request" if costs_res.get("ok")
+            else "account_aggregate" if aggregate_usage and aggregate_usage.get("ok")
+            else "unavailable"
+        ),
         "remote_costs": dict(costs_res.get("costs") or {}),
         "scoped_jwt": jwt_res,
         "delta_usd": delta_usd,

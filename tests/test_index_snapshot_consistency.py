@@ -235,11 +235,15 @@ def test_index_service_rebuild_removes_stale_component_rows(vault):
 
 
 def test_rebuild_preserves_non_convergence_reason(vault, monkeypatch):
-    add_source(vault.root, "Alpha", "first revision")
+    source = add_source(vault.root, "Alpha", "first revision")
     service = IndexService(vault)
     try:
-        monkeypatch.setattr(service._index, "_filesystem_metadata",
-                            lambda: {"moving.md": (1, 1, "moving")})
+        def changing(*_args, **_kwargs):
+            raise FileChangedError("source changed during indexing")
+
+        monkeypatch.setattr(service._index, "_index_paths",
+                            lambda: [source])
+        monkeypatch.setattr(service._index, "upsert", changing)
         report = service.refresh()
         assert "index has never been built" in report.reason
         assert "Markdown tree remained active" in report.reason

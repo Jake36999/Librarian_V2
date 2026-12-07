@@ -945,7 +945,8 @@ class IndexService:
             return report
 
         if (rebuild or threading.current_thread() is self._thread
-                or getattr(type(self._index), "refresh", None) is not Index.refresh):
+                or getattr(type(self._index), "refresh", None)
+                is not getattr(Index, "refresh", None)):
             report = self.run(do)
             self._index._refreshed_at = time.monotonic()
             return report

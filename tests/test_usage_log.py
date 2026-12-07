@@ -90,6 +90,75 @@ def test_unpriced_tokens_are_priced_only_by_a_library_setting(vault):
     assert usage_log.spent_usd(vault) == pytest.approx(0.2 + 0.4)
 
 
+def test_call_reservation_uses_input_output_prices_and_tool_headroom(vault):
+    from resource_librarian import usage_log
+
+    estimate = usage_log.estimate_call_usd(
+        vault,
+        model="priced-model",
+        input_chars=300,
+        tool_chars=90,
+        max_tokens=50,
+        rate_card={"price_input_per_1m": 0.4, "price_output_per_1m": 2.0},
+    )
+    # 100 estimated input tokens + 38 tool tokens with 25% headroom; 50 output tokens.
+    assert estimate == pytest.approx((138 * 0.4 + 50 * 2.0) / 1_000_000)
+
+    two_attempts = usage_log.estimate_call_usd(
+        vault,
+        model="priced-model",
+        input_chars=300,
+        max_tokens=50,
+        attempts=2,
+        rate_card={"price_input_per_1m": 0.4, "price_output_per_1m": 2.0},
+    )
+    assert two_attempts == pytest.approx(2 * (100 * 0.4 + 50 * 2.0) / 1_000_000)
+
+
+def test_call_reservation_refuses_a_model_without_both_prices(vault):
+    from resource_librarian import usage_log
+
+    with pytest.raises(usage_log.UnpricedModelError, match="complete current input/output price"):
+        usage_log.estimate_call_usd(
+            vault, model="unpriced-model", input_chars=1_000, max_tokens=100
+        )
+
+
+def test_budgeted_invocation_refuses_unpriced_model_before_provider_call(vault):
+    from resource_librarian import usage_log
+    from resource_librarian.model_invocation import (
+        InvocationPayload,
+        InvocationRuntime,
+        InvocationScope,
+        TaskContract,
+    )
+    from resource_librarian.providers import Reply, Scripted
+
+    vault.set_setting("budget", "ceiling_usd", 1.0)
+
+    class CountingProvider(Scripted):
+        def __init__(self):
+            super().__init__(lambda _system, _messages, _tools: Reply(text="should not run"))
+            self.name = "unknown-provider"
+            self.model = "not-in-live-catalogue"
+            self.calls = 0
+
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            self.calls += 1
+            return Reply(text="should not run")
+
+    provider = CountingProvider()
+    runtime = InvocationRuntime(budget_vault=vault)
+    payload = InvocationPayload.from_legacy(
+        "system", [{"role": "user", "content": "hello"}], [], max_tokens=32
+    )
+    scope = InvocationScope(role="lead", task=TaskContract(id="unpriced", kind="chat"))
+
+    with pytest.raises(usage_log.UnpricedModelError):
+        runtime.invoke(provider, payload, scope=scope)
+    assert provider.calls == 0
+
+
 def test_the_ceiling_is_a_library_setting_and_blocks_when_reached(vault):
     from resource_librarian import usage_log
     assert usage_log.budget(vault) == {"ceiling_usd": None, "spent_usd": 0.0, "over": False, "unpriced_calls": 0}
@@ -112,6 +181,8 @@ def test_ocr_pages_are_recorded_and_stop_at_the_ceiling(vault, tmp_path):
 
     class Reader:
         name = "fake:ocr"
+        provider = "test-provider"
+        rate_card = {"price_input_per_1m": 0.1, "price_output_per_1m": 0.1}
         concurrency = 1
         last_response = {}
         def page_text(self, png):
@@ -119,9 +190,9 @@ def test_ocr_pages_are_recorded_and_stop_at_the_ceiling(vault, tmp_path):
             return "a page"
     ctx = Context(tier="curate", vault=vault, extras={"ocr_endpoint": Reader()})
     out = REGISTRY.call("ocr_pdf", {"file": "Inbox/scan.pdf"}, ctx)
-    assert out["read"] == 2                                            # 0.002, 0.004 >= ceiling: stop
+    assert out["read"] == 1                                            # second conservative page reservation is blocked
     assert any("budget" in str(e.get("error", "")).lower() for e in out["errors"])
-    assert usage_log.spent_usd(vault) == pytest.approx(0.004)
+    assert usage_log.spent_usd(vault) == pytest.approx(0.002)
 
 
 def test_cleanup_calls_are_recorded_with_their_tokens(vault):

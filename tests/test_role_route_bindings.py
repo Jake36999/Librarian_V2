@@ -221,7 +221,7 @@ def test_background_profiles_honor_slot_choice_and_stop_after_assignment_changes
 
 
 def test_canonical_preset_keeps_legacy_allow_lists_and_price_cards(routed_app, monkeypatch):
-    from resource_librarian import app as module
+    from resource_librarian import app as module, deepinfra_api
     from resource_librarian.agent_runtime import route_permitted
     app = routed_app
     app.set_tiers([route("priced")], override="test")
@@ -229,8 +229,9 @@ def test_canonical_preset_keeps_legacy_allow_lists_and_price_cards(routed_app, m
     profile.route_policy = {"providers": ["deepinfra"]}
     chosen = app._role_choice("lead")
     assert route_permitted(profile, chosen)[0]
-    monkeypatch.setattr(module, "_shipped_profiles", lambda: {
-        ("deepinfra", "priced"): {"price_input_per_1m": 1, "price_output_per_1m": 2}})
+    monkeypatch.setattr(deepinfra_api, "model_pricing", lambda model: {
+        "ok": True, "model": model, "usd_per_mtok_in": 1, "usd_per_mtok_out": 2,
+    })
     assert app._route_rate_card(chosen, profile) == {"price_input_per_1m": 1, "price_output_per_1m": 2}
 
 

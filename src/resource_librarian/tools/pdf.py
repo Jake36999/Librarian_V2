@@ -5,6 +5,7 @@ ingestion (that would change ingestion's cost for every vault without anyone
 having decided it should)."""
 from __future__ import annotations
 
+import base64
 from concurrent.futures import ThreadPoolExecutor
 
 from .. import ocr, pdf_markdown, text, usage_log
@@ -56,12 +57,28 @@ def pdf_to_markdown_tool(ctx: Context, file: str, staged_item: str = "") -> dict
     def _reserve_cleanup(_idx: int, batch: str):
         if not has_ceiling:
             return None
+        rate_card = None
+        if "deepinfra" in str(provider).casefold():
+            from .. import deepinfra_api
+
+            pricing = deepinfra_api.model_pricing(model)
+            if not pricing.get("ok"):
+                raise usage_log.UnpricedModelError(
+                    f"cannot reserve PDF cleanup for {model}: "
+                    f"{pricing.get('error') or 'live model pricing is unavailable'}"
+                )
+            rate_card = {
+                "price_input_per_1m": pricing["usd_per_mtok_in"],
+                "price_output_per_1m": pricing["usd_per_mtok_out"],
+            }
         est = usage_log.estimate_call_usd(
             ctx.vault,
             role="cleanup",
             model=model,
             input_chars=len(batch),
             max_tokens=pdf_markdown.REASONING_FLOOR + max(2000, int(len(batch) * 0.6)),
+            provider=provider,
+            rate_card=rate_card,
         )
         return usage_log.reserve_budget(
             ctx.vault, estimate_usd=est, role="cleanup", task="pdf_to_markdown", model=model, host=provider
@@ -153,10 +170,40 @@ def ocr_pdf_tool(ctx: Context, file: str, staged_item: str = "",
     ocr_model = getattr(reader, "name", "")
     has_ceiling = isinstance(ctx.vault.setting("budget", "ceiling_usd"), (int, float))
 
-    def _reserve_ocr(_idx: int):
+    def _reserve_ocr(_idx: int, png: bytes):
         if not has_ceiling:
             return None
-        est = usage_log.estimate_call_usd(ctx.vault, role="ocr", model=ocr_model)
+        route = getattr(reader, "route", None)
+        provider = str(getattr(route, "host_id", "") or getattr(reader, "provider", ""))
+        if "deepinfra" in provider.casefold():
+            provider = "deepinfra"
+        rate_card = getattr(reader, "rate_card", None)
+        if provider == "deepinfra":
+            from .. import deepinfra_api
+
+            pricing = deepinfra_api.model_pricing(ocr_model)
+            if not pricing.get("ok"):
+                raise usage_log.UnpricedModelError(
+                    f"cannot reserve OCR for {ocr_model}: "
+                    f"{pricing.get('error') or 'live model pricing is unavailable'}"
+                )
+            rate_card = {
+                "price_input_per_1m": pricing["usd_per_mtok_in"],
+                "price_output_per_1m": pricing["usd_per_mtok_out"],
+            }
+        # Treat encoded image bytes as text for an intentionally high estimate.
+        # OCR may issue a second request after a truncated first response.
+        encoded_chars = len(base64.b64encode(png)) + len("data:image/png;base64,")
+        est = usage_log.estimate_call_usd(
+            ctx.vault,
+            role="ocr",
+            model=ocr_model,
+            input_chars=len(ocr.PROMPT) + encoded_chars + 512,
+            max_tokens=int(getattr(reader, "max_output_tokens", 8000) or 8000),
+            provider=provider,
+            attempts=2,
+            rate_card=rate_card,
+        )
         return usage_log.reserve_budget(ctx.vault, estimate_usd=est, role="ocr", task="page", model=ocr_model)
 
     def _finish_ocr(_idx: int, token, metadata: dict | None, exc: BaseException | None) -> None:
