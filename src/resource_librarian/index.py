@@ -993,18 +993,22 @@ class IndexService:
                     upserted_rels: list[str] = []
                     extra_unchanged = 0
                     err = False
-                    for item in paths:
-                        rel = idx._path_key(item)
-                        try:
-                            changed = idx.upsert(item, commit=False)
-                        except (FileNotFoundError, FileChangedError):
-                            err = True
-                            continue
-                        if changed:
-                            upserted_rels.append(rel)
-                        else:
-                            extra_unchanged += 1
-                    if upserted_rels:
+                    try:
+                        for item in paths:
+                            rel = idx._path_key(item)
+                            try:
+                                changed = idx.upsert(item, commit=False)
+                            except (FileNotFoundError, FileChangedError):
+                                err = True
+                                continue
+                            if changed:
+                                upserted_rels.append(rel)
+                            else:
+                                extra_unchanged += 1
+                    except BaseException:
+                        idx.conn.rollback()
+                        raise
+                    if idx.conn.in_transaction:
                         idx.conn.commit()
                     return upserted_rels, extra_unchanged, err
 

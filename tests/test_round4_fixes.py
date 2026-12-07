@@ -6,6 +6,7 @@ Replaces the earlier tautological unit tests (Python-only JSON slicing and
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
 import time
@@ -220,6 +221,8 @@ def test_cancellable_https_handler_python313_without_check_hostname():
 
     handle = _CancellationHandle(_th.Event())
     handler = _CancellableHTTPSHandler(handle)
+    if hasattr(handler, "_check_hostname"):
+        delattr(handler, "_check_hostname")
     assert not hasattr(handler, "_check_hostname")
     seen: list[tuple[object, dict]] = []
 
@@ -243,3 +246,24 @@ def test_chat_reset_clears_conversation_file_without_loop(served_app):
     res = app.reset()
     assert res == {"reset": True}
     assert not conv_path.exists()
+
+
+def test_index_service_refresh_commits_mtime_only_touch_before_checkpoint(vault):
+    from resource_librarian.index import IndexService
+
+    note = vault.root / "Notes" / "Touched.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text("# Touched\n\nUnchanged body.\n", encoding="utf-8")
+
+    svc = IndexService(vault)
+    try:
+        svc.refresh(rebuild=True)
+        stat = note.stat()
+        os.utime(note, ns=(stat.st_atime_ns + 10_000_000, stat.st_mtime_ns + 10_000_000))
+        report = svc.refresh()
+        assert report.upserted == []
+        assert not svc.run(lambda idx: idx.conn.in_transaction)
+        ckpt = svc.checkpoint()
+        assert ckpt["complete"] is True
+    finally:
+        svc.close()
