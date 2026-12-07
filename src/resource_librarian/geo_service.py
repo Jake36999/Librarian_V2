@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from . import process_identity, projects
-from .folder_review import configuration
+from .folder_review import catalog_path, configuration
 
 READY_TIMEOUT = 60.0
 STOP_TIMEOUT = 10.0
@@ -53,7 +53,7 @@ class GeoService:
     # -- paths ------------------------------------------------------------
     @property
     def catalog(self) -> Path:
-        return self.vault.librarian / "geographer" / "catalog.sqlite"
+        return catalog_path(self.vault)
 
     @property
     def _runtime(self) -> Path:
@@ -105,6 +105,7 @@ class GeoService:
         ready.unlink(missing_ok=True)
         log = (self.vault.librarian / "logs")
         log.mkdir(parents=True, exist_ok=True)
+        self.catalog.parent.mkdir(parents=True, exist_ok=True)
         argv = [*command, "serve-graphs", "--catalog", str(self.catalog), "--create-catalog",
                 "--transport", "http", "--port", "0", "--ready-file", str(ready),
                 "--librarian-url", librarian_url, "--library-name", self.vault.title,

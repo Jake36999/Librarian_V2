@@ -223,8 +223,10 @@ def publish_artifact(vault, item, artifact):
     path = vault.root / artifact['path']
     if file_sha256(path) != artifact['sha256']:
         raise ValueError('PAPER_ARTIFACT_STALE: rebuild the free projection')
+    cat = folder_review.catalog_path(vault)
+    cat.parent.mkdir(parents=True, exist_ok=True)
     return folder_review.cli(config, ['import-library-paper', '--catalog',
-        str(vault.librarian / 'geographer/catalog.sqlite')], dict(library=str(vault.root),
+        str(cat)], dict(library=str(vault.root),
         graph_label=graph_label, library_papers=library_papers,
         authorship=artifact.get('authorship'),
         artifact=str(path), artifact_sha256=artifact['sha256']))

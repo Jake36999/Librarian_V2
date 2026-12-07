@@ -1181,7 +1181,14 @@ class Loop:
         self._pending_model_events = []
 
     # -- a turn --------------------------------------------------------------
-    def send(self, text: str, cancel: threading.Event | None = None, display: str = "") -> Turn:
+    def send(
+        self,
+        text: str,
+        cancel: threading.Event | None = None,
+        display: str = "",
+        *,
+        retry: bool = False,
+    ) -> Turn:
         """One turn. Its `cancel` event is in the tools' context while it runs, so a long
         tool (a sandbox run, MF-016) can stop when the person stops the turn."""
         missing = object()
@@ -1194,7 +1201,7 @@ class Loop:
             self.ctx.extras['_code_recovery']=recovery
         if cancel is not None:self.ctx.extras["cancel"] = cancel
         try:
-            turn=self._send(text,cancel,display)
+            turn=self._send(text,cancel,display,retry=retry)
             if recovery is not None:
                 turn.recoveries=recovery.receipts();turn.recovery_steps=recovery.extra_steps;turn.recovery_model_calls=recovery.extra_model_calls
                 turn.recovery_episode_id=recovery.episode_id
@@ -1321,16 +1328,33 @@ class Loop:
             recovery.finish([pattern],resolved)
         return turn
 
-    def _send(self, text: str, cancel: threading.Event | None, display: str = "") -> Turn:
+    def _send(
+        self,
+        text: str,
+        cancel: threading.Event | None,
+        display: str = "",
+        *,
+        retry: bool = False,
+    ) -> Turn:
         self._answering, self.challenges = self.challenges, []    # this turn answers them
         self._turn_reserved_tokens = 0
         self._turn_reserved_cost = 0.0
         self._turn_denials = []
-        self.messages.append({"role": "user", "content": text})
-        # `display` is what the person sees for a message the app sent for them (a "continue"):
-        # the model gets `text`, the transcript shows the short line.
-        self.on_event({"type": "user", "text": display or text})
-        self._persist("user", display or text)
+        shown = display or text
+        reuse_dangling = (
+            retry
+            and bool(self.messages)
+            and self.messages[-1].get("role") == "user"
+            and self.messages[-1].get("content") == text
+        )
+        if reuse_dangling:
+            self.on_event({"type": "turn_retry", "text": shown})
+        else:
+            self.messages.append({"role": "user", "content": text})
+            # `display` is what the person sees for a message the app sent for them (a "continue"):
+            # the model gets `text`, the transcript shows the short line.
+            self.on_event({"type": "user", "text": shown})
+            self._persist("user", shown)
         import secrets
         turn = Turn(turn_id=f"t-{secrets.token_hex(6)}")
         self.current_turn_id = turn.turn_id
@@ -1351,6 +1375,7 @@ class Loop:
         binding = runtime.binding_for(walk_provider)
         failures: list[str] = []          # consecutive failed calls' signatures
         forced_final = ""                 # why the next step must answer without tools
+        empty_reply_retried = False
         while self.max_steps > 0:
             # The final tool-free iteration always returns; a changed effort
             # may have reduced the limit below the number already taken.
@@ -1445,6 +1470,28 @@ class Loop:
                     else:
                         reply.text = ("I ran out of time before I could write an answer from what I found. "
                                       "Say continue and I will pick up from here.")
+            if not reply.tool_calls and not (reply.text or "").strip() and not empty_reply_retried and recovery is None:
+                empty_reply_retried = True
+                nudge = {
+                    "role": "user",
+                    "content": "Your previous reply was empty. Provide a direct, grounded prose answer.",
+                }
+                try:
+                    again = self._invoke_walk_model(
+                        walk_provider, runtime, binding, system, [*view, nudge], tools, cancel
+                    )
+                except ProviderError as exc:
+                    if provider_failure_category(exc) == "cancelled":
+                        turn.stopped = "cancelled"
+                        self.on_event({"type": "stopped", "reason": "cancelled"})
+                        return turn
+                    again = None
+                if again is not None:
+                    reply = again
+                    if cancel is not None and cancel.is_set():
+                        turn.stopped = "cancelled"
+                        self.on_event({"type": "stopped", "reason": "cancelled"})
+                        return turn
             if at_step_limit and reply.tool_calls:
                 # A permissive/scripted adapter may still propose tools. Never
                 # execute them or leave unmatched calls in the next turn.

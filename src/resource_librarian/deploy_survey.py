@@ -245,7 +245,8 @@ def survey(folder: Path | str, *, geographer=None) -> Survey:
         if geographer.get('enabled'):
             from .folder_review import cli, inventory
             plan = cli(geographer, ['init-workspace', '--root', str(root), '--catalog',
-                str(geographer.get('catalog') or Path(tempfile.gettempdir()) / 'unused-survey-catalog.sqlite'),
+                str(geographer.get('catalog_path') or geographer.get('catalog')
+                    or Path(tempfile.gettempdir()) / 'unused-survey-catalog.sqlite'),
                 '--survey-in', '-'], inventory(out))
             out.geo_grapher = dict(plan=plan)
         return out

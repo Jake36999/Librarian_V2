@@ -1285,6 +1285,8 @@ class App:
         else:
             writer_state = "closed"
         stamp = self._code_stamp()
+        from .plugin_contract import core_contract, library_mode, normalize_geo_status
+        mode_info = library_mode(self.vault)
         return {
             "core_version": __version__, "protocol_version": PROTOCOL_VERSION,
             "ui_build_id": stamp.get("ui_build_id") or ("development" if __version__.endswith(".dev0") else __version__),
@@ -1292,6 +1294,10 @@ class App:
             "source_tree": stamp.get("source_tree", ""),
             "build_info": stamp,
             "compatible_adapter_range": ADAPTER_PROTOCOL_RANGE,
+            "library_type": mode_info["library_type"],
+            "library_skin": mode_info["skin"],
+            "plugin_contract": core_contract(),
+            "plugins": {"geo-grapher": normalize_geo_status({**self.geo.status(), "open_url": self.geo.open_url()})},
             "enabled_features": ["vault_coordinator", "vault_writer", "document_leases",
                                  "host_registry", "qualification", "agent_profiles",
                                  "tool_bundles", "audited_macros", "checkpoints",
@@ -3016,7 +3022,7 @@ class App:
                      "complete the open work, and report any information you cannot verify as a gap. Do not "
                      "claim the session or requested work is complete while session_status still shows open items.")
 
-    def chat(self, text: str, display: str = "") -> dict[str, Any]:
+    def chat(self, text: str, display: str = "", *, retry: bool = False) -> dict[str, Any]:
         text = (text or "").strip()
         if not text:
             raise ApiError(400, "an empty message")
@@ -3043,7 +3049,7 @@ class App:
                 # thread itself each turn (an unknown macro, a 600 s wait, parked again).
                 sent = (text + "\n\n[Librarian: this message resumed the parked thread; it is open "
                         "now. Do not try to resume it.]") if resumed else text
-                result = loop.send(sent, cancel=cancel, display=display)
+                result = loop.send(sent, cancel=cancel, display=display, retry=retry)
                 self._touch_desk(text)
                 event = {"type": "turn_done", **result.to_dict(), "session": self.session_view()}
             except Exception as exc:                        # noqa: BLE001
@@ -4981,8 +4987,14 @@ class App:
             # A manually removed selected profile must leave the browser able
             # to repair settings; chat itself still fails closed.
             pass
+        from .plugin_contract import core_contract, library_mode, normalize_geo_status
+        mode_info = library_mode(self.vault)
         return {"version": __version__, "vault": self.vault.root.name,
                 "vault_name": self.vault.title, "vault_path": str(self.vault.root),
+                "library_type": mode_info["library_type"],
+                "library_skin": mode_info["skin"],
+                "plugin_contract": core_contract(),
+                "plugins": {"geo-grapher": normalize_geo_status({**self.geo.status(), "open_url": self.geo.open_url()})},
                 "mode": self.broker.mode, "pending": self.broker.pending(),
                 "tool_settings": dict(self.broker.settings),
                 "busy": self.busy, "tiers": data.get("tiers") or [],
@@ -5363,6 +5375,17 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         start_time=(query.get("start_time") or [""])[0],
                         end_time=(query.get("end_time") or [""])[0],
                     ))
+                if url.path == "/api/plugins/contract":
+                    from .plugin_contract import core_contract, library_mode, normalize_geo_status
+                    mode_info = library_mode(app.vault)
+                    return self._json(200, {
+                        **core_contract(),
+                        **mode_info,
+                        "plugins": {"geo-grapher": normalize_geo_status({**app.geo.status(), "open_url": app.geo.open_url()})},
+                    })
+                if url.path == "/api/grants":
+                    from .library_grants import LibraryGrantStore
+                    return self._json(200, {"grants": LibraryGrantStore(app.vault).list()})
                 if url.path == "/api/keys":
                     return self._json(200, {"keys": app.keys.all(),
                                             "backend": app.keys.backend})
@@ -5453,7 +5476,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ApiError(400, "to_index is a JSON integer")
                 return app.rewind_conversation(to_index)
             if path == "/api/chat":
-                return app.chat(str(body.get("text") or ""))
+                return app.chat(str(body.get("text") or ""), retry=bool(body.get("retry")))
             if path == "/api/sources/label":
                 # A person changes a source's authorship label (G4); an agent cannot (PERSON_CONFIRMS).
                 return app.person_call("source_label", {"id": str(body.get("id") or ""),
@@ -5494,6 +5517,78 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                        actor=actor)
             if path == "/api/folders/split":
                 return app.folder_split(str(body.get("source_root") or ""), str(body.get("path") or ""))
+            if path == "/api/plugins/handshake":
+                from .plugin_contract import evaluate_handshake, library_mode
+                mode_info = library_mode(app.vault)
+                try:
+                    return evaluate_handshake(
+                        body.get("manifest") if isinstance(body.get("manifest"), dict) else body,
+                        library_type=str(body.get("library_type") or mode_info["library_type"]),
+                        installed=bool(body.get("installed", True)),
+                        reachable=bool(body.get("reachable", True)),
+                        interrupted=bool(body.get("interrupted", False)),
+                    )
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
+            if path == "/api/library/mode":
+                from .plugin_contract import set_library_mode
+                try:
+                    return set_library_mode(app.vault, str(body.get("library_type") or ""),
+                                            str(body.get("skin") or ""))
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
+            if path == "/api/grants":
+                from .library_grants import LibraryGrantStore, GRANT_SCOPE_GOLD_SILVER_RO
+                store = LibraryGrantStore(app.vault)
+                if body.get("revoke"):
+                    try:
+                        return store.revoke(str(body.get("grant_id") or ""))
+                    except LookupError as exc:
+                        raise ApiError(404, str(exc)) from exc
+                try:
+                    return store.create(
+                        str(body.get("grantee") or ""),
+                        scope=str(body.get("scope") or GRANT_SCOPE_GOLD_SILVER_RO),
+                        label=str(body.get("label") or ""),
+                    )
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
+            if path == "/api/grants/check-quote":
+                from .library_grants import check_quote_in_vault
+                try:
+                    return check_quote_in_vault(
+                        app.vault,
+                        str(body.get("source") or ""),
+                        str(body.get("quote") or ""),
+                        normalize_whitespace=bool(body.get("normalize_whitespace", True)),
+                        grant_id=str(body.get("grant_id") or ""),
+                    )
+                except PermissionError as exc:
+                    raise ApiError(403, str(exc)) from exc
+                except FileNotFoundError as exc:
+                    raise ApiError(404, str(exc)) from exc
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
+            if path == "/api/grants/read":
+                from .library_grants import granted_read
+                from .search import search as run_search
+                try:
+                    return granted_read(
+                        app.vault,
+                        str(body.get("grant_id") or ""),
+                        action=str(body.get("action") or ""),
+                        path=str(body.get("path") or ""),
+                        query=str(body.get("query") or ""),
+                        quote=str(body.get("quote") or ""),
+                        normalize_whitespace=bool(body.get("normalize_whitespace", True)),
+                        search_fn=lambda q: app.index.run(lambda engine: run_search(engine, q).to_dict()),
+                    )
+                except PermissionError as exc:
+                    raise ApiError(403, str(exc)) from exc
+                except FileNotFoundError as exc:
+                    raise ApiError(404, str(exc)) from exc
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from exc
             if path == "/api/mode":
                 return app.set_mode(str(body.get("mode") or ""))
             if path == "/api/permission":

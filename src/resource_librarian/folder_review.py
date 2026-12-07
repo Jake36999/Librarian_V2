@@ -167,6 +167,23 @@ def configuration(vault):
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'enabled': False}
 
 
+def catalog_path(vault) -> Path:
+    """Resolve the library's Geo-Grapher SQLite catalog path.
+
+    Reads optional ``catalog_path`` (or legacy ``catalog``) from
+    ``.librarian/geographer.json`` so large graph stores can live on another
+    volume (for example ``E:\\Librarian-graphs\\<library>\\catalog.sqlite``).
+    """
+    cfg = configuration(vault)
+    raw = str(cfg.get('catalog_path') or cfg.get('catalog') or '').strip()
+    if raw:
+        candidate = Path(raw)
+        if not candidate.is_absolute():
+            candidate = vault.root / candidate
+        return candidate.resolve()
+    return vault.librarian / 'geographer' / 'catalog.sqlite'
+
+
 
 DATA_EXTENSIONS = {'.json', '.jsonl', '.csv', '.tsv', '.npy', '.npz', '.h5', '.hdf5', '.parquet', '.pkl',
                    '.pickle', '.mat', '.dat', '.bin', '.pcap', '.pcapng', '.sqlite', '.db', '.arrow', '.feather'}
@@ -351,8 +368,11 @@ class FolderReview:
         self.commit = commit or (lambda fn: fn())
 
     def _apply(self, request):
-        return self.applier(request) if self.applier else cli(self.config,
-            ['apply-folder-review', '--catalog', str(self.vault.librarian / 'geographer/catalog.sqlite')], request)
+        if self.applier:
+            return self.applier(request)
+        cat = catalog_path(self.vault)
+        cat.parent.mkdir(parents=True, exist_ok=True)
+        return cli(self.config, ['apply-folder-review', '--catalog', str(cat)], request)
 
     def list(self, *, include_provenance=True):
         folder = self.store.folder('folder')
@@ -397,9 +417,15 @@ class FolderReview:
 
     def _stage_inventory(self, found, record):
         from . import folder_intake
-        plan = self.planner(found) if self.planner else (getattr(found, 'geo_grapher', {}) or {}).get('plan') or cli(self.config,
-            ['init-workspace', '--root', found.canonical_root, '--catalog',
-             str(self.vault.librarian / 'geographer/catalog.sqlite'), '--survey-in', '-'], inventory(found))
+        if self.planner:
+            plan = self.planner(found)
+        elif getattr(found, 'geo_grapher', None):
+            plan = (found.geo_grapher or {}).get('plan')
+        else:
+            cat = catalog_path(self.vault)
+            cat.parent.mkdir(parents=True, exist_ok=True)
+            plan = cli(self.config, ['init-workspace', '--root', found.canonical_root, '--catalog',
+                                     str(cat), '--survey-in', '-'], inventory(found))
         if plan.get('shared_survey_fingerprint') != found.fingerprint:
             raise ValueError('SHARED_SURVEY_MISMATCH: both consumers must use the same survey')
         root = Path(found.canonical_root); existing = {c['id']: c for c in self.list()}; cards = []

@@ -13,7 +13,7 @@ export interface ChatHooks {
   openNote(name: string): void;
   effectOf(tool: string): string;
   onSession(session: Session): void;
-  resend(text: string): void;
+  resend(text: string, retry?: boolean): void;
   rewind(index: number): void;
   branch(index: number): void;
   continueSession(): void;
@@ -122,6 +122,8 @@ export class Chat {
   readonly plan = h("aside", { class: "plan", "aria-label": "Plan" });
   private rail = new Map<string, HTMLElement[]>();     // tool -> lines waiting for a result
   private cards = new Map<string, HTMLElement>();      // permission request id -> card
+  private pendingPermissions = new Set<string>();
+  private turnActive = false;
   private working: HTMLElement | null = null;
   private outcomeCard: HTMLElement | null = null;
   private lastUserText = "";                           // for Retry, after a failed turn
@@ -184,7 +186,7 @@ export class Chat {
     if (opts.canRetry) {
       actions.push(h("button", {
         class: "icon-btn", title: "Retry: send this again", "aria-label": "Retry",
-        onclick: () => this.hooks.resend(text),
+        onclick: () => this.hooks.resend(text, true),
       }, retryIcon()));
     }
     if (opts.index !== undefined) {
@@ -214,6 +216,8 @@ export class Chat {
   /** Clear the chat pane in place when switching libraries without reloading the host window. */
   clearLog(): void {
     this.rail.clear();
+    this.pendingPermissions.clear();
+    this.turnActive = false;
     this.setWorking(false);
     this.cards.clear();
     this.outcomeCard = null;
@@ -279,11 +283,17 @@ export class Chat {
   }
 
   setWorking(on: boolean): void {
-    if (on && !this.working) {
+    this.turnActive = on;
+    this.syncWorkingIndicator();
+  }
+
+  private syncWorkingIndicator(): void {
+    const shouldShow = this.turnActive && this.pendingPermissions.size === 0;
+    if (shouldShow && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working…");
       this.log.append(this.working);
       this.scroll();
-    } else if (!on && this.working) {
+    } else if (!shouldShow && this.working) {
       this.working.remove();
       this.working = null;
     }
@@ -375,6 +385,9 @@ export class Chat {
         this.append(this.bubble("user", this.lastUserText));
         this.setWorking(true);
         break;
+      case "turn_retry":
+        this.setWorking(true);
+        break;
       case "text": {
         const bubble = this.bubble("assistant", String(event.text ?? ""));
         // MF-027a: the final reply carries its id, so a review that arrives later is
@@ -386,18 +399,23 @@ export class Chat {
       case "tool_call": {
         const tool = String(event.tool);
         const write = this.hooks.effectOf(tool) !== "read";
+        const args = (event.arguments ?? {}) as Record<string, any>;
+        const target = toolTarget(args);
         const line = h("div", { class: `tool${write ? " write" : ""}` },
-          h("code", {}, tool), " · ", h("span", { class: "dim" }, "running"));
+          h("code", {}, tool),
+          target ? h("span", { class: "dim" }, ` (${target})`) : null,
+          " · ", h("span", { class: "dim" }, "running"));
         this.rail.set(tool, [...(this.rail.get(tool) ?? []), line]);
         this.append(line);
         break;
       }
       case "tool_result": {
         const tool = String(event.tool);
+        const effect = this.hooks.effectOf(tool);
         const waiting = this.rail.get(tool) ?? [];
         const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
         const result = (event.result ?? {}) as Record<string, any>;
-        clear(line, h("code", {}, tool), " · ", summarise(tool, result, this.hooks.openNote));
+        clear(line, h("code", {}, tool), " · ", summarise(tool, result, this.hooks.openNote, effect));
         if (["run_workflow","run_pipeline","run_resume","run_status"].includes(tool)) {
           const card = this.uncertainRun(result);
           if (card) line.append(card);
@@ -417,15 +435,20 @@ export class Chat {
         break;
       }
       case "permission_request":
+        this.pendingPermissions.add(String(event.id ?? ""));
+        this.syncWorkingIndicator();
         this.permission(event);
         break;
       case "permission_decided": {
-        const card = this.cards.get(String(event.id));
+        const id = String(event.id ?? "");
+        this.pendingPermissions.delete(id);
+        const card = this.cards.get(id);
         if (card) {
           card.classList.add(cls("done"));
           const row = card.querySelector(sel(".row"));
           if (row) clear(row as HTMLElement, h("em", {}, sentence(String(event.reason ?? event.outcome))));
         }
+        this.syncWorkingIndicator();
         break;
       }
       case "reply_reviewed": {
@@ -469,6 +492,7 @@ export class Chat {
         break;
       }
       case "turn_done":
+        this.pendingPermissions.clear();
         this.setWorking(false);
         if (event.stopped === "cancelled") {
           this.append(h("div", { class: "tool" }, "Reply stopped."));
@@ -486,7 +510,7 @@ export class Chat {
           this.append(h("div", { class: "error" }, `${copy.heading}: ${event.error}. `,
             copy.advice, " ",
             h("button", { class: "icon-btn", title: "Retry: send this again",
-              "aria-label": "Retry", onclick: () => this.hooks.resend(this.lastUserText) },
+              "aria-label": "Retry", onclick: () => this.hooks.resend(this.lastUserText, true) },
               retryIcon()),
             this.hooks.openModelPicker ? h("button", { class: "ghost",
               onclick: () => this.hooks.openModelPicker?.(),
@@ -496,6 +520,7 @@ export class Chat {
         this.hooks.onSession((event.session as Session) ?? null);
         break;
       case "error":
+        this.pendingPermissions.clear();
         this.setWorking(false);
         if (event.failure_category === "local_environment") {
           this.append(h("div", { class: "error" }, "Local environment issue (not a model result): ",
@@ -506,6 +531,7 @@ export class Chat {
         break;
       case "conversation_reset":
         this.rail.clear();
+        this.pendingPermissions.clear();
         this.setWorking(false);
         this.cards.clear();
         this.empty();
@@ -1238,7 +1264,18 @@ function stopReasonView(stop: Record<string, any>): HTMLElement {
     stop.reason ? `: ${String(stop.reason)}` : "", stop.epoch !== undefined ? ` (epoch ${String(stop.epoch)})` : "");
 }
 
-export function summarise(tool: string, r: Record<string, any>, openNote: (name: string) => void): Node {
+function toolTarget(args: Record<string, any>): string {
+  for (const key of ["path", "folder", "source", "file", "project", "note", "name", "query"]) {
+    const val = args?.[key];
+    if (typeof val === "string" && val.trim()) {
+      const cleaned = val.trim();
+      return cleaned.length > 72 ? `${cleaned.slice(0, 69)}…` : cleaned;
+    }
+  }
+  return "";
+}
+
+export function summarise(tool: string, r: Record<string, any>, openNote: (name: string) => void, effect = "write"): Node {
   if (r.error === "refused" || r.refused) return refusalView(r);
   if (r.error) return h("span", {}, `failed: ${r.detail ?? r.error}`);
   if (Array.isArray(r.results)) {
@@ -1267,12 +1304,22 @@ export function summarise(tool: string, r: Record<string, any>, openNote: (name:
   if (r.question_id && r.answer !== undefined) return h("span", {}, `asked and answered: “${String(r.answer).slice(0, 80)}”`);
   if (r.needs_person || r.question_id) return h("span", {}, "asked you a question (see the plan)");
   if (tool === "get_note" && r.name) return h("span", {}, "read ", link(r.path ?? r.name, r.name, openNote));
+  if (tool === "list_files" && typeof r.folder === "string") {
+    const count = Array.isArray(r.entries) ? r.entries.length : 0;
+    return h("span", {}, "listed ", h("code", {}, r.folder || "/"), ` (${count})`);
+  }
+  if (tool === "check_quote" && typeof r.source_path === "string") {
+    return h("span", {}, r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
+  }
   // A project file's path is relative to the project folder, not the vault: no vault link, and
   // reading is not writing.
   if (tool === "read_project" || tool === "project_map") return h("span", {}, "read ", h("code", {}, String(r.path || r.project || "the project")));
   if ((tool === "project_edit" || tool === "project_restore") && typeof r.path === "string") {
     return h("span", {}, r.dry_run ? "proposed an edit to " : "edited ", h("code", {}, r.path));
   }
-  if (r.path && typeof r.path === "string") return h("span", {}, "wrote ", link(r.path, pathName(r.path), openNote));
+  if (r.path && typeof r.path === "string") {
+    if (effect === "read") return h("span", {}, "read ", h("code", {}, r.path));
+    return h("span", {}, "wrote ", link(r.path, pathName(r.path), openNote));
+  }
   return h("span", {}, "done");
 }

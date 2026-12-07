@@ -210,7 +210,7 @@ export class Settings {
       commands: "hotkeys obsidian shortcuts keyboard bindings alt shift workflows",
       connections: "api keys providers hosts l1 probe billing usage keychain deepinfra openai anthropic tavily brave github",
       mcp: "mcp servers geo-grapher graphs sandbox output semantic scholar playwright apify external tools integrations",
-      models: "lead scribe notes clerk reviewer oracle repair tts stt ocr embeddings presets voice speech",
+      models: "lead scribe notes clerk reviewer oracle doctor repair tts stt ocr embeddings presets voice speech",
       context: "chat behaviour send shortcut reply length stance coach answer obsidian active instructions lenses",
       review: "promotion mode staging person agent policy",
       permissions: "tool permissions allow ask deny intake",
@@ -232,7 +232,7 @@ export class Settings {
       { id: "models", section: "Models & services", label: "Scribe / Notes model (chat role 2)", keywords: "tier 2 notes scribe writing model", target: "notes" },
       { id: "models", section: "Models & services", label: "Clerk / small tasks / reviewer (chat role 3)", keywords: "tier 3 clerk reviewer small tasks", target: "role" },
       { id: "models", section: "Models & services", label: "Oracle model (independent claim review)", keywords: "oracle independent verify review", target: "oracle" },
-      { id: "models", section: "Models & services", label: "Repair model (held/failed work fixes)", keywords: "repair fix held failed", target: "repair" },
+      { id: "models", section: "Models & services", label: "Doctor model (held/failed work repair)", keywords: "doctor repair fix held failed", target: "repair" },
       { id: "models", section: "Models & services", label: "Read aloud / text to speech (TTS)", keywords: "tts voice audio speak speech", target: "tts" },
       { id: "models", section: "Models & services", label: "Speech recognition (STT)", keywords: "stt whisper microphone transcription speech", target: "stt" },
       { id: "models", section: "Models & services", label: "Semantic search / embeddings", keywords: "embeddings vectors semantic search", target: "embeddings" },
@@ -295,7 +295,7 @@ export class Settings {
       if (target === "notes") this.body.querySelector<HTMLElement>('[aria-label="Choose Notes model"]')?.focus();
       if (target === "role") this.body.querySelector<HTMLElement>('[aria-label="Choose Small tasks / reviewer model"]')?.focus();
       if (target === "oracle") this.body.querySelector<HTMLElement>('.lib-role-slot-oracle button, [aria-label="Choose Oracle model"]')?.focus();
-      if (target === "repair") this.body.querySelector<HTMLElement>('.lib-role-slot-repair button, [aria-label="Choose Repair model"]')?.focus();
+      if (target === "repair") this.body.querySelector<HTMLElement>('.lib-role-slot-repair button, [aria-label="Choose Doctor model"], [aria-label="Choose Repair model"]')?.focus();
       if (id === "commands") Array.from(this.body.querySelectorAll("strong")).find(el => el.textContent === label)?.closest(".lib-settings-role")?.querySelector("button")?.focus();
       if (service) this.focusService = service;
       if (target === "preset" || target === "active") {
@@ -388,17 +388,17 @@ export class Settings {
             catch(err) { button.after(h("span",{role:"alert"},(err as Error).message)); button.disabled = false; }
           }},"Clear from this role"));
       }),
-      h("h3", {}, "Review and repair"), this.roleSlots(),
+      h("h3", {}, "Review and Doctor"), this.roleSlots(),
       h("h3", {}, "Supporting services"), h("p", { class: "settings-help" }, "Expand a service to choose its model or check its configuration."),
       this.serviceModels(), more, researchSetups(this.api, this.state, this.refresh));
   }
 
-  /** The Oracle and Repair slots: a model apart from the Lead that checks claims and repairs. With no
+  /** The Oracle and Doctor slots: models apart from the Lead that review claims and repair held work. With no
    *  oracle assigned, offering claims are held for a person. Right-click a slot to empty it. */
   private roleSlots(): HTMLElement {
     const NAMES: Record<string, [string, string]> = {
       oracle: ["Oracle", "Reviews claims apart from the Lead"],
-      repair: ["Repair", "Proposes fixes for held or failed work"],
+      repair: ["Doctor", "Proposes fixes for held or failed work"],
     };
     const host = h("div", { class: "role-slots" }, h("p", { class: "dim" }, "Loading…"));
     const paint = async () => {
@@ -986,7 +986,7 @@ export class Settings {
     const probeRoles = ["lead", "scribe", "clerk", "research_helper", "oracle", "repair"] as const;
     const probeRoleSelect = h("select", {
       "aria-label": `L1 probe role on ${row.display_name ?? row.id}`,
-    }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r))) as HTMLSelectElement;
+    }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r === "repair" ? "Doctor (repair)" : r))) as HTMLSelectElement;
     if (!probeRoles.includes(defaultRole as (typeof probeRoles)[number])) {
       probeRoleSelect.value = "lead";
     }

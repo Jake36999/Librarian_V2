@@ -141,7 +141,7 @@ class App {
       openNote,
       effectOf: (tool) => this.effects.get(tool) ?? "write",
       onSession: (s) => this.setSession(s),
-      resend: (text) => void this.sendText(text),
+      resend: (text, retry = false) => void this.sendText(text, "/api/chat", retry),
       newThread: () => void this.reset(),
       continueSession: () => void this.sendText("", "/api/chat/continue"),
       openModelPicker: () => {
@@ -276,7 +276,10 @@ class App {
     };
     this.checkpointButton.onclick = () => {
       this.toggle(this.checkpoints);
-      if (this.checkpoints.open) void this.refreshCheckpoints();
+      if (this.checkpoints.open) {
+        this.renderCheckpoints();
+        void this.refreshCheckpoints();
+      }
     };
     // The website hands over to Obsidian by its URL scheme; the plugin passes its own.
     const elsewhere = h("button", {
@@ -722,7 +725,8 @@ class App {
     this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}`
       : (tier ? `${tier.model} · ${PROVIDERS[tier.provider] ?? tier.provider}` : "Choose chat models");
     renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
-    const pending = ((this.state.pending_checkpoints ?? []) as any[]).length + ((this.state.pending ?? []) as any[]).length
+    const pendingPermissionsCount = Math.max(this.waiting.size, ((this.state.pending ?? []) as any[]).length);
+    const pending = ((this.state.pending_checkpoints ?? []) as any[]).length + pendingPermissionsCount
       + ((this.session?.questions ?? []) as any[]).filter((q) => q.answer === null || q.answer === undefined).length;
     this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) ▾` : "Checkpoints ▾";
     if (this.checkpoints.open) this.renderCheckpoints();
@@ -1239,12 +1243,12 @@ class App {
    *  button - which resends the same text without touching the composer.
    *  One request at a time: a second press while one is pending sends
    *  nothing. True when the server accepted it. */
-  private async sendText(text: string, endpoint = "/api/chat"): Promise<boolean> {
+  private async sendText(text: string, endpoint = "/api/chat", retry = false): Promise<boolean> {
     if ((!text && endpoint === "/api/chat") || this.sending) return false;
     this.sending = true;
     this.paintSendButton();
     try {
-      await this.api.post(endpoint, endpoint === "/api/chat" ? { text } : {});
+      await this.api.post(endpoint, endpoint === "/api/chat" ? { text, ...(retry ? { retry: true } : {}) } : {});
       this.state.busy = true;
       return true;
     } catch (e) {

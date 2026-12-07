@@ -1,0 +1,325 @@
+"""Tests for AM-03 unified Core/plugin contract, library-mode gating, and Gold/Silver grants + check_quote."""
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from urllib import error as urllib_error, request as urllib_request
+
+from resource_librarian import __version__
+from resource_librarian.app import App, build
+from resource_librarian.init import init
+from resource_librarian.keys import KeyStore
+from resource_librarian.library_grants import (
+    GRANT_SCOPE_GOLD_SILVER_RO,
+    LibraryGrantStore,
+    check_quote_in_vault,
+    check_tool_allowed,
+    granted_read,
+    source_tier,
+)
+from resource_librarian.plugin_contract import (
+    DEGRADED_STATES,
+    PLUGIN_CONTRACT_VERSION,
+    core_contract,
+    evaluate_handshake,
+    library_mode,
+    normalize_geo_status,
+    set_library_mode,
+)
+from resource_librarian.registry import Context, REGISTRY
+from resource_librarian.vault import Vault
+
+
+def _api(url: str, token: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib_request.Request(
+        f"{url}{path}",
+        data=data,
+        method="POST" if body is not None else "GET",
+        headers={
+            "X-Librarian-Token": token,
+            **({"Content-Type": "application/json"} if data is not None else {}),
+        },
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib_error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
+def test_handshake_states_and_zero_standard_library_leakage(vault: Vault):
+    contract = core_contract()
+    assert contract["contract_version"] == PLUGIN_CONTRACT_VERSION
+    assert tuple(contract["degraded_states"]) == DEGRADED_STATES
+
+    expansion_manifest = {
+        "plugin_id": "expansion-mode-pack",
+        "plugin_version": "1.2.0",
+        "kind": "library_mode",
+        "contract_version": PLUGIN_CONTRACT_VERSION,
+        "core_version_range": ">=3.0.0,<3.1.0",
+        "library_types": ["studio"],
+    }
+
+    # All five states behave deterministically and never leak into standard libraries.
+    assert evaluate_handshake(expansion_manifest, installed=False)["state"] == "absent"
+    assert evaluate_handshake(expansion_manifest, reachable=False)["state"] == "unavailable"
+    assert evaluate_handshake(expansion_manifest, interrupted=True)["state"] == "interrupted"
+    assert (
+        evaluate_handshake({**expansion_manifest, "core_version_range": ">=9.0.0,<10.0.0"})["state"]
+        == "incompatible"
+    )
+    assert (
+        evaluate_handshake({**expansion_manifest, "contract_version": "999"})["state"]
+        == "incompatible"
+    )
+
+    std = evaluate_handshake(expansion_manifest, library_type="standard")
+    assert std["ok"] is True
+    assert std["state"] == "healthy"
+    assert std["active_for_library"] is False
+
+    studio = evaluate_handshake(expansion_manifest, library_type="studio")
+    assert studio["ok"] is True
+    assert studio["state"] == "healthy"
+    assert studio["active_for_library"] is True
+
+    # Sidecar geo normalization covers all five taxonomy values.
+    assert normalize_geo_status({"state": "running"})["state"] == "healthy"
+    assert normalize_geo_status({"state": "disabled"})["state"] == "absent"
+    assert normalize_geo_status({"state": "stopped"})["state"] == "unavailable"
+    assert (
+        normalize_geo_status({"state": "failed", "error": "GEOGRAPHER_INCOMPATIBLE"})["state"]
+        == "incompatible"
+    )
+    assert (
+        normalize_geo_status({"state": "failed", "error": "GEOGRAPHER_EXITED: code 1"})["state"]
+        == "interrupted"
+    )
+
+    assert library_mode(vault)["library_type"] == "standard"
+    set_library_mode(vault, "custom-mode", skin="graphite")
+    assert library_mode(vault) == {"library_type": "custom-mode", "skin": "graphite"}
+
+
+def test_gold_silver_grant_filters_writes_internal_and_bronze(vault: Vault):
+    # Accepted Gold and Silver sources
+    gold = vault.root / "Sources" / "Gold Paper.md"
+    gold.parent.mkdir(parents=True, exist_ok=True)
+    gold.write_text(
+        "---\ntype: source\ntier: gold\nauthorship: third_party\nstatus: accepted\n---\n\n"
+        "# Main Results\nWe observed a 42% throughput gain under batching.\n",
+        encoding="utf-8",
+    )
+    silver = vault.root / "Sources" / "Silver Note.md"
+    silver.write_text(
+        "---\ntype: source\nauthorship: owner_created\n---\n\nSilver line on deterministic locks.\n",
+        encoding="utf-8",
+    )
+    # Disallowed paths / tiers
+    bronze = vault.root / "Sources" / "Bronze Draft.md"
+    bronze.write_text("---\ntype: source\ntier: bronze\n---\nUnverified Bronze text.\n", encoding="utf-8")
+    staged = vault.root / "Sources" / "Staged Note.md"
+    staged.write_text("---\ntype: source\nstatus: staged\n---\nNot accepted yet.\n", encoding="utf-8")
+    offering = vault.root / "Offerings" / "Secret Plan.md"
+    offering.parent.mkdir(parents=True, exist_ok=True)
+    offering.write_text("---\ntype: offering\n---\nInternal offering prose.\n", encoding="utf-8")
+    report = vault.root / "Reports" / "Internal.md"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("Internal report prose.\n", encoding="utf-8")
+    app_note = vault.root / "Applications" / "App.md"
+    app_note.parent.mkdir(parents=True, exist_ok=True)
+    app_note.write_text("Internal application prose.\n", encoding="utf-8")
+    env_file = vault.root / ".env"
+    env_file.write_text("API_KEY=supersecret\n", encoding="utf-8")
+
+    assert source_tier(vault, "Sources/Gold Paper.md")[0] is True
+    assert source_tier(vault, "Sources/Silver Note.md") == (True, "silver", "owner_created")
+    assert source_tier(vault, "Sources/Bronze Draft.md")[0] is False
+    assert source_tier(vault, "Sources/Staged Note.md")[0] is False
+    assert source_tier(vault, "Offerings/Secret Plan.md")[0] is False
+    assert source_tier(vault, "Reports/Internal.md")[0] is False
+    assert source_tier(vault, "Applications/App.md")[0] is False
+    assert source_tier(vault, ".librarian/library-grants.json")[0] is False
+
+    grant = LibraryGrantStore(vault).create("consumer-library", label="Studio Sources")
+    assert grant["scope"] == GRANT_SCOPE_GOLD_SILVER_RO
+
+    # Write tools and consult-mutable tools are blocked under the grant.
+    for blocked_tool in ("write_note", "edit_note", "ingest", "project_edit", "commit_vault"):
+        try:
+            check_tool_allowed(grant, blocked_tool)
+        except PermissionError as exc:
+            assert "GRANT_WRITE_FORBIDDEN" in str(exc)
+        else:
+            raise AssertionError(f"Expected write tool {blocked_tool} to fail")
+
+    search_out = granted_read(vault, grant["id"], action="search", query="gain")
+    paths = [r["fields"]["path"] for r in search_out["results"]]
+    assert "Sources/Gold Paper.md" in paths
+    assert "Offerings/Secret Plan.md" not in paths
+    assert "Reports/Internal.md" not in paths
+    assert "Sources/Bronze Draft.md" not in paths
+
+    # Blocked targets fail even if requested directly via read_source or check_quote.
+    for bad_path in (
+        "Offerings/Secret Plan.md",
+        "Reports/Internal.md",
+        "Applications/App.md",
+        "Sources/Bronze Draft.md",
+        "Sources/Staged Note.md",
+        ".librarian/library-grants.json",
+        "../outside.txt",
+        ".env",
+    ):
+        try:
+            granted_read(vault, grant["id"], action="check_quote", path=bad_path, quote="prose")
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError(f"Expected PermissionError for {bad_path}")
+
+    # Direct conversion under .librarian/conversions is permitted only when linked to accepted Gold/Silver source.
+    conv_dir = vault.librarian / "conversions"
+    conv_dir.mkdir(parents=True, exist_ok=True)
+    conv_file = conv_dir / "gold-paper.md"
+    conv_file.write_text("# Page 1\nDirect conversion quote here.\n", encoding="utf-8")
+    (conv_dir / "index.json").write_text(
+        json.dumps(
+            {
+                "items": {
+                    "gold-1": {
+                        "path": ".librarian/conversions/gold-paper.md",
+                        "source": "Sources/Gold Paper.md",
+                        "errors": [],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    conv_quote = granted_read(
+        vault, grant["id"], action="check_quote", path=".librarian/conversions/gold-paper.md", quote="Direct conversion quote"
+    )
+    assert conv_quote["found"] is True
+
+    # Revoking blocks subsequent access.
+    LibraryGrantStore(vault).revoke(grant["id"])
+    try:
+        granted_read(vault, grant["id"], action="search", query="gain")
+    except PermissionError as exc:
+        assert "GRANT_INACTIVE" in str(exc)
+    else:
+        raise AssertionError("Revoked grant must be rejected")
+
+
+def test_cross_core_check_quote_without_read_route_required(tmp_path: Path):
+    # Two completely separate Core instances: Research Library + Consumer Library
+    research_root = tmp_path / "ResearchLib"
+    consumer_root = tmp_path / "ConsumerLib"
+    init(research_root, name="Research")
+    init(consumer_root, name="Consumer")
+    research_vault = Vault(research_root)
+    consumer_vault = Vault(consumer_root)
+
+    long_source = research_vault.root / "Sources" / "Batching Study.md"
+    long_source.parent.mkdir(parents=True, exist_ok=True)
+    filler = ("Padding sentence for bounded context verification. " * 40) + "\n"
+    long_source.write_text(
+        "---\ntype: source\ntier: gold\nauthorship: third_party\nstatus: accepted\n---\n\n"
+        "# Architecture\n"
+        + filler
+        + "Exact quote: pre-flight reservation locks prevent\n  concurrent overspend across batches.\n"
+        + filler,
+        encoding="utf-8",
+    )
+
+    research_app = App(research_vault, token="research-tok", keys=KeyStore(use_keyring=False))
+    consumer_app = App(consumer_vault, token="consumer-tok", keys=KeyStore(use_keyring=False))
+    server = build(research_app)
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        # Consumer creates/holds a Gold/Silver read-only grant from Research Core
+        status, grant_res = _api(
+            url, research_app.token, "/api/grants", {"grantee": "Consumer", "scope": GRANT_SCOPE_GOLD_SILVER_RO}
+        )
+        assert status == 200
+        grant_id = grant_res["id"]
+
+        # Research Core verifies exact quote without any _capture_read_route (zero READ_ROUTE_REQUIRED!)
+        status, exact_res = _api(
+            url,
+            research_app.token,
+            "/api/grants/check-quote",
+            {
+                "grant_id": grant_id,
+                "source": "Sources/Batching Study.md",
+                "quote": "Exact quote: pre-flight reservation locks prevent",
+            },
+        )
+        assert status == 200
+        assert exact_res["found"] is True
+        assert exact_res["exact"] is True
+        assert exact_res["match_mode"] == "exact"
+        assert exact_res["locator"]["section"] == "# Architecture"
+        assert len(exact_res["excerpt"]) < 400  # bounded context, never full raw text
+
+        # Whitespace-normalized match across line wraps
+        status, norm_res = _api(
+            url,
+            research_app.token,
+            "/api/grants/check-quote",
+            {
+                "grant_id": grant_id,
+                "source": "Sources/Batching Study.md",
+                "quote": "reservation locks prevent concurrent overspend across batches.",
+            },
+        )
+        assert status == 200
+        assert norm_res["found"] is True
+        assert norm_res["match_mode"] == "normalized"
+
+        # Contract & handshake endpoints on standard consumer Core never leak expansion pack UI
+        c_status, c_meta = _api(url, research_app.token, "/api/plugins/contract")
+        assert c_status == 200
+        assert c_meta["library_type"] == "standard"
+        assert c_meta["core_version"] == __version__
+    finally:
+        server.shutdown()
+        server.server_close()
+        if research_app.mcp is not None:
+            research_app.mcp.stop()
+        if consumer_app.mcp is not None:
+            consumer_app.mcp.stop()
+
+    # Also test @tool check_quote directly via Context with no read_route
+    ctx = Context(tier="consult", vault=research_vault, extras={})
+    tool_out = REGISTRY.call(
+        "check_quote",
+        {"source": "Sources/Batching Study.md", "quote": "Exact quote: pre-flight reservation locks prevent"},
+        ctx,
+    )
+    assert tool_out["found"] is True
+    assert tool_out["exact"] is True
+
+    # PDF page locator works cleanly without READ_ROUTE_REQUIRED
+    pdf_path = research_vault.root / "Sources" / "two-page-study.pdf"
+    pdf_path.write_bytes(
+        b"%PDF-1.4\n"
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+        b"2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n"
+        b"3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /MediaBox [0 0 200 200] /Contents 6 0 R >> endobj\n"
+        b"4 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /MediaBox [0 0 200 200] /Contents 7 0 R >> endobj\n"
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+        b"6 0 obj << /Length 44 >> stream\nBT /F1 12 Tf 10 100 Td (Page one text) Tj ET\nendstream\nendobj\n"
+        b"7 0 obj << /Length 51 >> stream\nBT /F1 12 Tf 10 100 Td (Page two secret quote) Tj ET\nendstream\nendobj\n"
+        b"xref\n0 8\n0000000000 65535 f \n"
+        b"trailer << /Size 8 /Root 1 0 R >>\nstartxref\n0\n%%EOF\n"
+    )
+    pdf_res = check_quote_in_vault(research_vault, "Sources/two-page-study.pdf", "Page two secret quote")
+    assert pdf_res["found"] is True
+    assert pdf_res["exact"] is True
+    assert pdf_res["locator"] == {"page": 2}

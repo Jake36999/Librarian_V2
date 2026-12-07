@@ -5,6 +5,7 @@ import json
 import copy
 from pathlib import Path
 import secrets
+import shlex
 import subprocess
 import time
 
@@ -21,6 +22,214 @@ def git(repo: Path, *args: str) -> str:
     if result.returncode:
         raise WorkError("Git operation failed: " + result.stderr[:500])
     return result.stdout.rstrip("\r\n") if args and args[0] == "status" else result.stdout.strip()
+
+
+def _norm_repo_rel(raw: str) -> str:
+    value = str(raw or "").strip().strip('"').replace("\\", "/")
+    while value.startswith("./"):
+        value = value[2:]
+    return value.rstrip("/")
+
+
+def _parse_porcelain_paths(status_text: str) -> tuple[list[str], list[str]]:
+    """Return ``(modified_or_staged, untracked)`` normalized POSIX paths from porcelain status."""
+    modified: list[str] = []
+    untracked: list[str] = []
+    for line in (status_text or "").splitlines():
+        if len(line) < 4:
+            continue
+        code = line[:2]
+        rest = line[3:]
+        if " -> " in rest and ("R" in code or "C" in code):
+            old_p, new_p = rest.split(" -> ", 1)
+            paths = [_norm_repo_rel(old_p), _norm_repo_rel(new_p)]
+        else:
+            paths = [_norm_repo_rel(rest)]
+        for item in paths:
+            if not item:
+                continue
+            if code == "??":
+                untracked.append(item)
+            else:
+                modified.append(item)
+    return sorted(set(modified)), sorted(set(untracked))
+
+
+def _matches_target(path: str, target: str) -> bool:
+    if not target:
+        return False
+    if target == ".":
+        return True
+    return path == target or path.startswith(target + "/") or target.startswith(path + "/")
+
+
+def _norm_target_entries(entries: Any) -> list[str]:
+    out: list[str] = []
+    for entry in entries or ():
+        raw = entry.get("path") if isinstance(entry, dict) else entry
+        norm = _norm_repo_rel(raw or "")
+        if norm:
+            out.append(norm)
+    return sorted(set(out))
+
+
+def _extract_check_paths(repo: Path, checks: Any) -> list[str]:
+    paths: list[str] = []
+    for check in checks or ():
+        cmd = check.get("command") if isinstance(check, dict) else check
+        tokens: list[str] = []
+        if isinstance(cmd, str):
+            try:
+                tokens = shlex.split(cmd, posix=False)
+            except ValueError:
+                tokens = cmd.split()
+        elif isinstance(cmd, (list, tuple)):
+            tokens = [str(t) for t in cmd]
+        for tok in tokens:
+            cleaned = tok.strip("\"'")
+            if not cleaned or cleaned.startswith("-"):
+                continue
+            # Strip pytest node id (path/to/test.py::test_name)
+            candidate_str = cleaned.split("::", 1)[0]
+            norm = _norm_repo_rel(candidate_str)
+            if not norm or ":" in norm:
+                continue
+            cand = (repo / norm).resolve()
+            if cand.is_relative_to(repo) and (
+                cand.exists() or "/" in norm or norm.endswith((".py", ".ps1", ".sh", ".mjs", ".js", ".ts", ".json", ".yaml", ".yml"))
+            ):
+                paths.append(norm)
+    return sorted(set(paths))
+
+
+def inspect_repository_dirty_state(
+    repository: Path,
+    spec: dict,
+    *,
+    operational_paths: tuple[str, ...] = (),
+) -> dict:
+    """Inspect HEAD revision alignment and broad dirty/untracked scope on ``repository``."""
+    repo = Path(repository).resolve()
+    head_sha = git(repo, "rev-parse", "HEAD")
+    admission = ((spec.get("work_package") or {}).get("admission") or {}) if isinstance(spec, dict) else {}
+    base_revision = str(admission.get("base_revision") or "").strip()
+    head_drift: dict[str, str] | None = None
+    if base_revision:
+        try:
+            resolved_base = git(repo, "rev-parse", base_revision)
+        except WorkError:
+            resolved_base = ""
+        if not resolved_base or head_sha != resolved_base:
+            head_drift = {
+                "head": head_sha,
+                "base_revision": base_revision,
+                "resolved_base": resolved_base,
+            }
+
+    status_out = git(repo, "status", "--porcelain=v1", "--untracked-files=all")
+    modified, untracked = _parse_porcelain_paths(status_out)
+    op_set = {_norm_repo_rel(p) for p in operational_paths if _norm_repo_rel(p)}
+
+    def is_operational(p: str) -> bool:
+        return p == ".librarian" or p.startswith(".librarian/") or p in op_set
+
+    all_dirty = sorted(
+        {p for p in (*modified, *untracked) if p and not is_operational(p)}
+    )
+
+    write_targets = _norm_target_entries(admission.get("write_targets"))
+    read_targets = _norm_target_entries(admission.get("read_targets"))
+    protected_targets = _norm_target_entries(admission.get("protected_targets"))
+
+    source_paths_list: list[str] = []
+    for src in (spec.get("sources") or []) if isinstance(spec, dict) else []:
+        if not isinstance(src, dict) or src.get("tool") not in {"read_project", "read_file"}:
+            continue
+        raw_p = str((src.get("arguments") or {}).get("path") or "").strip()
+        if not raw_p:
+            continue
+        norm_s = _norm_repo_rel(raw_p)
+        if norm_s:
+            source_paths_list.append(norm_s)
+    source_paths = sorted(set(source_paths_list))
+    check_paths = _extract_check_paths(repo, admission.get("checks") or [])
+
+    sibling_dirs = {Path(wt).parent.as_posix() for wt in write_targets}
+
+    categories = {
+        "write_targets": write_targets,
+        "read_targets": read_targets,
+        "protected_targets": protected_targets,
+        "source_paths": source_paths,
+        "check_paths": check_paths,
+    }
+    in_scope: dict[str, list[str]] = {k: [] for k in categories}
+    sibling_dirty: list[str] = []
+    outside_scope: list[str] = []
+
+    for path in all_dirty:
+        matched_any = False
+        for cat, targets in categories.items():
+            if any(_matches_target(path, t) for t in targets):
+                in_scope[cat].append(path)
+                matched_any = True
+        parent = Path(path).parent.as_posix()
+        if not matched_any and parent in sibling_dirs:
+            sibling_dirty.append(path)
+            matched_any = True
+        if not matched_any:
+            outside_scope.append(path)
+
+    in_scope = {k: sorted(set(v)) for k, v in in_scope.items() if v}
+    sibling_dirty = sorted(set(sibling_dirty))
+    outside_scope = sorted(set(outside_scope))
+    clean_repo_strict = bool(spec.get("clean_repo") is True) if isinstance(spec, dict) else False
+
+    clean = (
+        head_drift is None
+        and not in_scope
+        and not sibling_dirty
+        and not (clean_repo_strict and all_dirty)
+    )
+    return {
+        "clean": clean,
+        "head_sha": head_sha,
+        "base_revision": base_revision,
+        "head_drift": head_drift,
+        "clean_repo_strict": clean_repo_strict,
+        "in_scope_dirty_paths": in_scope,
+        "sibling_dirty_paths": sibling_dirty,
+        "outside_scope_dirty_paths": outside_scope,
+        "modified_or_staged": [p for p in modified if p in all_dirty],
+        "untracked": [p for p in untracked if p in all_dirty],
+    }
+
+
+def assert_repository_base_clean(
+    repository: Path,
+    spec: dict,
+    *,
+    operational_paths: tuple[str, ...] = (),
+    check_head_drift: bool = True,
+) -> dict:
+    """Fail closed with ``WORK_DIRTY_BASE`` if repository HEAD drifted or scope is dirty."""
+    state = inspect_repository_dirty_state(repository, spec, operational_paths=operational_paths)
+    has_head_drift = check_head_drift and state["head_drift"] is not None
+    if not has_head_drift and not state["in_scope_dirty_paths"] and not state["sibling_dirty_paths"] and not (
+        state["clean_repo_strict"] and state["outside_scope_dirty_paths"]
+    ):
+        return state
+    reasons: list[str] = []
+    if has_head_drift:
+        hd = state["head_drift"]
+        reasons.append(f"HEAD ({hd['head'][:12]}) != base_revision ({hd['base_revision']})")
+    for cat, paths in state["in_scope_dirty_paths"].items():
+        reasons.append(f"{cat}: {', '.join(paths)}")
+    if state["sibling_dirty_paths"]:
+        reasons.append(f"sibling_dirty_paths: {', '.join(state['sibling_dirty_paths'])}")
+    if state["clean_repo_strict"] and state["outside_scope_dirty_paths"]:
+        reasons.append(f"clean_repo strict dirty paths: {', '.join(state['outside_scope_dirty_paths'])}")
+    raise WorkError("WORK_DIRTY_BASE: " + "; ".join(reasons))
 
 
 def land(repository: Path, candidate: str, branch: str, expected_head: str,
@@ -120,6 +329,16 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
     with exclusive_file_lock(common_dir.resolve() / "librarian-work.lock"):
         ticket = service.get(ticket_id)
         candidate = ticket.get("candidate")
+        if not candidate:
+            ledger_path = service.ledger.path.resolve()
+            operational = (
+                (ledger_path.relative_to(repository).as_posix(),)
+                if ledger_path.is_relative_to(repository)
+                else ()
+            )
+            assert_repository_base_clean(
+                repository, spec, operational_paths=operational, check_head_drift=False
+            )
         if not candidate and folder.exists() and ticket.get("controller_package_sha256"):
             saved_input = json.loads((folder / "package-input.json").read_text(encoding="utf-8"))
             if digest(saved_input) != ticket["controller_package_sha256"] or saved_input != package:

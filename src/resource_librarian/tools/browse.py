@@ -111,8 +111,8 @@ def read_file(ctx: Context, path: str, max_chars: int = 20000, offset: int = 0) 
 
 
 @tool("list_files", tier="consult", effect="read", returns=("folder", "entries"),
-      card=Card("List what is in a vault folder: sub-folders and files, with sizes",
-                "you need to know what files exist - e.g. what the person put in Inbox/"))
+      card=Card("List what is in a vault folder or an attached content root (by full folder path): sub-folders and files, with sizes",
+                "you need to know what files exist in Inbox/, another vault folder, or an attached external root directory"))
 def list_files(ctx: Context, folder: str = "", limit: int = 50) -> dict:
     target = _inside(ctx, folder)
     if not target.is_dir():

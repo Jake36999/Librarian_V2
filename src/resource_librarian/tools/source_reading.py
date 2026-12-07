@@ -107,3 +107,23 @@ def read_source_section(ctx: Context, source: str, pages: list[int]) -> dict:
             conversion_evidence_id=entry['evidence_id'], primary_source=False,
             next='verify_source_pages', claim_verification='not_performed')
     raise Refusal('THIRD_PARTY_ROUTE_REQUIRED', 'Catalogue only: no complete page-anchored conversion matches this original; no OCR was run', {'route': ROUTE})
+
+
+@tool('check_quote', tier='consult', effect='read', sessionless=True,
+      returns=('found', 'exact', 'match_mode', 'locator', 'excerpt', 'source_path', 'source_sha256'),
+      card=Card('Verify whether a quote exists inside an accepted source or conversion without needing a model read route',
+                'when checking a citation or performing a read-only cross-library verification',
+                'Returns bounded context around a match plus locator and SHA-256; never returns full unrequested document text.'))
+def check_quote(ctx: Context, source: str, quote: str,
+                normalize_whitespace: bool = True, grant_id: str = '') -> dict:
+    from ..library_grants import check_quote_in_vault
+    try:
+        return check_quote_in_vault(
+            ctx.vault,
+            source,
+            quote,
+            normalize_whitespace=normalize_whitespace,
+            grant_id=grant_id,
+        )
+    except (PermissionError, FileNotFoundError, ValueError) as exc:
+        return {'found': False, 'error': type(exc).__name__, 'detail': str(exc)}

@@ -27,6 +27,7 @@ export class WorkBoard {
 
   private static readonly workBlockers: Record<string,string> = {
     WORK_LANDING_BLOCKED: "Landing blocked",
+    WORK_DIRTY_BASE: "Repository has uncommitted changes or HEAD drift in ticket scope",
     WORK_PREREQUISITES: "Role assignments missing or not independent",
     WORK_BUDGET_EXHAUSTED: "Spending budget used up",
     WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",

@@ -294,7 +294,8 @@ def graph_labels(vault: Any) -> list[str]:
     26k-character result, over the 24k an outside result may be. The Core knows the labels
     without a call."""
     import sqlite3
-    path = vault.librarian / "geographer" / "catalog.sqlite"     # GeoService.catalog
+    from .folder_review import catalog_path
+    path = catalog_path(vault)
     if not path.is_file():
         return []
     try:

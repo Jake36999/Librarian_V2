@@ -1032,6 +1032,8 @@ var Chat = class {
     // tool -> lines waiting for a result
     this.cards = /* @__PURE__ */ new Map();
     // permission request id -> card
+    this.pendingPermissions = /* @__PURE__ */ new Set();
+    this.turnActive = false;
     this.working = null;
     this.outcomeCard = null;
     this.lastUserText = "";
@@ -1099,7 +1101,7 @@ var Chat = class {
         class: "icon-btn",
         title: "Retry: send this again",
         "aria-label": "Retry",
-        onclick: () => this.hooks.resend(text)
+        onclick: () => this.hooks.resend(text, true)
       }, retryIcon()));
     }
     if (opts.index !== void 0) {
@@ -1132,6 +1134,8 @@ var Chat = class {
   /** Clear the chat pane in place when switching libraries without reloading the host window. */
   clearLog() {
     this.rail.clear();
+    this.pendingPermissions.clear();
+    this.turnActive = false;
     this.setWorking(false);
     this.cards.clear();
     this.outcomeCard = null;
@@ -1187,11 +1191,16 @@ var Chat = class {
     this.replay(messages, 0, false);
   }
   setWorking(on) {
-    if (on && !this.working) {
+    this.turnActive = on;
+    this.syncWorkingIndicator();
+  }
+  syncWorkingIndicator() {
+    const shouldShow = this.turnActive && this.pendingPermissions.size === 0;
+    if (shouldShow && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working\u2026");
       this.log.append(this.working);
       this.scroll();
-    } else if (!on && this.working) {
+    } else if (!shouldShow && this.working) {
       this.working.remove();
       this.working = null;
     }
@@ -1292,6 +1301,9 @@ var Chat = class {
         this.append(this.bubble("user", this.lastUserText));
         this.setWorking(true);
         break;
+      case "turn_retry":
+        this.setWorking(true);
+        break;
       case "text": {
         const bubble = this.bubble("assistant", String(event.text ?? ""));
         if (event.reply_id) bubble.dataset.replyId = String(event.reply_id);
@@ -1301,10 +1313,13 @@ var Chat = class {
       case "tool_call": {
         const tool = String(event.tool);
         const write = this.hooks.effectOf(tool) !== "read";
+        const args = event.arguments ?? {};
+        const target = toolTarget(args);
         const line = h(
           "div",
           { class: `tool${write ? " write" : ""}` },
           h("code", {}, tool),
+          target ? h("span", { class: "dim" }, ` (${target})`) : null,
           " \xB7 ",
           h("span", { class: "dim" }, "running")
         );
@@ -1314,10 +1329,11 @@ var Chat = class {
       }
       case "tool_result": {
         const tool = String(event.tool);
+        const effect = this.hooks.effectOf(tool);
         const waiting = this.rail.get(tool) ?? [];
         const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
         const result = event.result ?? {};
-        clear(line, h("code", {}, tool), " \xB7 ", summarise(tool, result, this.hooks.openNote));
+        clear(line, h("code", {}, tool), " \xB7 ", summarise(tool, result, this.hooks.openNote, effect));
         if (["run_workflow", "run_pipeline", "run_resume", "run_status"].includes(tool)) {
           const card = this.uncertainRun(result);
           if (card) line.append(card);
@@ -1345,15 +1361,20 @@ var Chat = class {
         break;
       }
       case "permission_request":
+        this.pendingPermissions.add(String(event.id ?? ""));
+        this.syncWorkingIndicator();
         this.permission(event);
         break;
       case "permission_decided": {
-        const card = this.cards.get(String(event.id));
+        const id = String(event.id ?? "");
+        this.pendingPermissions.delete(id);
+        const card = this.cards.get(id);
         if (card) {
           card.classList.add(cls("done"));
           const row = card.querySelector(sel(".row"));
           if (row) clear(row, h("em", {}, sentence(String(event.reason ?? event.outcome))));
         }
+        this.syncWorkingIndicator();
         break;
       }
       case "reply_reviewed": {
@@ -1410,6 +1431,7 @@ var Chat = class {
         break;
       }
       case "turn_done":
+        this.pendingPermissions.clear();
         this.setWorking(false);
         if (event.stopped === "cancelled") {
           this.append(h("div", { class: "tool" }, "Reply stopped."));
@@ -1448,7 +1470,7 @@ var Chat = class {
                 class: "icon-btn",
                 title: "Retry: send this again",
                 "aria-label": "Retry",
-                onclick: () => this.hooks.resend(this.lastUserText)
+                onclick: () => this.hooks.resend(this.lastUserText, true)
               },
               retryIcon()
             ),
@@ -1462,6 +1484,7 @@ var Chat = class {
         this.hooks.onSession(event.session ?? null);
         break;
       case "error":
+        this.pendingPermissions.clear();
         this.setWorking(false);
         if (event.failure_category === "local_environment") {
           this.append(h(
@@ -1476,6 +1499,7 @@ var Chat = class {
         break;
       case "conversation_reset":
         this.rail.clear();
+        this.pendingPermissions.clear();
         this.setWorking(false);
         this.cards.clear();
         this.empty();
@@ -2329,7 +2353,17 @@ function stopReasonView(stop) {
     stop.epoch !== void 0 ? ` (epoch ${String(stop.epoch)})` : ""
   );
 }
-function summarise(tool, r, openNote) {
+function toolTarget(args) {
+  for (const key of ["path", "folder", "source", "file", "project", "note", "name", "query"]) {
+    const val = args?.[key];
+    if (typeof val === "string" && val.trim()) {
+      const cleaned = val.trim();
+      return cleaned.length > 72 ? `${cleaned.slice(0, 69)}\u2026` : cleaned;
+    }
+  }
+  return "";
+}
+function summarise(tool, r, openNote, effect = "write") {
   if (r.error === "refused" || r.refused) return refusalView(r);
   if (r.error) return h("span", {}, `failed: ${r.detail ?? r.error}`);
   if (Array.isArray(r.results)) {
@@ -2360,11 +2394,21 @@ function summarise(tool, r, openNote) {
   if (r.question_id && r.answer !== void 0) return h("span", {}, `asked and answered: \u201C${String(r.answer).slice(0, 80)}\u201D`);
   if (r.needs_person || r.question_id) return h("span", {}, "asked you a question (see the plan)");
   if (tool === "get_note" && r.name) return h("span", {}, "read ", link(r.path ?? r.name, r.name, openNote));
+  if (tool === "list_files" && typeof r.folder === "string") {
+    const count = Array.isArray(r.entries) ? r.entries.length : 0;
+    return h("span", {}, "listed ", h("code", {}, r.folder || "/"), ` (${count})`);
+  }
+  if (tool === "check_quote" && typeof r.source_path === "string") {
+    return h("span", {}, r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
+  }
   if (tool === "read_project" || tool === "project_map") return h("span", {}, "read ", h("code", {}, String(r.path || r.project || "the project")));
   if ((tool === "project_edit" || tool === "project_restore") && typeof r.path === "string") {
     return h("span", {}, r.dry_run ? "proposed an edit to " : "edited ", h("code", {}, r.path));
   }
-  if (r.path && typeof r.path === "string") return h("span", {}, "wrote ", link(r.path, pathName(r.path), openNote));
+  if (r.path && typeof r.path === "string") {
+    if (effect === "read") return h("span", {}, "read ", h("code", {}, r.path));
+    return h("span", {}, "wrote ", link(r.path, pathName(r.path), openNote));
+  }
   return h("span", {}, "done");
 }
 
@@ -3774,7 +3818,7 @@ var Settings = class {
       commands: "hotkeys obsidian shortcuts keyboard bindings alt shift workflows",
       connections: "api keys providers hosts l1 probe billing usage keychain deepinfra openai anthropic tavily brave github",
       mcp: "mcp servers geo-grapher graphs sandbox output semantic scholar playwright apify external tools integrations",
-      models: "lead scribe notes clerk reviewer oracle repair tts stt ocr embeddings presets voice speech",
+      models: "lead scribe notes clerk reviewer oracle doctor repair tts stt ocr embeddings presets voice speech",
       context: "chat behaviour send shortcut reply length stance coach answer obsidian active instructions lenses",
       review: "promotion mode staging person agent policy",
       permissions: "tool permissions allow ask deny intake",
@@ -3795,7 +3839,7 @@ var Settings = class {
       { id: "models", section: "Models & services", label: "Scribe / Notes model (chat role 2)", keywords: "tier 2 notes scribe writing model", target: "notes" },
       { id: "models", section: "Models & services", label: "Clerk / small tasks / reviewer (chat role 3)", keywords: "tier 3 clerk reviewer small tasks", target: "role" },
       { id: "models", section: "Models & services", label: "Oracle model (independent claim review)", keywords: "oracle independent verify review", target: "oracle" },
-      { id: "models", section: "Models & services", label: "Repair model (held/failed work fixes)", keywords: "repair fix held failed", target: "repair" },
+      { id: "models", section: "Models & services", label: "Doctor model (held/failed work repair)", keywords: "doctor repair fix held failed", target: "repair" },
       { id: "models", section: "Models & services", label: "Read aloud / text to speech (TTS)", keywords: "tts voice audio speak speech", target: "tts" },
       { id: "models", section: "Models & services", label: "Speech recognition (STT)", keywords: "stt whisper microphone transcription speech", target: "stt" },
       { id: "models", section: "Models & services", label: "Semantic search / embeddings", keywords: "embeddings vectors semantic search", target: "embeddings" },
@@ -3856,7 +3900,7 @@ var Settings = class {
       if (target === "notes") this.body.querySelector('[aria-label="Choose Notes model"]')?.focus();
       if (target === "role") this.body.querySelector('[aria-label="Choose Small tasks / reviewer model"]')?.focus();
       if (target === "oracle") this.body.querySelector('.lib-role-slot-oracle button, [aria-label="Choose Oracle model"]')?.focus();
-      if (target === "repair") this.body.querySelector('.lib-role-slot-repair button, [aria-label="Choose Repair model"]')?.focus();
+      if (target === "repair") this.body.querySelector('.lib-role-slot-repair button, [aria-label="Choose Doctor model"], [aria-label="Choose Repair model"]')?.focus();
       if (id === "commands") Array.from(this.body.querySelectorAll("strong")).find((el) => el.textContent === label)?.closest(".lib-settings-role")?.querySelector("button")?.focus();
       if (service) this.focusService = service;
       if (target === "preset" || target === "active") {
@@ -4001,7 +4045,7 @@ var Settings = class {
           } }, "Clear from this role")
         );
       }),
-      h("h3", {}, "Review and repair"),
+      h("h3", {}, "Review and Doctor"),
       this.roleSlots(),
       h("h3", {}, "Supporting services"),
       h("p", { class: "settings-help" }, "Expand a service to choose its model or check its configuration."),
@@ -4010,12 +4054,12 @@ var Settings = class {
       researchSetups(this.api, this.state, this.refresh)
     );
   }
-  /** The Oracle and Repair slots: a model apart from the Lead that checks claims and repairs. With no
+  /** The Oracle and Doctor slots: models apart from the Lead that review claims and repair held work. With no
    *  oracle assigned, offering claims are held for a person. Right-click a slot to empty it. */
   roleSlots() {
     const NAMES = {
       oracle: ["Oracle", "Reviews claims apart from the Lead"],
-      repair: ["Repair", "Proposes fixes for held or failed work"]
+      repair: ["Doctor", "Proposes fixes for held or failed work"]
     };
     const host = h("div", { class: "role-slots" }, h("p", { class: "dim" }, "Loading\u2026"));
     const paint = async () => {
@@ -4914,7 +4958,7 @@ var Settings = class {
     const probeRoles = ["lead", "scribe", "clerk", "research_helper", "oracle", "repair"];
     const probeRoleSelect = h("select", {
       "aria-label": `L1 probe role on ${row.display_name ?? row.id}`
-    }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r)));
+    }, probeRoles.map((r) => h("option", { value: r, selected: r === defaultRole }, r === "repair" ? "Doctor (repair)" : r)));
     if (!probeRoles.includes(defaultRole)) {
       probeRoleSelect.value = "lead";
     }
@@ -6324,6 +6368,7 @@ var _WorkBoard = class _WorkBoard {
 };
 _WorkBoard.workBlockers = {
   WORK_LANDING_BLOCKED: "Landing blocked",
+  WORK_DIRTY_BASE: "Repository has uncommitted changes or HEAD drift in ticket scope",
   WORK_PREREQUISITES: "Role assignments missing or not independent",
   WORK_BUDGET_EXHAUSTED: "Spending budget used up",
   WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",
@@ -9841,7 +9886,7 @@ var App = class {
       openNote,
       effectOf: (tool) => this.effects.get(tool) ?? "write",
       onSession: (s) => this.setSession(s),
-      resend: (text) => void this.sendText(text),
+      resend: (text, retry = false) => void this.sendText(text, "/api/chat", retry),
       newThread: () => void this.reset(),
       continueSession: () => void this.sendText("", "/api/chat/continue"),
       openModelPicker: () => {
@@ -10065,7 +10110,10 @@ var App = class {
     };
     this.checkpointButton.onclick = () => {
       this.toggle(this.checkpoints);
-      if (this.checkpoints.open) void this.refreshCheckpoints();
+      if (this.checkpoints.open) {
+        this.renderCheckpoints();
+        void this.refreshCheckpoints();
+      }
     };
     const elsewhere = h("button", {
       class: "tb",
@@ -10500,7 +10548,8 @@ var App = class {
     ] : "Choose models", " \u25BE");
     this.modelButton.title = broken ? `This model's route failed: ${health.detail ?? ""}` : tier ? `${tier.model} \xB7 ${PROVIDERS[tier.provider] ?? tier.provider}` : "Choose chat models";
     renderModes(this.modes, this.api, this.state.mode, (msg) => this.warn(msg), this.ids.id("librarian-mode"));
-    const pending = (this.state.pending_checkpoints ?? []).length + (this.state.pending ?? []).length + (this.session?.questions ?? []).filter((q) => q.answer === null || q.answer === void 0).length;
+    const pendingPermissionsCount = Math.max(this.waiting.size, (this.state.pending ?? []).length);
+    const pending = (this.state.pending_checkpoints ?? []).length + pendingPermissionsCount + (this.session?.questions ?? []).filter((q) => q.answer === null || q.answer === void 0).length;
     this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) \u25BE` : "Checkpoints \u25BE";
     if (this.checkpoints.open) this.renderCheckpoints();
   }
@@ -11134,12 +11183,12 @@ var App = class {
    *  button - which resends the same text without touching the composer.
    *  One request at a time: a second press while one is pending sends
    *  nothing. True when the server accepted it. */
-  async sendText(text, endpoint = "/api/chat") {
+  async sendText(text, endpoint = "/api/chat", retry = false) {
     if (!text && endpoint === "/api/chat" || this.sending) return false;
     this.sending = true;
     this.paintSendButton();
     try {
-      await this.api.post(endpoint, endpoint === "/api/chat" ? { text } : {});
+      await this.api.post(endpoint, endpoint === "/api/chat" ? { text, ...retry ? { retry: true } : {} } : {});
       this.state.busy = true;
       return true;
     } catch (e) {

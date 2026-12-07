@@ -1528,9 +1528,10 @@ def _prepared_provider_class() -> type:
                 if "response_format" not in body:
                     return self._send_rendered(body, cancel)
                 # Some providers reject a schema with a 5xx: deterministic, so the strict
-                # attempt is sent once and complete() owns the fallback (as before ADAPT-06).
-                from .providers import transport_retry_policy
-                with transport_retry_policy(()):
+                # schema rejection fails without retry and complete() falls back cleanly,
+                # while transient HTTP 429 rate-limits still retry normally.
+                from .providers import TRANSIENT_RETRIES, transport_retry_policy
+                with transport_retry_policy(TRANSIENT_RETRIES, statuses=(429,)):
                     return self._send_rendered(body, cancel)
 
         _PREPARED_PROVIDER = PreparedClerkProvider

@@ -42,15 +42,24 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 _TRANSPORT_RETRIES: ContextVar[tuple[float, ...] | None] = ContextVar("transport_retries", default=None)
+_TRANSPORT_RETRY_STATUSES: ContextVar[tuple[int, ...] | None] = ContextVar(
+    "transport_retry_statuses", default=None
+)
 
 
 @contextmanager
-def transport_retry_policy(pauses: tuple[float, ...]):
+def transport_retry_policy(
+    pauses: tuple[float, ...],
+    *,
+    statuses: tuple[int, ...] | None = None,
+):
     """A durable caller owns attempt accounting; ordinary callers retain their policy."""
     token = _TRANSPORT_RETRIES.set(pauses)
+    status_token = _TRANSPORT_RETRY_STATUSES.set(statuses)
     try:
         yield
     finally:
+        _TRANSPORT_RETRY_STATUSES.reset(status_token)
         _TRANSPORT_RETRIES.reset(token)
 
 
@@ -753,7 +762,9 @@ def _request(method: str, url: str, headers: dict[str, str], body: Any = None,
             error_body = (_read_cancellable(exc, handle, timeout)
                           if isinstance(handle, _CancellationHandle) else exc.read())
             detail = error_body.decode("utf-8", "replace")[:400]
-            if exc.code in TRANSIENT_HTTP and pauses:
+            allowed_statuses = _TRANSPORT_RETRY_STATUSES.get()
+            retryable_statuses = TRANSIENT_HTTP if allowed_statuses is None else allowed_statuses
+            if exc.code in retryable_statuses and pauses:
                 _retry_pause(pauses.pop(0), sleep, cancel)
                 continue
             error = ProviderError(f"HTTP {exc.code} from {url}: {detail}",
@@ -955,7 +966,11 @@ class OpenAICompatible(Provider):
         if self.name != "deepinfra":
             raise ProviderError(f"no usage endpoint is known for {self.name}")
         from . import deepinfra_api
-        result = deepinfra_api.account_balance(_key(self.key_env), timeout=self.timeout)
+        result = deepinfra_api.account_balance(
+            _key(self.key_env),
+            timeout=self.timeout,
+            transport=lambda method, url, headers, timeout: _request(method, url, headers, timeout=timeout),
+        )
         if not result.get("ok"):
             raise ProviderError(str(result.get("error") or "DeepInfra balance request failed"))
         return dict(result.get("raw") or {})

@@ -232,6 +232,9 @@
       "minimum": 0,
       "maximum": 2
     },
+    "clean_repo": {
+      "type": "boolean"
+    },
     "fallback_routes": {
       "type": "object",
       "additionalProperties": false,
