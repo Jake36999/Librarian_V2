@@ -555,7 +555,7 @@ class App:
         from .call_log import CallLog
         self.usage_log = UsageLog(vault)
         self.call_log = CallLog(vault)       # every outside call into the Core (plan M0)
-        self.invocation_runtime = InvocationRuntime(trace_sink=self.usage_log.record)
+        self.invocation_runtime = InvocationRuntime(trace_sink=self.usage_log.record, budget_vault=vault)
         self.broker = Broker(mode=self.settings.data.get("mode", "ask"),
                              timeout=broker_timeout)
         self.broker.subscribe(self.hub.publish)
@@ -3704,6 +3704,23 @@ class App:
                       billing_type=str(data.get("billing_type") or ""))
         return out
 
+    def budget_status(self) -> dict[str, Any]:
+        """Current spend, cross-process reservations, unknown liabilities, and ceiling state."""
+        from .usage_log import budget_details
+        return budget_details(self.vault)
+
+    def spend_reconcile(self, start_time: str = "", end_time: str = "", *, transport: Any = None) -> dict[str, Any]:
+        """Reconcile local usage & reservation logs against DeepInfra billing APIs."""
+        from . import deepinfra_api
+        from .providers import _key
+        try:
+            api_key = _key("DEEPINFRA_API_KEY")
+        except ProviderError:
+            api_key = ""
+        return deepinfra_api.reconcile_spend(
+            self.vault, api_key=api_key, start_time=start_time, end_time=end_time, transport=transport
+        )
+
     def check(self, provider: str) -> dict[str, Any]:
         from .keys import SEARCH_KEYS
         if provider == "github":
@@ -5329,6 +5346,13 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return
                 if url.path == "/api/usage":
                     return self._json(200, app.usage((query.get("provider") or [""])[0]))
+                if url.path == "/api/budget":
+                    return self._json(200, app.budget_status())
+                if url.path == "/api/spend/reconcile":
+                    return self._json(200, app.spend_reconcile(
+                        start_time=(query.get("start_time") or [""])[0],
+                        end_time=(query.get("end_time") or [""])[0],
+                    ))
                 if url.path == "/api/keys":
                     return self._json(200, {"keys": app.keys.all(),
                                             "backend": app.keys.backend})

@@ -95,15 +95,21 @@ def clean_text(raw: str, ep: OpenAICompatible | None = None,
     ep = ep or endpoint()
     reply = ep.chat(CLEANUP_SYSTEM, [{"role": "user", "content": raw}], [],
                     max_tokens=REASONING_FLOOR + max(2000, int(len(raw) * 0.6)))
+    usage = dict(getattr(reply, "usage", None) or {})
+    req_id = getattr(reply, "request_id", "")
+    if req_id:
+        usage["request_id"] = req_id
     if on_usage is not None:
-        on_usage(getattr(reply, "usage", None) or {})
+        on_usage(usage)
     return reply.text.strip()
 
 
 def clean_document(pages: list[str], ep: OpenAICompatible | None = None,
                    progress: Callable[[str], None] | None = None,
                    workers: int = WORKERS,
-                   on_usage: Callable[[dict], None] | None = None) -> tuple[str, int]:
+                   on_usage: Callable[[dict], None] | None = None,
+                   reserve_batch: Callable[[int, str], Any] | None = None,
+                   finish_batch: Callable[[int, Any, dict | None, BaseException | None], None] | None = None) -> tuple[str, int]:
     """Every page, batched and cleaned, joined into one markdown document -
     for a person or the model to read whole, the way V1's script wrote a
     `.md` sibling next to a PDF. Returns (markdown, batches billed).
@@ -119,10 +125,38 @@ def clean_document(pages: list[str], ep: OpenAICompatible | None = None,
     if progress:
         progress(f"cleaning the PDF's text: 0 of {len(batches)} parts")
     cleaned: list[str] = [""] * len(batches)
+    def run_batch(index: int, batch: str, token: Any) -> str:
+        captured: dict = {}
+        def track(usage: dict) -> None:
+            captured.update(usage or {})
+            if on_usage is not None:
+                on_usage(usage)
+        try:
+            result = clean_text(batch, ep, track)
+        except BaseException as exc:
+            if finish_batch is not None and token is not None:
+                finish_batch(index, token, captured or None, exc)
+            raise
+        if finish_batch is not None and token is not None:
+            finish_batch(index, token, captured, None)
+        return result
+
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(batches) or 1))) as pool:
-        futures = {pool.submit(clean_text, batch, ep, on_usage): i for i, batch in enumerate(batches)}
+        futures = {}
+        reserve_exc: BaseException | None = None
+        for i, batch in enumerate(batches):
+            token = None
+            if reserve_batch is not None:
+                try:
+                    token = reserve_batch(i, batch)
+                except BaseException as exc:
+                    reserve_exc = exc
+                    break
+            futures[pool.submit(run_batch, i, batch, token)] = i
         for done, future in enumerate(as_completed(futures), 1):
             cleaned[futures[future]] = future.result()
             if progress:
                 progress(f"cleaning the PDF's text: {done} of {len(batches)} parts")
+        if reserve_exc is not None:
+            raise reserve_exc
     return "\n\n".join(cleaned), len(batches)

@@ -51,14 +51,60 @@ def pdf_to_markdown_tool(ctx: Context, file: str, staged_item: str = "") -> dict
     if usage_log.budget(ctx.vault)["over"]:
         raise TypeError("the library's budget ceiling was reached; no cleanup was run")
 
+    has_ceiling = isinstance(ctx.vault.setting("budget", "ceiling_usd"), (int, float))
+
+    def _reserve_cleanup(_idx: int, batch: str):
+        if not has_ceiling:
+            return None
+        est = usage_log.estimate_call_usd(
+            ctx.vault,
+            role="cleanup",
+            model=model,
+            input_chars=len(batch),
+            max_tokens=pdf_markdown.REASONING_FLOOR + max(2000, int(len(batch) * 0.6)),
+        )
+        return usage_log.reserve_budget(
+            ctx.vault, estimate_usd=est, role="cleanup", task="pdf_to_markdown", model=model, host=provider
+        )
+
+    def _finish_cleanup(_idx: int, token, usage: dict | None, exc: BaseException | None) -> None:
+        if token is None:
+            return
+        if exc is None:
+            u = usage or {}
+            actual = u.get("estimated_cost_usd", u.get("estimated_cost"))
+            usage_log.settle_budget(
+                ctx.vault,
+                token["id"],
+                actual_usd=actual if isinstance(actual, (int, float)) else None,
+                outcome="charged",
+                request_id=str(u.get("request_id") or ""),
+            )
+        else:
+            from ..providers import ProviderError, provider_failure_category
+            cat = provider_failure_category(exc) if isinstance(exc, ProviderError) else "unknown"
+            if cat in ("credentials", "route_configuration", "local_environment", "provider_rejected", "provider_rate_limited"):
+                usage_log.release_budget(ctx.vault, token["id"], why=cat)
+            else:
+                usage_log.settle_budget(ctx.vault, token["id"], outcome="unknown")
+
     def spent(usage):
         usage_log.record_call(ctx.vault, role="cleanup", task="pdf_to_markdown", model=model,
                               host=provider, tokens_in=usage.get("input_tokens"),
-                              tokens_out=usage.get("output_tokens"), usd=usage.get("estimated_cost_usd", usage.get("estimated_cost")))
-    markdown, batches = pdf_markdown.clean_document(anchored,
-                                                   ctx.extras.get("pdf_endpoint") or pdf_markdown.endpoint(ctx.vault),
-                                                   progress=ctx.extras.get("progress"),
-                                                   on_usage=spent)
+                              tokens_out=usage.get("output_tokens"),
+                              usd=usage.get("estimated_cost_usd", usage.get("estimated_cost")),
+                              request_id=str(usage.get("request_id") or ""))
+    try:
+        markdown, batches = pdf_markdown.clean_document(
+            anchored,
+            ctx.extras.get("pdf_endpoint") or pdf_markdown.endpoint(ctx.vault),
+            progress=ctx.extras.get("progress"),
+            on_usage=spent,
+            reserve_batch=_reserve_cleanup,
+            finish_batch=_finish_cleanup,
+        )
+    except usage_log.BudgetCeilingError as exc:
+        raise TypeError(str(exc)) from exc
     return store.save(request, markdown, pages=len(result.pages), batches=batches)
 
 
@@ -104,22 +150,55 @@ def ocr_pdf_tool(ctx: Context, file: str, staged_item: str = "",
         if held is not None:
             cached_pages[i] = (ctx.vault.root / held['path']).read_text(encoding='utf-8')
     pending_writes = []
+    ocr_model = getattr(reader, "name", "")
+    has_ceiling = isinstance(ctx.vault.setting("budget", "ceiling_usd"), (int, float))
+
+    def _reserve_ocr(_idx: int):
+        if not has_ceiling:
+            return None
+        est = usage_log.estimate_call_usd(ctx.vault, role="ocr", model=ocr_model)
+        return usage_log.reserve_budget(ctx.vault, estimate_usd=est, role="ocr", task="page", model=ocr_model)
+
+    def _finish_ocr(_idx: int, token, metadata: dict | None, exc: BaseException | None) -> None:
+        if token is None:
+            return
+        if exc is None:
+            meta = metadata or {}
+            u = meta.get("usage") or {}
+            actual = u.get("estimated_cost_usd", u.get("estimated_cost"))
+            usage_log.settle_budget(
+                ctx.vault,
+                token["id"],
+                actual_usd=actual if isinstance(actual, (int, float)) else None,
+                outcome="charged",
+                request_id=str(meta.get("request_id") or ""),
+            )
+        else:
+            from ..providers import ProviderError, provider_failure_category
+            cat = provider_failure_category(exc) if isinstance(exc, ProviderError) else "unknown"
+            if cat in ("credentials", "route_configuration", "local_environment", "provider_rejected", "provider_rate_limited"):
+                usage_log.release_budget(ctx.vault, token["id"], why=cat)
+            else:
+                usage_log.settle_budget(ctx.vault, token["id"], outcome="unknown")
+
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="ocr-page-commit") as persistence:
         def save_page(i, value):
             metadata = getattr(reader, 'last_response', {})
             usage = (metadata or {}).get('usage') or {}
-            usage_log.record_call(ctx.vault, role='ocr', task='page', model=getattr(reader, 'name', ''),
+            usage_log.record_call(ctx.vault, role='ocr', task='page', model=ocr_model,
                                   tokens_in=usage.get('prompt_tokens'), tokens_out=usage.get('completion_tokens'),
-                                  usd=usage.get('estimated_cost'))
+                                  usd=usage.get('estimated_cost'),
+                                  request_id=str((metadata or {}).get('request_id') or ''))
             pending_writes.append(persistence.submit(commit, lambda: store.save(
                 page_requests[i], value, pages=1, page_number=i + 1,
-                model=getattr(reader, 'name', ''), response=metadata)))
+                model=ocr_model, response=metadata)))
             # Bound buffered page text while allowing capture to overlap a busy writer.
             if len(pending_writes) >= max(4, 4 * int(getattr(reader, "concurrency", 1))):
                 pending_writes.pop(0).result()
         got = ocr.read_pdf(ctx.vault, path, reader, max_pages, all_pages=all_pages,
                            cached_pages=cached_pages, on_page=save_page, extracted=extracted,
-                           keep_going=lambda: not usage_log.budget(ctx.vault)['over'])
+                           keep_going=lambda: not usage_log.budget(ctx.vault)['over'],
+                           reserve_page=_reserve_ocr, finish_page=_finish_ocr)
         for future in pending_writes:
             future.result()
     markdown = got.pop('markdown')

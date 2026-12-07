@@ -954,7 +954,11 @@ class OpenAICompatible(Provider):
     def usage(self) -> dict[str, Any]:
         if self.name != "deepinfra":
             raise ProviderError(f"no usage endpoint is known for {self.name}")
-        return _request("GET", _DEEPINFRA_BALANCE, self._headers(), timeout=self.timeout)
+        from . import deepinfra_api
+        result = deepinfra_api.account_balance(_key(self.key_env), timeout=self.timeout)
+        if not result.get("ok"):
+            raise ProviderError(str(result.get("error") or "DeepInfra balance request failed"))
+        return dict(result.get("raw") or {})
 
     @staticmethod
     def wire_messages(system: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1006,6 +1010,8 @@ class OpenAICompatible(Provider):
             if isinstance(reply.get("usage"), dict) and reply.get("service_tier"):
                 reply["usage"]["service_tier"] = reply["service_tier"]
             parsed = OpenAIChatAdapter.parse(reply)
+            if not getattr(parsed, "request_id", "") and getattr(reply, "request_id", ""):
+                parsed.request_id = reply.request_id
             parsed.effective_request = summary
             return parsed
         except ProviderError as exc:
@@ -1063,6 +1069,8 @@ class Anthropic(Provider):
             reply = _request("POST", f"{self.base_url}/messages", self._headers(), body,
                              self.timeout, cancel=cancel)
         parsed = AnthropicMessagesAdapter.parse(reply)
+        if not getattr(parsed, "request_id", "") and getattr(reply, "request_id", ""):
+            parsed.request_id = reply.request_id
         if response_format:
             # The Messages API has no JSON mode: the request is ignored, and the receipt says so.
             parsed.effective_request = {"structured_output": False,

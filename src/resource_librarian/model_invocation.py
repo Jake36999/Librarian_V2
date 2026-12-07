@@ -1346,10 +1346,14 @@ class InvocationRuntime:
                  expectations: ExpectationRegistry | None = None,
                  trace_sink: Callable[[dict[str, Any]], None] | None = None,
                  max_records: int = 200,
-                 id_factory: Callable[[], str] | None = None) -> None:
+                 id_factory: Callable[[], str] | None = None,
+                 budget_vault: Any = None,
+                 cost_estimator: Callable[[InvocationPlan, InvocationPayload], float] | None = None) -> None:
         self.adapters = adapters or AdapterRegistry()
         self.expectations = expectations or ExpectationRegistry.active()
         self.trace_sink = trace_sink
+        self.budget_vault = budget_vault
+        self.cost_estimator = cost_estimator
         self._scope: ContextVar[InvocationScope | None] = ContextVar("librarian_invocation_scope", default=None)
         self._records: deque[dict[str, Any]] = deque(maxlen=max(1, int(max_records)))
         self._lock = threading.Lock()
@@ -1475,6 +1479,30 @@ class InvocationRuntime:
         if payload.json_reply and not json_reply_allowed(payload, chosen_binding.expectation):
             payload = replace(payload, json_reply=False)
         adapter = LegacyProviderAdapter(chosen_binding.descriptor)
+        reservation: dict[str, Any] | None = None
+        if self.budget_vault is not None:
+            from . import usage_log
+            ceiling = self.budget_vault.setting("budget", "ceiling_usd")
+            if isinstance(ceiling, (int, float)) and not isinstance(ceiling, bool):
+                if self.cost_estimator is not None:
+                    est = float(self.cost_estimator(plan, payload))
+                else:
+                    msg_chars = sum(len(str(m.get("content") or "")) for m in payload.messages)
+                    est = usage_log.estimate_call_usd(
+                        self.budget_vault,
+                        role=plan.role,
+                        model=plan.model_id,
+                        input_chars=len(payload.system) + msg_chars,
+                        max_tokens=payload.max_tokens,
+                    )
+                reservation = usage_log.reserve_budget(
+                    self.budget_vault,
+                    estimate_usd=est,
+                    role=plan.role,
+                    task=plan.task_kind,
+                    model=plan.model_id,
+                    host=plan.host_id,
+                )
         try:
             reply, result = adapter.invoke(plan, payload, provider, cancel=cancel)
         except ProviderError as error:
@@ -1486,12 +1514,50 @@ class InvocationRuntime:
                     failure=AdapterFailure.from_error(error),
                 )
             if result.model_identity == "mismatched":
-                raise self._blocked_model_identity(plan, result, compatibility, None) from error
+                err = self._blocked_model_identity(plan, result, compatibility, None)
+                if reservation is not None:
+                    from . import usage_log
+                    usage_log.settle_budget(
+                        self.budget_vault, reservation["id"], outcome="unknown", request_id=result.request_id
+                    )
+                raise err from error
             self._record(plan, result, compatibility)
+            if reservation is not None:
+                from . import usage_log
+                from .providers import provider_failure_category
+                cat = provider_failure_category(error)
+                if cat in ("credentials", "route_configuration", "local_environment",
+                           "provider_rejected", "provider_rate_limited"):
+                    usage_log.release_budget(self.budget_vault, reservation["id"], why=cat)
+                else:
+                    usage_log.settle_budget(
+                        self.budget_vault, reservation["id"], outcome="unknown", request_id=result.request_id
+                    )
+            raise
+        except BaseException:
+            if reservation is not None:
+                from . import usage_log
+                usage_log.settle_budget(self.budget_vault, reservation["id"], outcome="unknown")
             raise
         if result.model_identity == "mismatched":
-            raise self._blocked_model_identity(plan, result, compatibility, reply)
+            err = self._blocked_model_identity(plan, result, compatibility, reply)
+            if reservation is not None:
+                from . import usage_log
+                usage_log.settle_budget(
+                    self.budget_vault, reservation["id"], outcome="unknown", request_id=result.request_id
+                )
+            raise err
         self._record(plan, result, compatibility)
+        if reservation is not None:
+            from . import usage_log
+            actual = (result.usage or {}).get("estimated_cost_usd") if isinstance(result.usage, dict) else None
+            usage_log.settle_budget(
+                self.budget_vault,
+                reservation["id"],
+                actual_usd=actual if isinstance(actual, (int, float)) and not isinstance(actual, bool) else None,
+                outcome="charged",
+                request_id=result.request_id,
+            )
         return reply
 
 

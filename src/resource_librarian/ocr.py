@@ -119,7 +119,8 @@ class VisionChat:
             raise OcrError(f"{self.name}: {exc}") from exc
         try:
             self.last_response = {"finish_reason": data["choices"][0].get("finish_reason"),
-                                  "usage": data.get("usage", {})}
+                                  "usage": data.get("usage", {}),
+                                  "request_id": getattr(data, "request_id", "")}
             if self.last_response["finish_reason"] == "length":
                 first = dict(self.last_response)
                 prompt_tokens = int(first["usage"].get("prompt_tokens") or 0)
@@ -132,7 +133,9 @@ class VisionChat:
                         data = service_routes.run(self.vault, self.route, send) if self.route and self.vault else send()
                     except (ProviderError, service_routes.ServiceRouteError) as exc:
                         raise OcrError(str(exc), response=first) from exc
-                    second = {"finish_reason": data["choices"][0].get("finish_reason"), "usage": data.get("usage", {})}
+                    second = {"finish_reason": data["choices"][0].get("finish_reason"),
+                              "usage": data.get("usage", {}),
+                              "request_id": getattr(data, "request_id", "")}
                     usage = dict(second["usage"])
                     for field in ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost"):
                         if field in first["usage"] or field in second["usage"]:
@@ -182,8 +185,11 @@ def render_page(path: Path, index: int, scale: float = SCALE) -> bytes:
         document.close()
 
 
-def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, all_pages: bool = False, cached_pages=None, on_page=None, extracted=None, keep_going=None) -> dict[str, Any]:
+def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, all_pages: bool = False,
+             cached_pages=None, on_page=None, extracted=None, keep_going=None,
+             reserve_page=None, finish_page=None) -> dict[str, Any]:
     """Every page's text: its own text layer where it has one, OCR where it has none."""
+    from .usage_log import BudgetCeilingError
     extracted = extracted if extracted is not None else text.extract(path, vault.derived / "text")
     if extracted.error:
         raise OcrError(extracted.error)
@@ -210,22 +216,41 @@ def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, 
                     errors.append({"page": i + 1, "error": "stopped: the library's budget ceiling was reached",
                                    "budget": True})
                 i = None
+            token = None
+            if i is not None and reserve_page is not None:
+                try:
+                    token = reserve_page(i)
+                except BudgetCeilingError:
+                    if not any(e.get("budget") for e in errors):
+                        errors.append({"page": i + 1, "error": "stopped: the library's budget ceiling was reached",
+                                       "budget": True})
+                    i = None
             if i is not None:
+                try:
+                    png = render_page(path, i)
+                except Exception as exc:  # noqa: BLE001
+                    if finish_page is not None and token is not None:
+                        finish_page(i, token, None, exc)
+                    raise
                 # PDFium rendering and all durable writes stay on the caller.
-                active[pool.submit(transcribe, render_page(path, i))] = i
+                active[pool.submit(transcribe, png)] = (i, token)
         for _ in range(concurrency):
             submit_next()
         while active:
             ready, _ = wait(active, return_when=FIRST_COMPLETED)
             for future in ready:
-                i = active.pop(future)
+                i, token = active.pop(future)
                 try:
                     pages[i], metadata = future.result()
                     ocr.last_response = metadata
                     if on_page is not None:
                         on_page(i, pages[i])
+                    if finish_page is not None and token is not None:
+                        finish_page(i, token, metadata, None)
                     done += 1
                 except (ProviderError, OcrError) as exc:
+                    if finish_page is not None and token is not None:
+                        finish_page(i, token, None, exc)
                     errors.append({"page": i + 1, "error": str(exc)[:200],
                                    **({"response": exc.response} if getattr(exc, "response", None) else {})})
                 submit_next()
