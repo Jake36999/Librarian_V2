@@ -256,3 +256,41 @@ def test_mismatch_does_not_double_count_and_per_vault_media_tts_unification(vaul
     monkeypatch.setenv("DEEPINFRA_API_KEY", "test-stt-key")
     with pytest.raises(stt.SttError, match="budget ceiling"):
         stt.transcribe(vault, b"0" * 160_000, post=lambda *a: {"text": "never"})
+
+
+def test_app_estimate_invocation_cost_resolves_role_route_binding_model_id(vault, monkeypatch) -> None:
+    import types
+    from resource_librarian import deepinfra_api
+    from resource_librarian.app import App
+    from resource_librarian.keys import KeyStore
+    from resource_librarian.role_routes import RoleRouteBinding
+
+    binding = RoleRouteBinding(
+        role="lead",
+        host_id="preset-deepinfra",
+        model_id="XiaomiMiMo/MiMo-V2.6-Flash",
+        protocol="openai",
+    )
+    monkeypatch.setattr(
+        deepinfra_api,
+        "model_pricing",
+        lambda model: {"ok": True, "usd_per_mtok_in": 0.14, "usd_per_mtok_out": 0.28},
+    )
+    app = App(vault, token="est-tok", keys=KeyStore(use_keyring=False), broker_timeout=5, host_managed=False)
+    try:
+        app.role_routes.save({"lead": binding})
+        plan = types.SimpleNamespace(
+            role="lead",
+            host_id="preset-deepinfra",
+            model_id="XiaomiMiMo/MiMo-V2.6-Flash",
+        )
+        payload = InvocationPayload(
+            system="You are a careful research lead.",
+            messages=[{"role": "user", "content": "Analyze S1..S6."}],
+            tools=[],
+            max_tokens=1000,
+        )
+        est = app._estimate_invocation_cost(plan, payload)
+        assert est > 0.00028  # includes input + 1000 * $0.28/1M output
+    finally:
+        app.close_runtime()

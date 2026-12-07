@@ -2406,7 +2406,7 @@ class App:
                 route_info = {
                     "host_id": binding.host_id,
                     "provider": binding.host_id,
-                    "model": binding.model,
+                    "model": binding.model_id,
                 }
         if route_info is None and getattr(plan, "model_id", ""):
             route_info = {"provider": getattr(plan, "host_id", "deepinfra"), "model": getattr(plan, "model_id", "")}
