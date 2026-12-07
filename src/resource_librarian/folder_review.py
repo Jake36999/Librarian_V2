@@ -326,7 +326,7 @@ def _target_groups_for(pairs, selected):
         prev = (old or {}).get('decision') or (old or {}).get('previous_decision') or {}
         if prev.get('purpose') != 'exclude' and prev.get('graph'):
             raw.append(prev['graph'])
-        if old is not None and not withheld(old):
+        if old is not None and (not withheld(old) or old.get('split_from')):
             rel = new['path']
             for anc in selected:
                 if anc['id'] in decided_ids or anc['source_root'] != new['source_root']:
@@ -402,11 +402,6 @@ class FolderReview:
              str(self.vault.librarian / 'geographer/catalog.sqlite'), '--survey-in', '-'], inventory(found))
         if plan.get('shared_survey_fingerprint') != found.fingerprint:
             raise ValueError('SHARED_SURVEY_MISMATCH: both consumers must use the same survey')
-        path = self.vault.librarian / 'folder-surveys.json'
-        surveys = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-        surveys[found.canonical_root] = dict(fingerprint=found.fingerprint,
-            inventory_evidence=record.id, credential_refusals=found.credential_refusals)
-        atomic_write_text(path, json.dumps(surveys, indent=1))
         root = Path(found.canonical_root); existing = {c['id']: c for c in self.list()}; cards = []
         decided_paths = {c['path'] for c in existing.values() if c['source_root'] == str(root)
                          and (c.get('status') == 'accepted' or c.get('decision'))}
@@ -414,9 +409,16 @@ class FolderReview:
         # evidence; their staged sources and ledger entries follow them after the cards.
         top = existing.get('folder-' + digest([str(root), '.'])[:24])
         moved = classify_change(previous_rows(self.vault, top), found.entries)['moved'] if top else []
-        proposals = [*plan['partitions'], *[dict(key='exclude:' + e['rel'], subtrees=[e['rel']],
-            file_counts={}, bytes=0, suggestion=dict(purpose='exclude', reasons=[e['reason']]))
-            for e in plan.get('excluded', []) if not credential_path(e['rel'])]]
+        auto_excluded = [dict(rel=e['rel'], reason=e['reason']) for e in plan.get('excluded', [])
+                         if not credential_path(e['rel']) and not generated_path(e['rel'])]
+        excluded_rels = {e['rel'] for e in auto_excluded}
+        # Auto-excluded paths stay protected in survey metadata without emitting a staged card unless
+        # a card already existed for that exact folder.
+        proposals = [*plan['partitions'], *[
+            dict(key='exclude:' + e['rel'], subtrees=[e['rel']], file_counts={}, bytes=0,
+                 suggestion=dict(purpose='exclude', reasons=[e['reason']]))
+            for e in auto_excluded
+            if ('folder-' + digest([str(root), e['rel']])[:24]) in existing]]
         proposed = {(p.get('subtrees') or ['.'])[0] or '.' for p in proposals}
         subtrees = Subtrees(found.entries)
         eligible_names = {r[0] for r in folder_intake.eligible(found.entries)}
@@ -424,11 +426,13 @@ class FolderReview:
         for position, p in enumerate(proposals):
             for s in p.get('subtrees', []):
                 by_subtree.setdefault(s, []).append((position, p))
+        inherited_meta = {}
         for name, size, _ in found.entries:
             rel = name.rstrip('/')
-            if not name.endswith('/') or size < 0 or rel in proposed or credential_path(rel): continue
-            # The nearest proposal above this folder, found by walking up its own path instead of
-            # testing every proposal (2026-11-16: a 31,000-file tree took hours of CPU here).
+            if not name.endswith('/') or size < 0 or rel in proposed or rel in excluded_rels or credential_path(rel):
+                continue
+            # The nearest proposal/ancestor above this folder, found by walking up its own path
+            # instead of testing every proposal (2026-11-16: a 31,000-file tree took hours of CPU).
             parts = rel.split('/')
             parents = sorted((hit for depth in range(1, len(parts)) for hit in by_subtree.get('/'.join(parts[:depth]), [])),
                              key=lambda hit: hit[0])
@@ -440,15 +444,34 @@ class FolderReview:
                 suffix = Path(child[0]).suffix.lower() or '(no extension)'
                 counts[suffix] = counts.get(suffix, 0) + 1
             parent_purpose = inherited['suggestion']['purpose'] if inherited else 'own-current'
+            parent_root = ((inherited or {}).get('suggestion') or {}).get('inherited_from') or (
+                (inherited or {}).get('subtrees', ['.'])[0])
             signal = _content_signal(counts) if parent_purpose == 'own-current' else None
+            total_bytes = sum(r[1] for r in children)
             if signal:
                 suggestion = dict(purpose=signal[0], reasons=[signal[1]])
             else:
-                suggestion = dict(purpose=parent_purpose, inherited_from=(inherited or {}).get('subtrees', ['.'])[0],
+                suggestion = dict(purpose=parent_purpose, inherited_from=parent_root,
                                   reasons=['inherited folder suggestion; a person may override it'])
-            proposals.append(dict(key=rel, subtrees=[rel], file_counts=counts, bytes=sum(r[1] for r in children),
-                suggestion=suggestion))
-            by_subtree.setdefault(rel, []).append((len(proposals) - 1, proposals[-1]))
+                inherited_meta[rel] = dict(inherited_from=parent_root, purpose=parent_purpose,
+                                           bytes=total_bytes, file_counts=counts)
+            node = dict(key=rel, subtrees=[rel], file_counts=counts, bytes=total_bytes, suggestion=suggestion)
+            item_id = 'folder-' + digest([str(root), rel])[:24]
+            # Clean inherited=True subfolders only stay in survey metadata unless already staged/split
+            # or flagged by a content signal (FND-40 / D17).
+            if signal is not None or item_id in existing:
+                proposals.append(node)
+                idx = len(proposals) - 1
+            else:
+                idx = len(proposals)
+            by_subtree.setdefault(rel, []).append((idx, node))
+
+        path = self.vault.librarian / 'folder-surveys.json'
+        surveys = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+        surveys[found.canonical_root] = dict(fingerprint=found.fingerprint,
+            inventory_evidence=record.id, credential_refusals=found.credential_refusals,
+            excluded=auto_excluded, inherited=inherited_meta)
+        atomic_write_text(path, json.dumps(surveys, indent=1))
         named = set()                                    # one card per folder, whoever proposed it
         for part in proposals:
             rel = (part.get('subtrees') or ['.'])[0] or '.'
@@ -523,6 +546,76 @@ class FolderReview:
         return dict(enabled=True, cards=cards, duplicates=folder_intake.duplicates(cards),
                     survey_fingerprint=found.fingerprint, moved_files=len(moved), followed_sources=followed,
                     credential_refusals=found.credential_refusals)
+
+    def split_subfolder(self, source_root, rel: str):
+        """Materialize an explicit reviewable card for a clean inherited or auto-excluded subfolder."""
+        from . import folder_intake
+        clean_rel = str(rel or '').strip().replace('\\', '/').strip('/')
+        if not clean_rel or clean_rel == '.' or '..' in Path(clean_rel).parts:
+            raise ValueError('SUBFOLDER_PATH: choose a relative subfolder inside the surveyed root')
+        if credential_path(clean_rel) or generated_path(clean_rel):
+            raise ValueError('SUBFOLDER_FORBIDDEN: credential or generated paths cannot be staged')
+        found = self.surveyor(str(source_root))
+        root = Path(found.canonical_root)
+        item_id = 'folder-' + digest([str(root), clean_rel])[:24]
+        existing = {c['id']: c for c in self.list()}
+        if item_id in existing:
+            return existing[item_id]
+        dir_marker = clean_rel + '/'
+        exists_in_entries = any(r[0] == dir_marker or r[0].startswith(dir_marker) for r in found.entries)
+        if not exists_in_entries:
+            raise ValueError(f'FOLDER_NOT_FOUND: {clean_rel!r} is not in {found.canonical_root}')
+        selected = Subtrees(found.entries).rows(clean_rel)
+        eligible_names = {r[0] for r in folder_intake.eligible(found.entries)}
+        children = [r for r in selected if r[0] in eligible_names and r[0].startswith(dir_marker)
+                    and r[1] >= 0 and not r[0].endswith('/')]
+        counts = {}
+        for child in children:
+            suffix = Path(child[0]).suffix.lower() or '(no extension)'
+            counts[suffix] = counts.get(suffix, 0) + 1
+        by_path = {c['path']: c for c in existing.values() if c['source_root'] == str(root)}
+        parts = clean_rel.split('/')
+        parent_card = None
+        for depth in range(len(parts) - 1, 0, -1):
+            cand = '/'.join(parts[:depth])
+            if cand in by_path:
+                parent_card = by_path[cand]
+                break
+        if parent_card is None:
+            parent_card = by_path.get('.')
+        parent_rel = parent_card['path'] if parent_card is not None else '.'
+        parent_purpose = ((parent_card.get('decision') or {}).get('purpose')
+                          or parent_card.get('suggested_purpose')) if parent_card else 'own-current'
+        surveys_path = self.vault.librarian / 'folder-surveys.json'
+        surveys = json.loads(surveys_path.read_text(encoding='utf-8')) if surveys_path.is_file() else {}
+        survey_meta = surveys.get(found.canonical_root, {})
+        excluded_entry = next((e for e in survey_meta.get('excluded', []) if isinstance(e, dict) and e.get('rel') == clean_rel), None)
+        signal = _content_signal(counts) if parent_purpose == 'own-current' and excluded_entry is None else None
+        if excluded_entry is not None:
+            purpose = 'exclude'
+            reasons = [f"explicit split of excluded folder ({excluded_entry.get('reason', 'excluded')})"]
+        elif signal:
+            purpose, reasons = signal[0], [signal[1]]
+        else:
+            purpose = parent_purpose
+            reasons = ['explicit subfolder split; a person may review or override']
+        total_bytes = sum(r[1] for r in children)
+        partition = dict(key=clean_rel, subtrees=[clean_rel], file_counts=counts, bytes=total_bytes,
+                         suggestion=dict(purpose=purpose, reasons=reasons))
+        graph = suggested_graph(self.vault.title, root.name, purpose, third_party_scope(self.vault),
+                                observed_modality(partition))
+        card = dict(
+            id=item_id, kind='folder', status='staged', name=clean_rel, path=clean_rel,
+            source_root=str(root), folder_fingerprint=digest(selected), survey_fingerprint=found.fingerprint,
+            file_counts=counts, bytes=total_bytes, suggested_purpose=purpose, suggested_graph=graph,
+            reasons=reasons, partition=partition, inherited=False, inherited_from=None, split_from=parent_rel,
+            authorship=None, authorship_resolution='unclassified',
+            description=dict(state='awaiting_model_draft', text='', draft=True, authorship='generated'),
+            previous_decision=None,
+        )
+        folder_intake.prepare_card(self.vault, card, selected, None)
+        self.store.add(card)
+        return card
 
     def approve_batch(self, item_ids, *, person=False):
         """Queue one bounded exact set; the existing batch processes, not accepts."""
@@ -858,8 +951,37 @@ class FolderReview:
 _DECISION_SNAPSHOT = threading.local()
 
 
+def _auto_excluded_by_root(vault):
+    path = vault.librarian / 'folder-surveys.json'
+    if not path.is_file():
+        return {}
+    try:
+        surveys = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(surveys, dict):
+        return {}
+    out = {}
+    for root_str, report in surveys.items():
+        if not isinstance(report, dict):
+            continue
+        for item in report.get('excluded') or []:
+            rel = item.get('rel') if isinstance(item, dict) else str(item)
+            if not rel or rel == '.':
+                continue
+            reason = item.get('reason', 'excluded') if isinstance(item, dict) else 'excluded'
+            target = Path(root_str) / rel
+            out[os.path.normcase(str(target))] = {
+                'purpose': 'exclude',
+                'authorship': 'excluded',
+                'auto_excluded': True,
+                'reason': reason,
+            }
+    return out
+
+
 def _decisions_by_root(vault):
-    by_root = {}
+    by_root = _auto_excluded_by_root(vault)
     for card in StagingStore(vault).summaries('folder'):
         decision = card.get('decision_record')
         if not decision or not card.get('source_root'):

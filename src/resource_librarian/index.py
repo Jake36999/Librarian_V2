@@ -517,6 +517,8 @@ class Index:
                      self.conn.execute("SELECT path, mtime_ns, size, file_identity FROM note")}
             seen: set[str] = set()
             unchanged = 0
+            changed_any = False
+            transient_error = False
             for path in self._index_paths():
                 rel = self._path_key(path)
                 try:
@@ -532,11 +534,14 @@ class Index:
                     # A concurrent rename/delete is not an index failure.  Do
                     # not mark the vanished path seen; the reconciliation
                     # pass below removes it and discovers its destination.
+                    transient_error = True
                     continue
                 seen.add(rel)
-                if changed and rel not in report.upserted:
-                    report.upserted.append(rel)
-                elif not changed:
+                if changed:
+                    changed_any = True
+                    if rel not in report.upserted:
+                        report.upserted.append(rel)
+                else:
                     unchanged += 1
             for rel in sorted(set(known) - seen):
                 # MF-014: a vanished note's document text is not deleted here.
@@ -545,13 +550,19 @@ class Index:
                 self._delete_rows(rel)
                 if rel not in report.removed:
                     report.removed.append(rel)
-            self.conn.commit()
+            if changed_any or report.removed:
+                self.conn.commit()
             report.unchanged = unchanged
+            if not changed_any and not report.removed and not transient_error and len(seen) == len(known):
+                settled = True
+                break
             if self._indexed_metadata() == self._filesystem_metadata():
                 settled = True
                 break
         if not settled:
             report.reason = "the Markdown tree remained active; refresh again to observe later changes"
+        if not report.upserted and not report.removed:
+            return report
         # DEPLOY-04: only now, with the whole tree seen, can a vanished path and a
         # new one be recognised as one document that moved. Identity and the
         # document text that follows it are one transaction: a failure part way
@@ -883,6 +894,7 @@ class IndexService:
         # enqueued after ``Index.close`` and recreate a connection just before
         # the sentinel stopped the worker.
         self._lifecycle = threading.RLock()
+        self._refresh_lock = threading.Lock()
         self._accepting = True
         self._closing = threading.Event()
         self._closed = threading.Event()
@@ -933,7 +945,100 @@ class IndexService:
             report = index.rebuild() if rebuild else index.refresh()
             index.truncate_wal()
             return report
-        return self.run(do)
+
+        if (rebuild or threading.current_thread() is self._thread
+                or getattr(type(self._index), "refresh", None) is not Index.refresh):
+            return self.run(do)
+
+        with self._refresh_lock:
+            stale, known = self.run(lambda idx: (idx.stale_reason(), idx._indexed_metadata()))
+            if stale:
+                return self.run(do)
+
+            # Scan the filesystem off the SQLite worker so read queries (search, stats)
+            # do not stall behind directory walks or file stat calls (FND-12).
+            seen: set[str] = set()
+            changed_paths: list[Path] = []
+            unchanged = 0
+            transient_error = False
+            for path in self._index._index_paths():
+                rel = self._index._path_key(path)
+                try:
+                    with file_access(path):
+                        stat = path.stat()
+                    identity = file_identity(stat)
+                    seen.add(rel)
+                    if known.get(rel) == (stat.st_mtime_ns, stat.st_size, identity):
+                        unchanged += 1
+                    else:
+                        changed_paths.append(path)
+                except (FileNotFoundError, FileChangedError):
+                    transient_error = True
+            removed_rels = sorted(set(known) - seen)
+
+            if not changed_paths and not removed_rels and not transient_error:
+                return RefreshReport(unchanged=unchanged)
+
+            report = RefreshReport(unchanged=unchanged)
+            batch_size = 25
+            for start in range(0, len(changed_paths), batch_size):
+                chunk = changed_paths[start:start + batch_size]
+
+                def apply_chunk(idx: Index, paths: list[Path] = chunk) -> tuple[list[str], int, bool]:
+                    upserted_rels: list[str] = []
+                    extra_unchanged = 0
+                    err = False
+                    for item in paths:
+                        rel = idx._path_key(item)
+                        try:
+                            changed = idx.upsert(item, commit=False)
+                        except (FileNotFoundError, FileChangedError):
+                            err = True
+                            continue
+                        if changed:
+                            upserted_rels.append(rel)
+                        else:
+                            extra_unchanged += 1
+                    if upserted_rels:
+                        idx.conn.commit()
+                    return upserted_rels, extra_unchanged, err
+
+                ups, extra_unc, chunk_err = self.run(apply_chunk)
+                for rel in ups:
+                    if rel not in report.upserted:
+                        report.upserted.append(rel)
+                report.unchanged += extra_unc
+                if chunk_err:
+                    transient_error = True
+
+            if removed_rels or transient_error or report.upserted:
+                if transient_error:
+                    return self.run(do)
+
+                def finish(idx: Index) -> RefreshReport:
+                    for rel in removed_rels:
+                        idx._delete_rows(rel)
+                        if rel not in report.removed:
+                            report.removed.append(rel)
+                    if removed_rels:
+                        idx.conn.commit()
+                    if report.upserted or report.removed:
+                        from .document_identity import reconcile
+                        try:
+                            idx._mark_orphaned_text()
+                            report.moved = reconcile(idx.conn)
+                            report.document_text = idx._settle_document_text(report.moved, True)
+                        except BaseException:
+                            idx.conn.rollback()
+                            raise
+                        idx.conn.commit()
+                    idx.truncate_wal()
+                    return report
+
+                return self.run(finish)
+
+            self.run(lambda idx: idx.truncate_wal())
+            return report
 
     def stats(self) -> dict[str, Any]:
         return self.run(lambda index: index.stats())

@@ -118,7 +118,7 @@ def test_accepted_child_overrides_parent_and_every_folder_is_reviewable(library)
     review = FolderReview(vault, planner=fake_planner, applier=lambda _: {})
     cards = review.survey(source)['cards']
     parent = next(c for c in cards if c['path'] == 'third_party_alpha')
-    child = next(c for c in cards if c['path'] == 'third_party_alpha/own-analysis')
+    child = review.split_subfolder(source, 'third_party_alpha/own-analysis')
     review.accept(parent['id'], parent['folder_fingerprint'], purpose='third-party', graph='references', person=True)
     assert decision_for(vault, nested / 'report.md')['purpose'] == 'third-party'
     review.accept(child['id'], child['folder_fingerprint'], purpose='own-docs', graph='analysis', person=True)
@@ -205,7 +205,7 @@ def test_accepted_internal_child_override_controls_index_scope_and_write_access(
                 suggestion=dict(purpose='third-party', reasons=['synthetic']))])
     review = FolderReview(vault, planner=planner, applier=lambda _: {})
     cards = review.survey(parent)['cards']; root = next(c for c in cards if c['path'] == '.')
-    nested = next(c for c in cards if c['path'] == 'own-analysis')
+    nested = review.split_subfolder(parent, 'own-analysis')
     review.accept(root['id'], root['folder_fingerprint'], purpose=parent_purpose, graph='' if parent_purpose=='exclude' else 'references', person=True)
     review.accept(nested['id'], nested['folder_fingerprint'], purpose='own-docs', graph='own-analysis', person=True)
     assert target in iter_documents(vault.root)
@@ -237,8 +237,11 @@ def test_one_graph_per_project_and_inherited_subfolders_join_their_parents_graph
     # one stratum per graph (Geo-Grapher invariant): docs get the project's -docs graph
     assert cards['src']['suggested_graph'] == project
     assert cards['docs']['suggested_graph'] == project or cards['docs']['suggested_purpose'] == 'own-current'
-    assert cards['src/pkg']['suggested_graph'] == cards['src/pkg/sub']['suggested_graph'] == project
-    assert cards['src/pkg']['inherited'] is True and cards['src/pkg']['inherited_from'] == 'src'
+    assert 'src/pkg' not in cards and 'src/pkg/sub' not in cards
+    surveys = json.loads((vault.librarian / 'folder-surveys.json').read_text(encoding='utf-8'))
+    inherited = surveys[str(source.resolve())]['inherited']
+    assert inherited['src/pkg']['inherited_from'] == 'src' and inherited['src/pkg']['purpose'] == 'own-current'
+    assert inherited['src/pkg/sub']['inherited_from'] == 'src' and inherited['src/pkg/sub']['purpose'] == 'own-current'
     assert cards['src']['inherited'] is False
     assert {cards['third_party_alpha']['suggested_graph'], cards['third_party_beta']['suggested_graph']} == \
         {f'{vault.title}-third-party'}
@@ -259,7 +262,9 @@ def test_content_signals_suggest_data_logs_and_objects_instead_of_inheriting_cod
     assert cards['src/sweep_runs']['suggested_purpose'] == 'data'
     assert cards['src/GIFS']['suggested_purpose'] == 'exclude'
     assert cards['src/runtime_logs']['suggested_purpose'] == 'logs/transcripts'
-    assert cards['src/mixed']['suggested_purpose'] == 'own-current' and cards['src/mixed']['inherited'] is True
+    assert 'src/mixed' not in cards
+    surveys = json.loads((vault.librarian / 'folder-surveys.json').read_text(encoding='utf-8'))
+    assert surveys[str(source.resolve())]['inherited']['src/mixed']['purpose'] == 'own-current'
     for path in ('src/sweep_runs', 'src/GIFS', 'src/runtime_logs'):
         assert cards[path]['inherited'] is False and 'content' in cards[path]['reasons'][0]
 
@@ -345,9 +350,10 @@ def test_staging_counts_separate_covered_folder_cards_and_read_folder_sensitivit
     (source / 'src/pkg').mkdir(); (source / 'src/pkg/m.py').write_text('synthetic')
     FolderReview(vault, planner=fake_planner).survey(source)
     counts = StagingStore(vault).counts()['folder']
-    assert counts['covered'] >= 1                     # src/pkg inherits from src
     assert counts['staged'] == 4                       # the four partitions that need a look
     assert counts.get('sensitive_waiting', 0) == 0     # pending clerk checks are not "sensitive"
+    surveys = json.loads((vault.librarian / 'folder-surveys.json').read_text(encoding='utf-8'))
+    assert 'src/pkg' in surveys[str(source.resolve())]['inherited']
 
 
 def test_policy_accept_holds_folders_whose_sensitivity_was_never_checked(library):
@@ -402,7 +408,7 @@ def test_policy_skips_inherited_cards_and_excludes_need_no_sensitivity_check(lib
     src = cards['src']; src['sensitivity'] = dict(sensitivity='normal', reason='checked'); review.store.save(src)
     out = review.accept_by_policy(source)
     assert 'src' in out['accepted'] and 'docs' in out['accepted']          # exclude needs no check
-    assert 'src/pkg' not in out['accepted'] and out['covered'] >= 1         # inherited: covered by src
+    assert 'src/pkg' not in out['accepted']
     assert not any(h['path'] == 'src/pkg' for h in out['held'])
 
 
@@ -420,8 +426,7 @@ def test_policy_infers_data_authorship_from_its_nearest_classified_ancestor(libr
     after = {c['path']: c for c in review.list()}
     assert after['src/runs']['decision']['purpose'] == 'data'
     assert after['src/runs']['decision']['authorship'] == 'owner_created'        # inside own project code
-    assert after['third_party_alpha/dump'].get('inherited') is True               # stays third-party, covered
-    assert 'decision' not in after['third_party_alpha/dump']
+    assert 'third_party_alpha/dump' not in after
     assert 'ancestor' in after['src/runs']['decision']['policy']['rule']
 
 
@@ -507,7 +512,9 @@ def test_a_large_tree_surveys_in_linear_time(library):
             path.write_text('x')
     started = time.perf_counter()
     cards = FolderReview(vault, planner=fake_planner).survey(source)['cards']
-    assert len(cards) >= 300 and time.perf_counter() - started < 120
+    surveys = json.loads((vault.librarian / 'folder-surveys.json').read_text(encoding='utf-8'))
+    assert len(surveys[str(source.resolve())]['inherited']) >= 300
+    assert len(cards) <= 10 and time.perf_counter() - started < 120
 
 
 def test_policy_covers_folders_under_an_excluded_parent_instead_of_holding_them(library):
@@ -519,8 +526,8 @@ def test_policy_covers_folders_under_an_excluded_parent_instead_of_holding_them(
     review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
     cards = {c['path']: c for c in review.survey(source)['cards']}
     docs = cards['docs']; docs['suggested_purpose'] = 'exclude'; review.store.save(docs)
-    child = cards['docs/scratch']                  # its own suggestion, sensitivity never checked
-    child.update(inherited=False, inherited_from=None, suggested_purpose='own-docs'); review.store.save(child)
+    child = review.split_subfolder(source, 'docs/scratch')  # explicit card, sensitivity never checked
+    child.update(suggested_purpose='own-docs'); review.store.save(child)
     out = review.accept_by_policy(source)
     assert 'docs' in out['accepted']
     assert 'docs/scratch' not in out['accepted']
@@ -536,9 +543,9 @@ def test_policy_never_follows_a_link_or_junction(library, tmp_path):
     (source / 'src/linked').mkdir(); (source / 'src/linked/a.py').write_text('synthetic')
     _agent_mode(vault)
     review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
-    cards = {c['path']: c for c in review.survey(source)['cards']}
+    review.survey(source)
     _checked(review)
-    card = review.store.load(cards['src/linked']['id']) if hasattr(review.store, 'load') else cards['src/linked']
+    card = review.split_subfolder(source, 'src/linked')
     card.update(inherited=False, inherited_from=None, suggested_purpose='own-current',
                 sensitivity=dict(sensitivity='normal', reason='checked'))
     review.store.save(card)
@@ -660,8 +667,8 @@ def test_accept_targets_only_touched_groups_and_preserves_siblings(library):
     review.accept(beta['id'], beta['folder_fingerprint'], purpose='exclude', graph='', person=True)
     assert len(applied) == before_count                      # withheld sibling never in any graph: no rebuild
 
-    sub = {c['path']: c for c in review.list()}['src/sub']
-    assert sub['inherited'] is True
+    sub = review.split_subfolder(source, 'src/sub')
+    assert sub['inherited'] is False and sub['split_from'] == 'src'
     review.accept(sub['id'], sub['folder_fingerprint'], purpose='exclude', graph='', person=True)
     assert len(applied) == before_count + 1
     assert applied[-1]['target_groups'] == ['library-code']

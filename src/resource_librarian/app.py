@@ -3721,6 +3721,16 @@ class App:
             self.vault, api_key=api_key, start_time=start_time, end_time=end_time, transport=transport
         )
 
+    @mutation_entry("the subfolder split")
+    def folder_split(self, source_root: str, path: str) -> dict[str, Any]:
+        """Materialize a staged review card for a clean inherited or auto-excluded subfolder."""
+        from .folder_review import FolderReview
+        try:
+            card = FolderReview(self.vault).split_subfolder(source_root, path)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from exc
+        return {"card": card}
+
     def check(self, provider: str) -> dict[str, Any]:
         from .keys import SEARCH_KEYS
         if provider == "github":
@@ -5482,6 +5492,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ApiError(400, "actor is {kind: 'agent', name: '<who>'}")
                 return app.person_call(name, arguments, str(body.get("session") or ""),
                                        actor=actor)
+            if path == "/api/folders/split":
+                return app.folder_split(str(body.get("source_root") or ""), str(body.get("path") or ""))
             if path == "/api/mode":
                 return app.set_mode(str(body.get("mode") or ""))
             if path == "/api/permission":
