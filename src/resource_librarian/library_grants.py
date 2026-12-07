@@ -517,16 +517,14 @@ def granted_read(
     if search_fn is not None:
         raw_search = search_fn(str(query or ""))
     else:
-        from .index import Index
-        from .search import Engine, search as run_search
+        from .registry import Context
+        from .search import search as run_search
+        from .tools.library import with_engine
 
-        idx = Index(vault)
-        try:
-            idx.refresh()
-            engine = Engine(idx, vault.config()["heuristics"])
-            raw_search = run_search(engine, str(query or ""))
-        finally:
-            idx.close()
+        raw_search = with_engine(
+            Context(tier="consult", vault=vault),
+            lambda engine: run_search(engine, str(query or "")),
+        )
     if hasattr(raw_search, "to_dict"):
         raw_search = raw_search.to_dict()
 

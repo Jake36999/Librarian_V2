@@ -553,16 +553,11 @@ class Index:
             if changed_any or report.removed:
                 self.conn.commit()
             report.unchanged = unchanged
-            if not changed_any and not report.removed and not transient_error and len(seen) == len(known):
-                settled = True
-                break
             if self._indexed_metadata() == self._filesystem_metadata():
                 settled = True
                 break
         if not settled:
             report.reason = "the Markdown tree remained active; refresh again to observe later changes"
-        if not report.upserted and not report.removed:
-            return report
         # DEPLOY-04: only now, with the whole tree seen, can a vanished path and a
         # new one be recognised as one document that moved. Identity and the
         # document text that follows it are one transaction: a failure part way
@@ -951,8 +946,15 @@ class IndexService:
             return self.run(do)
 
         with self._refresh_lock:
-            stale, known = self.run(lambda idx: (idx.stale_reason(), idx._indexed_metadata()))
-            if stale:
+            stale, known, has_orphans = self.run(lambda idx: (
+                idx.stale_reason(),
+                idx._indexed_metadata(),
+                bool(idx.conn.execute(
+                    "SELECT 1 FROM chunk c WHERE c.role = 'document' "
+                    "AND NOT EXISTS (SELECT 1 FROM note n WHERE n.path = c.path) LIMIT 1"
+                ).fetchone()),
+            ))
+            if stale or has_orphans:
                 return self.run(do)
 
             # Scan the filesystem off the SQLite worker so read queries (search, stats)
@@ -976,7 +978,10 @@ class IndexService:
                     transient_error = True
             removed_rels = sorted(set(known) - seen)
 
-            if not changed_paths and not removed_rels and not transient_error:
+            if removed_rels or transient_error:
+                return self.run(do)
+
+            if not changed_paths:
                 return RefreshReport(unchanged=unchanged)
 
             report = RefreshReport(unchanged=unchanged)
@@ -1011,31 +1016,24 @@ class IndexService:
                 if chunk_err:
                     transient_error = True
 
-            if removed_rels or transient_error or report.upserted:
-                if transient_error:
-                    return self.run(do)
+            if transient_error:
+                return self.run(do)
 
-                def finish(idx: Index) -> RefreshReport:
-                    for rel in removed_rels:
-                        idx._delete_rows(rel)
-                        if rel not in report.removed:
-                            report.removed.append(rel)
-                    if removed_rels:
-                        idx.conn.commit()
-                    if report.upserted or report.removed:
-                        from .document_identity import reconcile
-                        try:
-                            idx._mark_orphaned_text()
-                            report.moved = reconcile(idx.conn)
-                            report.document_text = idx._settle_document_text(report.moved, True)
-                        except BaseException:
-                            idx.conn.rollback()
-                            raise
-                        idx.conn.commit()
+            if report.upserted:
+                def finish_added(idx: Index) -> RefreshReport:
+                    from .document_identity import reconcile
+                    try:
+                        idx._mark_orphaned_text()
+                        report.moved = reconcile(idx.conn)
+                        report.document_text = idx._settle_document_text(report.moved, True)
+                    except BaseException:
+                        idx.conn.rollback()
+                        raise
+                    idx.conn.commit()
                     idx.truncate_wal()
                     return report
 
-                return self.run(finish)
+                return self.run(finish_added)
 
             self.run(lambda idx: idx.truncate_wal())
             return report

@@ -653,7 +653,6 @@ class App:
                     conv_path.unlink()
             except OSError:
                 pass
-            self.loop.clear_conversation()
         self.close_runtime()
 
     #: How long shutdown waits for a cancelled chat turn or action to stop.
