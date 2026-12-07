@@ -658,3 +658,33 @@ dialog.lib-dialog .lib-settings-footer { border-top: 1px solid var(--line); padd
 .lib-app .lib-tok-key { color: var(--tok-key); }
 .lib-app .lib-tok-typ { color: var(--tok-typ); }
 .lib-app .lib-tok-fn { color: var(--tok-fn); }
+.lib-work-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-block: .7rem; }
+.lib-work-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; align-items: start; }
+.lib-work-column { min-width: 0; padding: .6rem; border: 1px solid var(--border, #8885); border-radius: .5rem; }
+.lib-work-column h3 { font-size: 1rem; margin: 0 0 .7rem; }
+.lib-work-card { display: flex; flex-direction: column; gap: .4rem; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: .7rem; margin-bottom: .6rem; }
+.lib-work-card:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lib-work-evidence { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto; padding: .7rem; border: 1px solid var(--border, #8885); }
+.lib-work-label { display: inline-block; width: fit-content; font-weight: 600; padding: .05rem .45rem; border: 1px solid currentColor; border-radius: .3rem; }
+.lib-work-integrity { padding: .7rem; margin-bottom: .8rem; border: 2px solid currentColor; border-radius: .5rem; }
+
+/* Ticket tiles share the library palette; status remains written as text. */
+.lib-app .lib-work-host { min-width: 0; }
+.lib-app .lib-work-board { padding: 0; }
+.lib-app .lib-work-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px; }
+.lib-app .lib-work-column { background: var(--panel); border-color: var(--line); min-height: 150px; }
+.lib-app .lib-work-column-head { position: relative; min-height: 48px; margin-bottom: 8px; }
+.lib-app .lib-work-column h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin: 0; }
+.lib-app .lib-work-add { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 20px; line-height: 1; background: var(--bg); border: 1px solid var(--line); color: var(--text); }
+.lib-app .lib-work-add:hover, .lib-app .lib-work-add:focus-visible { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.lib-app .lib-work-count { color: var(--muted); font-weight: normal; font-variant-numeric: tabular-nums; }
+.lib-app .lib-work-empty { color: var(--muted); font-size: 12px; padding-block: 16px; }
+.lib-app .lib-work-card { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 5px; box-shadow: 0 2px 4px #0001; padding: 12px; font-size: 12px; }
+.lib-app .lib-work-card:hover { border-color: var(--accent); }
+.lib-app .lib-work-card strong { font-size: 14px; line-height: 1.4; }
+.lib-app .lib-work-card[data-status="awaiting_approval"] { border-top-color: var(--accent); }
+.lib-app .lib-work-card[data-status="running"], .lib-app .lib-work-card[data-status="validating"] { border-top-color: #728fb8; }
+.lib-app .lib-work-card[data-status="blocked"], .lib-app .lib-work-card[data-status="failed"] { border-top-color: #bd765d; }
+.lib-app .lib-work-card[data-status="completed"] { border-top-color: #769c80; }
+.lib-app .lib-work-status { text-transform: capitalize; color: var(--muted); }

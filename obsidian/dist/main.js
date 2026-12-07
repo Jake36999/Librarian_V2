@@ -483,7 +483,11 @@ var EVENT_TYPES = [
   "checkpoint_resolved",
   "route_health_changed",
   "workflow_preflight",
-  "resync_required"
+  "resync_required",
+  "work_changed",
+  "work_result",
+  "work_integrity",
+  "work_reconciled"
 ];
 
 // ../ui/src/attach.ts
@@ -1423,6 +1427,13 @@ var Chat = class {
             "Stopped after the step limit for one turn. ",
             "Say \u201Ccontinue\u201D to carry on, or ask for a summary of where it got to."
           ));
+        } else if (event.stopped === "time_limit") {
+          this.append(h(
+            "div",
+            { class: "error" },
+            "Stopped at the time limit for one reply. ",
+            "Say \u201Ccontinue\u201D to carry on, or raise the effort setting for bigger questions."
+          ));
         } else if (event.stopped === "provider_error") {
           const copy = providerFailureCopy(event);
           this.append(h(
@@ -1967,7 +1978,12 @@ var Chat = class {
     if (existing && existing.isConnected) return;
     const args = event.arguments ?? {};
     const preview = event.preview ?? null;
-    const detail = preview ? `${preview.path ?? ""}` : Object.entries(args).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(" \xB7 ");
+    const detail = preview ? `${preview.path ?? ""}` : null;
+    const argLines = !preview && event.tool !== "sandbox_output" && Object.keys(args).length ? h(
+      "pre",
+      { class: "args", style: "max-height:14em;overflow:auto;white-space:pre-wrap;margin:.3em 0" },
+      Object.entries(args).map(([k, v]) => `${k}: ${v}`).join("\n")
+    ) : null;
     const diff = preview?.diff ? h("pre", { class: "diff" }, String(preview.diff).split("\n").map((line) => h("span", { class: line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : "" }, line + "\n"))) : null;
     const answer = (value) => async () => {
       try {
@@ -1991,14 +2007,19 @@ var Chat = class {
         h("p", {}, "Destination: ", String(args.writes_to ?? "unreported")),
         h("p", {}, "During execution: ", String(args.while_running ?? "unreported")),
         h("p", {}, "After execution: ", String(args.after_the_run ?? "unreported"))
-      ) : detail ? h("div", { class: "dim" }, detail) : null,
+      ) : detail ? h("div", { class: "dim" }, detail) : argLines,
       diff,
       event.always_ask ? h("div", { class: "dim" }, "Asked before every change: allowing it applies this one only.") : null,
       h(
         "div",
         { class: "row" },
         h("button", { onclick: answer("allow_once") }, event.always_ask ? "Apply this change" : "Allow once"),
-        event.always_ask ? null : h("button", { onclick: answer("allow_session") }, "Allow for this session"),
+        // With no session open there is no session to allow it for: the grant lasts until Librarian stops.
+        event.always_ask ? null : h(
+          "button",
+          { onclick: answer("allow_session") },
+          event.session ? "Allow for this session" : "Allow until Librarian stops"
+        ),
         h("button", { onclick: answer("deny") }, "Deny")
       )
     );
@@ -3641,7 +3662,12 @@ var Settings = class {
     const tree = code.source_tree ? `(${code.source_tree})` : "";
     const parts = [version, commit, tree].filter(Boolean);
     this.codeFooter.textContent = parts.length ? `Core: ${parts.join(" \xB7 ")}` : "";
-    this.codeFooter.title = code.module ?? "";
+    const details = [
+      code.module ?? "",
+      code.ui_build_id ? `build ${code.ui_build_id}` : "",
+      code.ui_js_sha256 ? `ui ${code.ui_js_sha256.slice(0, 12)}` : ""
+    ].filter(Boolean);
+    this.codeFooter.title = details.join(" \xB7 ");
   }
   open(page = this.page) {
     this.stopHealth();
@@ -6035,6 +6061,283 @@ var Settings = class {
   }
 };
 
+// ../ui/src/work.ts
+var _WorkBoard = class _WorkBoard {
+  constructor(api, onAdd = () => {
+  }) {
+    this.api = api;
+    this.onAdd = onAdd;
+    this.el = h("section", { class: "work-host", "aria-label": "Work tickets" });
+    this.body = this.el;
+    this.version = 0;
+    this.detailRefresh = null;
+    this.workNotice = h("span", { class: "dim", role: "status", "aria-live": "polite" });
+  }
+  dispose() {
+    ++this.version;
+  }
+  workChanged() {
+    this.workNotice.textContent = "Work updated. Refresh for the latest status.";
+    if (this.detailRefresh) this.detailRefresh.disabled = false;
+  }
+  /** What was delivered, said plainly: a kept candidate is never presented as landed. */
+  static workDelivery(t) {
+    if (t.outcome === "landed") return "Landed";
+    if (t.outcome === "candidate" && t.completion_target === "landed")
+      return t.status === "completed" ? "Candidate only (not landed)" : "Candidate kept (not landed)";
+    if (t.outcome === "candidate") return "Candidate ready (not landed)";
+    if (t.outcome) return `Delivered: ${String(t.outcome).replace(/_/g, " ")}`;
+    return t.completion_target === "landed" ? "Not landed yet" : "Nothing delivered yet";
+  }
+  /** The reason in plain words, with the recorded code kept beside it. */
+  static workReason(t, brief = false) {
+    const reason = String(t.reason || "");
+    const code = reason.match(/^(WORK_[A-Z_]+)/)?.[1] ?? "";
+    const plain = _WorkBoard.workBlockers[code];
+    return plain ? brief ? plain : `${plain}. ${reason}` : reason;
+  }
+  /** The one thing to do next, from the ticket's status. */
+  static workNext(t) {
+    switch (t.status) {
+      case "draft":
+        return "Next: prepare the plan.";
+      case "planning":
+        return "Next: wait while the plan is prepared.";
+      case "awaiting_approval":
+        return "Next: read the plan, then approve it or edit the work.";
+      case "queued":
+      case "running":
+      case "validating":
+        return "Next: nothing; the work is running.";
+      case "blocked":
+        return t.approval ? "Next: resolve the blocker shown, then Resume (approval still stands)." : "Next: prepare the plan again; the earlier approval no longer applies.";
+      case "failed":
+        return "Next: the result was refused. Revise the work to try again; the evidence is kept.";
+      case "completed":
+        return t.outcome === "candidate" ? "Next: review the candidate commit and land it yourself if you accept it." : "Next: nothing; the work is finished.";
+      case "cancelled":
+        return "Next: nothing; the work was cancelled.";
+      default:
+        return "";
+    }
+  }
+  async load() {
+    const version = ++this.version;
+    this.detailRefresh = null;
+    this.workNotice.textContent = "";
+    clear(this.body, h("p", { class: "pad", role: "status" }, "Loading work\u2026"));
+    try {
+      const rows = [];
+      let after = "", integrity = "";
+      do {
+        const out = await this.api.tool("work_list", { after, limit: 100 });
+        if (out.error) throw new Error(out.detail || out.error);
+        rows.push(...out.tickets);
+        after = out.next_cursor;
+        integrity = out.integrity || integrity;
+      } while (after && version === this.version);
+      if (version !== this.version) return;
+      const groups = [
+        ["Planning", ["draft", "planning"]],
+        ["Awaiting approval", ["awaiting_approval"]],
+        ["Active", ["queued", "running", "validating"]],
+        ["Needs attention", ["blocked"]],
+        ["Finished", ["completed", "failed", "cancelled"]]
+      ];
+      const reconcileError = h("p", { class: "error", role: "alert" });
+      const reconcile = async () => {
+        if (!confirm("Reconcile the work records? A damaged tail is set aside (kept, not deleted). After a restored or copied library, approvals are withdrawn and each ticket needs a fresh decision.")) return;
+        const out = await this.api.tool("work_reconcile", { reason: `Reconciled from the Work board: ${integrity}` });
+        if (out.error) reconcileError.textContent = out.detail || out.error;
+        else if (version === this.version) await this.load();
+      };
+      clear(this.body, h(
+        "div",
+        { class: "pad work-board" },
+        integrity ? h(
+          "div",
+          { class: "work-integrity", role: "alert" },
+          h(
+            "p",
+            {},
+            h("strong", {}, "Work records need reconciliation. "),
+            "Tickets can be read, but no work can change or run until this is resolved."
+          ),
+          h("p", { class: "dim" }, integrity),
+          h("button", { onclick: () => void reconcile() }, "Reconcile work records"),
+          reconcileError
+        ) : null,
+        h(
+          "div",
+          { class: "work-toolbar" },
+          this.workNotice,
+          h("p", { class: "dim" }, "Ask Librarian to create a ticket. Open a tile to review its plan, progress or result."),
+          h("button", { class: "ghost", onclick: () => void this.load() }, "Refresh")
+        ),
+        !rows.length ? h("p", { class: "dim" }, "No work tickets in this library.") : null,
+        h("div", { class: "work-columns" }, groups.map(([title, states]) => {
+          const tickets = rows.filter((t) => states.includes(t.status));
+          return h(
+            "section",
+            { class: "work-column", "aria-label": title },
+            h(
+              "div",
+              { class: "work-column-head" },
+              h("h3", {}, title, h("span", { class: "work-count" }, String(tickets.length))),
+              h("button", {
+                class: "work-add",
+                type: "button",
+                title: "Ask Librarian to create a ticket",
+                "aria-label": "Create a work ticket",
+                onclick: () => this.onAdd()
+              }, "+")
+            ),
+            !tickets.length ? h("p", { class: "work-empty" }, "No tickets") : null,
+            tickets.map((t) => h(
+              "button",
+              {
+                class: "work-card",
+                "data-status": t.status,
+                onclick: () => void this.openWork(t.id)
+              },
+              h("strong", {}, t.objective),
+              h("span", {}, `${t.type.replace(/_/g, " ")} \xB7 ${t.owner}`),
+              h("small", { class: "work-status" }, String(t.status).replace(/_/g, " ")),
+              h("span", { class: "dim" }, `Target: ${t.completion_target.replace(/_/g, " ")}`),
+              h("span", { class: "work-label" }, _WorkBoard.workDelivery(t)),
+              t.reason ? h("small", { class: "work-card-reason" }, _WorkBoard.workReason(t, true)) : null,
+              h("small", { class: "dim" }, _WorkBoard.workNext(t))
+            ))
+          );
+        }))
+      ));
+    } catch (error) {
+      if (version === this.version) clear(this.body, h(
+        "div",
+        { class: "pad" },
+        h("p", { class: "error", role: "alert" }, `Work could not be loaded: ${error.message}`),
+        h("button", { onclick: () => void this.load() }, "Retry")
+      ));
+    }
+  }
+  async openWork(id) {
+    const version = ++this.version;
+    this.detailRefresh = null;
+    this.workNotice.textContent = "";
+    try {
+      const ticket = await this.api.tool("work_get", { ticket_id: id });
+      if (ticket.error) throw new Error(ticket.detail || ticket.error);
+      if (version !== this.version) return;
+      const errorBox = h("p", { class: "error", role: "alert" });
+      const actions = h("div", { class: "work-toolbar" });
+      const perform = async (name, args = {}) => {
+        actions.querySelectorAll("button").forEach((b) => b.disabled = true);
+        try {
+          const out = await this.api.tool(name, {
+            ticket_id: id,
+            version: ticket.version,
+            request_key: crypto.randomUUID(),
+            ...args
+          });
+          if (out.error) throw new Error(out.detail || out.error);
+          if (version === this.version) await this.load();
+        } catch (error) {
+          errorBox.textContent = `${error.message} Refresh this ticket before deciding again.`;
+        }
+      };
+      if (["draft", "planning", "blocked"].includes(ticket.status) && !ticket.approval)
+        actions.append(h("button", { onclick: () => void perform("work_prepare") }, "Prepare plan"));
+      const approve = h("button", { disabled: true, onclick: () => void perform("work_approve", {
+        proposal_sha256: ticket.proposal?.sha256
+      }) }, "Approve and run");
+      if (ticket.status === "awaiting_approval") actions.append(approve);
+      if (ticket.status === "blocked" && ticket.approval)
+        actions.append(h("button", { onclick: () => void perform("work_resume", { resolution: "Resolved the displayed blocker" }) }, "Resume"));
+      if (!["completed", "cancelled", "failed"].includes(ticket.status))
+        actions.append(h("button", { class: "ghost", onclick: () => void perform("work_cancel", { reason: "Cancelled from Work" }) }, "Cancel"));
+      const refreshTicket = h("button", {
+        class: "ghost",
+        disabled: true,
+        onclick: () => void this.openWork(id)
+      }, "Refresh ticket");
+      this.detailRefresh = refreshTicket;
+      const plan = h("pre", { class: "work-evidence" });
+      const result = h("div", {});
+      clear(this.body, h(
+        "div",
+        { class: "pad" },
+        h(
+          "div",
+          { class: "work-toolbar" },
+          h("button", { class: "ghost", onclick: () => void this.load() }, "\u2190 All work"),
+          this.workNotice,
+          refreshTicket
+        ),
+        h("h2", {}, ticket.spec.objective),
+        h("p", {}, `${ticket.status.replace(/_/g, " ")} \xB7 owner ${ticket.spec.owner} \xB7 target ${ticket.spec.completion_target}`),
+        h(
+          "p",
+          {},
+          h("span", { class: "work-label" }, _WorkBoard.workDelivery({ ...ticket, completion_target: ticket.spec.completion_target })),
+          ticket.candidate ? h("span", { class: "dim" }, ` commit ${String(ticket.candidate).slice(0, 12)}`) : null
+        ),
+        ticket.reason ? h("p", { role: "status" }, _WorkBoard.workReason(ticket)) : null,
+        h("p", { class: "dim" }, _WorkBoard.workNext(ticket)),
+        h("h3", {}, "Acceptance"),
+        h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),
+        h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; $${Number(ticket.usage.reserved_usd).toFixed(4)} reserved. Calls ${ticket.usage.calls}/${ticket.spec.budget.calls}.`),
+        ticket.proposal ? h("section", {}, h("h3", {}, "Plan to approve"), plan) : null,
+        actions,
+        errorBox,
+        result
+      ));
+      const preview = async (reference, target) => {
+        let offset = 0, text = "";
+        do {
+          const out = await this.api.tool("read_result", { handle: reference, offset, max_chars: 2e4 });
+          if (out.error) throw new Error(out.detail || out.error);
+          if (version !== this.version) return false;
+          text += out.text;
+          if (out.complete) {
+            const value = JSON.parse(text);
+            target.textContent = value.plan ?? JSON.stringify(value, null, 2);
+            return true;
+          }
+          offset = out.next_offset;
+        } while (text.length < 2e6);
+        target.textContent = "This artifact is too large to display here; retrieve its bounded sections through agent tools.";
+        return false;
+      };
+      if (ticket.proposal) approve.disabled = !await preview(ticket.proposal.reference, plan);
+      for (const [label, reference] of [["Context and source coverage", ticket.context], ["Completion evidence", ticket.result]]) {
+        if (!reference) continue;
+        result.append(h("button", { class: "ghost", onclick: () => {
+          const pre = h("pre", { class: "work-evidence" });
+          result.append(pre);
+          void preview(reference, pre).catch((e) => errorBox.textContent = e.message);
+        } }, label));
+      }
+    } catch (error) {
+      if (version === this.version) clear(this.body, h("p", { class: "error", role: "alert" }, error.message));
+    }
+  }
+};
+_WorkBoard.workBlockers = {
+  WORK_LANDING_BLOCKED: "Landing blocked",
+  WORK_PREREQUISITES: "Role assignments missing or not independent",
+  WORK_BUDGET_EXHAUSTED: "Spending budget used up",
+  WORK_TIME_BUDGET_EXHAUSTED: "Time budget used up",
+  WORK_ROUTE_CHANGED: "A model assignment changed since approval",
+  WORK_CONTEXT_GAPS: "Required sources could not be read",
+  WORK_CONTROLLER_BLOCKED: "The implementation run needs a decision",
+  WORK_CONTROLLER_REJECTED: "Checks still failed after the last repair round",
+  WORK_REVIEW_FAILED: "The Oracle refused the result",
+  WORK_RESULT_REPAIRS_EXHAUSTED: "No acceptable result within the repair rounds",
+  WORK_ATTEMPTS_EXHAUSTED: "The provider kept failing",
+  WORK_MODEL_IDENTITY: "A provider answered with a different model"
+};
+var WorkBoard = _WorkBoard;
+
 // ../ui/src/catalogue.ts
 function renderCatalogue(data, openOriginal) {
   const status = h("p", { role: "status" });
@@ -6384,7 +6687,8 @@ var DocPane = class {
   /** `onMoved`: a note was renamed, so links to it elsewhere (the chat) can follow.
    *  `currentProject`: the open session's pursuit, if any - drives the ⋮ menu's Desk
    *  section and which pursuit a note opened here is touched against. */
-  constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "", openCheckpoints = () => void 0, openStaging = () => void 0, openMethods = () => void 0) {
+  constructor(api, plan, vaultName, onClose, onMoved = () => void 0, currentProject = () => "", currentSession = () => "", openCheckpoints = () => void 0, openStaging = () => void 0, openMethods = () => void 0, onWorkAdd = () => {
+  }) {
     this.api = api;
     this.plan = plan;
     this.vaultName = vaultName;
@@ -6395,6 +6699,7 @@ var DocPane = class {
     this.openCheckpoints = openCheckpoints;
     this.openStaging = openStaging;
     this.openMethods = openMethods;
+    this.onWorkAdd = onWorkAdd;
     this.el = h("aside", { class: "lib-pane", "aria-label": "Document" });
     this.crumbs = h("div", { class: "pane-crumbs" });
     this.menuButton = h("button", {
@@ -6449,15 +6754,17 @@ var DocPane = class {
     };
     /** Set by the host: the chat takes a quoted line range from the viewer. */
     this.onAskLines = () => void 0;
+    this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
     this.menuButton.onclick = () => this.toggleMenu();
     const change = (view) => {
       this.showMenu(false);
       if (view === "Note" && this.recent.length) void this.open(this.recent[0].path);
       else if (view === "Plan") this.showPlan();
       else if (view === "This week") void this.showAgenda();
+      else if (view === "Work") void this.showWork();
       else void this.showBrowse();
     };
-    for (const view of ["Note", "Browse", "Plan", "This week"]) {
+    for (const view of ["Note", "Browse", "Plan", "This week", "Work"]) {
       this.switcher.append(h("button", { class: "ghost", onclick: () => change(view) }, view));
       this.compact.append(h("option", { value: view }, view));
     }
@@ -6491,11 +6798,30 @@ var DocPane = class {
     this.showPlan();
   }
   dispose() {
+    this.workBoard.dispose();
     document.removeEventListener("click", this.onDocumentClick);
     document.removeEventListener("keydown", this.onDocumentKey);
   }
   get showingPlan() {
     return this.current.kind === "plan";
+  }
+  get showingWork() {
+    return this.current.kind === "work";
+  }
+  workChanged() {
+    if (this.showingWork) this.workBoard.workChanged();
+  }
+  async showWork() {
+    this.mark("Work");
+    this.current = { kind: "work" };
+    this.speakButton.hidden = this.runButton.hidden = true;
+    clear(
+      this.crumbs,
+      h("span", { class: "crumb-here" }, "Work"),
+      h("span", { class: "dim" }, ` \xB7 ${this.vaultName()}`)
+    );
+    clear(this.body, this.workBoard.el);
+    await this.workBoard.load();
   }
   /** Browse the library to choose one file for the chat. The pane opens on Browse with `prompt`
    *  as its hint; a click on a file (or "Link this folder") hands back its reference instead of
@@ -6531,6 +6857,7 @@ var DocPane = class {
     this.body.scrollTop = 0;
   }
   mark(view) {
+    if (view !== "Work") this.workBoard.dispose();
     this.version++;
     if (view !== "Browse") this.pick = null;
     this.compact.value = view;
@@ -7309,7 +7636,13 @@ async function folderReview(api, container, notice = "", onDecided = () => {
     inheritedCards
   ));
   const shown = all.filter((c) => c.status === "accepted" === (folderFilter === "accepted"));
-  for (const card of shown) {
+  const pageSize = 50;
+  let visibleCount = 0;
+  let showNextPage = () => {
+  };
+  const pageStatus = h("p", { class: "dim", "aria-live": "polite" });
+  const more = h("button", { type: "button", class: "ghost", onclick: () => showNextPage() }, "Show next 50 folders");
+  const appendCard = (card) => {
     const accepted = card.status === "accepted";
     const article = h("article", { class: "folder-card", "aria-label": card.path });
     const include = h("input", {
@@ -7426,7 +7759,15 @@ async function folderReview(api, container, notice = "", onDecided = () => {
       accept
     );
     (covered.includes(card) ? inheritedCards : cards).append(article);
-  }
+  };
+  showNextPage = () => {
+    const end = Math.min(visibleCount + pageSize, shown.length);
+    while (visibleCount < end) appendCard(shown[visibleCount++]);
+    pageStatus.textContent = `Showing ${visibleCount} of ${shown.length} folders.`;
+    more.hidden = visibleCount >= shown.length;
+  };
+  showNextPage();
+  if (shown.length > pageSize) container.append(pageStatus, more);
   if (!all.length) container.append(h("p", { class: "dim" }, "No folder cards yet. Survey an attached content root to stage its suggestions."));
   else if (!shown.length) container.append(h("p", { class: "dim" }, folderFilter === "waiting" ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : "No accepted folders yet."));
 }
@@ -7449,6 +7790,8 @@ var Staging = class {
   }, openModels = () => {
   }, onBatch = () => {
   }, routeHint = () => "", libraryKey = () => "", findInSearch = () => {
+  }, onWorkOpen = () => {
+  }, onWorkAdd = () => {
   }) {
     this.api = api;
     this.openNote = openNote;
@@ -7459,6 +7802,8 @@ var Staging = class {
     this.routeHint = routeHint;
     this.libraryKey = libraryKey;
     this.findInSearch = findInSearch;
+    this.onWorkOpen = onWorkOpen;
+    this.onWorkAdd = onWorkAdd;
     this.el = h("div", { class: "view staging" });
     this.list = h("div", { class: "items", role: "listbox", "aria-label": "Staged items" });
     this.detail = h("div", { class: "detail" });
@@ -7479,6 +7824,7 @@ var Staging = class {
     // A person's Source draft, kept across an explicit reload after a stale-revision refusal.
     this.keptDrafts = /* @__PURE__ */ new Map();
     this.restoredLibrary = "";
+    this.positionSavePending = false;
     this.resumeScroll = null;
     // Several sources decided at once: the person ticks the ones they mean, never an
     // "approve all", and never opening each in turn. Each ticked item is sent on its
@@ -7515,6 +7861,7 @@ var Staging = class {
     this.bulkStatusFilter = "";
     this.hasTickableItems = false;
     this.listRequest = 0;
+    this.countsRequest = 0;
     this.listLimit = 50;
     // how many rows the list asks for; "Show more" raises it
     this.paintKinds = () => {
@@ -7522,6 +7869,10 @@ var Staging = class {
     this.evidenceMode = h("select", { "aria-label": "Review evidence layout" }, h("option", { value: "beside" }, "Evidence beside draft"), h("option", { value: "demand" }, "Evidence on demand"));
     this.stopped = false;
     this.pending = "";
+    this.workBoard = new WorkBoard(this.api, this.onWorkAdd);
+    this.workBoard.el.hidden = true;
+    const heading = h("strong", {}, "Staging review");
+    const intro = h("p", { class: "note" });
     const kinds = h("div", { class: "seg", role: "group", "aria-label": "Kind" });
     const statuses = h("select", { "aria-label": "Which sources", onchange: () => {
       this.status = statuses.value;
@@ -7546,21 +7897,24 @@ var Staging = class {
     this.el.addEventListener("scroll", () => this.savePosition(), { passive: true });
     const sourceWaiting = () => Object.entries(this.counts?.source ?? {}).filter(([status]) => ["queued", "staged", "approved", "partial", "enriched", "failed", "deferred"].includes(status)).reduce((n, [, count]) => n + count, 0);
     const paint = () => {
+      heading.textContent = this.kind === "work" ? "Work tickets" : "Staging review";
+      intro.textContent = this.kind === "work" ? "Plan, review and follow development and research work." : "Review captured material before adding it to this library.";
       const focusedKind = kinds.contains(document.activeElement) ? document.activeElement.dataset.kind : "";
-      clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"]].map(([v, label]) => h("button", { "data-kind": v, "aria-pressed": String(this.kind === v), onclick: () => {
+      clear(kinds, [["source", "Sources"], ["folder", "Folders"], ["lens", "Lenses"], ["concept", "Concepts"], ["topic", "Topics"], ["offering", "Offerings"], ["import", "From V1"], ["work", "Work"]].map(([v, label]) => h("button", { "data-kind": v, "aria-label": v === "work" ? "Work" : void 0, "aria-pressed": String(this.kind === v), onclick: () => {
         this.selected = "";
         this.kind = v;
+        if (v === "work") this.onWorkOpen();
         this.listLimit = 50;
         this.savePosition();
         paint();
         void this.load(true);
-      } }, label, h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "\u2026" : this.counts ? v === "source" ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "\u2026")))));
+      } }, label, v === "work" ? null : h("span", { class: "queue-count", title: v === "source" ? "Sources across all waiting states; choose a filter below" : "Waiting for review" }, String(v === "offering" ? this.waitingOfferings ?? "\u2026" : this.counts ? v === "source" ? sourceWaiting() : this.counts[v]?.staged ?? 0 : "\u2026")))));
       if (focusedKind) kinds.querySelector(`[data-kind="${focusedKind}"]`)?.focus({ preventScroll: true });
       scan.style.display = this.kind === "concept" ? "" : "none";
       propose.style.display = this.kind === "topic" ? "" : "none";
       statuses.style.display = this.kind === "source" ? "" : "none";
       add.style.display = this.kind === "source" ? "" : "none";
-      this.evidenceMode.style.display = this.kind === "folder" ? "none" : "";
+      this.evidenceMode.style.display = ["folder", "work"].includes(this.kind) ? "none" : "";
       if (this.kind !== "source") {
         addForm.hidden = true;
         add.setAttribute("aria-expanded", "false");
@@ -7611,7 +7965,8 @@ var Staging = class {
         const out = await this.api.tool("ingest", { ref });
         if (out.error) throw new Error(String(out.detail ?? out.refused ?? out.error));
         const failed = out.state === "failed" || out.status === "failed";
-        addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).` : `Staged ${out.name ?? label}.`;
+        const held = out.status === "already_held";
+        addStatus.textContent = failed ? `Not added: ${out.reason ?? out.detail ?? "the fetch failed"} (Listed under Failed).` : held ? `Not added: ${out.name ?? label} is already held${out.path ? ` (${out.path})` : out.detail ? ` (${out.detail})` : ""}.` : `Staged ${out.name ?? label}.`;
         addRef.value = "";
         this.kind = "source";
         this.status = this.statuses.value = failed ? "failed" : "staged";
@@ -7681,8 +8036,8 @@ var Staging = class {
     };
     this.splitEl = h("div", { class: "split" }, this.list, this.detail);
     this.el.append(
-      h("div", { class: "view-head" }, h("strong", {}, "Staging review"), kinds),
-      h("p", { class: "note" }, "Review captured material before adding it to this library."),
+      h("div", { class: "view-head" }, heading, kinds),
+      intro,
       h(
         "div",
         { class: "view-head review-toolbar" },
@@ -7697,11 +8052,23 @@ var Staging = class {
       this.banner,
       this.bulk,
       this.splitEl,
-      this.folderHost
+      this.folderHost,
+      this.workBoard.el
     );
     this.bulk.hidden = true;
   }
+  workChanged() {
+    if (this.kind === "work") this.workBoard.workChanged();
+  }
   savePosition() {
+    if (this.resumeScroll !== null) return;
+    if (!this.restoredLibrary) {
+      this.positionSavePending = true;
+      return;
+    }
+    this.writePosition();
+  }
+  writePosition() {
     if (!this.restoredLibrary || this.resumeScroll !== null) return;
     try {
       sessionStorage.setItem("librarian.queue." + this.restoredLibrary, JSON.stringify({
@@ -7710,6 +8077,7 @@ var Staging = class {
         selected: this.selected,
         scroll: this.el.scrollTop
       }));
+      this.positionSavePending = false;
     } catch {
     }
   }
@@ -7717,10 +8085,14 @@ var Staging = class {
     const key = this.libraryKey();
     if (!key || key === this.restoredLibrary) return;
     this.restoredLibrary = key;
+    if (this.positionSavePending) {
+      this.writePosition();
+      return;
+    }
     if (this.pending) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem("librarian.queue." + key) ?? "null");
-      if (!saved || !["source", "lens", "concept", "topic", "offering", "import", "folder"].includes(saved.kind) || !Array.from(this.statuses.options).some((option) => option.value === saved.status)) return;
+      if (!saved || !["source", "lens", "concept", "topic", "offering", "import", "folder", "work"].includes(saved.kind) || !Array.from(this.statuses.options).some((option) => option.value === saved.status)) return;
       this.kind = saved.kind;
       this.statuses.value = this.status = saved.status;
       this.selected = String(saved.selected ?? "");
@@ -7728,6 +8100,9 @@ var Staging = class {
       this.paintKinds();
     } catch {
     }
+  }
+  syncLibraryState() {
+    this.restorePosition();
   }
   async finishRestore(ids) {
     if (this.resumeScroll === null) return;
@@ -7740,6 +8115,7 @@ var Staging = class {
     this.el.scrollTop = scroll;
   }
   dispose() {
+    this.workBoard.dispose();
     this.stopped = true;
     window.clearTimeout(this.poll);
   }
@@ -7836,6 +8212,18 @@ var Staging = class {
    * stream) refreshes the list without wiping a just-shown outcome message. */
   async load(reset = false) {
     this.restorePosition();
+    this.workBoard.el.hidden = this.kind !== "work";
+    this.el.querySelector(".lib-review-toolbar").hidden = this.kind === "work";
+    this.banner.hidden = this.kind === "work";
+    if (this.kind === "work") {
+      ++this.listRequest;
+      this.splitEl.hidden = true;
+      this.folderHost.hidden = true;
+      this.bulk.hidden = true;
+      await this.workBoard.load();
+      return;
+    }
+    this.workBoard.dispose();
     const request = ++this.listRequest;
     if (reset) this.detailLocked = false;
     clear(this.list, h("p", { class: "dim" }, "Loading\u2026"));
@@ -7847,15 +8235,17 @@ var Staging = class {
       this.splitEl.hidden = true;
       this.folderHost.hidden = false;
       const folderHost = h("div");
-      const refreshCounts = () => void this.api.tool("staging_list", { kind: "folder", status: "staged", limit: 1 }).then((counted) => {
-        if (!this.stopped && counted.counts) {
-          this.counts = counted.counts;
-          this.paintKinds();
-        }
-      }).catch(() => {
-      });
+      const refreshCounts = () => {
+        const countRequest = ++this.countsRequest;
+        void this.api.tool("staging_list", { kind: "", status: "staged", limit: 1 }).then((counted) => {
+          if (!this.stopped && counted.counts && countRequest === this.countsRequest) {
+            this.counts = counted.counts;
+            this.paintKinds();
+          }
+        }).catch(() => {
+        });
+      };
       try {
-        refreshCounts();
         await folderReview(this.api, folderHost, "", refreshCounts);
         if (request === this.listRequest && this.kind === "folder" && !this.stopped) clear(this.folderHost, folderHost);
       } catch (e) {
@@ -7868,7 +8258,12 @@ var Staging = class {
     if (this.kind === "offering") return this.loadOfferings(request);
     try {
       const status = this.kind === "source" ? this.status : "staged";
+      const countRequest = ++this.countsRequest;
       let out = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit), offset: 0 });
+      if (!out.error && out.counts && !this.stopped && countRequest === this.countsRequest) {
+        this.counts = out.counts;
+        this.paintKinds();
+      }
       while (!out.error && (out.items ?? []).length < Math.min(this.listLimit, Number(out.total ?? 0))) {
         const have = (out.items ?? []).length;
         const more = await this.api.tool("staging_list", { kind: this.kind, status, limit: Math.min(50, this.listLimit - have), offset: have });
@@ -7878,8 +8273,6 @@ var Staging = class {
       }
       if (request !== this.listRequest || this.stopped) return;
       if (out.error) throw new Error(String(out.detail ?? out.error));
-      this.counts = out.counts;
-      this.paintKinds();
       if (this.waitingOfferings === void 0 || reset) {
         void this.api.get("/api/offerings/staged").then((data) => {
           if (request !== this.listRequest || this.stopped || !Array.isArray(data.offerings)) return;
@@ -9338,6 +9731,7 @@ var App = class {
     this.tiersEpoch = 0;
     this.effects = /* @__PURE__ */ new Map();
     this.pipelines = [];
+    this.pipelineCatalog = "idle";
     /** Required inputs (no default) of this vault's pipelines: `path` for ingest-folder. */
     this.pipelineNeeds = {};
     this.session = null;
@@ -9356,6 +9750,7 @@ var App = class {
       h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
       " \u2197"
     );
+    this.geoStatusTimer = null;
     this.checkpointButton = h("button", { class: "ghost", title: "Decisions waiting for you" }, "Checkpoints \u25BE");
     // AR-F03: permission requests waiting for an answer, shown on the Chat tab from any view.
     this.waiting = /* @__PURE__ */ new Set();
@@ -9494,7 +9889,9 @@ var App = class {
       (query) => {
         this.show("search");
         this.search.searchFor(query);
-      }
+      },
+      () => this.showPane(false),
+      () => this.startWorkRequest()
     );
     this.search = new Search(
       this.api,
@@ -9523,7 +9920,8 @@ var App = class {
       },
       () => {
         this.settings.open("methods");
-      }
+      },
+      () => this.startWorkRequest()
     );
     this.pane.onAskLines = (label, raw) => {
       this.insertIntoComposer(raw);
@@ -9614,23 +10012,36 @@ var App = class {
           }
         },
         addFolder: (path2) => this.insertIntoComposer("`" + path2 + "`"),
-        workflows: (rerender) => renderWorkflows(
-          this.attachPop,
-          this.api,
-          this.state.queued_actions ?? [],
-          this.pipelines,
-          (msg) => this.warn(msg),
-          { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
-          this.ids.id("librarian-workflow"),
-          this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
-          rerender,
-          () => this.chat.recentSnapshot()
-        )
+        workflows: (rerender) => [
+          this.pipelineCatalog === "idle" || this.pipelineCatalog === "loading" ? h(
+            "p",
+            { class: "dim", role: "status", "data-pipeline-catalog-status": "loading" },
+            "Checking this library\u2019s pipelines\u2026"
+          ) : null,
+          this.pipelineCatalog === "failed" ? h(
+            "p",
+            { class: "error", role: "alert", "data-pipeline-catalog-status": "failed" },
+            "Could not load this library\u2019s pipelines. Built-in workflows remain available.",
+            h("button", { type: "button", class: "ghost", onclick: () => void this.loadPipelineCatalog() }, "Retry")
+          ) : null,
+          ...renderWorkflows(
+            this.attachPop,
+            this.api,
+            this.state.queued_actions ?? [],
+            this.pipelines,
+            (msg) => this.warn(msg),
+            { ...this.pipelineNeeds, ...this.state.queued_inputs ?? {} },
+            this.ids.id("librarian-workflow"),
+            this.libraryName() + " \xB7 " + (this.session?.session ?? "no active conversation"),
+            rerender,
+            () => this.chat.recentSnapshot()
+          )
+        ].filter((item) => item !== null)
       }
     );
     attachButton.onclick = () => {
       this.toggle(this.attachPop);
-      if (this.attachPop.open) this.attachPanel.render();
+      if (this.attachPop.open) this.openAttachPanel();
     };
     this.modeButton.onclick = () => this.toggle(this.modes);
     this.modelButton.onclick = async () => {
@@ -9886,12 +10297,6 @@ var App = class {
     try {
       const tools = await this.api.get("/api/tools");
       for (const t of tools.tools ?? []) this.effects.set(t.name, t.effect);
-      const listed = await this.api.tool("list_workflows").catch(() => ({ definitions: [] }));
-      const pipes = (listed.definitions ?? []).filter((d) => d.kind === "pipeline");
-      this.pipelines = pipes.map((d) => d.name);
-      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
-        Object.entries(d.inputs ?? {}).filter(([, spec]) => !spec || !("default" in spec)).map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }])
-      )]));
       await this.refresh();
     } catch (e) {
       this.warn(`The core did not answer: ${e.message}. Is \`resource-librarian app\` running?`);
@@ -9914,11 +10319,37 @@ var App = class {
     });
     this.input.focus();
   }
+  async loadPipelineCatalog() {
+    if (this.pipelineCatalog === "loading" || this.pipelineCatalog === "ready") return;
+    this.pipelineCatalog = "loading";
+    if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+      this.attachPanel.render();
+    try {
+      const listed = await this.api.tool("list_workflows");
+      const pipes = (listed.definitions ?? []).filter((d) => d.kind === "pipeline");
+      this.pipelines = pipes.map((d) => d.name);
+      this.pipelineNeeds = Object.fromEntries(pipes.map((d) => [d.name, Object.fromEntries(
+        Object.entries(d.inputs ?? {}).filter(([, spec]) => !spec || !("default" in spec)).map(([key, spec]) => [key, { type: String(spec?.type ?? "string") }])
+      )]));
+      this.pipelineCatalog = "ready";
+    } catch {
+      this.pipelines = [];
+      this.pipelineNeeds = {};
+      this.pipelineCatalog = "failed";
+    }
+    if (this.attachPop.open && this.attachPop.el.querySelector("[data-pipeline-catalog-status]"))
+      this.attachPanel.render();
+  }
+  openAttachPanel() {
+    this.attachPanel.render();
+    if (this.pipelineCatalog === "idle") void this.loadPipelineCatalog();
+  }
   async refresh() {
     const epoch = this.tiersEpoch;
     const fresh = await this.api.get("/api/state");
     if (this.tiersEpoch !== epoch) fresh.tiers = this.state.tiers;
     this.state = fresh;
+    this.staging.syncLibraryState();
     if (this.settings.dialog.open) this.settings.syncState();
     this.paintSendButton();
     this.libraryButton.textContent = `${this.libraryName()} \u25BE`;
@@ -9996,6 +10427,13 @@ var App = class {
       case "action_dismissed":
         this.state.actions = (this.state.actions ?? []).filter((a) => a.id !== event.id);
         this.paintChips();
+        break;
+      case "work_changed":
+      case "work_result":
+      case "work_integrity":
+      case "work_reconciled":
+        this.pane.workChanged();
+        this.staging.workChanged();
         break;
       case "person_acted":
         if (event.session) this.setSession(event.session);
@@ -10404,7 +10842,7 @@ var App = class {
     }
     if (!this.attachPop.open) {
       this.toggle(this.attachPop);
-      this.attachPanel.render();
+      this.openAttachPanel();
     }
     const button = this.attachPop.el.querySelector(`[data-command="${id}"]`);
     if (button) {
@@ -10422,6 +10860,12 @@ var App = class {
     this.composer.hidden = view !== "chat";
     if (view === "staging" && refresh) void this.staging.load(true);
     if (view === "search") this.search.focus();
+  }
+  /** Start a properly specified work request through Librarian chat. The board's
+   *  plus buttons are shortcuts to the existing ticket creation workflow. */
+  startWorkRequest() {
+    this.show("chat");
+    this.insertIntoComposer("Please create a Librarian work ticket for:");
   }
   /** R17: Settings' "Choose…" for a service slot opens the model tile to pick one model
    *  for it; picking (or Cancel) returns to Settings. */
@@ -10497,8 +10941,10 @@ var App = class {
     );
     if (failed) {
       const errText = geo?.error ? String(geo.error) : "startup error";
-      this.geoButton.title = `Geo-Grapher failed to start: ${errText}. Click to retry or open \u23FB.`;
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher (failed to start)");
+      const exitedAfterStart = errText.startsWith("GEOGRAPHER_EXITED");
+      const failureLabel = exitedAfterStart ? "Geo-Grapher stopped unexpectedly" : "Geo-Grapher failed to start";
+      this.geoButton.title = `${failureLabel}: ${errText}. Click to retry or open \u23FB.`;
+      this.geoButton.setAttribute("aria-label", `Geo-Grapher (${exitedAfterStart ? "stopped unexpectedly" : "failed to start"})`);
     } else if (disabled) {
       this.geoButton.title = "Geo-Grapher is not enabled for this library";
       this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
@@ -10514,10 +10960,17 @@ var App = class {
     }
   }
   async paintGeoStatus() {
+    if (this.geoStatusTimer !== null) window.clearTimeout(this.geoStatusTimer);
+    this.geoStatusTimer = null;
     try {
       const geo = await this.api.get("/api/geographer");
       this.applyGeoStatus(geo);
     } catch {
+    } finally {
+      this.geoStatusTimer = window.setTimeout(() => {
+        this.geoStatusTimer = null;
+        void this.paintGeoStatus();
+      }, 2e3);
     }
   }
   /** The Close menu: this library's Geo-Grapher, then the library itself. */

@@ -50,16 +50,23 @@ function Invoke-Native([string]$Description, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { throw "$Description failed (exit $LASTEXITCODE)" }
 }
 
+function Get-RelativeUnixPath([string]$BasePath, [string]$TargetPath) {
+    $base = [IO.Path]::GetFullPath($BasePath).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $target = [IO.Path]::GetFullPath($TargetPath)
+    $rel = [Uri]::new($base).MakeRelativeUri([Uri]::new($target)).ToString()
+    return [Uri]::UnescapeDataString($rel).Replace("\", "/")
+}
+
 function Add-ManifestArtifact($Manifest, [string]$Name, [string]$Path, [string]$RootPath) {
     $item = Get-Item -LiteralPath $Path
-    $Manifest.artifacts.$Name.path = [IO.Path]::GetRelativePath($RootPath, $item.FullName).Replace("\", "/")
+    $Manifest.artifacts.$Name.path = Get-RelativeUnixPath $RootPath $item.FullName
     $Manifest.artifacts.$Name.sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $item.FullName).Hash.ToLowerInvariant()
     $Manifest.artifacts.$Name.bytes = $item.Length
 }
 
 function Set-ManifestFile($Record, [string]$Path, [string]$RootPath) {
     $item = Get-Item -LiteralPath $Path
-    $Record.path = [IO.Path]::GetRelativePath($RootPath, $item.FullName).Replace("\", "/")
+    $Record.path = Get-RelativeUnixPath $RootPath $item.FullName
     $Record.sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $item.FullName).Hash.ToLowerInvariant()
     $Record.bytes = $item.Length
 }
@@ -69,7 +76,7 @@ function New-DeterministicZip([string]$Source, [string]$Destination) {
         throw "Bundle source directory is missing: $Source"
     }
     if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     $stream = [IO.File]::Open($Destination, [IO.FileMode]::CreateNew)
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $false)
@@ -79,7 +86,7 @@ function New-DeterministicZip([string]$Source, [string]$Destination) {
             $epoch = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
             Get-ChildItem -LiteralPath $Source -File -Recurse |
                 Sort-Object FullName | ForEach-Object {
-                    $relative = [IO.Path]::GetRelativePath($Source, $_.FullName).Replace("\", "/")
+                    $relative = Get-RelativeUnixPath $Source $_.FullName
                     $entry = $zip.CreateEntry($relative, [IO.Compression.CompressionLevel]::Optimal)
                     $entry.LastWriteTime = $epoch
                     $input = [IO.File]::OpenRead($_.FullName)
