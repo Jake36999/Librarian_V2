@@ -7,6 +7,6 @@ a new vault and to scale with it. See PLAN - Librarian V2.md.
 # the product shown to people is simply Librarian.  Protocol changes are
 # intentionally independent of package SemVer so adapters can decide whether
 # a mounted Core is safe to use before rendering a UI.
-__version__ = "2.1.0.dev0"
+__version__ = "3.0.0.dev0"
 PROTOCOL_VERSION = "2"
 ADAPTER_PROTOCOL_RANGE = ">=2,<3"

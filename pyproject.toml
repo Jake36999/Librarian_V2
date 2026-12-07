@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # Product name: Librarian.  `resource-librarian` remains the distribution and
 # CLI compatibility alias through the V2 line.
 name = "resource-librarian"
-version = "2.1.0.dev0"
+version = "3.0.0.dev0"
 description = "Librarian: a Windows-local research and agentic co-work Core"
 requires-python = ">=3.11,<3.14"
 # keyring selects Windows Credential Manager on supported Windows hosts.  It
