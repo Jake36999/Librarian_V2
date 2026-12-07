@@ -102,7 +102,12 @@ export class Settings {
     const tree = code.source_tree ? `(${code.source_tree})` : "";
     const parts = [version, commit, tree].filter(Boolean);
     this.codeFooter.textContent = parts.length ? `Core: ${parts.join(" · ")}` : "";
-    this.codeFooter.title = code.module ?? "";
+    const details = [
+      code.module ?? "",
+      code.ui_build_id ? `build ${code.ui_build_id}` : "",
+      code.ui_js_sha256 ? `ui ${code.ui_js_sha256.slice(0, 12)}` : "",
+    ].filter(Boolean);
+    this.codeFooter.title = details.join(" · ");
   }
 
   open(page = this.page): void {

@@ -71,3 +71,6 @@ test-evidence/
 
 # Safe canvas writes keep a backup beside the canvas (W2): never committed.
 *.canvas.*.bak
+
+# Generated at wheel/release build time by scripts/write_build_info.py (FND-01).
+src/resource_librarian/standard/build_info.json

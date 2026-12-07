@@ -79,6 +79,7 @@ jobs:
           if ($sourceEpoch -notmatch '^\d+$') { throw "Could not determine the source commit timestamp." }
           $env:SOURCE_DATE_EPOCH = $sourceEpoch
           python -m pip install --disable-pip-version-check --require-hashes -r requirements-build.txt
+          python scripts/write_build_info.py --root .
           python -m build --no-isolation --wheel --outdir wheel-out .
       - name: Smoke clean installed wheel
         shell: pwsh

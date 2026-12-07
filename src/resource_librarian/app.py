@@ -1284,9 +1284,13 @@ class App:
             writer_state = "draining" if shutdown["state"] == "pending" else "ready"
         else:
             writer_state = "closed"
+        stamp = self._code_stamp()
         return {
             "core_version": __version__, "protocol_version": PROTOCOL_VERSION,
-            "ui_build_id": "development" if __version__.endswith(".dev0") else __version__,
+            "ui_build_id": stamp.get("ui_build_id") or ("development" if __version__.endswith(".dev0") else __version__),
+            "commit": stamp.get("commit", ""),
+            "source_tree": stamp.get("source_tree", ""),
+            "build_info": stamp,
             "compatible_adapter_range": ADAPTER_PROTOCOL_RANGE,
             "enabled_features": ["vault_coordinator", "vault_writer", "document_leases",
                                  "host_registry", "qualification", "agent_profiles",
@@ -5003,7 +5007,7 @@ class App:
                 out[name] = needed
         return out
 
-    def _code_stamp(self) -> dict[str, str]:
+    def _code_stamp(self) -> dict[str, Any]:
         """A runtime identifier for which code this Core is serving.
 
         Cached per App instance so ``/api/state`` polls do not repeatedly spawn
@@ -5015,39 +5019,85 @@ class App:
             return dict(cached)
         import subprocess
         module_path = Path(__file__).resolve()
-        try:
-            result = subprocess.run(
-                ["git", "rev-parse", "--short", "HEAD"],
-                cwd=str(module_path.parent),
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                commit_hash = result.stdout.strip()
-            else:
-                head_path = module_path.parents[2] / ".git" / "HEAD"
-                if head_path.is_file():
-                    head_content = head_path.read_text(encoding="utf-8").strip()
-                    if head_content.startswith("ref: "):
-                        ref_path = head_path.parent / head_content[5:]
-                        commit_hash = ref_path.read_text(encoding="utf-8").strip()[:7] if ref_path.is_file() else "unknown-ref"
-                    else:
-                        commit_hash = head_content[:7]
+        source_tree = "src" if "src" in module_path.parts else "installed"
+        build_info = _load_build_info()
+        stamped_commit = str(build_info.get("commit") or "").strip()
+        commit_hash = ""
+        if source_tree == "installed" and stamped_commit and stamped_commit != "unknown":
+            commit_hash = stamped_commit
+        else:
+            try:
+                result = subprocess.run(
+                    ["git", "rev-parse", "--short", "HEAD"],
+                    cwd=str(module_path.parent),
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if result.returncode == 0 and result.stdout.strip():
+                    commit_hash = result.stdout.strip()
                 else:
-                    commit_hash = "no-git"
-        except Exception:                                       # noqa: BLE001
-            commit_hash = "no-subprocess"
+                    head_path = module_path.parents[2] / ".git" / "HEAD"
+                    if head_path.is_file():
+                        head_content = head_path.read_text(encoding="utf-8").strip()
+                        if head_content.startswith("ref: "):
+                            ref_path = head_path.parent / head_content[5:]
+                            commit_hash = ref_path.read_text(encoding="utf-8").strip()[:7] if ref_path.is_file() else "unknown-ref"
+                        else:
+                            commit_hash = head_content[:7]
+                    elif stamped_commit and stamped_commit != "unknown":
+                        commit_hash = stamped_commit
+                    else:
+                        commit_hash = "no-git"
+            except Exception:                                       # noqa: BLE001
+                if stamped_commit and stamped_commit != "unknown":
+                    commit_hash = stamped_commit
+                else:
+                    commit_hash = "no-subprocess"
 
-        stamp = {
+        ui_js_sha256 = str(build_info.get("ui_js_sha256") or "")
+        if not ui_js_sha256:
+            raw_js = _asset("app.js")
+            if raw_js is not None:
+                ui_js_sha256 = hashlib.sha256(raw_js).hexdigest()
+        ui_build_id = str(build_info.get("ui_build_id") or "")
+        if not ui_build_id:
+            if re.fullmatch(r"[0-9a-f]{7,40}", commit_hash):
+                ui_build_id = f"{__version__}-{commit_hash}"
+            else:
+                ui_build_id = "development" if __version__.endswith(".dev0") else __version__
+
+        stamp: dict[str, Any] = {
+            "version": __version__,
             "commit": commit_hash,
             "module": str(module_path),
-            "source_tree": "src" if "src" in module_path.parts else "installed",
+            "source_tree": source_tree,
+            "ui_build_id": ui_build_id,
         }
+        if ui_js_sha256:
+            stamp["ui_js_sha256"] = ui_js_sha256
+        if build_info.get("ui_css_sha256"):
+            stamp["ui_css_sha256"] = str(build_info["ui_css_sha256"])
+        if build_info.get("tree"):
+            stamp["tree"] = str(build_info["tree"])
+        if isinstance(build_info.get("built_at_epoch"), int):
+            stamp["built_at_epoch"] = build_info["built_at_epoch"]
         self._cached_code_stamp = stamp
         return dict(stamp)
 
 # -------------------------------------------------------------------- HTTP
+
+def _load_build_info() -> dict[str, Any]:
+    """Read wheel-embedded build identity from ``standard/build_info.json`` if present."""
+    try:
+        path = resources.files("resource_librarian").joinpath("standard", "build_info.json")
+        if not path.is_file():
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, ModuleNotFoundError, OSError, ValueError):
+        return {}
+
 
 def _asset(name: str) -> bytes | None:
     try:

@@ -141,6 +141,8 @@ if (-not $SkipTests) {
     Invoke-Native "Core test suite" { & $Python -m pytest }
 }
 
+Invoke-Native "Build identity stamp" { & $Python (Join-Path $Root "scripts\write_build_info.py") --root $Root }
+
 # @() keeps a one-item result an array: splatting a bare string would pass its
 # characters one by one (seen in hosted CI, 2026-11-06).
 $buildIsolation = @(if ($NoBuildIsolation) { "--no-isolation" })

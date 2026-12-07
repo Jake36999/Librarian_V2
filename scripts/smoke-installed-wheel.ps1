@@ -249,6 +249,21 @@ try {
         $meta.non_secret_health.writer -ne "ready") {
         throw "Installed Core metadata did not report a healthy coordinated runtime"
     }
+    if ([string]$meta.ui_build_id -notmatch '^\d+\.\d+\.\d+(?:\.dev\d+)?-[0-9a-f]{12}$') {
+        throw "Installed Core /api/meta did not report a commit-stamped ui_build_id: '$($meta.ui_build_id)'"
+    }
+    $stateResponse = Invoke-WebRequest -Uri "$BaseUrl/api/state" -UseBasicParsing `
+        -Headers $headers -TimeoutSec 30
+    $state = $stateResponse.Content | ConvertFrom-Json
+    if ($state.code.source_tree -ne "installed") {
+        throw "Installed Core /api/state expected source_tree 'installed', got '$($state.code.source_tree)'"
+    }
+    if ([string]$state.code.commit -notmatch '^[0-9a-f]{12}$') {
+        throw "Installed Core /api/state reported invalid commit stamp '$($state.code.commit)'"
+    }
+    if ([string]$state.code.ui_js_sha256 -notmatch '^[0-9a-f]{64}$') {
+        throw "Installed Core /api/state reported missing or invalid ui_js_sha256 '$($state.code.ui_js_sha256)'"
+    }
 
     $mcpDriver = Join-Path $RunRoot "mcp_smoke.py"
     $mcpSource = @'
