@@ -613,8 +613,7 @@ class _CancellableHTTPSHandler(urllib.request.HTTPSHandler):
             connection = _CancellableHTTPSConnection(host, self.handle, **kwargs)
             self.handle.attach_connection(connection)
             return connection
-        return self.do_open(factory, req, context=self._context,
-                            check_hostname=self._check_hostname)
+        return self.do_open(factory, req, context=self._context)
 
 
 def _open_cancellable(request: urllib.request.Request, timeout: float,

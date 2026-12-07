@@ -211,3 +211,35 @@ def test_host_stop_non_host_managed_behavioural(served_app):
     # Verify no stray librarian-host-stop daemon thread was spawned by App.request_host_stop
     time.sleep(0.05)
     assert not any(t.name == "librarian-host-stop" and t.is_alive() for t in threading.enumerate())
+
+
+def test_cancellable_https_handler_python313_without_check_hostname():
+    import threading as _th
+    import urllib.request
+    from resource_librarian.providers import _CancellationHandle, _CancellableHTTPSHandler
+
+    handle = _CancellationHandle(_th.Event())
+    handler = _CancellableHTTPSHandler(handle)
+    assert not hasattr(handler, "_check_hostname")
+    seen: list[tuple[object, dict]] = []
+
+    def fake_do_open(factory, req, **kwargs):
+        seen.append((factory, kwargs))
+        return "ok-response"
+
+    handler.do_open = fake_do_open  # type: ignore[method-assign]
+    req = urllib.request.Request("https://example.com/v1/chat/completions")
+    assert handler.https_open(req) == "ok-response"
+    assert len(seen) == 1
+    assert "context" in seen[0][1]
+    assert "check_hostname" not in seen[0][1]
+
+
+def test_chat_reset_clears_conversation_file_without_loop(served_app):
+    app, _ = served_app
+    conv_path = app.vault.librarian / "conversation.json"
+    conv_path.write_text('[{"role": "user", "text": "stale message"}]', encoding="utf-8")
+    assert app.loop is None
+    res = app.reset()
+    assert res == {"reset": True}
+    assert not conv_path.exists()

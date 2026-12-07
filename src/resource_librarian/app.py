@@ -646,6 +646,14 @@ class App:
             self.loop.messages.clear()
             self.loop.ctx.session = None
             self.loop.clear_conversation()
+        else:
+            conv_path = self.vault.librarian / "conversation.json"
+            try:
+                if conv_path.is_file():
+                    conv_path.unlink()
+            except OSError:
+                pass
+            self.loop.clear_conversation()
         self.close_runtime()
 
     #: How long shutdown waits for a cancelled chat turn or action to stop.
@@ -3238,6 +3246,14 @@ class App:
         if self.loop is not None:
             self.loop.messages.clear()
             self.loop.ctx.session = None
+            self.loop.clear_conversation()
+        else:
+            conv_path = self.vault.librarian / "conversation.json"
+            try:
+                if conv_path.is_file():
+                    conv_path.unlink()
+            except OSError:
+                pass
         self.hub.publish({"type": "conversation_reset"})
         return {"reset": True}
 
@@ -5571,7 +5587,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ApiError(400, str(exc)) from exc
             if path == "/api/grants/read":
                 from .library_grants import granted_read
-                from .search import search as run_search
+                from .search import Engine, search as run_search
                 try:
                     return granted_read(
                         app.vault,
@@ -5581,7 +5597,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         query=str(body.get("query") or ""),
                         quote=str(body.get("quote") or ""),
                         normalize_whitespace=bool(body.get("normalize_whitespace", True)),
-                        search_fn=lambda q: app.index.run(lambda engine: run_search(engine, q).to_dict()),
+                        search_fn=lambda q: app.index_service.run(
+                            lambda idx: run_search(Engine(idx, app.vault.config()["heuristics"]), q).to_dict()
+                        ),
                     )
                 except PermissionError as exc:
                     raise ApiError(403, str(exc)) from exc

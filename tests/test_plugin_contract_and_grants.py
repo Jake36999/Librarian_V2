@@ -249,6 +249,26 @@ def test_cross_core_check_quote_without_read_route_required(tmp_path: Path):
         assert status == 200
         grant_id = grant_res["id"]
 
+        # Research Core indexes and serves POST /api/grants/read (action="search" & "read_source") via index_service
+        research_app.index_service.run(lambda engine: engine.refresh())
+        s_status, s_res = _api(
+            url,
+            research_app.token,
+            "/api/grants/read",
+            {"grant_id": grant_id, "action": "search", "query": "reservation"},
+        )
+        assert s_status == 200
+        assert any("Batching Study" in str(h.get("name") or (h.get("fields") or {}).get("path") or "") for h in (s_res.get("results") or []))
+
+        r_status, r_res = _api(
+            url,
+            research_app.token,
+            "/api/grants/read",
+            {"grant_id": grant_id, "action": "read_source", "path": "Sources/Batching Study.md"},
+        )
+        assert r_status == 200
+        assert r_res["tier"] == "gold"
+
         # Research Core verifies exact quote without any _capture_read_route (zero READ_ROUTE_REQUIRED!)
         status, exact_res = _api(
             url,
