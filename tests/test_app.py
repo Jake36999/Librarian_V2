@@ -214,13 +214,13 @@ def test_verified_release_lead_first_run_requires_a_visible_l1_checkpoint_then_s
         "qualification_artifacts": [{"id": "ci://golden/openai", "sha256": "b" * 64}],
     }
     manifest = {
-        "schema_version": 2, "release_status": "stable", "release_version": "2.1.0",
+        "schema_version": 2, "release_status": "stable", "release_version": "3.0.0",
         "signing": {"status": "signed", "verification": {
             "id": "ci-signature", "verified_at": "2026-10-01T01:00:00+00:00"}},
         "contract": {"protocol_version": route["protocol_version"],
                      "tool_contract_version": RELEASE_TOOL_CONTRACT_VERSION,
                      "prompt_contract_version": RELEASE_PROMPT_CONTRACT_VERSION,
-                     "core_version_range": ">=2.1.0,<2.2.0"}, "leads": [lead],
+                     "core_version_range": ">=3.0.0,<3.1.0"}, "leads": [lead],
     }
     manifest["integrity"] = digest(manifest)
     from resource_librarian.hosts import release_leads

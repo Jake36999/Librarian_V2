@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -21,6 +22,9 @@ METADATA = (
     "pyproject.toml",
     "release-manifest.json",
     "src/resource_librarian/__init__.py",
+    "src/resource_librarian/standard/release_leads.json",
+    "ui/package.json",
+    "ui/package-lock.json",
     "obsidian/manifest.json",
     "obsidian/package.json",
     "obsidian/package-lock.json",
@@ -37,7 +41,9 @@ def _copy_metadata(target: Path) -> None:
 
 
 def test_release_metadata_versions_match_the_core() -> None:
-    assert versions.validate(ROOT) == {"core": "2.1.0.dev0", "adapter": "2.1.0-dev"}
+    expected_core = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    expected_adapter = versions.adapter_version(expected_core)
+    assert versions.validate(ROOT) == {"core": expected_core, "adapter": expected_adapter}
     assert versions.adapter_version("2.1.0") == "2.1.0"
     with pytest.raises(versions.VersionContractError, match="unsupported Core version form"):
         versions.adapter_version("2.1")
@@ -45,12 +51,13 @@ def test_release_metadata_versions_match_the_core() -> None:
 
 def test_cowork_version_drift_fails_the_release_check(tmp_path: Path) -> None:
     _copy_metadata(tmp_path)
+    expected_adapter = versions.adapter_version((ROOT / "VERSION").read_text(encoding="utf-8").strip())
     path = tmp_path / "plugin/.claude-plugin/plugin.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     payload["version"] = "2.0.0-dev"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(versions.VersionContractError, match=r"plugin.*2\.0\.0-dev.*2\.1\.0-dev"):
+    with pytest.raises(versions.VersionContractError, match=rf"plugin.*2\.0\.0-dev.*{re.escape(expected_adapter)}"):
         versions.validate(tmp_path)
 
 

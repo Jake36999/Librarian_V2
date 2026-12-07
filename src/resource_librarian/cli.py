@@ -180,6 +180,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true",
                    help="explicitly Quit despite active Core work (never implied by closing a client)")
 
+    pm = sub.add_parser("media", help="route DeepInfra video/music/TTS/video-processing calls through active Core")
+    msub = pm.add_subparsers(dest="media_action", required=True)
+    pm_list = msub.add_parser("models", help="list reviewed DeepInfra media contracts and spend headroom")
+    pm_list.add_argument("--service", default="", help="filter by tts, music, video, or video_processing")
+    pm_est = msub.add_parser("estimate", help="dry-run contract validation and cost estimate")
+    pm_est.add_argument("--service", required=True)
+    pm_est.add_argument("--model", required=True)
+    pm_est.add_argument("--params", default="{}", type=json.loads, help="JSON object of model params")
+    pm_est.add_argument("--files", default="{}", type=json.loads, help="JSON object of multipart file paths")
+    pm_inv = msub.add_parser("invoke", help="execute one media generation call through Core")
+    pm_inv.add_argument("--service", required=True)
+    pm_inv.add_argument("--model", required=True)
+    pm_inv.add_argument("--params", default="{}", type=json.loads, help="JSON object of model params")
+    pm_inv.add_argument("--files", default="{}", type=json.loads, help="JSON object of multipart file paths")
+    pm_inv.add_argument("--output-dir", required=True)
+    pm_inv.add_argument("--filename-stem", default="")
+    pm_inv.add_argument("--max-cost-usd", type=float, default=None)
+
     _add_tool_parsers(sub)
     return parser
 
@@ -248,6 +266,31 @@ def main(argv: list[str] | None = None) -> int:
             except (RuntimeError, ValueError) as exc:
                 _emit({"error": "host", "detail": str(exc)})
                 return 1
+        if args.command == "media":
+            from . import media_client
+            vault = Vault.find(args.vault)
+            try:
+                if args.media_action == "models":
+                    _emit(media_client.list_models(vault.root, service=args.service))
+                elif args.media_action == "estimate":
+                    if not isinstance(args.params, dict) or not isinstance(args.files, dict):
+                        _emit({"error": "invalid_args", "detail": "--params and --files must be JSON objects"})
+                        return 1
+                    _emit(media_client.estimate(vault.root, service=args.service, model=args.model,
+                                                params=args.params, files=args.files or None))
+                else:
+                    if not isinstance(args.params, dict) or not isinstance(args.files, dict):
+                        _emit({"error": "invalid_args", "detail": "--params and --files must be JSON objects"})
+                        return 1
+                    _emit(media_client.invoke(vault.root, service=args.service, model=args.model,
+                                              params=args.params, files=args.files or None,
+                                              output_dir=args.output_dir,
+                                              filename_stem=args.filename_stem,
+                                              max_cost_usd=args.max_cost_usd))
+                return 0
+            except media_client.MediaClientError as exc:
+                _emit({"error": exc.code, "detail": str(exc)})
+                return 2 if exc.code == "CORE_REQUIRED" else 1
     except Refusal as refusal:
         _emit({"error": "refused", **refusal.to_dict()})
         return 2

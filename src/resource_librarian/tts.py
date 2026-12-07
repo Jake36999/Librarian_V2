@@ -63,7 +63,14 @@ CHUNK_CHARS = 1200
 PRICES = {
     row.model_id: float(row.price_per_million)
     for row in service_registry().records
-    if row.service == "tts" and row.provider == "deepinfra" and row.price_per_million is not None
+    if (
+        row.service == "tts"
+        and row.provider == "deepinfra"
+        and row.status != "deprecated"
+        and not row.voice_required
+        and (row.max_input_chars == 0 or row.max_input_chars >= CHUNK_CHARS)
+        and row.price_per_million is not None
+    )
 }
 BASE = "https://api.deepinfra.com/v1/inference"
 # Retained for compatibility with integrations that inspect this public map.
@@ -71,7 +78,12 @@ BASE = "https://api.deepinfra.com/v1/inference"
 INPUT_FIELD = {
     row.model_id: row.input_field
     for row in service_registry().records
-    if row.service == "tts" and row.provider == "deepinfra" and row.input_field != "text"
+    if (
+        row.service == "tts"
+        and row.provider == "deepinfra"
+        and row.status != "deprecated"
+        and row.input_field != "text"
+    )
 }
 AUDIO_EXT = {"audio/mp3": "mp3", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/x-wav": "wav",
              "audio/ogg": "ogg", "audio/flac": "flac", "audio/opus": "opus"}

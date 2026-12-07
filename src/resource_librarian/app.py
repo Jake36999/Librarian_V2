@@ -4162,6 +4162,115 @@ class App:
                 "search": config.get("search", {}),
                 "doctor": [c.to_dict() for c in doctor.checks(self.vault, self.mcp)]}
 
+    # -- key-safe DeepInfra media router (video, music, tts, video_processing) ----
+    def media_models(self, service: str = "") -> dict[str, Any]:
+        from . import media_router
+        try:
+            return media_router.list_models(self.vault, service=service)
+        except media_router.MediaNotSent as exc:
+            raise ApiError(400, str(exc)) from exc
+
+    def media_estimate(self, body: dict[str, Any]) -> dict[str, Any]:
+        from . import media_router
+        params = body.get("params")
+        files = body.get("files")
+        if params is not None and not isinstance(params, dict):
+            raise ApiError(400, "params must be a JSON object")
+        if files is not None and not isinstance(files, dict):
+            raise ApiError(400, "files must be a JSON object")
+        try:
+            return media_router.estimate(
+                self.vault,
+                service=str(body.get("service") or ""),
+                model=str(body.get("model") or ""),
+                params=params or {},
+                files=files or None,
+            )
+        except media_router.MediaNotSent as exc:
+            raise ApiError(400, str(exc)) from exc
+
+    def media_invoke(self, body: dict[str, Any]) -> dict[str, Any]:
+        from . import media_router
+        params = body.get("params")
+        files = body.get("files")
+        output_dir = str(body.get("output_dir") or "").strip()
+        if not output_dir:
+            raise ApiError(400, "output_dir is required")
+        if params is not None and not isinstance(params, dict):
+            raise ApiError(400, "params must be a JSON object")
+        if files is not None and not isinstance(files, dict):
+            raise ApiError(400, "files must be a JSON object")
+        raw_max = body.get("max_cost_usd")
+        if raw_max is not None:
+            import math
+            if isinstance(raw_max, bool):
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number")
+            try:
+                max_cost: float | None = float(raw_max)
+            except (TypeError, ValueError) as exc:
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number") from exc
+            if not math.isfinite(max_cost) or max_cost < 0.0:
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number")
+        else:
+            max_cost = None
+        try:
+            return media_router.invoke(
+                self.vault,
+                service=str(body.get("service") or ""),
+                model=str(body.get("model") or ""),
+                params=params or {},
+                files=files or None,
+                output_dir=output_dir,
+                filename_stem=str(body.get("filename_stem") or ""),
+                max_cost_usd=max_cost,
+            )
+        except media_router.MediaNotSent as exc:
+            raise ApiError(400, str(exc)) from exc
+        except media_router.MediaRouterError as exc:
+            raise ApiError(502, str(exc)) from exc
+
+    def review_call(self, kind: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Video-review calls: `vision` (frames -> text), `transcribe` (audio -> text), `voice` (create a voice)."""
+        from . import media_router, review_router
+        raw_max = body.get("max_cost_usd")
+        max_cost: float | None = None
+        if raw_max is not None:
+            import math
+            if isinstance(raw_max, bool):
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number")
+            try:
+                max_cost = float(raw_max)
+            except (TypeError, ValueError) as exc:
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number") from exc
+            if not math.isfinite(max_cost) or max_cost < 0.0:
+                raise ApiError(400, "max_cost_usd must be a finite non-negative number")
+        try:
+            if kind == "vision":
+                images = body.get("images")
+                if not isinstance(images, list) or not all(isinstance(i, str) for i in images):
+                    raise ApiError(400, "images must be a list of file paths")
+                return review_router.vision(
+                    self.vault, model=str(body.get("model") or ""), prompt=str(body.get("prompt") or ""),
+                    images=images, system=str(body.get("system") or ""),
+                    max_tokens=int(body.get("max_tokens") or 1500), max_cost_usd=max_cost)
+            if kind == "transcribe":
+                return review_router.transcribe(
+                    self.vault, model=str(body.get("model") or ""), audio_path=str(body.get("audio") or ""),
+                    language=str(body.get("language") or ""),
+                    duration_hint_s=float(body.get("duration_hint_s") or 0.0), max_cost_usd=max_cost)
+            if kind == "voice":
+                return review_router.create_voice(
+                    self.vault, audio_path=str(body.get("audio") or ""), name=str(body.get("name") or ""),
+                    description=str(body.get("description") or ""),
+                    confirm_upload=body.get("confirm_upload") is True)
+        except (TypeError, ValueError) as exc:
+            raise ApiError(400, f"bad request: {exc}") from exc
+        except media_router.MediaNotSent as exc:
+            raise ApiError(400, str(exc)) from exc
+        except media_router.MediaRouterError as exc:
+            raise ApiError(502, str(exc)) from exc
+        raise ApiError(404, f"unknown review call {kind!r}")
+
     # -- service models (Requirements Addendum R17): slots 4-7, kept per library ----
     SERVICE_SLOTS = (("ocr", 4, "OCR", "reads PDF pages that have no text layer"),
                      ("tts", 5, "Text to speech", "reads a note or a reply aloud"),
@@ -5111,6 +5220,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, app.library())
                 if url.path == "/api/services":
                     return self._json(200, app.services())
+                if url.path == "/api/media/models":
+                    return self._json(200, app.media_models((query.get("service") or [""])[0]))
                 if url.path == "/api/projects":
                     return self._json(200, app.projects())
                 if url.path == "/api/project/files":
@@ -5424,6 +5535,12 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return app.tts_plan(str(body.get("text") or ""), str(body.get("path") or ""))
             if path == "/api/tts/chunk":
                 return app.tts_chunk(str(body.get("plan") or ""), int(body.get("index") or 0))
+            if path == "/api/media/estimate":
+                return app.media_estimate(body)
+            if path == "/api/media/invoke":
+                return app.media_invoke(body)
+            if path in ("/api/review/vision", "/api/review/transcribe", "/api/review/voice"):
+                return app.review_call(path.rsplit("/", 1)[1], body)
             if path == "/api/effort":
                 return app.set_effort(body.get("level"))
             if path == "/api/context":

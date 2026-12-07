@@ -17,6 +17,11 @@ from .vault import Vault
 T = TypeVar("T")
 LOCAL_ENCODERS = ("model2vec", "fastembed", "hash")
 SERVICES = ("ocr", "tts", "stt", "embeddings")
+MEDIA_SERVICES = ("video", "music", "video_processing")
+ALL_MEDIA_SERVICES = ("tts", "video", "music", "video_processing")
+# Review calls (frames -> text, audio -> text, voice samples) use the same reviewed DeepInfra host
+# and gate but are not listed by `media_router.list_models`.
+REVIEW_SERVICES = ("vision", "stt", "voice")
 
 
 class ServiceRouteError(ValueError):
@@ -90,6 +95,30 @@ class ServiceRuntime:
                 raise ServiceRouteError("the Core has stopped; restart it before using a service")
         if resolve(self.vault, route.service, validate=True) != route:
             raise ServiceRouteError(f"{route.service} assignment changed; restart the operation")
+
+    def _check_media(self, route: ServiceRoute) -> None:
+        with self._lock:
+            if self.closed:
+                raise ServiceRouteError("the Core has stopped; restart it before using a service")
+        if resolve_media_host(self.vault, route.service, route.model, provider=route.provider) != route:
+            raise ServiceRouteError(f"{route.service} host configuration changed; restart the operation")
+
+    def run_media(self, route: ServiceRoute, call: Callable[[], T]) -> T:
+        with self._lock:
+            if self.closed:
+                raise ServiceRouteError("the Core has stopped; restart it before using a service")
+            self._calls += 1
+        try:
+            def send() -> T:
+                self._check_media(route)
+                result = call()
+                self._check_media(route)
+                return result
+            self._check_media(route)
+            return self.limiter.run(self.hosts.get(route.host_id), send, background=False)
+        finally:
+            with self._lock:
+                self._calls -= 1
 
     def run(self, route: ServiceRoute, call: Callable[[], T]) -> T:
         with self._lock:
@@ -180,6 +209,45 @@ def resolve(vault: Vault, service: str, *, validate: bool = False) -> ServiceRou
     if validate and service in ("tts", "stt"):
         route.native_base()
     return route
+
+
+def resolve_media_host(vault: Vault, service: str, model: str, *,
+                       provider: str = "deepinfra") -> ServiceRoute:
+    """Resolve and validate the reviewed DeepInfra host for media routing without
+    mutating or requiring a vault UI slot binding."""
+    kind = str(service or "").strip().casefold()
+    if kind not in ALL_MEDIA_SERVICES + REVIEW_SERVICES:
+        raise ServiceRouteError(f"unsupported media service {service!r}")
+    prov = str(provider or "").strip().casefold()
+    if prov != "deepinfra":
+        raise ServiceRouteError("media routing currently requires the reviewed DeepInfra endpoint")
+    active = runtime(vault)
+    hosts = active.hosts if active is not None else HostRegistry()
+    host_id = "preset-deepinfra"
+    try:
+        host = hosts.get(host_id)
+    except KeyError as exc:
+        raise ServiceRouteError(f"{kind} host {host_id!r} is unavailable") from exc
+    if not host.enabled:
+        raise ServiceRouteError(f"{kind} host {host_id!r} is disabled")
+    if host.protocol != "openai" or host.base_url.rstrip("/") != PRESETS["deepinfra"]["base_url"]:
+        raise ServiceRouteError("media services require the reviewed DeepInfra endpoint")
+    route = ServiceRoute(kind, "deepinfra", str(model), host.id, host.protocol,
+                         host.endpoint_fingerprint, host.base_url, host.auth_ref, canonical=False)
+    route.native_base()
+    return route
+
+
+def run_media(vault: Vault, route: ServiceRoute, call: Callable[[], T]) -> T:
+    active = runtime(vault)
+    if active is not None:
+        return active.run_media(route, call)
+    from .coordination import VaultCoordinator
+    if VaultCoordinator.held_elsewhere(vault):
+        raise ServiceRouteError("CORE_REQUIRED: make service calls through the active Core")
+    if resolve_media_host(vault, route.service, route.model, provider=route.provider) != route:
+        raise ServiceRouteError(f"{route.service} host configuration changed; restart the operation")
+    return call()
 
 
 def run(vault: Vault, route: ServiceRoute, call: Callable[[], T]) -> T:

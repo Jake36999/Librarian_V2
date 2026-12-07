@@ -295,3 +295,25 @@ def test_a_model_that_rejects_its_reviewed_field_is_not_retried_with_a_guess(vau
     with pytest.raises(tts.TtsError, match="HTTP 422"):
         tts.speak(vault, "Hi there.", "message", post=wants_input)
     assert [sorted(c) for c in calls] == [["output_format", "text"]]
+
+
+def test_slot_five_excludes_deprecated_voice_required_and_short_turn_models():
+    for excluded in (
+        "Audio8/Audio8-TTS-Preview-0.6b",
+        "XiaomiMiMo/MiMo-V2.5-tts-voiceclone",
+        "XiaomiMiMo/MiMo-V2.5-tts-voicedesign",
+        "Qwen/Qwen3-TTS-VoiceDesign",
+        "sesame/csm-1b",
+        "canopylabs/orpheus-3b-0.1-ft",
+        "XiaomiMiMo/MiMo-V2.5-tts",
+    ):
+        assert excluded not in tts.PRICES, f"{excluded} must not appear in Slot 5 tts.PRICES"
+    for included in (
+        "hexgrad/Kokoro-82M",
+        "ResembleAI/chatterbox-turbo",
+        "ResembleAI/chatterbox-multilingual",
+        "Qwen/Qwen3-TTS",
+        "bosonai/HiggsAudioV2.5",
+        "inworld-ai/realtime-tts-2",
+    ):
+        assert included in tts.PRICES, f"{included} should remain selectable in Slot 5 tts.PRICES"

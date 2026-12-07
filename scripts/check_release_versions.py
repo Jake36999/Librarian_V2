@@ -68,6 +68,17 @@ def validate(root: Path) -> dict[str, str]:
 
     cowork_path = root / "plugin/.claude-plugin/plugin.json"
     _require(cowork_path, _json(cowork_path).get("version"), adapter)
+
+    ui_pkg_path = root / "ui/package.json"
+    _require(ui_pkg_path, _json(ui_pkg_path).get("version"), adapter)
+
+    ui_lock_path = root / "ui/package-lock.json"
+    ui_lock = _json(ui_lock_path)
+    _require(ui_lock_path, ui_lock.get("version"), adapter)
+    _require(ui_lock_path, (ui_lock.get("packages") or {}).get("", {}).get("version"), adapter)
+
+    leads_path = root / "src/resource_librarian/standard/release_leads.json"
+    _require(leads_path, _json(leads_path).get("release_version"), core)
     return {"core": core, "adapter": adapter}
 
 
