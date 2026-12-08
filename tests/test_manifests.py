@@ -16,7 +16,7 @@ from resource_librarian import manifests, tools, workflows  # noqa: F401
 from resource_librarian.registry import REGISTRY, Context
 
 ROOT = Path(__file__).resolve().parents[1]
-MANDATES = ROOT / "reports" / "2026-11-20-workflow-map" / "examples" / "manifests"
+MANDATES = ROOT / "tests" / "fixtures" / "manifests"
 SCHEMA = json.loads((ROOT / "src" / "resource_librarian" / "standard" / "manifest.schema.json").read_text(encoding="utf-8"))
 STANDARD = ROOT / "src" / "resource_librarian" / "standard"
 
