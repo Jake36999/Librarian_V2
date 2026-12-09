@@ -4515,7 +4515,8 @@ class App:
                 from . import tts
                 row.update(tts.choice(self.vault) or {"provider": "", "model": ""}, built=True,
                            default=own.get("tts", tts.DEFAULT) == tts.DEFAULT,
-                           spent_usd=round(tts.spent(), 4), cap_usd=tts.CAP_USD)
+                           # this library's speech spend, not every vault's (finding #7)
+                           spent_usd=round(tts.spent(vault=self.vault), 4), cap_usd=tts.CAP_USD)
             elif name == "stt":
                 from . import stt
                 row.update(stt.choice(self.vault) or {"provider": "", "model": ""}, built=True,

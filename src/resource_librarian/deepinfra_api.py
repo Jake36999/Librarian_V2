@@ -847,6 +847,31 @@ def _window_spend_summary(vault: Any, rows: list[dict[str, Any]]) -> tuple[float
     return round(total, 6), unpriced
 
 
+def _month_window_aligned(start_time: str | None, end_time: str | None, periods: list[str]) -> bool:
+    """True when [start, end) covers whole months and every remote period (``YYYY.MM``) is
+    inside it. An open start (all-time local spend) never aligns with monthly remote totals."""
+    import re
+
+    def month_start(raw):
+        m = re.fullmatch(r"(\d{4})-(\d{2})-01(?:T00:00(?::00(?:\.0+)?)?(?:Z|\+00:00)?)?", str(raw or "").strip())
+        return (int(m.group(1)), int(m.group(2))) if m else None
+
+    start = month_start(start_time)
+    if start is None:
+        return False
+    end = month_start(end_time) if end_time else None
+    if end_time and end is None:
+        return False
+    for period in periods:
+        m = re.fullmatch(r"(\d{4})\.(\d{1,2})", period)
+        if not m:
+            return False
+        ym = (int(m.group(1)), int(m.group(2)))
+        if ym < start or (end is not None and ym >= end):
+            return False
+    return bool(periods)
+
+
 def reconcile_spend(
     vault: Any,
     *,
@@ -966,9 +991,18 @@ def reconcile_spend(
             ]
             if aggregate_usage and aggregate_usage.get("ok") else []
         ),
+        # N5 (2026-12-09): the remote aggregate is whole calendar months, account-wide. With no
+        # window the local side is all time, so it was wrongly reported aligned. Aligned now
+        # means the local window starts (and, if given, ends) on a month boundary and every
+        # remote period lies inside it; even then the remote figure is the whole account's.
         "remote_aggregate_window_aligned": (
-            not bool(start_time or end_time)
+            _month_window_aligned(start_time, end_time, [
+                str(p.get("period")) for p in (aggregate_usage.get("periods") or [])
+                if isinstance(p, dict) and p.get("period")])
             if aggregate_usage and aggregate_usage.get("ok") else None
+        ),
+        "remote_aggregate_scope": (
+            "account" if aggregate_usage and aggregate_usage.get("ok") else None
         ),
         "billing_precision": (
             "per_request" if costs_res.get("ok")

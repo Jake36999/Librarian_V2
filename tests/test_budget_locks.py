@@ -274,7 +274,9 @@ def test_app_estimate_invocation_cost_resolves_role_route_binding_model_id(vault
     monkeypatch.setattr(
         deepinfra_api,
         "model_pricing",
-        lambda model: {"ok": True, "usd_per_mtok_in": 0.14, "usd_per_mtok_out": 0.28},
+        lambda model: ({"ok": True, "usd_per_mtok_in": 0.14, "usd_per_mtok_out": 0.28}
+                       if model == "XiaomiMiMo/MiMo-V2.6-Flash"
+                       else {"ok": False, "error": f"unpriced {model!r}"}),
     )
     app = App(vault, token="est-tok", keys=KeyStore(use_keyring=False), broker_timeout=5, host_managed=False)
     try:
@@ -290,7 +292,26 @@ def test_app_estimate_invocation_cost_resolves_role_route_binding_model_id(vault
             tools=[],
             max_tokens=1000,
         )
+        seen = {}
+        real = usage_log.estimate_call_usd
+
+        def spy(*args, **kwargs):
+            seen.update(kwargs)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(usage_log, "estimate_call_usd", spy)
         est = app._estimate_invocation_cost(plan, payload)
-        assert est > 0.00028  # includes input + 1000 * $0.28/1M output
+        # N12 (2026-12-09): exact, not "> $0.00028". The route binding's model id is priced at
+        # its live rates, and the reservation is chars/3 input (rounded up) plus a 25% tool
+        # allowance at $0.14/M and max_tokens output at $0.28/M, rounded up to $1e-8.
+        import math
+        assert seen["model"] == "XiaomiMiMo/MiMo-V2.6-Flash"
+        assert seen["rate_card"] == {"price_input_per_1m": 0.14, "price_output_per_1m": 0.28}
+        assert seen["max_tokens"] == 1000
+        assert seen["input_chars"] >= len(payload.system) + len("Analyze S1..S6.")
+        tokens_in = (math.ceil(seen["input_chars"] / 3.0)
+                     + math.ceil(math.ceil(seen["tool_chars"] / 3.0) * 1.25))
+        expected = math.ceil((tokens_in * 0.14 + 1000 * 0.28) * 100) / 100_000_000
+        assert est == pytest.approx(expected, abs=1e-12)
     finally:
         app.close_runtime()

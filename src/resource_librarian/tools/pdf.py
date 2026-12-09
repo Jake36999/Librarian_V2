@@ -90,6 +90,13 @@ def pdf_to_markdown_tool(ctx: Context, file: str, staged_item: str = "") -> dict
         if exc is None:
             u = usage or {}
             actual = u.get("estimated_cost_usd", u.get("estimated_cost"))
+            if not isinstance(actual, (int, float)) or isinstance(actual, bool):
+                # The usage scan prices a cleanup row with no cost from the configured cleanup
+                # rates; settle with that same figure so the call is counted exactly once (N1).
+                prices = usage_log._cleanup_prices(ctx.vault)
+                if prices is not None and (u.get("input_tokens") or u.get("output_tokens")):
+                    actual = ((u.get("input_tokens") or 0) * prices[0]
+                              + (u.get("output_tokens") or 0) * prices[1]) / 1e6
             usage_log.settle_budget(
                 ctx.vault,
                 token["id"],
@@ -234,7 +241,8 @@ def ocr_pdf_tool(ctx: Context, file: str, staged_item: str = "",
             usage = (metadata or {}).get('usage') or {}
             usage_log.record_call(ctx.vault, role='ocr', task='page', model=ocr_model,
                                   tokens_in=usage.get('prompt_tokens'), tokens_out=usage.get('completion_tokens'),
-                                  usd=usage.get('estimated_cost'),
+                                  # The same key order _finish_ocr settles with (N1: once).
+                                  usd=usage.get('estimated_cost_usd', usage.get('estimated_cost')),
                                   request_id=str((metadata or {}).get('request_id') or ''))
             pending_writes.append(persistence.submit(commit, lambda: store.save(
                 page_requests[i], value, pages=1, page_number=i + 1,

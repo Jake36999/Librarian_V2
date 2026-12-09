@@ -285,9 +285,13 @@ def test_the_task_file_must_name_a_verifier_for_every_authoritative_predicate(tm
 # --- the budget is a hard cap per call (Codex review F6) ---------------------------
 
 def test_the_cap_stops_a_call_before_it_is_sent(tmp_path):
-    """Each call reports 5,000 input tokens at $1 per million ($0.005). With a
-    $0.05 cap the third call is refused before dispatch; the old after-turn
-    check let every call in the turn through."""
+    """Each call reports 20,000 input tokens at $1 per million ($0.02). With a $0.08
+    cap the third call is refused before dispatch *because of the spend already
+    accumulated*: its worst-case estimate alone fits the cap, the two calls' $0.04
+    plus that estimate does not. The old after-turn check let every call in the turn
+    through. (N12, 2026-12-09: restores what this test proved before b7ae6996 retuned
+    it into a stop that the larger pre-dispatch estimate alone would cause.)"""
+    import re
     from resource_librarian.init import init
     init(tmp_path / "library", name="budget")
     sent = []
@@ -295,13 +299,16 @@ def test_the_cap_stops_a_call_before_it_is_sent(tmp_path):
     def model(system, messages, tools):
         sent.append(1)
         return Reply(tool_calls=[ToolCall(f"c{len(sent)}", "audit_projection", {})],
-                     usage={"input_tokens": 5_000, "output_tokens": 0})
+                     usage={"input_tokens": 20_000, "output_tokens": 0})
 
     row = g5.run_task({"id": "b", "question": "q", "requirements": [
         {"requirement_id": "R1", "text": "t", "closure": "human_judgment"}]},
         library=tmp_path / "library", run_dir=tmp_path / "run",
         route={"provider": "deepinfra", "model": "scripted"},
         provider_for=lambda choice: Scripted(model),
-        card={"input_per_1m": 1.0, "output_per_1m": 0.0}, budget_usd=0.05, max_turns=3)
+        card={"input_per_1m": 1.0, "output_per_1m": 0.0}, budget_usd=0.08, max_turns=3)
     assert row["stopped"].startswith("budget: G5 budget"), row["stopped"]
-    assert row["spend"]["usd"] <= 0.05 and len(sent) == 2
+    assert len(sent) == 2 and row["spend"]["usd"] == pytest.approx(0.04)
+    worst = float(re.search(r"could cost \$([0-9.]+)", row["stopped"]).group(1))
+    assert worst <= 0.08 < row["spend"]["usd"] + worst      # accumulated spend tipped it
+    assert "$0.0400 of the cap remains" in row["stopped"]

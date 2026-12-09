@@ -311,26 +311,23 @@ def estimate_call_usd(
 
 def _external_ledgers_unlocked(vault: Any) -> dict[str, float]:
     """Read per-vault committed spend from shared ``media-spend.jsonl`` and ``tts-spend.jsonl``."""
-    vkey = vault_spend_key(vault)
-    media_usd = 0.0
-    tts_usd = 0.0
-    try:
-        from . import media_router
+    # N2 (2026-12-09): a ledger that does not exist yet is $0 (`_entries` returns []), but one
+    # that cannot be read or parsed fails closed - it was counted as $0, so a corrupt or locked
+    # ledger let paid calls through the library ceiling.
+    # N3: rows with no vault tag count here as they do against every vault's media/TTS cap
+    # (`committed(..., vault=)`), instead of against no library's ceiling.
+    from . import media_router, tts
 
-        with media_router._ledger():
-            entries = [e for e in media_router._entries() if e.get("vault") == vkey]
-            media_usd = round(media_router.committed(entries), 8)
-    except Exception:
-        media_usd = 0.0
-    try:
-        from . import tts
-
-        with tts._ledger():
-            entries = [e for e in tts._entries() if e.get("vault") == vkey]
-            tts_usd = round(tts.committed(entries), 8)
-    except Exception:
-        tts_usd = 0.0
-    return {"media": media_usd, "tts": tts_usd}
+    totals: dict[str, float] = {}
+    for label, ledger in (("media", media_router), ("tts", tts)):
+        try:
+            with ledger._ledger():
+                totals[label] = round(ledger.committed(ledger._entries(), vault=vault), 8)
+        except Exception as exc:                                   # noqa: BLE001
+            raise BudgetCeilingError(
+                f"the {label} spend ledger could not be read ({type(exc).__name__}: "
+                f"{str(exc)[:160]}); paid calls stop until it is repaired") from exc
+    return totals
 
 
 def _committed_total_unlocked(vault: Any) -> float:
@@ -414,8 +411,11 @@ def settle_budget(
     outcome: str = "charged",
     request_id: str = "",
 ) -> bool:
-    """Close a spend reservation once: ``charged`` clears liability (actual cost is in usage log);
-    any non-``charged`` outcome (e.g. ``unknown``) retains reserved liability against retries."""
+    """Close a spend reservation once. ``charged`` with ``actual_usd`` clears liability (that cost
+    is in the usage log, recorded by the caller with the same value). ``charged`` with no actual
+    cost keeps the reserved estimate as liability: the provider charged an amount the usage log
+    does not hold, so releasing it as $0 would let spend slip past the ceiling (N1, 2026-12-09).
+    Any other outcome (e.g. ``unknown``) also retains the reserved liability."""
     if not rid:
         return False
     actual = _finite_nonneg(actual_usd, "actual_usd") if actual_usd is not None else None
@@ -429,7 +429,7 @@ def settle_budget(
                 reserved_amt = float(row.get("amount") or 0.0)
             elif kind in ("settle", "release"):
                 return False
-        liability = 0.0 if outcome == "charged" else reserved_amt
+        liability = 0.0 if outcome == "charged" and actual is not None else reserved_amt
         entry: dict[str, Any] = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "type": "settle",

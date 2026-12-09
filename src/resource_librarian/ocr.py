@@ -185,6 +185,17 @@ def render_page(path: Path, index: int, scale: float = SCALE) -> bytes:
         document.close()
 
 
+def _accepts_metadata(callback) -> bool:
+    """Whether a page callback takes a third (metadata) argument."""
+    import inspect
+    try:
+        params = inspect.signature(callback).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    positional = [p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    return any(p.kind == p.VAR_POSITIONAL for p in params) or len(positional) >= 3
+
+
 def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, all_pages: bool = False,
              cached_pages=None, on_page=None, extracted=None, keep_going=None,
              reserve_page=None, finish_page=None) -> dict[str, Any]:
@@ -231,29 +242,53 @@ def read_pdf(vault: Vault, path: Path, ocr: Any, max_pages: int = MAX_PAGES, *, 
             if i is not None:
                 # PDFium rendering and all durable writes stay on the caller.
                 active[pool.submit(transcribe, png)] = (i, token)
-        for _ in range(concurrency):
-            submit_next()
-        while active:
-            ready, _ = wait(active, return_when=FIRST_COMPLETED)
-            for future in ready:
-                i, token = active.pop(future)
-                try:
-                    pages[i], metadata = future.result()
-                    ocr.last_response = metadata
-                    if on_page is not None:
-                        try:
-                            on_page(i, pages[i], metadata)
-                        except TypeError:
-                            on_page(i, pages[i])
-                    if finish_page is not None and token is not None:
-                        finish_page(i, token, metadata, None)
-                    done += 1
-                except (ProviderError, OcrError) as exc:
-                    if finish_page is not None and token is not None:
-                        finish_page(i, token, None, exc)
-                    errors.append({"page": i + 1, "error": str(exc)[:200],
-                                   **({"response": exc.response} if getattr(exc, "response", None) else {})})
+        # A page callback takes (i, text) or (i, text, metadata); decided once, so a TypeError
+        # raised inside the callback never re-runs it and records the page twice.
+        page_takes_metadata = on_page is not None and _accepts_metadata(on_page)
+        try:
+            for _ in range(concurrency):
                 submit_next()
+            while active:
+                ready, _ = wait(active, return_when=FIRST_COMPLETED)
+                for future in ready:
+                    i, token = active.pop(future)
+                    try:
+                        pages[i], metadata = future.result()
+                    except (ProviderError, OcrError) as exc:
+                        if finish_page is not None and token is not None:
+                            finish_page(i, token, None, exc)
+                        errors.append({"page": i + 1, "error": str(exc)[:200],
+                                       **({"response": exc.response} if getattr(exc, "response", None) else {})})
+                    except BaseException as exc:
+                        if finish_page is not None and token is not None:
+                            finish_page(i, token, None, exc)          # settled as unknown, never leaked
+                        raise
+                    else:
+                        ocr.last_response = metadata
+                        if on_page is not None:
+                            if page_takes_metadata:
+                                on_page(i, pages[i], metadata)
+                            else:
+                                on_page(i, pages[i])
+                        if finish_page is not None and token is not None:
+                            finish_page(i, token, metadata, None)
+                        done += 1
+                    submit_next()
+        except BaseException:
+            # N4 (2026-12-09): an UnpricedModelError from a later page's reservation, or any
+            # other failure, must not leave the in-flight pages' reservations open. A page
+            # still running may reach the provider, so each is settled from its own outcome.
+            for future, (i, token) in list(active.items()):
+                active.pop(future, None)
+                if finish_page is None or token is None:
+                    continue
+                try:
+                    _text, metadata = future.result()
+                except BaseException as exc:                          # noqa: BLE001
+                    finish_page(i, token, None, exc)
+                else:
+                    finish_page(i, token, metadata, None)
+            raise
     markdown = "\n\n".join(f"[page {n}]\n{page.strip()}" for n, page in enumerate(pages, 1)
                            if page.strip())
     return {"markdown": markdown, "pages": len(pages), "needed": len(needed), "read": done,

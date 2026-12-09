@@ -276,8 +276,14 @@ def test_reconcile_reports_aggregate_only_when_request_costs_are_unavailable(vau
     assert result["remote_aggregate_usage_usd"] == pytest.approx(12.52)
     assert result["remote_aggregate_by_model"]["ACE-Step/model"] == pytest.approx(12.5)
     assert result["remote_aggregate_periods"] == ["2026.12"]
-    assert result["remote_aggregate_window_aligned"] is True
+    # N5: all-time local spend never aligns with a monthly, account-wide remote total.
+    assert result["remote_aggregate_window_aligned"] is False
+    assert result["remote_aggregate_scope"] == "account"
     assert any("HTTP 404" in error for error in result["errors"])
+
+    monthly = deepinfra_api.reconcile_spend(
+        vault, api_key="test-key", start_time="2026-12-01T00:00:00Z", transport=transport)
+    assert monthly["remote_aggregate_window_aligned"] is True
 
     windowed = deepinfra_api.reconcile_spend(
         vault,
