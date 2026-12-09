@@ -44,7 +44,7 @@ delivery-status authority.
 
 ## Composition
 
-Adopted by the owner, 21 November 2026, from [the diagram-workflows proposal](proposals/diagram-workflows.md) (section 12.1). The rules that use these words are in [policy/composition.md](policy/composition.md).
+Adopted by the owner, 21 November 2026, from the diagram-workflows proposal ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](ARCHIVED.md)) (section 12.1). The rules that use these words are in [policy/composition.md](policy/composition.md).
 
 | Term | Meaning | Must not be confused with |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ Adopted by the owner, 21 November 2026, from [the diagram-workflows proposal](pr
 
 ## Use cases and diagrams
 
-Adopted 21 November 2026 ([diagram-workflows](proposals/diagram-workflows.md), section 12.2).
+Adopted 21 November 2026 (diagram-workflows ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](ARCHIVED.md)), section 12.2).
 
 | Term | Meaning | Must not be confused with |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Adopted 21 November 2026 ([diagram-workflows](proposals/diagram-workflows.md), s
 
 ## Review and failure handling
 
-Adopted 21 November 2026 ([diagram-workflows](proposals/diagram-workflows.md), sections 10 and 12.3–12.4). The authority rules are in [policy/agent-roles-and-authority.md](policy/agent-roles-and-authority.md).
+Adopted 21 November 2026 (diagram-workflows ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](ARCHIVED.md)), sections 10 and 12.3–12.4). The authority rules are in [policy/agent-roles-and-authority.md](policy/agent-roles-and-authority.md).
 
 | Term | Meaning | Must not be confused with |
 | --- | --- | --- |

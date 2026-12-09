@@ -73,7 +73,7 @@ verifier scripts.  The checked-in manifest is a development template, not a
 signed release assertion.  A stable release must replace its placeholder
 artifact hashes and pending lead evidence with artifacts produced by CI.  The
 ordered external-input and release-execution work is tracked in the
-[remaining implementation and release queue](release-implementation-queue.md).
+remaining implementation and release queue ([archived: `docs/archive/v2-history/release-implementation-queue.md`](ARCHIVED.md)).
 
 `src/resource_librarian/standard/release_leads.json` also starts as a
 candidate list.  A candidate becomes a bundled verified release lead only

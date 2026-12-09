@@ -1,6 +1,6 @@
 # Composition: how processes are built and kept
 
-**Status:** normative (owner, 21 November 2026). The words are defined in [../terminology.md](../terminology.md#composition). The design and its reasoning are in [the diagram-workflows proposal](../proposals/diagram-workflows.md), section 11. What is built so far is in the plan (rank 6).
+**Status:** normative (owner, 21 November 2026). The words are defined in [../terminology.md](../terminology.md#composition). The design and its reasoning are in the diagram-workflows proposal ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](../ARCHIVED.md)), section 11. What is built so far is in the plan (rank 6).
 
 ## The order
 

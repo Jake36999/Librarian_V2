@@ -68,7 +68,7 @@ to complete.
 
 ## Review is kept apart from the work
 
-Owner, 21 November 2026 ([diagram-workflows](../proposals/diagram-workflows.md), section 10). A review that shares the worker's context repeats the worker's assumptions; a meta-reasoning loop told to "look at your work and correct it" produced "corrections" that were themselves wrong.
+Owner, 21 November 2026 (diagram-workflows ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](../ARCHIVED.md)), section 10). A review that shares the worker's context repeats the worker's assumptions; a meta-reasoning loop told to "look at your work and correct it" produced "corrections" that were themselves wrong.
 
 - **Three roles, three acts.** A **worker** does the task. An **oracle** judges the output against its specification and never executes or repairs. A **doctor** repairs a failure the oracle tagged, by a catalogued remedy within its blast radius, then hands back to the oracle. Each role has its own language in its prompt, so a review cannot drift into redoing the task.
 - **Separate context, separate assignment.** The oracle and the doctor share no conversation with the worker or with each other. On any one run, each has a model assignment different from the worker's. The claim review already works this way: the reviewer sees one claim and its passage, never the draft.

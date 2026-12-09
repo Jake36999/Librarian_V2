@@ -2048,7 +2048,7 @@ E2' is the measurement DELEG-06's kill criterion needs. It asks whether a
 managed package (arm C) cuts the lead's effort against the lead working
 directly (arm A) and against one-shot delegation as practised (arm B), at
 equal quality. The protocol is
-[`docs/experiments/e2-prime-protocol.md`](experiments/e2-prime-protocol.md).
+`docs/experiments/e2-prime-protocol.md` ([archived: `docs/archive/v2-history/experiments/e2-prime-protocol.md`](ARCHIVED.md)).
 
 **Design.**
 - Each of 12 behaviour-preserving refactor tasks is done three times from one
@@ -2057,7 +2057,7 @@ equal quality. The protocol is
 - The tasks are six large and six medium targets, chosen by an AST screen for
   functions outside the owner-host files with no writer, network, thread,
   file-write or subprocess calls. They are listed in
-  [`docs/experiments/e2-prime-tasks.json`](experiments/e2-prime-tasks.json).
+  `docs/experiments/e2-prime-tasks.json` ([archived: `docs/archive/v2-history/experiments/e2-prime-tasks.json`](ARCHIVED.md)).
 - The experimenter prepares each base before any arm runs: characterization
   tests (regression), a structure test that fails before the change (oracle),
   and held-out cases kept outside the repository (escaped defects).
@@ -3295,7 +3295,7 @@ gate before R0 that is not green.
 | G5 readiness | implemented | this commit | Audited phase bundles in `agent_runtime.py`; `scripts/g5_measure.py`; `src/resource_librarian/closure_audit.py`; tests in `tests/test_g5_readiness.py` (13). No paid call was made. |
 
 This is the unpaid Part 1 of the
-[G5 measurement plan](experiments/g5-measurement-plan.md).
+G5 measurement plan ([archived: `docs/archive/v2-history/experiments/g5-measurement-plan.md`](ARCHIVED.md)).
 
 **R1: bundles.** Each audited phase now offers a model its round's tools:
 - **manage:** `audit_projection`, `update_plan`, `search`, `get_note`;
@@ -7663,7 +7663,7 @@ Tests: reports only; no code changed.
 
 ### An implementation plan from the systems-analysis packs (2026-11-26)
 
-The Owner asked for a review of the four packs and an implementation plan. [The implementation plan](proposals/implementation-plan-2026-11.md) is a proposal.
+The Owner asked for a review of the four packs and an implementation plan. The implementation plan ([archived: `docs/archive/v2-history/proposals/implementation-plan-2026-11.md`](ARCHIVED.md)) is a proposal.
 
 Review:
 - `render_pack.py --check --all` passes (0 errors, 0 warnings). Seven as-is claims were spot-checked against the code and hold: the dropped workflow result, the 150 s and 600 s waits, the batch's flat grant, the Web UI skipping the Broker, the unread receipts, CI with no paths filter, and the halving phase budget.
@@ -7709,7 +7709,7 @@ Changed:
   - The new builds-on table ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/builds-on.md`](ARCHIVED.md)) gives each to-be mechanism one specification, the module it extends.
   - The README records the decisions and closes the same-layer question (composition rule 1).
   - All four packs pass with no warnings, now in a fresh checkout too. `render_pack.py` hashed specs with their line endings. Windows working trees hold CRLF and git stores LF, so every view failed `--check` in a clean clone; the hash now ignores line endings.
-- **[The implementation plan](proposals/implementation-plan-2026-11.md), rewritten.** Corrections to the first version:
+- **The implementation plan ([archived: `docs/archive/v2-history/proposals/implementation-plan-2026-11.md`](ARCHIVED.md)), rewritten.** Corrections to the first version:
   - the as-is pack was already current, since `8489387` is an ancestor of `d9435e1`;
   - the agenda exists;
   - the tier code change would have swapped caps, so it is dropped;
@@ -7727,7 +7727,7 @@ Tests: docs and reports only; no code changed.
 
 ### M0: baselines and room to work (2026-11-26)
 
-The Owner accepted the [implementation plan](proposals/implementation-plan-2026-11.md) and its order, and started M0. The baselines ([archived: `reports/2026-11-26-m0-baselines/README.md`](ARCHIVED.md)) record what tier 0 and the in-app models cost on the 19–20 November ingestion.
+The Owner accepted the implementation plan ([archived: `docs/archive/v2-history/proposals/implementation-plan-2026-11.md`](ARCHIVED.md)) and its order, and started M0. The baselines ([archived: `reports/2026-11-26-m0-baselines/README.md`](ARCHIVED.md)) record what tier 0 and the in-app models cost on the 19–20 November ingestion.
 - 4,147 in-app model calls on 19 November, $0.62, 92% of them by the Clerk.
 - 246 and 36 tier-0 writes through MCP, on 18 and 19 November.
 - 8 and 10 tier-0 turns, on the main and worst paths: still a model figure. The run's transcript is not local, and its scripts hid many calls behind one turn.
