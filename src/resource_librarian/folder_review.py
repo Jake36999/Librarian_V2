@@ -28,15 +28,32 @@ READ_ONLY = {'research-docs', 'third-party', 'data'}
 TRACKED_CHANGES = ('unchanged', 'moved', 'removed')
 
 
+# Sensitivity values that are not a hold. `prepare_card` stamps every real card
+# 'not examined' (the Clerk has not run), which the first version treated as a hold, so the
+# prune matched nothing on a real library (FND-40, measured 2026-12-09: 0 of 12,864).
+# 'review_required' and any value not listed here stay held.
+NOT_A_HOLD = (None, '', 'normal', 'not examined')
+
+
 def _is_preserved_card(card: dict | None) -> bool:
-    """Keep folder cards that represent a person decision, explicit split, or sensitivity hold."""
+    """Keep folder cards that carry any person decision, history, split, a drafted description,
+    a non-staged status or a sensitivity hold."""
     if not isinstance(card, dict):
         return False
-    if card.get('status') == 'accepted' or bool(card.get('decision')) or bool(card.get('split_from')):
+    if card.get('status') != 'staged':
+        return True
+    if card.get('decision') or card.get('previous_decision') or card.get('split_from'):
+        return True
+    if card.get('history'):
+        return True
+    desc = card.get('description')
+    if not (isinstance(desc, dict) and desc.get('state') == 'awaiting_model_draft'
+            and not str(desc.get('text') or '').strip()
+            and desc.get('authorship') in (None, 'generated')):
         return True
     raw_sens = card.get('sensitivity')
     sens = raw_sens.get('sensitivity') if isinstance(raw_sens, dict) else raw_sens
-    return sens not in (None, '', 'normal')
+    return sens not in NOT_A_HOLD
 
 
 def _is_legacy_noise_card(card: dict | None) -> bool:
@@ -680,22 +697,52 @@ class FolderReview:
         self.store.add(card)
         return card
 
-    def prune_legacy_noise(self) -> dict[str, int]:
-        """Remove unreviewed legacy inherited/exclude folder cards while keeping reviewed/split/held cards."""
+    def prune_legacy_noise(self, *, dry_run: bool = True) -> dict:
+        """Retire unreviewed legacy inherited/excluded folder cards (FND-40).
+
+        A dry run (the default) changes nothing and lists the candidates. A real run moves each
+        candidate card into `.librarian/quarantine/folder-prune-<timestamp>/` with a manifest
+        (id, original path, SHA-256), so nothing is deleted and any card can be put back."""
+        import hashlib
+        import json
+        from datetime import datetime, timezone
         folder_dir = self.store.folder('folder')
-        removed = 0
-        preserved = 0
-        remaining = 0
+        candidates, preserved, remaining = [], 0, 0
         for card in list(self.store.items('folder')):
-            is_kept = _is_preserved_card(card)
-            if not is_kept and _is_legacy_noise_card(card):
-                (folder_dir / f"{card['id']}.json").unlink(missing_ok=True)
-                removed += 1
+            if not _is_preserved_card(card) and _is_legacy_noise_card(card):
+                candidates.append(card)
             else:
-                if is_kept:
+                if _is_preserved_card(card):
                     preserved += 1
                 remaining += 1
-        return {'removed': removed, 'preserved': preserved, 'remaining': remaining}
+        out: dict = {'dry_run': dry_run, 'candidates': len(candidates),
+                               'removed': 0, 'preserved': preserved,
+                               'remaining': remaining + len(candidates),
+                               'candidate_ids': [c['id'] for c in candidates]}
+        if dry_run or not candidates:
+            return out
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        quarantine = self.vault.librarian / 'quarantine' / f'folder-prune-{stamp}'
+        quarantine.mkdir(parents=True, exist_ok=False)
+        manifest = []
+        for card in candidates:
+            src = folder_dir / f"{card['id']}.json"
+            if not src.is_file():
+                continue
+            raw = src.read_bytes()
+            dest = quarantine / src.name
+            dest.write_bytes(raw)
+            if dest.read_bytes() != raw:
+                raise OSError(f'quarantine copy of {src.name} did not verify; nothing removed for it')
+            src.unlink()
+            manifest.append({'id': card['id'], 'from': src.relative_to(self.vault.root).as_posix(),
+                             'sha256': hashlib.sha256(raw).hexdigest()})
+        (quarantine / 'manifest.json').write_text(json.dumps(
+            {'created_at': stamp, 'reason': 'FND-40 legacy inherited/excluded unreviewed folder cards',
+             'cards': manifest}, indent=2), encoding='utf-8')
+        out.update(removed=len(manifest), remaining=out['remaining'] - len(manifest),
+                   quarantine=quarantine.relative_to(self.vault.root).as_posix())
+        return out
 
     def approve_batch(self, item_ids, *, person=False):
         """Queue one bounded exact set; the existing batch processes, not accepts."""

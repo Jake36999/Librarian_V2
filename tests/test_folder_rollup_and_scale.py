@@ -200,7 +200,10 @@ def test_conflict_propagation_resurvey_retirement_and_prune_legacy_noise(tmp_pat
     for item in (noise_inherited, noise_exclude, kept_accepted, kept_split, kept_sensitive):
         store.add(item)
 
-    pruned = review.prune_legacy_noise()
+    dry = review.prune_legacy_noise()                  # dry run by default: nothing moves
+    assert dry["dry_run"] is True and dry["candidates"] == 2 and dry["removed"] == 0
+    assert len(list(store.items("folder"))) == 5
+    pruned = review.prune_legacy_noise(dry_run=False)
     assert pruned["removed"] == 2
     assert pruned["preserved"] == 3
     ids_after_prune = {c["id"] for c in store.items("folder")}
@@ -219,3 +222,59 @@ def test_conflict_propagation_resurvey_retirement_and_prune_legacy_noise(tmp_pat
     post_survey_ids = {c["id"] for c in store.items("folder")}
     assert "folder-legacy-inherited-01" not in post_survey_ids
     assert "folder-legacy-exclude-01" not in post_survey_ids
+
+
+
+def _prepared_noise(card_id, *, sensitivity="not examined", **extra):
+    """A folder card shaped as folder_intake.prepare_card leaves it (FND-40 fixture)."""
+    card = {"id": card_id, "kind": "folder", "status": "staged", "name": card_id,
+            "path": card_id, "source_root": "C:/src", "folder_fingerprint": "fp-" + card_id,
+            "description": {"state": "awaiting_model_draft", "text": "", "draft": True,
+                            "authorship": "generated"},
+            "intake": {"kind": "folder", "description": "awaiting approved qualified Clerk; no model called"},
+            "sensitivity": {"sensitivity": sensitivity, "reason": "Clerk not run"},
+            "inherited": True, "suggested_purpose": "own-current",
+            "partition": {"key": card_id, "subtrees": [card_id]}}
+    card.update(extra)
+    return card
+
+
+def test_prune_matches_real_prepared_cards_and_quarantines_them(tmp_path) -> None:
+    import hashlib
+    import json
+    init(tmp_path / "lib")
+    vault = Vault(tmp_path / "lib")
+    review = FolderReview(vault, planner=lambda found: {}, applier=lambda _: {"graphs": []})
+    store = StagingStore(vault)
+    cards = [
+        _prepared_noise("noise-a"),
+        _prepared_noise("noise-b", inherited=False, suggested_purpose="exclude"),
+        _prepared_noise("held-review", sensitivity="review_required"),
+        _prepared_noise("held-unknown", sensitivity="something new"),
+        _prepared_noise("held-history", history=[{"event": "moved"}]),
+        _prepared_noise("held-drafted", description={"state": "drafted", "text": "Mine."}),
+        _prepared_noise("held-deferred", status="deferred"),
+        _prepared_noise("held-previous", previous_decision={"purpose": "research-docs"}),
+        _prepared_noise("not-noise", inherited=False, suggested_purpose="own-current",
+                        partition={"key": "k", "subtrees": ["k"]}),
+    ]
+    for card in cards:
+        store.add(card)
+    folder = store.folder("folder")
+    before = {p.name: p.read_bytes() for p in folder.glob("*.json")}
+
+    dry = review.prune_legacy_noise()
+    assert dry["dry_run"] is True and sorted(dry["candidate_ids"]) == ["noise-a", "noise-b"]
+    assert {p.name: p.read_bytes() for p in folder.glob("*.json")} == before
+
+    real = review.prune_legacy_noise(dry_run=False)
+    assert real["removed"] == 2 and real["remaining"] == len(cards) - 2
+    quarantine = vault.root / real["quarantine"]
+    manifest = json.loads((quarantine / "manifest.json").read_text(encoding="utf-8"))
+    assert sorted(c["id"] for c in manifest["cards"]) == ["noise-a", "noise-b"]
+    for row in manifest["cards"]:
+        moved = (quarantine / f"{row['id']}.json").read_bytes()
+        assert moved == before[f"{row['id']}.json"]
+        assert hashlib.sha256(moved).hexdigest() == row["sha256"]
+        assert not (folder / f"{row['id']}.json").exists()
+    assert {c["id"] for c in store.items("folder")} == {c["id"] for c in cards} - {"noise-a", "noise-b"}
