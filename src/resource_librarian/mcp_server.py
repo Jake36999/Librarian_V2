@@ -193,6 +193,12 @@ class LibrarianServer:
             title="Librarian", instructions=INSTRUCTIONS,
             on_list_tools=self._list_tools, on_call_tool=self._call_tool)
 
+    @property
+    def wire_tier(self) -> str:
+        """The tier sent to the Core: the read-only alias is forwarded, not collapsed to
+        consult, so the Core limits the connection to the grant tools (N6, 2026-12-09)."""
+        return "consult_readonly" if self.readonly_alias else self.tier
+
     # -- per-connection state ------------------------------------------------
     def _state(self, request: Any) -> dict[str, Any]:
         """A handshake-era connection keeps its own state for its lifetime. A
@@ -209,7 +215,7 @@ class LibrarianServer:
 
     # -- handlers ------------------------------------------------------------
     def tools(self) -> list[types.Tool]:
-        outcome = _request_core(self.root, "/api/mcp/tools?" + urllib.parse.urlencode({"tier": self.tier}),
+        outcome = _request_core(self.root, "/api/mcp/tools?" + urllib.parse.urlencode({"tier": self.wire_tier}),
                                 timeout=self.timeout, grant_token=self.grant_token)
         if "tools" in outcome:
             return [types.Tool.model_validate(item) for item in outcome["tools"]]
@@ -236,7 +242,7 @@ class LibrarianServer:
         """One call on one connection, run in the Core: the session it carries
         goes in, and the session the call opened, resumed or closed comes out."""
         outcome = call_core(self.root, {"tool": name, "arguments": arguments,
-                                        "session": state.get("session") or "", "tier": self.tier},
+                                        "session": state.get("session") or "", "tier": self.wire_tier},
                             timeout=self.timeout, grant_token=self.grant_token)
         if "result" not in outcome:
             return outcome

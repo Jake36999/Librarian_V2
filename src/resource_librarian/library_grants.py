@@ -142,16 +142,8 @@ class LibraryGrantStore:
                     return None
                 if row.get("scope") != GRANT_SCOPE_GOLD_SILVER_RO:
                     return None
-                expires_at = str(row.get("expires_at") or "").strip()
-                if expires_at:
-                    try:
-                        exp = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-                        if exp.tzinfo is None:
-                            exp = exp.replace(tzinfo=timezone.utc)
-                        if exp <= datetime.now(timezone.utc):
-                            return None
-                    except ValueError:
-                        return None
+                if _expired(row):
+                    return None
                 return dict(row)
         return None
 
@@ -170,9 +162,26 @@ class LibraryGrantStore:
         grant = self.get(grant_id)
         if not grant or not grant.get("active") or grant.get("revoked_at"):
             raise PermissionError("GRANT_INACTIVE: a valid active library grant is required")
+        if _expired(grant):
+            # N7 (2026-12-09): the token lookup honoured expires_at; a grant id did not.
+            raise PermissionError("GRANT_EXPIRED: this library grant has expired")
         if grant.get("scope") != GRANT_SCOPE_GOLD_SILVER_RO:
             raise PermissionError("GRANT_SCOPE_INVALID: unsupported cross-library grant scope")
         return grant
+
+
+def _expired(row: dict[str, Any]) -> bool:
+    """True when the grant's ``expires_at`` has passed or cannot be read (fail closed)."""
+    expires_at = str(row.get("expires_at") or "").strip()
+    if not expires_at:
+        return False
+    try:
+        exp = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    return exp <= datetime.now(timezone.utc)
 
 
 def check_tool_allowed(grant: dict[str, Any], tool_name: str) -> None:
@@ -251,21 +260,25 @@ def source_tier(vault: Vault, rel_path: str) -> tuple[bool, str, str]:
     if not target.is_file():
         return (False, "missing", "unknown")
 
+    # Frontmatter that cannot be read is a refusal, never an unmarked note: under Sources/ an
+    # empty frontmatter reads as Silver, so a malformed Bronze/draft note was granted (2026-12-09).
     fm: dict[str, Any] = {}
+    note_path = None
     if target.suffix.lower() in {".md", ".markdown"}:
-        try:
-            loaded = notes.load(target)
-            fm = dict(loaded.frontmatter or {})
-        except Exception:
-            fm = {}
+        note_path = target
     elif low.startswith("sources/"):
         # Attachment referenced directly under Sources/ (e.g. PDF): look for sibling or Sources note.
         sibling_md = target.with_suffix(".md")
         if sibling_md.is_file():
-            try:
-                fm = dict(notes.load(sibling_md).frontmatter or {})
-            except Exception:
-                fm = {}
+            note_path = sibling_md
+    if note_path is not None:
+        try:
+            loaded = notes.load(note_path)
+        except Exception:
+            return (False, "frontmatter_unreadable", "unknown")
+        if getattr(loaded, "parse_error", ""):
+            return (False, "frontmatter_unreadable", "unknown")
+        fm = dict(loaded.frontmatter or {})
 
     status = str(fm.get("status") or "").strip().lower()
     raw_tier = str(

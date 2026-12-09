@@ -3447,7 +3447,10 @@ class App:
         """Describe this Core's tools; discovery grants no execution authority."""
         from .library_grants import ALLOWED_GRANT_TOOLS
         from .tool_surface import descriptor
-        if tier == "consult_readonly":
+        # N6 (2026-12-09): a consult_readonly connection sees only the read-only grant tools,
+        # with or without a grant token (the alias was dropped to plain consult).
+        readonly = tier == "consult_readonly"
+        if readonly:
             tier = "consult"
         if tier not in TIERS:
             raise ApiError(400, f"tier is one of {list(TIERS)}")
@@ -3458,7 +3461,7 @@ class App:
         return {"tier": granted, "tools": [descriptor(spec)
                 for spec in sorted(REGISTRY.for_tier(granted), key=lambda spec: spec.name)
                 if (not spec.external or spec.name in external)
-                and (grant is None or spec.name in ALLOWED_GRANT_TOOLS)]}
+                and ((grant is None and not readonly) or spec.name in ALLOWED_GRANT_TOOLS)]}
 
     def mcp_call(self, name: str, arguments: Any, session: str = "",
                  tier: str = "consult", grant: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -3470,12 +3473,20 @@ class App:
         index service, document leases and checkpoints as every Core call.
         Returns the tool's result and the session the call left attached.
         """
-        if tier == "consult_readonly":
+        readonly = tier == "consult_readonly"
+        if readonly:
             tier = "consult"
         if tier not in TIERS:
             raise ApiError(400, f"tier is one of {list(TIERS)}")
         if not isinstance(arguments, dict):
             raise ApiError(400, "arguments is a JSON object")
+        if readonly and grant is None:
+            from .library_grants import ALLOWED_GRANT_TOOLS
+            if name not in ALLOWED_GRANT_TOOLS:
+                return {"result": {"error": "refused", "refused": "READONLY_CONNECTION",
+                                   "detail": f"{name!r} is not a read-only tool; this connection "
+                                             "is consult_readonly"},
+                        "session": session or "", "tier": "consult"}
         if grant is not None:
             from .library_grants import (
                 LibraryGrantStore,
