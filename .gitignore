@@ -74,3 +74,7 @@ test-evidence/
 
 # Generated at wheel/release build time by scripts/write_build_info.py (FND-01).
 src/resource_librarian/standard/build_info.json
+
+# local build output and caches (V3 closeout N11)
+release-out/
+.cache/
