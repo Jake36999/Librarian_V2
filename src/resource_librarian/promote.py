@@ -249,17 +249,35 @@ def write_master_index(index: Index) -> Path:
 
 # ------------------------------------------------------------------- the job
 
-def _source_material(vault: Vault, engine: Engine, draft: Draft, existing_path: str = "") -> dict:
+def name_conflicts(index, name: str, *, origin: str = "", existing_path: str = "",
+                   kind: str = "") -> list[str]:
+    """Paths of notes that already hold `name`. Exempt: the interrupted Source being resumed,
+    and the staged item's own original (an in-vault Markdown file, such as an Inbox dossier,
+    that is the thing being accepted - R5, Gate 2 2026-12-07)."""
+    origin_key = origin.replace("\\", "/").casefold()
+    clashes = []
+    for row in index.conn.execute("SELECT path, shape, kind FROM note WHERE name_lower = ?",
+                                  (name.lower(),)):
+        resuming = (bool(existing_path) and row["path"] == existing_path
+                    and row["shape"] == "source" and row["kind"] == kind)
+        own_original = (bool(origin_key) and row["shape"] != "source"
+                        and row["path"].replace("\\", "/").casefold() == origin_key)
+        if not (resuming or own_original):
+            clashes.append(row["path"])
+    return clashes
+
+
+def _source_material(vault: Vault, engine: Engine, draft: Draft, existing_path: str = "",
+                     origin: str = "") -> dict:
     index = engine.index
     name = notes.safe_name(draft.name)
     if not name:
         raise TypeError("a source needs a name")
     if not draft.bottom_line.strip() or not draft.what_it_solves.strip():
         raise TypeError("a Source is promoted with its Bottom Line and What It Solves")
-    existing = index.note_row(name)
-    if existing is not None and not (existing_path and existing["path"] == existing_path
-                                    and existing["shape"] == "source" and existing["kind"] == draft.kind):
-        raise Refusal("UNIQUE_NOTE_NAMES", f"{name!r} already exists at {existing['path']}")
+    clashes = name_conflicts(index, name, origin=origin, existing_path=existing_path, kind=draft.kind)
+    if clashes:
+        raise Refusal("UNIQUE_NOTE_NAMES", f"{name!r} already exists at {clashes[0]}")
     # The kind must be one the vault's own Content Model declares - never
     # "anything, when the model lists none": the kind becomes a folder name,
     # so an unchecked one could also walk out of Sources/ (review §4 A1).
@@ -365,7 +383,8 @@ class PromotionInterruptedError(RuntimeError):
                                      for f in reversed(frames)) or "(no traceback)")
 
 
-def prepare(vault: Vault, draft: Draft, index_call: Callable, *, resume: dict | None = None) -> dict:
+def prepare(vault: Vault, draft: Draft, index_call: Callable, *, resume: dict | None = None,
+            origin: str = "") -> dict:
     """Read-only, invocation-local plan for a *new* source (no attachments)."""
     observed, snapshots = {}, {}
     def snapshot(rel):
@@ -378,7 +397,7 @@ def prepare(vault: Vault, draft: Draft, index_call: Callable, *, resume: dict | 
     for rel in (schema.MODEL_PATH.as_posix(), "About/Topics.md", ".librarian/config.toml",
                 ".librarian/agents/routes.json"):
         snapshot(rel)
-    material = index_call(lambda engine: _source_material(vault, engine, draft, (resume or {}).get("path", "")))
+    material = index_call(lambda engine: _source_material(vault, engine, draft, (resume or {}).get("path", ""), origin))
     rel = material["path"]
     snapshot(rel)
     if resume:
@@ -406,7 +425,8 @@ def prepare(vault: Vault, draft: Draft, index_call: Callable, *, resume: dict | 
     if any(t != material["topic"] and topic_index_path(vault, t).name.casefold() ==
            Path(topic_path).name.casefold() for t in vault.topics()):
         raise TypeError("source topic collides with another topic's generated filename")
-    return {"operation": "new_source", "draft": asdict(draft), "resuming": bool(resume), **material,
+    return {"operation": "new_source", "draft": asdict(draft), "resuming": bool(resume),
+            "origin": origin, **material,
             "topic_path": topic_path, "concepts": concepts, "targets": targets,
             "observed": list(observed.items())}
 
@@ -567,9 +587,9 @@ def apply(vault: Vault, draft: Draft, plan: dict, index_call: Callable, *,
         raise TypeError("source promotion requires its own prepared plan")
     # Admission and uniqueness precede even evidence/Markdown mutations.
     def admission(engine):
-        held = engine.index.note_row(plan["name"])
-        if held is not None and not (plan.get("resuming") and held["path"] == plan["path"]
-                                     and held["shape"] == "source" and held["kind"] == draft.kind):
+        if name_conflicts(engine.index, plan["name"], origin=plan.get("origin", ""),
+                          existing_path=plan["path"] if plan.get("resuming") else "",
+                          kind=draft.kind):
             raise Refusal("UNIQUE_NOTE_NAMES", f"{plan['name']!r} is already catalogued")
     index_call(admission)
     guard = guard or PromotionGuard(vault, plan, leases)

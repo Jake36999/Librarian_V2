@@ -515,7 +515,9 @@ def preview(store: StagingStore, engine: Engine, item_id: str, decided_by: str,
             problems.append(str(exc))
     name = notes.safe_name(item["name"])
     kind = item.get("source_kind", "repository")
-    if engine.index.note_row(name) is not None:
+    from .promote import name_conflicts
+    origin = markdown_original(store.vault, item)
+    if name_conflicts(engine.index, name, origin=origin):
         problems.append(f"a note named {name!r} already exists (UNIQUE_NOTE_NAMES)")
     if kind not in engine.index.model.kinds:
         problems.append(f"source kind {kind!r} is not in the content model")
@@ -525,8 +527,26 @@ def preview(store: StagingStore, engine: Engine, item_id: str, decided_by: str,
     return {"id": item_id, "would": "accept", "ok": not problems, "problems": problems,
             "path": f"Sources/{kind}/{name}.md", "coverage": coverage,
             "not_examined": not_examined, "sections": sections,
-            **({"file": f"Sources/{kind}/files/{Path(item['file']).name}"}
+            **({"file": origin or f"Sources/{kind}/files/{Path(item['file']).name}"}
                if item.get("file") else {})}
+
+
+def markdown_original(vault, item) -> str:
+    """The staged item's `file` when it is an in-vault Markdown note outside hidden folders
+    (an Inbox dossier, say): that note is the thing being accepted, so the Source names it in
+    place rather than copying a second `.md` of the same name into `files/` (R5, 2026-12-09)."""
+    raw = str(item.get("file") or "")
+    if not raw.lower().endswith(".md"):
+        return ""
+    try:
+        path = _attachment_path(vault, raw)
+    except (TypeError, ValueError):
+        return ""
+    root = vault.root.resolve()
+    if not path.is_file() or not path.resolve().is_relative_to(root):
+        return ""
+    rel = path.resolve().relative_to(root).as_posix()
+    return "" if any(part.startswith(".") for part in rel.split("/")) else rel
 
 
 def _check_field_override(model, kind: str, name: str, value: Any,
@@ -654,6 +674,9 @@ def prepare_source(store, item, bottom_line, what_it_solves, decided_by, session
         rel = (source.relative_to(store.vault.root).as_posix() if source.is_relative_to(store.vault.root) else source.as_posix())
         if not source.is_file():
             raise TypeError(f"attachment is missing: {rel}")
+        if key == "file" and rel == markdown_original(store.vault, item):
+            draft.fields["file"] = rel                  # the note itself, named in place (R5)
+            continue
         if key == "file" and not source.is_relative_to(store.vault.root.resolve()):
             # A file in an attached project folder is the owner's original, read where it is
             # through client access: the note names it in place and nothing is copied into the
@@ -707,7 +730,8 @@ def prepare_source(store, item, bottom_line, what_it_solves, decided_by, session
     if progress and (progress.get("version") != 1 or progress.get("request_hash") != request_hash):
         raise Refusal("DOCUMENT_ACTIVE", "approved source content changed since interruption; use source revision review rather than replacing it")
     resume = progress.get("source") if progress.get("source", {}).get("fingerprint") not in (None, MISSING) else None
-    plan = promotion.prepare(store.vault, draft, index_call, resume=resume)
+    plan = promotion.prepare(store.vault, draft, index_call, resume=resume,
+                             origin=markdown_original(store.vault, item))
     plan.update(item_id=item["id"], coverage=coverage, request_hash=request_hash, copies=copies,
                 state_path=state, retained_conversions=[rel for rel, _ in retained])
     plan["targets"].extend([state, *[c["destination"] for c in copies]])

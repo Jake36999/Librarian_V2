@@ -842,8 +842,19 @@ class Index:
                 "built_at": self._meta("built_at"), "stale": self.stale_reason() or False}
 
     def duplicate_names(self) -> list[str]:
+        # A Markdown original that a Source names as its `file` (an Inbox dossier accepted in
+        # place, R5 2026-12-09) is that Source's attachment, not a second note of the name.
         return [r["name"] for r in self.conn.execute(
-            "SELECT name FROM note GROUP BY name HAVING COUNT(*) > 1 ORDER BY name")]
+            "SELECT name FROM note WHERE NOT (shape != 'source' AND path IN "
+            "(SELECT json_extract(frontmatter, '$.file') FROM note WHERE shape = 'source' "
+            "AND json_extract(frontmatter, '$.file') IS NOT NULL)) "
+            "GROUP BY name HAVING COUNT(*) > 1 ORDER BY name")]
+
+    def is_source_attachment(self, path: str) -> bool:
+        """True when a Source note names `path` as its `file` (its retained original)."""
+        return self.conn.execute(
+            "SELECT 1 FROM note WHERE shape = 'source' AND json_extract(frontmatter, '$.file') = ? "
+            "LIMIT 1", (path,)).fetchone() is not None
 
     def note_row(self, name: str, shape: str = "") -> sqlite3.Row | None:
         """The note by name. `shape` prefers that shape when two notes share a name (seen
@@ -854,11 +865,16 @@ class Index:
                                     (name.lower(), shape)).fetchone()
             if row is not None:
                 return row
-        row = self.conn.execute("SELECT * FROM note WHERE name = ?", (name,)).fetchone()
-        if row is None:
-            row = self.conn.execute("SELECT * FROM note WHERE name_lower = ?",
-                                    (name.lower(),)).fetchone()
-        return row
+        rows = self.conn.execute("SELECT * FROM note WHERE name = ?", (name,)).fetchall()
+        if not rows:
+            rows = self.conn.execute("SELECT * FROM note WHERE name_lower = ?",
+                                     (name.lower(),)).fetchall()
+        if len(rows) > 1:
+            # A Source's own retained original never shadows the Source (R5).
+            named = [r for r in rows if r["shape"] == "source"
+                     or not self.is_source_attachment(r["path"])]
+            rows = named or rows
+        return rows[0] if rows else None
 
     def linked_from(self, name: str) -> list[str]:
         return [r["src"] for r in self.conn.execute(
