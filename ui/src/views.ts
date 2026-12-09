@@ -124,6 +124,22 @@ export class Staging {
     if (this.selected && ids.includes(this.selected)) {
       if (this.kind === "offering") await this.showOffering(this.selected);
       else await this.show(this.selected);
+    } else if (this.selected && this.kind !== "offering" && this.kind !== "folder") {
+      // Gate 2 (2026-12-07): the selected card had moved status (accepted, say) while away,
+      // and the selection silently vanished. Follow it to its current status instead.
+      const moved = this.selected;
+      this.resumeScroll = null;
+      try {
+        const item = await this.api.tool("staging_show", { item_id: moved });
+        const status = String(item?.status ?? item?.item?.status ?? "");
+        if (!item?.error && status) {
+          await this.focusItem(this.kind, moved, status);
+          this.detail.prepend(h("p", { class: "note", role: "status" },
+            `The card you had open moved to "${status}" while you were away; showing it there.`));
+          return;
+        }
+      } catch { /* gone: fall through and clear the selection */ }
+      this.selected = "";
     } else this.selected = "";
     this.resumeScroll = null;
     this.el.scrollTop = scroll;

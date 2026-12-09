@@ -3051,7 +3051,7 @@ class App:
         if self.loop is None:
             self.loop = Loop(self.vault, provider, working_context=data["working_context"],
                              reply_length=data["reply_length"], stance=data["stance"],
-                             extras=self._extras(), on_event=self.hub.publish)
+                             extras=self._extras(), on_event=self._chat_event)
             # A conversation with no session survives a restart: the model sees it again, so it can carry on.
             for row in self.loop.load_conversation():
                 self.loop.messages.append({"role": row["role"], "content": row["text"]})
@@ -3423,6 +3423,16 @@ class App:
             # very next turn would answer as if nothing had been discarded.
             self.loop.rewind_to(result["rewound_to"])
         return result
+
+    def _chat_event(self, event: dict[str, Any]) -> None:
+        """The chat Loop's events go to the UI as before; a tool result that carries a
+        checkpoint (the Lead's macro_run, say) also announces it at once, as person and MCP
+        calls already did. Gate 2 (2026-12-07): the Checkpoints popover showed 'No decisions'
+        while two waited, because chat-made checkpoints never published checkpoint_created."""
+        self.hub.publish(event)
+        result = event.get("result") if event.get("type") == "tool_result" else None
+        if isinstance(result, dict) and isinstance(result.get("checkpoint"), dict):
+            self.hub.publish({"type": "checkpoint_created", "checkpoint": result["checkpoint"]})
 
     def _surface_checkpoint(self, result: dict[str, Any], name: str, arguments: dict[str, Any],
                             *, requester: str) -> dict[str, Any]:
@@ -3903,10 +3913,14 @@ class App:
             )
         return out
 
-    def budget_status(self) -> dict[str, Any]:
-        """Current spend, cross-process reservations, unknown liabilities, and ceiling state."""
-        from .usage_log import budget_details
-        return budget_details(self.vault)
+    def budget_status(self, session: str = "") -> dict[str, Any]:
+        """Current spend, cross-process reservations, unknown liabilities, and ceiling state;
+        with ``session``, also that chat thread's own calls and spend (R7)."""
+        from .usage_log import budget_details, session_totals
+        details = budget_details(self.vault)
+        if session:
+            details["session"] = session_totals(self.vault, session)
+        return details
 
     def spend_reconcile(self, start_time: str = "", end_time: str = "", *, transport: Any = None) -> dict[str, Any]:
         """Reconcile local usage & reservation logs against DeepInfra billing APIs."""
@@ -5578,7 +5592,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if url.path == "/api/usage":
                     return self._json(200, app.usage((query.get("provider") or [""])[0]))
                 if url.path == "/api/budget":
-                    return self._json(200, app.budget_status())
+                    return self._json(200, app.budget_status((query.get("session") or [""])[0]))
                 if url.path == "/api/spend/reconcile":
                     return self._json(200, app.spend_reconcile(
                         start_time=(query.get("start_time") or [""])[0],

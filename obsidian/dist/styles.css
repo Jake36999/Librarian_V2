@@ -79,7 +79,13 @@
 .lib-app .lib-body.lib-pane-closed .lib-pane, .lib-app .lib-body.lib-pane-closed .lib-resizer { display: none; }
 @container librarian (max-width: 900px) {
   .lib-app .lib-resizer { display: none; }
-  .lib-app .lib-pane { position: absolute; inset: 0; width: auto; max-width: none; min-width: 0; z-index: 5; }
+  /* R4 (2026-12-09): the pane stacks above the conversation instead of covering it (it was
+     position:absolute over the composer). Capped at 45% of the height with its own scroll, so
+     an open note never pushes the chat log or the composer off-screen. */
+  .lib-app .lib-body { flex-direction: column; }
+  .lib-app .lib-pane { order: -1; flex: 0 1 auto; width: auto; max-width: none; min-width: 0;
+                       max-height: 45%; border-bottom: 1px solid var(--line); }
+  .lib-app .lib-main { min-height: 0; }
   .lib-app header .lib-crumb { display: none; }
 }
 .lib-app .lib-log { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 18px max(16px, calc((100% - 860px) / 2)); }

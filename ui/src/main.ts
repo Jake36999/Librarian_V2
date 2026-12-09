@@ -277,6 +277,9 @@ class App {
     this.checkpointButton.onclick = () => {
       this.toggle(this.checkpoints);
       if (this.checkpoints.open) {
+        // Gate 2 (2026-12-07): the first draw used the cached list and said "No decisions"
+        // while two waited; it now says it is checking until the Core answers.
+        this.checkpointsChecking = true;
         this.renderCheckpoints();
         void this.refreshCheckpoints();
       }
@@ -735,13 +738,20 @@ class App {
   /** Policy choices live here, not in a prose prompt.  A blocked operation
    * leaves its evidence and available, explicit choices in this small panel;
    * resolving one does not silently unblock unrelated work. */
+  private checkpointsChecking = false;
+
   private async refreshCheckpoints(): Promise<void> {
     try {
       const out = await this.api.get("/api/checkpoints?pending=1");
       this.state.pending_checkpoints = out.checkpoints ?? [];
+      this.checkpointsChecking = false;
       this.renderCheckpoints();
       this.paintToolbar();
-    } catch (e) { this.warn((e as Error).message); }
+    } catch (e) {
+      this.checkpointsChecking = false;
+      this.warn((e as Error).message);
+      if (this.checkpoints.open) this.renderCheckpoints();
+    }
   }
 
   private renderCheckpoints(): void {
@@ -803,7 +813,9 @@ class App {
     clear(this.checkpoints.el,
       h("h4", {}, "Decisions waiting for you"),
       blocking, rows.map(card),
-      blocking.length || rows.length ? null : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes."));
+      blocking.length || rows.length ? null : h("p", { class: "dim" }, this.checkpointsChecking
+        ? "Checking for decisions…"
+        : "No decisions are waiting. Agents can continue work on other notes."));
   }
 
   private paintChips(): void {

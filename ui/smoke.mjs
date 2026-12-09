@@ -1504,6 +1504,27 @@ step("stop reasons, exact text-only revision, refusal persistence and one skelet
   step("Staging selection made before /api/state is restored after state arrives and reloads");
 }
 
+// R4 (2026-12-09): at narrow widths an open pane stacks above the conversation; it never
+// covers the composer or pushes it off-screen (it used to be position:absolute over it).
+for (const width of [706, 390]) {
+  await page.setViewportSize({ width, height: 800 });
+  if (await page.isHidden(".lib-pane")) await page.getByRole("button", {name:"Show the document pane"}).click();
+  await page.waitForSelector(".lib-pane", { state: "visible" });
+  const boxes = await page.evaluate(() => {
+    const r = (sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b && { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    return { pane: r(".lib-pane"), composer: r(".lib-composer"), log: r(".lib-log"), height: window.innerHeight };
+  });
+  const overlap = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  await expect(boxes.pane && boxes.composer && !overlap(boxes.pane, boxes.composer),
+    `at ${width}px the open pane does not cover the composer: ${JSON.stringify(boxes)}`);
+  await expect(boxes.composer.bottom <= boxes.height + 1 && boxes.composer.top >= 0,
+    `at ${width}px the composer stays on screen: ${JSON.stringify(boxes)}`);
+  await expect(!boxes.log || !overlap(boxes.pane, boxes.log), `at ${width}px the pane does not cover the chat log`);
+  await expect((boxes.pane.bottom - boxes.pane.top) <= boxes.height * 0.5,
+    `at ${width}px the pane keeps to its height cap: ${JSON.stringify(boxes)}`);
+}
+step("narrow widths stack the pane above the chat (706px, 390px)");
+
 // Phone width: nothing overflows sideways.
 await page.setViewportSize({ width: 390, height: 800 });
 await expect(page.evaluate(() => document.documentElement.scrollWidth <= 391), "no horizontal scroll at phone width");

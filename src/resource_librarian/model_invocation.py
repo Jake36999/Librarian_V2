@@ -865,6 +865,9 @@ class InvocationPlan:
             "route": {"host_id": self.host_id, "endpoint_fingerprint": self.endpoint_fingerprint,
                       "requested_model": self.model_id},
             "scope": {"role": self.role, "task_id": self.task_id, "task_kind": self.task_kind,
+                      # R7: lets the usage log attribute spend to a chat thread; config_hash
+                      # still excludes it.
+                      "session_id": self.session_id,
                       "interaction": self.interaction, "phase": self.phase,
                       "output_contract": self.output_contract,
                       "required_capabilities": list(self.required_capabilities)},

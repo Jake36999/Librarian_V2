@@ -15,7 +15,7 @@ import math
 import os
 import secrets
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -553,6 +553,8 @@ class UsageLog:
                 line["work_ticket_id"] = scope["task_id"]
             if scope.get("phase"):
                 line["attempt_id"] = scope["phase"]
+            if scope.get("session_id"):
+                line["session"] = str(scope["session_id"])[:160]
             if result.get("effective_request"):
                 line["effective_request"] = result["effective_request"]
             if isinstance(usage, dict):
@@ -627,6 +629,43 @@ def spent_usd(vault: Any) -> float:
         usage_spent = _spent_usd_unlocked(vault)
         external = _external_ledgers_unlocked(vault)
         return round(usage_spent + external["media"] + external["tts"], 8)
+
+
+def session_totals(vault: Any, session: str, *, days: int = 31) -> dict[str, Any]:
+    """Calls and priced spend attributed to one chat session (R7, 2026-12-09), from the usage
+    rows of the last ``days`` days. Rows written before sessions were recorded are not counted;
+    the library-wide totals stay in ``budget_details``."""
+    wanted = str(session or "").strip()
+    out: dict[str, Any] = {"session": wanted, "calls": 0, "spent_usd": 0.0, "unpriced_calls": 0,
+                           "window_days": days}
+    if not wanted:
+        return out
+    folder = UsageLog(vault).folder()
+    if not folder.is_dir():
+        return out
+    oldest = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d")
+    for path in sorted(folder.glob("usage-*.jsonl")):
+        if path.stem.removeprefix("usage-") < oldest:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            try:
+                line = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(line, dict) or line.get("session") != wanted:
+                continue
+            out["calls"] += 1
+            usd = line.get("usd")
+            if isinstance(usd, (int, float)) and not isinstance(usd, bool):
+                out["spent_usd"] += float(usd)
+            elif line.get("in"):
+                out["unpriced_calls"] += 1
+    out["spent_usd"] = round(out["spent_usd"], 8)
+    return out
 
 
 def budget_details(vault: Any) -> dict[str, Any]:

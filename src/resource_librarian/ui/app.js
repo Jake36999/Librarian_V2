@@ -1233,6 +1233,47 @@ Result: ${info.result}` : info.does : "";
       );
       return card;
     }
+    /** Gate 2 (2026-12-07): a macro waiting for approval showed only a status line in the
+     * chat. The person answers it here with the checkpoint's own choices, through the same
+     * /api/checkpoints/resolve the Checkpoints menu uses; the Core declares the safe default. */
+    checkpointCard(result) {
+      const checkpoint = result.checkpoint ?? {};
+      const card = h(
+        "section",
+        { class: "warn checkpoint-inline" },
+        h("strong", {}, "Waiting for your approval"),
+        h("small", { class: "dim" }, ` \xB7 ${String(checkpoint.id ?? "")}`),
+        h("p", {}, String(result.detail ?? checkpoint.scope ?? ""))
+      );
+      const actions = h("div", { class: "row2" });
+      const status = h("p", { role: "status" });
+      const buttons = [];
+      const resolve = async (choice) => {
+        if (buttons.some((b) => b.disabled)) return;
+        buttons.forEach((b) => {
+          b.disabled = true;
+        });
+        try {
+          await this.api.post("/api/checkpoints/resolve", { id: checkpoint.id, choice });
+          status.textContent = choice === "approve" ? "Approved. Ask the librarian to continue, or it carries on at its next step." : "Cancelled. The macro will not run.";
+        } catch (e) {
+          status.textContent = `Could not record that: ${e.message}`;
+          buttons.forEach((b) => {
+            b.disabled = false;
+          });
+        }
+      };
+      const choices = Array.isArray(checkpoint.choices) ? checkpoint.choices : ["approve", "cancel"];
+      for (const choice of choices) {
+        buttons.push(h("button", {
+          class: choice === checkpoint.default ? "primary" : "ghost",
+          onclick: () => void resolve(choice)
+        }, choice === "approve" ? "Approve" : choice === "cancel" ? "Cancel" : choice.replace(/_/g, " ")));
+      }
+      actions.append(...buttons);
+      card.append(actions, status);
+      return card;
+    }
     /** A macro step whose outcome is unknown. A person checks the destination, then
      * answers by the run's recovery handle (its checkpoint and step); Core resumes with
      * the inputs the run's log recorded. The run is looked at again first, so a card that
@@ -1330,6 +1371,9 @@ Result: ${info.result}` : info.does : "";
           }
           if (result.status === "outcome_unknown" && result.next_action) {
             line.append(this.uncertainMacro(result));
+          }
+          if (result.status === "awaiting_checkpoint" && result.checkpoint?.id) {
+            line.append(this.checkpointCard(result));
           }
           if (result.error) line.classList.add(cls("refused"));
           if (!line.isConnected) this.append(line);
@@ -1567,6 +1611,24 @@ Result: ${info.result}` : info.does : "";
           (r.context ?? []).length ? h("span", { class: "dim" }, ` \xB7 ${r.context.length} context only`) : null
         )))
       );
+    }
+    /** R7 (2026-12-09): this thread's and the library's model spend, read only from
+     *  /api/budget (the usage rows tagged with this session), never from call counts. */
+    spendBadge(session) {
+      const id = String(session?.session ?? "");
+      if (!id) return null;
+      const badge = h("p", { class: "dim spend-badge", "data-session": id }, "Spend: checking\u2026");
+      const money = (n) => typeof n === "number" ? `$${n.toFixed(4)}` : "?";
+      this.api.get(`/api/budget?session=${encodeURIComponent(id)}`).then((out) => {
+        const mine = out?.session ?? {};
+        const unpriced = Number(mine.unpriced_calls ?? 0);
+        const ceiling = typeof out?.ceiling_usd === "number" ? ` of ${money(out.ceiling_usd)}` : "";
+        badge.textContent = `This thread: ${money(mine.spent_usd)} over ${Number(mine.calls ?? 0)} model calls` + (unpriced ? ` (${unpriced} unpriced)` : "") + ` \xB7 Library: ${money(out?.committed_usd)}${ceiling}`;
+        badge.title = "Model spend recorded for this thread's session, and the library's committed spend (spent, reserved and unknown-outcome liability) against its ceiling.";
+      }).catch(() => {
+        badge.textContent = "Spend: unavailable";
+      });
+      return badge;
     }
     /** R11: a spent budget with the phase unfinished is the person's to extend. */
     extendBudget(session) {
@@ -2132,6 +2194,7 @@ Result: ${info.result}` : info.does : "";
           i === current && session.budget_left !== void 0 ? h("span", { class: "dim" }, ` \xB7 ${session.budget_left} calls left`) : null
         ))),
         this.extendBudget(session),
+        this.spendBadge(session),
         questions.length ? h("h3", {}, "Waiting for you") : null,
         questions.map((q) => this.question(session, q)),
         (() => {
@@ -8146,6 +8209,24 @@ ${fence}
       if (this.selected && ids.includes(this.selected)) {
         if (this.kind === "offering") await this.showOffering(this.selected);
         else await this.show(this.selected);
+      } else if (this.selected && this.kind !== "offering" && this.kind !== "folder") {
+        const moved = this.selected;
+        this.resumeScroll = null;
+        try {
+          const item = await this.api.tool("staging_show", { item_id: moved });
+          const status = String(item?.status ?? item?.item?.status ?? "");
+          if (!item?.error && status) {
+            await this.focusItem(this.kind, moved, status);
+            this.detail.prepend(h(
+              "p",
+              { class: "note", role: "status" },
+              `The card you had open moved to "${status}" while you were away; showing it there.`
+            ));
+            return;
+          }
+        } catch {
+        }
+        this.selected = "";
       } else this.selected = "";
       this.resumeScroll = null;
       this.el.scrollTop = scroll;
@@ -9870,6 +9951,10 @@ ${fence}
           }
         }
       };
+      /** Policy choices live here, not in a prose prompt.  A blocked operation
+       * leaves its evidence and available, explicit choices in this small panel;
+       * resolving one does not silently unblock unrelated work. */
+      this.checkpointsChecking = false;
       this.api = new Api(opts);
       const openNote = (target) => void this.openDoc(target);
       reader.init(this.api, (message) => this.warn(message));
@@ -10102,6 +10187,7 @@ ${fence}
       this.checkpointButton.onclick = () => {
         this.toggle(this.checkpoints);
         if (this.checkpoints.open) {
+          this.checkpointsChecking = true;
           this.renderCheckpoints();
           void this.refreshCheckpoints();
         }
@@ -10544,17 +10630,17 @@ ${fence}
       this.checkpointButton.textContent = pending ? `Checkpoints (${pending}) \u25BE` : "Checkpoints \u25BE";
       if (this.checkpoints.open) this.renderCheckpoints();
     }
-    /** Policy choices live here, not in a prose prompt.  A blocked operation
-     * leaves its evidence and available, explicit choices in this small panel;
-     * resolving one does not silently unblock unrelated work. */
     async refreshCheckpoints() {
       try {
         const out = await this.api.get("/api/checkpoints?pending=1");
         this.state.pending_checkpoints = out.checkpoints ?? [];
+        this.checkpointsChecking = false;
         this.renderCheckpoints();
         this.paintToolbar();
       } catch (e) {
+        this.checkpointsChecking = false;
         this.warn(e.message);
+        if (this.checkpoints.open) this.renderCheckpoints();
       }
     }
     renderCheckpoints() {
@@ -10646,7 +10732,7 @@ ${fence}
         h("h4", {}, "Decisions waiting for you"),
         blocking,
         rows.map(card),
-        blocking.length || rows.length ? null : h("p", { class: "dim" }, "No decisions are waiting. Agents can continue work on other notes.")
+        blocking.length || rows.length ? null : h("p", { class: "dim" }, this.checkpointsChecking ? "Checking for decisions\u2026" : "No decisions are waiting. Agents can continue work on other notes.")
       );
     }
     paintChips() {

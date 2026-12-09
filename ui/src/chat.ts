@@ -332,6 +332,42 @@ export class Chat {
     return card;
   }
 
+  /** Gate 2 (2026-12-07): a macro waiting for approval showed only a status line in the
+   * chat. The person answers it here with the checkpoint's own choices, through the same
+   * /api/checkpoints/resolve the Checkpoints menu uses; the Core declares the safe default. */
+  private checkpointCard(result: Record<string, any>): HTMLElement {
+    const checkpoint = result.checkpoint ?? {};
+    const card = h("section", {class: "warn checkpoint-inline"},
+      h("strong", {}, "Waiting for your approval"),
+      h("small", {class: "dim"}, ` · ${String(checkpoint.id ?? "")}`),
+      h("p", {}, String(result.detail ?? checkpoint.scope ?? "")));
+    const actions = h("div", {class: "row2"});
+    const status = h("p", {role: "status"});
+    const buttons: HTMLButtonElement[] = [];
+    const resolve = async (choice: string) => {
+      if (buttons.some(b => b.disabled)) return;
+      buttons.forEach(b => { b.disabled = true; });
+      try {
+        await this.api.post("/api/checkpoints/resolve", {id: checkpoint.id, choice});
+        status.textContent = choice === "approve"
+          ? "Approved. Ask the librarian to continue, or it carries on at its next step."
+          : "Cancelled. The macro will not run.";
+      } catch (e) {
+        status.textContent = `Could not record that: ${(e as Error).message}`;
+        buttons.forEach(b => { b.disabled = false; });
+      }
+    };
+    const choices: string[] = Array.isArray(checkpoint.choices) ? checkpoint.choices : ["approve", "cancel"];
+    for (const choice of choices) {
+      buttons.push(h("button", {class: choice === checkpoint.default ? "primary" : "ghost",
+        onclick: () => void resolve(choice)}, choice === "approve" ? "Approve" : choice === "cancel" ? "Cancel"
+          : choice.replace(/_/g, " ")) as HTMLButtonElement);
+    }
+    actions.append(...buttons);
+    card.append(actions, status);
+    return card;
+  }
+
   /** A macro step whose outcome is unknown. A person checks the destination, then
    * answers by the run's recovery handle (its checkpoint and step); Core resumes with
    * the inputs the run's log recorded. The run is looked at again first, so a card that
@@ -422,6 +458,9 @@ export class Chat {
         }
         if (result.status === "outcome_unknown" && result.next_action) {
           line.append(this.uncertainMacro(result));
+        }
+        if (result.status === "awaiting_checkpoint" && result.checkpoint?.id) {
+          line.append(this.checkpointCard(result));
         }
         if (result.error) line.classList.add(cls("refused"));
         if (!line.isConnected) this.append(line);
@@ -597,6 +636,26 @@ export class Chat {
         ` · ${r.brief || "no brief"} · ${mark[r.verdict] ?? r.verdict}`,
         (r.kept ?? []).length ? h("span", { class: "dim" }, ` · ${r.kept.length} kept`) : null,
         (r.context ?? []).length ? h("span", { class: "dim" }, ` · ${r.context.length} context only`) : null))));
+  }
+
+  /** R7 (2026-12-09): this thread's and the library's model spend, read only from
+   *  /api/budget (the usage rows tagged with this session), never from call counts. */
+  private spendBadge(session: Session): HTMLElement | null {
+    const id = String(session?.session ?? "");
+    if (!id) return null;
+    const badge = h("p", { class: "dim spend-badge", "data-session": id }, "Spend: checking…");
+    const money = (n: unknown) => (typeof n === "number" ? `$${n.toFixed(4)}` : "?");
+    this.api.get(`/api/budget?session=${encodeURIComponent(id)}`).then((out: any) => {
+      const mine = out?.session ?? {};
+      const unpriced = Number(mine.unpriced_calls ?? 0);
+      const ceiling = typeof out?.ceiling_usd === "number" ? ` of ${money(out.ceiling_usd)}` : "";
+      badge.textContent = `This thread: ${money(mine.spent_usd)} over ${Number(mine.calls ?? 0)} model calls`
+        + (unpriced ? ` (${unpriced} unpriced)` : "")
+        + ` · Library: ${money(out?.committed_usd)}${ceiling}`;
+      badge.title = "Model spend recorded for this thread's session, and the library's committed "
+        + "spend (spent, reserved and unknown-outcome liability) against its ceiling.";
+    }).catch(() => { badge.textContent = "Spend: unavailable"; });
+    return badge;
   }
 
   /** R11: a spent budget with the phase unfinished is the person's to extend. */
@@ -1067,6 +1126,7 @@ export class Chat {
         i === current && session.budget_left !== undefined
           ? h("span", { class: "dim" }, ` · ${session.budget_left} calls left`) : null))),
       this.extendBudget(session),
+      this.spendBadge(session),
       questions.length ? h("h3", {}, "Waiting for you") : null,
       questions.map((q: any) => this.question(session, q)),
       (() => {
