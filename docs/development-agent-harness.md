@@ -1,6 +1,6 @@
 # Development-agent harness profile
 
-**Status: proposed requirements, 2026-10-29.** This profile extends the [long-horizon design](long-horizon-harness-design.md) for Librarian's intended role as a code-development agent. It is required before advertising hardened autonomous development. It is not an assertion that the current runtime implements these controls. [Research and limitations](../reports/2026-10-29-long-horizon-harness-research/DEVELOPMENT-AGENT-RESEARCH.md) distinguish evidence from design decisions.
+**Status: proposed requirements, 2026-10-29.** This profile extends the [long-horizon design](long-horizon-harness-design.md) for Librarian's intended role as a code-development agent. It is required before advertising hardened autonomous development. It is not an assertion that the current runtime implements these controls. Research and limitations ([archived: `reports/2026-10-29-long-horizon-harness-research/DEVELOPMENT-AGENT-RESEARCH.md`](ARCHIVED.md)) distinguish evidence from design decisions.
 
 ## Scope and architectural fit
 

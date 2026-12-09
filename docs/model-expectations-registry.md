@@ -312,7 +312,7 @@ described as a model-quality result.
 The 2026-10-22 post-fix DeepInfra artifact is an example of focused evidence:
 both MiMo V2.6 Flash and DeepSeek V4.1 Flash passed one strict L1 and three
 focused walks. It is not enough to label either route verified. See
-[the validation artifact](../reports/2026-10-23-deepinfra-post-fix-validation.json).
+the validation artifact ([archived: `reports/2026-10-23-deepinfra-post-fix-validation.json`](ARCHIVED.md)).
 
 ## Freshness and invalidation
 

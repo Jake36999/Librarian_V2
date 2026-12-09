@@ -4,7 +4,7 @@
 log in §19 is the source-backed delivery record.
 **Version:** 1.2.1
 **Prepared:** 2026-10-24. Amended the same day after source checks of v1.0
-and v1.1, including the [blind-spot verification](../reports/2026-10-24-architecture-blindspot-verification.md).
+and v1.1, including the blind-spot verification ([archived: `reports/2026-10-24-architecture-blindspot-verification.md`](ARCHIVED.md)).
 §16 records the v1.1 changes and §17 the v1.2 changes; §18 is the ordered
 list of first tasks.
 **Scope:** All remaining V2 implementation work identified across the original
@@ -195,14 +195,14 @@ assignments without a task-specific checkpoint.
 `DELEG-xx` rows cover the tooling the developing agents use to delegate to
 DeepInfra. They are development tooling, not Librarian runtime roles, and they
 create no second qualification authority. Candidate rows and their evidence
-are in the [agent-workflow sprint](../reports/2026-10-28-agent-workflow-sprint/10-final-report.md)
+are in the agent-workflow sprint ([archived: `reports/2026-10-28-agent-workflow-sprint/10-final-report.md`](ARCHIVED.md))
 (§7 there); a row is adopted only when it appears here.
 
 | ID | Size | Status | Done when |
 | --- | --- | --- | --- |
 | DELEG-01 | Small | implemented | One schema-2 ledger with named budget pools; transport state (started, completed, failed, uncertain) separate from acceptance; an identical request is refused while an earlier one is in flight or unreconciled; an interrupted call keeps its reserve; a definite provider rejection costs nothing; a truncated reply exits 3; the exact request and raw response are kept beside each receipt; rate cards are checked against the live listing; stray spend records are imported. |
 | DELEG-03 | Small | implemented | Packet lint, a runner gate and a pre-landing diff-scope guard. **Lint:** drafter and reviewer from different model families; checks under the repository venv; the owner-host gate for §3.2 files; protected targets never writable. **Runner gate (`--work-package`):** a refused package, an export outside its targets, or a mismatched pool or task stops before any paid call; the package sets the task budget and call limit; the receipt records the package hash and its §3.3 conformance (M9). **Guard (`scripts/check_diff_scope.py`):** refuses out-of-scope, forbidden or protected files, deletions, renames, binaries, and test edits that remove a test, reduce assertions or add a skip. Positive and negative git fixtures. |
-| DELEG-06 | Experimental medium | pilot built | `scripts/delegation_controller.py` admits a package, checks the base and environment, works in a detached worktree, confirms the before-state, asks the worker for whole files, runs the scope guard and every declared check itself, allows at most two repair rounds, commits the candidate and writes the completion record. The first live pilot was accepted in one round and landed (`9a37a34`, `6e7af59`). **Still open:** the kill criterion and the go/narrow/stop decision need E2', the three-arm comparison of lead effort. E2' Stage A0 ran on 2026-10-29: arm C cost the lead 2.5 times the direct effort (mean R), so the result is stop for small refactors ([report](../reports/2026-10-29-e2-prime-a0/README.md)). |
+| DELEG-06 | Experimental medium | pilot built | `scripts/delegation_controller.py` admits a package, checks the base and environment, works in a detached worktree, confirms the before-state, asks the worker for whole files, runs the scope guard and every declared check itself, allows at most two repair rounds, commits the candidate and writes the completion record. The first live pilot was accepted in one round and landed (`9a37a34`, `6e7af59`). **Still open:** the kill criterion and the go/narrow/stop decision need E2', the three-arm comparison of lead effort. E2' Stage A0 ran on 2026-10-29: arm C cost the lead 2.5 times the direct effort (mean R), so the result is stop for small refactors (report ([archived: `reports/2026-10-29-e2-prime-a0/README.md`](ARCHIVED.md))). |
 | DELEG-11 | Small | implemented | The [work-package contract](delegation-work-package.md) covers four boundaries: admission, worker ownership, evidence-bearing completion, and escalation with resumption. It comes with a JSON schema and a checker for the rules that span fields. Every §3.3 field maps to a contract field (tested). ADAPT-05 is filled in as a worked example that validates and whose protected fixture hashes verify against `b242d8b`. The remaining acceptance step, a Claude session and a Codex session each completing the form unaided for a new task, happens on the first DELEG-03/06 pilot task. |
 
 Every agent calls the same runner and ledger:
@@ -433,9 +433,9 @@ features.
 
 These tasks come from the Codex code review, its consolidated remediation
 plan, and the Gemini claim review that Codex fact-checked. The sources are
-[CONSOLIDATED-REVIEW-AND-REMEDIATION.md](../reports/2026-10-30-code-review/CONSOLIDATED-REVIEW-AND-REMEDIATION.md)
+CONSOLIDATED-REVIEW-AND-REMEDIATION.md ([archived: `reports/2026-10-30-code-review/CONSOLIDATED-REVIEW-AND-REMEDIATION.md`](ARCHIVED.md))
 and
-[TOOLING-CLAIM-REVIEW.md](../reports/2026-10-30-runtime-tooling-literature/TOOLING-CLAIM-REVIEW.md).
+TOOLING-CLAIM-REVIEW.md ([archived: `reports/2026-10-30-runtime-tooling-literature/TOOLING-CLAIM-REVIEW.md`](ARCHIVED.md)).
 
 Each task below was either reproduced locally or follows from a reproduced
 gap. Claims the reviews could not verify are not tasks; see §12. F1–F7, the
@@ -470,15 +470,15 @@ and remains advisory: it never closes authoritatively.
 
 The owner adopted the corrected master finalization set on 2026-11-04, after
 Codex's review of it and Claude's re-check. The set is:
-- [01 System report](../reports/2026-11-04-master-finalization/01-MASTER-SYSTEM-REPORT.md);
-- [02 Requirements and specifications](../reports/2026-11-04-master-finalization/02-UNIFIED-REQUIREMENTS-AND-SPECIFICATIONS.md);
-- [03 Finalization plan](../reports/2026-11-04-master-finalization/03-MASTER-FINALIZATION-PLAN.md);
-- [04 Integration summary](../reports/2026-11-04-master-finalization/04-PLAN-INTEGRATION-SUMMARY.md);
-- the machine-readable [execution queue](../reports/2026-11-04-master-finalization/execution-queue.json).
+- 01 System report ([archived: `reports/2026-11-04-master-finalization/01-MASTER-SYSTEM-REPORT.md`](ARCHIVED.md));
+- 02 Requirements and specifications ([archived: `reports/2026-11-04-master-finalization/02-UNIFIED-REQUIREMENTS-AND-SPECIFICATIONS.md`](ARCHIVED.md));
+- 03 Finalization plan ([archived: `reports/2026-11-04-master-finalization/03-MASTER-FINALIZATION-PLAN.md`](ARCHIVED.md));
+- 04 Integration summary ([archived: `reports/2026-11-04-master-finalization/04-PLAN-INTEGRATION-SUMMARY.md`](ARCHIVED.md));
+- the machine-readable execution queue ([archived: `reports/2026-11-04-master-finalization/execution-queue.json`](ARCHIVED.md)).
 
 All of them are generated by `build_report.py`, so change the generator, not
 its output. The assessment that led to the corrections is
-[2026-11-04-review-assessment.md](../reports/2026-11-04-review-assessment.md).
+2026-11-04-review-assessment.md ([archived: `reports/2026-11-04-review-assessment.md`](ARCHIVED.md)).
 
 The set is the approved finalization extension of this plan. Where it and an
 older review proposal disagree, the owner's later corrections win. Adoption
@@ -774,7 +774,7 @@ with its primary model and reviewer (§3.2).
 
 | Task | Status | Commit | Evidence and notes |
 | --- | --- | --- | --- |
-| BASE-01 | implemented | `ad02715`, `f213fc6`, `1fd49c3` | Baseline in three groups; [manifest](../reports/2026-10-24-baseline-manifest.md). Found and fixed: ChatGPT's UI changes existed only in the built bundle, not in `ui/src`. |
+| BASE-01 | implemented | `ad02715`, `f213fc6`, `1fd49c3` | Baseline in three groups; manifest ([archived: `reports/2026-10-24-baseline-manifest.md`](ARCHIVED.md)). Found and fixed: ChatGPT's UI changes existed only in the built bundle, not in `ui/src`. |
 | BASE-02 | implemented | `a467710` | `doctor` source-identity check; the test run refuses a stale checkout. |
 | BASE-03/04/05 | implemented | `99bff07` | Reconciled implementation-status records, added the shared terminology, and introduced the task-level regression manifest. |
 | ROUTE-01 | implemented | `77315cc` | `POST /api/lead` keeps positions 2–3. Reviewed by Qwen3.5: no defects. |
@@ -801,7 +801,7 @@ with its primary model and reviewer (§3.2).
 | ROUTE-03C / ROUTE-04/05 (routing) | implemented | `4e56ca7` | Services dispatch canonical bindings, share hosted concurrency with chat, and reject stale/late routes. Picker readiness is per role; custom OCR/embedding hosts are explicit. Transport extraction/cancellation remains ADAPT-06. |
 | INDEX-03 (authoring/Session batch) | partial | `86941d3` | 16 direct construction sites migrated; debt 33 → 17. Real-Core fixtures cover writer/index separation, schema refresh and a full offering walk. Other serving-path families and WAL stress remain open. |
 | Macro writer-wait follow-up | implemented | `5b3be1f` | Macro orchestration runs outside the writer; individual mutations and checkpoint creation remain serialized. Ask/Deny/Plan gates are retained; changed plans invalidate old approvals. Automatic macro resume is not claimed. |
-| TRACK-C authority commission and consolidated handover | implemented (local; no merge) | local-only | Person-issued session/library/process/input-bound commission; Core-verified capability; bounded nested folder pipeline and approved item IDs; freshness-checked consolidated answer; 101 adjacent tests passed (one base-reproduced CredRead deselected); all-suite Windows MCP/Geo teardown remains intermittently baseline-blocked. C3 fresh run `20261128T055052-c3-178893`: 8 queued, 8 accepted, handover completed in 2 Tier-0 turns, $0.154893 spend. See [commission implementation](../reports/2026-11-28-commission-design/README.md) and [C3 measurement](../reports/2026-11-28-c3-measured-run/README.md). |
+| TRACK-C authority commission and consolidated handover | implemented (local; no merge) | local-only | Person-issued session/library/process/input-bound commission; Core-verified capability; bounded nested folder pipeline and approved item IDs; freshness-checked consolidated answer; 101 adjacent tests passed (one base-reproduced CredRead deselected); all-suite Windows MCP/Geo teardown remains intermittently baseline-blocked. C3 fresh run `20261128T055052-c3-178893`: 8 queued, 8 accepted, handover completed in 2 Tier-0 turns, $0.154893 spend. See commission implementation ([archived: `reports/2026-11-28-commission-design/README.md`](ARCHIVED.md)) and C3 measurement ([archived: `reports/2026-11-28-c3-measured-run/README.md`](ARCHIVED.md)). |
 
 ### Continuation ledger, 2026-10-25
 
@@ -822,8 +822,8 @@ linked record says so.
 | CORE-05 / INDEX-03/04 mixed-kind acceptance | partial | `87e2460` | [Mixed-kind/multi-topic acceptance](#mixed-kindmulti-topic-acceptance-2026-10-25). |
 | Watcher read-failure recovery | implemented | `89e609d` | [Watcher read-failure recovery](#watcher-read-failure-recovery-2026-10-25). |
 | INDEX-04 serving gateway and file-access exclusion | implemented | `ded98c0`, `d31cda5`, `e40a4a6` | [INDEX-04 serving gateway and Windows read exclusion](#index-04-serving-gateway-and-windows-read-exclusion-2026-10-25). |
-| INDEX-05 bounded native contention and store cleanup | implemented (closed 2026-10-28) | `f11e98d`, `1abafb8`, `74c6081`, `2e9df4a`, `f3b0508`, `84b90a8`, `ae00300`, `bcf687a`, `6fb2389`, `788540e`, `ef143be`, `901ec65` | [INDEX-05 bounded native contention and store cleanup](#index-05-bounded-native-contention-and-store-cleanup-2026-10-25), [snapshot/reviewed-file continuation](#index-05-snapshot-and-reviewed-file-continuation-2026-10-26), [process-interruption continuation](#index-05-process-interruption-continuation-2026-10-27), [Host force-stop continuation](#index-05-authenticated-host-force-stop-continuation-2026-10-27), [scale/sustained continuation](#index-05-large-vault-and-sustained-traffic-continuation-2026-10-27), [packaged-adapter prerequisite continuation](#index-05-packaged-adapter-prerequisite-continuation-2026-10-27), [clean installed-wheel continuation](#index-05-clean-installed-wheel-continuation-2026-10-27), [packaged Browser/Cowork continuation](#index-05-packaged-browsercowork-continuation-2026-10-27), [external-handle continuation](#index-05-unsupported-external-handle-continuation-2026-10-27), [large-attachment continuation](#index-05-large-attachment-characterization-2026-10-28), and the [latest validation report](../reports/2026-10-28-index05-large-attachments.md). |
-| INDEX-05 attachment scan reduction | implemented | `fd8a0ca` | [Attachment scan reduction and DeepInfra delegation evidence](../reports/2026-10-28-index05-attachment-scan-reduction.md): measured amplification 27.8x → 7.2x; full suite 1,471 passed, 2 skipped, 4 deselected. |
+| INDEX-05 bounded native contention and store cleanup | implemented (closed 2026-10-28) | `f11e98d`, `1abafb8`, `74c6081`, `2e9df4a`, `f3b0508`, `84b90a8`, `ae00300`, `bcf687a`, `6fb2389`, `788540e`, `ef143be`, `901ec65` | [INDEX-05 bounded native contention and store cleanup](#index-05-bounded-native-contention-and-store-cleanup-2026-10-25), [snapshot/reviewed-file continuation](#index-05-snapshot-and-reviewed-file-continuation-2026-10-26), [process-interruption continuation](#index-05-process-interruption-continuation-2026-10-27), [Host force-stop continuation](#index-05-authenticated-host-force-stop-continuation-2026-10-27), [scale/sustained continuation](#index-05-large-vault-and-sustained-traffic-continuation-2026-10-27), [packaged-adapter prerequisite continuation](#index-05-packaged-adapter-prerequisite-continuation-2026-10-27), [clean installed-wheel continuation](#index-05-clean-installed-wheel-continuation-2026-10-27), [packaged Browser/Cowork continuation](#index-05-packaged-browsercowork-continuation-2026-10-27), [external-handle continuation](#index-05-unsupported-external-handle-continuation-2026-10-27), [large-attachment continuation](#index-05-large-attachment-characterization-2026-10-28), and the latest validation report ([archived: `reports/2026-10-28-index05-large-attachments.md`](ARCHIVED.md)). |
+| INDEX-05 attachment scan reduction | implemented | `fd8a0ca` | Attachment scan reduction and DeepInfra delegation evidence ([archived: `reports/2026-10-28-index05-attachment-scan-reduction.md`](ARCHIVED.md)): measured amplification 27.8x → 7.2x; full suite 1,471 passed, 2 skipped, 4 deselected. |
 | INDEX-05 encoder writer release | implemented | `33fb3b5` | Staging acceptance, source promotion and catalogue adoption publish with a durable `EMBEDDING_PENDING` marker, embed after the writer is released, and record the outcome in a second CAS-guarded writer operation (a newer revision wins; the marker stays for recovery). Implemented by ChatGPT; committed by Claude after review (DeepSeek-V4-Pro findings checked in code, none held). Suite: 1476 passed, 2 skipped, 4 deselected. INDEX-05/G1 remains partial: the remaining evidence needs external environments (hosted Python 3.12/3.13, real Claude/Cowork UI, real Obsidian/SecretStorage, signed bundles). |
 
 Unless an artifact is explicitly archived elsewhere, a `tmp/...` path cited
@@ -1442,12 +1442,12 @@ left uncommitted at its usage limit, and finished that packet.
 | ADAPT-04 | implemented | `d2f7f81` | `OpenAIChatAdapter` renders and parses; the provider keeps transport and auth. Goldens captured before the extraction prove byte-identical bodies and normalised replies (`tests/test_openai_chat_adapter.py`). Drafted by DeepSeek-V4-Pro. Suite: 1323 passed, 2 skipped, 1 deselected. |
 | ADAPT-05 | implemented | `b242d8b` | `AnthropicMessagesAdapter`; goldens captured before the extraction prove byte-identical bodies, replies and the typed output-budget error (`tests/test_anthropic_messages_adapter.py`). Drafted by DeepSeek-V4-Pro; two review fixes. Suite: 1333 passed, 2 skipped, 1 deselected. |
 | ADAPT-06 | implemented | `6aaf35b`, `999fe1a` | Endpoint URLs only from `adapters.openai_chat` (static test); `Host.local` with background embedding yielding to interactive turns; Clerk and OCR send through the shared transport with their error shapes kept (`retries=()` so a schema rejection is not retried); the runtime-is-none bypass is removed (a private `InvocationRuntime` instead), so identity checks cover every walk. Tests: `tests/test_approved_transports.py`, `tests/test_host_local_yield.py`. Drafts by GLM-5.3 and DeepSeek-V4-Pro. Suite: 1346 passed, 2 skipped, 1 deselected. |
-| ADAPT-07 | implemented | `e8b5d15` | Two-step L1 continuation probe (contract 3): replay as the loop does, tool result with a token, final answer required; one-shot proposals no longer screen. Live run (owner-approved, 2 calls per route): MiMo-V2.6-Flash pass, returns `reasoning_content` in a tool loop; DeepSeek-V4.1-Flash pass, none. [Report](../reports/2026-10-26-adapt07-continuation-probe.md). Drafted by DeepSeek-V4-Pro. Suite: 1357 passed, 2 skipped, 1 deselected. |
+| ADAPT-07 | implemented | `e8b5d15` | Two-step L1 continuation probe (contract 3): replay as the loop does, tool result with a token, final answer required; one-shot proposals no longer screen. Live run (owner-approved, 2 calls per route): MiMo-V2.6-Flash pass, returns `reasoning_content` in a tool loop; DeepSeek-V4.1-Flash pass, none. Report ([archived: `reports/2026-10-26-adapt07-continuation-probe.md`](ARCHIVED.md)). Drafted by DeepSeek-V4-Pro. Suite: 1357 passed, 2 skipped, 1 deselected. |
 | ADAPT-08 | implemented | `b70af09` | Closed dialect vocabulary on expectation records; unknown dimensions/values fail the pack. Interpreted: `reasoning_replay` (never_replay), `output_headroom` (reasoning_reserve), `sampling_profile` (deterministic); the three tool dimensions are declared with provider_default only. Only exact reviewed records apply; bundled fingerprints unchanged, so both reviewed routes keep provider defaults. MiMo-V2.6-Flash's ADAPT-07 result is the evidence for a future `replay_on_tool_turn` record. Tests: `tests/test_model_dialect.py`. Drafted by DeepSeek-V4-Pro. Suite: 1376 passed, 2 skipped, 1 deselected. |
-| ADAPT-09 | implemented | `c06d1b6` | Core-authored instructions are split into a byte-stable prefix plus a volatile state suffix. Working context, desk titles, adopted lenses, reply-review claims/names/counterquotes and assumptions are delimited user-role reference data immediately before the current request; a stable system policy denies that data instruction authority and case-insensitive delimiter lookalikes are escaped. Prior history remains ahead of the volatile context. [Measurement](../reports/2026-10-26-adapt09-prompt-layout.md): the 8,000-character fixture increased uncached estimated input by 151 tokens while expanding the context-independent cacheable prefix from 5,756 to 6,252 characters; route-specific behavior remains disabled. Suite: 1383 passed, 2 skipped, 1 deselected. |
+| ADAPT-09 | implemented | `c06d1b6` | Core-authored instructions are split into a byte-stable prefix plus a volatile state suffix. Working context, desk titles, adopted lenses, reply-review claims/names/counterquotes and assumptions are delimited user-role reference data immediately before the current request; a stable system policy denies that data instruction authority and case-insensitive delimiter lookalikes are escaped. Prior history remains ahead of the volatile context. Measurement ([archived: `reports/2026-10-26-adapt09-prompt-layout.md`](ARCHIVED.md)): the 8,000-character fixture increased uncached estimated input by 151 tokens while expanding the context-independent cacheable prefix from 5,756 to 6,252 characters; route-specific behavior remains disabled. Suite: 1383 passed, 2 skipped, 1 deselected. |
 | ADAPT-04B | implemented | `6960d84` | First-party OpenAI/Anthropic transports, host-capacity waits and bounded retry backoff accept the turn cancellation event. Cancellation reaches the invocation runtime and Session as a typed, non-retryable `cancelled` outcome; `Loop` stops without an error and Core shutdown reaches an active provider call. The historical `Provider.chat` and duck-typed custom-provider ABI remains compatible. |
 | ADAPT-10 | implemented | `6960d84` | Model-card evidence can propose a strict declarative expectation through existing staging, person/revision review and atomic personal-pack activation. The active loader independently refuses wildcard routes, unqualified dialect behavior, executable/template fields, missing provenance, bundled-record replacement and exact-route collisions. Rejection or failed activation changes no route. Signed/sharded global distribution remains deferred as planned. |
-| ADAPT-11 | implemented | `6960d84` | Bare loops now default to task-sized bundles; explicit compatibility opt-out and helper allowlists remain. Oversized read results use loop-local content-addressed handles with bounded projections and exact chunked retrieval. [Measurement](../reports/2026-10-26-adapt11-tool-surface.md): 133 tools / ~15,813 estimated schema tokens becomes 11 / ~1,241 (92.2% reduction); a 50,000-character result reconstructs exactly. |
+| ADAPT-11 | implemented | `6960d84` | Bare loops now default to task-sized bundles; explicit compatibility opt-out and helper allowlists remain. Oversized read results use loop-local content-addressed handles with bounded projections and exact chunked retrieval. Measurement ([archived: `reports/2026-10-26-adapt11-tool-surface.md`](ARCHIVED.md)): 133 tools / ~15,813 estimated schema tokens becomes 11 / ~1,241 (92.2% reduction); a 50,000-character result reconstructs exactly. |
 
 Full suite on ChatGPT's tree before the two fixes: 1314 passed, 2 skipped,
 1 deselected. The focused suites passed after them. G1 remains open
@@ -1494,7 +1494,7 @@ reproduced again during that packet; the related group, five direct
 repetitions, the complete combined rerun and the full suite all passed without
 weakening the assertion. It later recurred under full-suite load and `f3b0508`
 isolated the revision/CAS fixture from the independently tested watcher. Detailed
-scope, environment disclosure and limits are in the [continuation report](../reports/2026-10-26-index05-snapshot-continuation.md).
+scope, environment disclosure and limits are in the continuation report ([archived: `reports/2026-10-26-index05-snapshot-continuation.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. Encoder work still occupies an enclosing writer
 call, and sustained/large-vault, authenticated Host force-stop under mixed
@@ -1532,7 +1532,7 @@ as errors. The first full run exposed and the second commit removed a
 pre-existing race between the revision/CAS fixture and the separately tested
 watcher quiet window. Frozen-source full verification passed **1,438 tests,
 2 skipped, 1 deselected in 468.12s (7m48s)**. Detailed
-commands, review corrections and limits are in the [process-interruption report](../reports/2026-10-27-index05-process-interruption.md).
+commands, review corrections and limits are in the process-interruption report ([archived: `reports/2026-10-27-index05-process-interruption.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. This packet covers abrupt process death, not the
 authenticated `HostManager.stop(force=True)` path. Sustained/large-vault
@@ -1570,7 +1570,7 @@ phase sequence.
 The focused lifecycle/recovery group passed **49 tests in 32.78s**. Frozen
 source full verification passed **1,439 tests, 2 skipped, 1 deselected in
 506.43s (8m26s)**. Exact commands, environmental limits and the boundary are
-in the [Host force-stop report](../reports/2026-10-27-index05-host-force-stop.md).
+in the Host force-stop report ([archived: `reports/2026-10-27-index05-host-force-stop.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. Sustained/large-vault traffic, simultaneous real
 adapters, unsupported external handles, encoder writer occupancy, the
@@ -1604,7 +1604,7 @@ The final sequential slow group passed **2 tests in 110.81s**. The default
 focused companion passed **18 tests, 2 deselected in 17.82s**. Frozen-source
 default verification passed **1,439 tests, 2 skipped, 3 deselected in 481.36s
 (8m01s)**. Exact metrics, review corrections and environmental disclosure are
-in the [scale/sustained report](../reports/2026-10-27-index05-scale-sustained.md).
+in the scale/sustained report ([archived: `reports/2026-10-27-index05-scale-sustained.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. Simultaneous packaged real adapters, unsupported
 long-lived external handles, large attachments and encoder writer occupancy,
@@ -1635,7 +1635,7 @@ service expectation JSON resources in the wheel. The first sandbox attempt
 reached the metadata gate but could not resolve build dependencies because
 the sandbox blocked PyPI/DNS; the successful host rerun replaces that
 environment-only attempt. Exact commands and boundaries are in the
-[prerequisite report](../reports/2026-10-27-index05-package-prerequisites.md).
+prerequisite report ([archived: `reports/2026-10-27-index05-package-prerequisites.md`](ARCHIVED.md)).
 Frozen-source default verification passed **1,453 tests, 2 skipped, 3
 deselected in 1,025.42s (17m05s)**.
 
@@ -1670,7 +1670,7 @@ using the reviewed offline wheelhouse. Those hosted workflow jobs have not run
 in this local evidence packet. Frozen-source default verification result:
 **1,459 passed, 2 skipped, 3 deselected in 518.59s (8m38s)** against
 implementation commit `6fb2389`. Exact commands and environmental disclosure
-are in the [installed-wheel report](../reports/2026-10-27-index05-installed-wheel-smoke.md).
+are in the installed-wheel report ([archived: `reports/2026-10-27-index05-installed-wheel-smoke.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. Python 3.12/3.13 execution evidence, simultaneous
 packaged Browser/Cowork hosts, real Obsidian, a signed stable bundle,
@@ -1700,7 +1700,7 @@ focused group passed **44 tests in 27.06s**. Frozen-source default verification
 result: **1,464 passed, 2 skipped, 3 deselected in 500.98s (8m20s)** against
 implementation commit `788540e`.
 Exact commands and boundaries are in the
-[packaged-adapter report](../reports/2026-10-27-index05-packaged-adapters.md).
+packaged-adapter report ([archived: `reports/2026-10-27-index05-packaged-adapters.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. Hosted CI execution, Python 3.12/3.13 runtime
 evidence, the real Claude/Cowork host UI, real Obsidian, a signed stable
@@ -1730,7 +1730,7 @@ The combined external-handle/revision/file-access/concurrency group passed
 **1,466 passed, 2 skipped, 3 deselected in 485.52s (8m05s)** against
 implementation commit `ef143be`. Exact
 commands and boundaries are in the
-[external-handle report](../reports/2026-10-27-index05-external-handles.md).
+external-handle report ([archived: `reports/2026-10-27-index05-external-handles.md`](ARCHIVED.md)).
 
 This closes fail-safe and explicit-recovery acceptance for unsupported foreign
 file and SQLite handles; it does not make them supported or bound how long a
@@ -1760,7 +1760,7 @@ or **27.8x** the logical attachment size. Frozen-source default verification:
 **1,466 passed, 2 skipped, 4 deselected in 497.98s (8m17s)** against
 implementation commit `901ec65`. Exact
 commands, metrics and boundaries are in the
-[large-attachment report](../reports/2026-10-28-index05-large-attachments.md).
+large-attachment report ([archived: `reports/2026-10-28-index05-large-attachments.md`](ARCHIVED.md)).
 
 INDEX-05/G1 remains partial. The next local packet is the now-measured
 attachment scan-amplification reduction, followed by encoder writer occupancy.
@@ -1788,7 +1788,7 @@ The explicit 80 MiB slow fixture passed at **603,979,776 bytes / 7.2x**, with
 1 MiB peak reads and a 0.047s concurrent Browser/Cowork sample. The focused
 watcher/promotion/staging group passed **102 tests**. Frozen default
 verification passed **1,471 tests, 2 skipped, 4 deselected in 510.94s
-(8m30s)**. The [packet report](../reports/2026-10-28-index05-attachment-scan-reduction.md)
+(8m30s)**. The packet report ([archived: `reports/2026-10-28-index05-attachment-scan-reduction.md`](ARCHIVED.md))
 records provider request IDs, token use, cost, accepted/rejected findings and
 non-claims.
 
@@ -2118,7 +2118,7 @@ Full suite on master: 1,571 passed, 2 skipped, 4 deselected (8m56s).
 Nine arms ran as pre-registered: three tasks, each done direct (A), by one-shot
 delegation (B) and by the managed controller (C), in fresh sessions and
 separate worktrees. The
-[A0 report](../reports/2026-10-29-e2-prime-a0/README.md) has the data.
+A0 report ([archived: `reports/2026-10-29-e2-prime-a0/README.md`](ARCHIVED.md)) has the data.
 
 **Quality was equal.** All nine changes pass scope, the protected-test
 hashes, the oracle, the characterization tests, every held-out case and the
@@ -2217,7 +2217,7 @@ Closing either gate is the owner's decision, as it was for G1.
 
 **Precedence.** The research session's
 [long-horizon harness design](long-horizon-harness-design.md) and its
-[research report](../reports/2026-10-29-long-horizon-harness-research/README.md)
+research report ([archived: `reports/2026-10-29-long-horizon-harness-research/README.md`](ARCHIVED.md))
 are adopted as Wave 4's design direction. When documents disagree:
 1. this plan controls scope and sequencing;
 2. the design controls direction;
@@ -3475,7 +3475,7 @@ pilot.
 
 | Task | Status | Commit | Evidence and notes |
 | --- | --- | --- | --- |
-| G5 measurement | run | this commit | [reports/2026-10-30-g5-measurement.md](../reports/2026-10-30-g5-measurement.md); raw results under `tmp/g5/full-*` (local). |
+| G5 measurement | run | this commit | reports/2026-10-30-g5-measurement.md ([archived: `reports/2026-10-30-g5-measurement.md`](ARCHIVED.md)); raw results under `tmp/g5/full-*` (local). |
 
 Sixteen real audited sessions ran: 8 tasks on each of DeepSeek-V4.1-Flash and
 MiMo-V2.6-Flash. **Tier A closed 32 of 74 grains, a pooled share of 0.432
@@ -3510,7 +3510,7 @@ Also found:
 The owner closed G5 ("Session-backed externalized long-horizon state and
 Tier A work correctly") on 2026-10-30, against the decision rule they approved
 before the run. All four conditions are met
-([report](../reports/2026-10-30-g5-measurement.md)):
+(report ([archived: `reports/2026-10-30-g5-measurement.md`](ARCHIVED.md))):
 1. 16 of 16 histories are valid.
 2. 0 of 32 Tier A closures are false under the closure audit.
 3. 15 of 15 forced restarts reproduced the state hash.
@@ -3539,7 +3539,7 @@ gates. ACCEPT-02 (real host applications) and RELEASE-02/-03 remain.
 
 | Task | Status | Commit | Evidence and notes |
 | --- | --- | --- | --- |
-| Codex review F1–F7 | fixed | this commit | [Review](../reports/2026-10-30-code-review/REVIEW.md), reproduced locally before fixing. A regression test for each. Full suite: 1,851 passed, 2 skipped; the one failure, the task-file validator, is fixed and its 22 tests pass. |
+| Codex review F1–F7 | fixed | this commit | Review ([archived: `reports/2026-10-30-code-review/REVIEW.md`](ARCHIVED.md)), reproduced locally before fixing. A regression test for each. Full suite: 1,851 passed, 2 skipped; the one failure, the task-file validator, is fixed and its 22 tests pass. |
 
 A code review at `fd715f1` reproduced six defects. All six reproduced here
 before any change:
@@ -3573,7 +3573,7 @@ Whether G5 and G3 stay closed is the owner's decision.
 
 | Task | Status | Commit | Evidence and notes |
 | --- | --- | --- | --- |
-| G5 re-measurement | run | this commit | Re-run section of [the G5 report](../reports/2026-10-30-g5-measurement.md); `tmp/g5/rerun-*` (local). |
+| G5 re-measurement | run | this commit | Re-run section of the G5 report ([archived: `reports/2026-10-30-g5-measurement.md`](ARCHIVED.md)); `tmp/g5/rerun-*` (local). |
 
 After the Codex fixes (`a9be71b`), the measurement was re-run with every
 predicate's subject bound. **Tier A closed 25 of 74 grains, 0.338 (nominal
@@ -3760,7 +3760,7 @@ with faked helpers only, because Docker Desktop was updating. Once Docker was up
 `scripts/workbench_live_check.py` ran three hostile engagements and one benign
 one on Docker 29.8.1 (builtin seccomp profile) with `python:3.11-slim` pinned
 by digest. The output is in
-[remed04-live.json](../reports/2026-10-30-code-review/remed04-live.json).
+remed04-live.json ([archived: `reports/2026-10-30-code-review/remed04-live.json`](ARCHIVED.md)).
 
 - Provisioning and staging work with all capabilities dropped. The
   `docker cp ... -` stream names members `output/...`, as assumed. Nested
@@ -3843,7 +3843,7 @@ recognises that one retired format:
 `scripts/audit_census.py` replays every stored G5 history. All 12 that read
 as invalid are now legacy, and every one of them failed for exactly this
 reason. The 30 others replay to the same outcomes as before. The output is in
-[remed03-legacy-census.txt](../reports/2026-10-30-code-review/remed03-legacy-census.txt).
+remed03-legacy-census.txt ([archived: `reports/2026-10-30-code-review/remed03-legacy-census.txt`](ARCHIVED.md)).
 
 **Histories tested:**
 - new: inputs recorded; unchanged state reconciles to nothing;
@@ -7453,7 +7453,7 @@ Owner direction: map the permissions each action needs, so that whatever is comp
 ### Enrichment requirements baseline and comprehensive model (2026-11-22)
 
 The Owner authorised orientation steps 1 and 2 before implementation. The
-[requirements baseline and single enrichment model](../reports/2026-11-21-enrichment-baseline/README.md)
+requirements baseline and single enrichment model ([archived: `reports/2026-11-21-enrichment-baseline/README.md`](ARCHIVED.md))
 map 34 requirements to current code, existing tests and explicit model nodes/extensions.
 The model retains all nine source stages, metadata-only folder processing, mixed root purposes,
 approval/start/acceptance boundaries, partial outcomes, resume identity, accepted-note revisions,
@@ -7472,11 +7472,11 @@ remain target integration. **W1b runtime implementation has not started.**
 
 Focused regression checks completed with 72 passes. Core-related selections stalled in
 asyncio/MCP socket initialization and shutdown and were interrupted; no full-suite or live-Core
-acceptance is claimed. Details are in the report's [verification record](../reports/2026-11-21-enrichment-baseline/verification.md).
+acceptance is claimed. Details are in the report's verification record ([archived: `reports/2026-11-21-enrichment-baseline/verification.md`](ARCHIVED.md)).
 
 ### The work since 21 November committed; the activation views re-rendered (2026-11-25)
 
-The Owner approved S0 of the [systems-analysis finalisation plan](../reports/2026-11-25-systems-analysis-finalisation/PLAN.md), which reviews the 20 active diagram specs and sets out how to finish the as-is and to-be packs.
+The Owner approved S0 of the systems-analysis finalisation plan ([archived: `reports/2026-11-25-systems-analysis-finalisation/PLAN.md`](ARCHIVED.md)), which reviews the 20 active diagram specs and sets out how to finish the as-is and to-be packs.
 - **Committed as found** (`d1d6fd9`, 193 files): the enrichment-baseline, Geo-Grapher graph-building, proposed to-be enrichment, proposed process family and reconstruction report folders; the 22–23 November reviews and validation records; the workflow-map examples; and the other sessions' policy, terminology, proposal and plan edits. The Owner's approval of S0 covered those edits (D5). Left out: the quarantined `2026-11-21-isolated-incomplete-examples`, `.obsidian/` and the `week-03-concepts` build output.
 - **Re-rendered:** `librarian-current-activation`, with the reconstruction's `build_and_validate_diagrams.py`. Its views, canvas and PNG had been built from an earlier spec (sha256 `054b36e6…`). They now match the corrected spec (`7034c6e6…`): 12 steps and 47 extension scenarios, where they had 11 and 30. The other eight diagrams re-rendered byte-identical. Every check passed, including the preserved-canvas hashes, and no model was called.
 - **Open:** S1–S6 and decisions D1–D4.
@@ -7488,8 +7488,8 @@ Hosted CI on `7efc245`: all nine jobs passed (core and wheel-smoke on Python 3.1
 ### The as-is Librarian mapped, with its weaknesses; one canonical spec per process (2026-11-25)
 
 Owner direction: stop producing swim-lane canvases (D1), start S1, build out the Librarian's graphs, then Geo-Grapher's. Owner's framing: the graphs should expose, from a systems-analysis stance, the weaknesses and logical gaps that stand between today's tooling and clean runtimes. So: map it as it is, find where it goes wrong, then design a preferred version that handles every use case, edge case and failure mode.
-- **S1.** Every one of the 22 active specs now has one canonical successor ([CANONICAL.md](../reports/2026-11-25-systems-analysis-finalisation/CANONICAL.md)). The originals carry `superseded_by`; the canonical ones are copied into packs under shared ids, so as-is and to-be pair by name. Lane names follow `docs/terminology.md`; nine drifted names were mapped.
-- **S2.** [`render_pack.py`](../reports/2026-11-25-systems-analysis-finalisation/render_pack.py) renders a pack. It checks:
+- **S1.** Every one of the 22 active specs now has one canonical successor (CANONICAL.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/CANONICAL.md`](ARCHIVED.md))). The originals carry `superseded_by`; the canonical ones are copied into packs under shared ids, so as-is and to-be pair by name. Lane names follow `docs/terminology.md`; nine drifted names were mapped.
+- **S2.** `render_pack.py` ([archived: `reports/2026-11-25-systems-analysis-finalisation/render_pack.py`](ARCHIVED.md)) renders a pack. It checks:
   - structure and references, with outcome parity;
   - status per pack, actor names, the 40-node limit and boundary values;
   - the weakness register and its themes, with how the to-be handles each weakness;
@@ -7501,7 +7501,7 @@ Owner direction: stop producing swim-lane canvases (D1), start S1, build out the
   - The 72-node activation map and the 51-node source enrichment are split into parents and children.
   - New: a general ingestion, research, claim review, citing the graph, composition, and the as-is doctor (tier 0 by hand) and oracle (the audited session only).
   - Four state diagrams: staged item, folder card, session, offering.
-  - 54 weaknesses with evidence, in ten root causes ([AS-IS-FINDINGS.md](../reports/2026-11-25-systems-analysis-finalisation/librarian/AS-IS-FINDINGS.md)), each ending in a rule the to-be must meet.
+  - 54 weaknesses with evidence, in ten root causes (AS-IS-FINDINGS.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/AS-IS-FINDINGS.md`](ARCHIVED.md))), each ending in a rule the to-be must meet.
   - Two corrections found on the way: a phase budget halves on every return (`session.py` `budget_left`), and the MCP permission wait is 150 s (`app.py` line 277) against the broker's 600 s.
 - **S4, started.** The 58-node to-be ingestion and the 57-node to-be source enrichment are split the same way (15 to-be specs, all passing). The to-be specs do not yet say which weaknesses they handle.
 
@@ -7512,7 +7512,7 @@ Tests: no code changed. The full suite in a clean clone (HEAD plus S1 and S2), 2
 S4 for the Librarian (`librarian/to-be`): 19 proposed use cases, all passing the pack checks.
 - **New to-be specs:** research (a brief scoped to its corpus, sized once, synthesised per question and judged against itself), claim review (always on; an incomplete review holds the claim), citing the graph (through a link stored at publication), and a general Oracle (Tier A, then Tier B, on a distinct route; the verdict is re-checked).
 - **States (G4):** the four entities as proposed, plus a fault ticket.
-- **[handles.yaml](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/handles.yaml)** maps 48 of the 54 as-is weaknesses to the to-be element that handles each, with how. Six are open with a reason:
+- **handles.yaml ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/handles.yaml`](ARCHIVED.md))** maps 48 of the 54 as-is weaknesses to the to-be element that handles each, with how. Six are open with a reason:
   - two Owner decisions: may a person's own surface skip the Broker; correct the attester on the 96 notes;
   - two for the Geo-Grapher pack: publication's folder prerequisite; cleaning old paper databases;
   - two with no to-be element yet: a ticket per quarantined sibling; keeping a person's draft through a stale-revision conflict.
@@ -7544,7 +7544,7 @@ The Geo-Grapher packs (`geo-grapher/as-is`, `geo-grapher/to-be`), from its code 
   - Labels are paged; a large item answers with its parts.
   - Bridge candidates are checked by the Oracle and decided.
 - The Librarian's open W-PUB-01 and W-PUB-02 now point at the Geo-Grapher elements that handle them.
-- [README.md](../reports/2026-11-25-systems-analysis-finalisation/README.md) indexes the four packs. `render_pack.py --check --all` passes: every view is newer than its spec.
+- README.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/README.md`](ARCHIVED.md)) indexes the four packs. `render_pack.py --check --all` passes: every view is newer than its spec.
 
 Open: S6 (the Owner's review); D2–D4. Two Owner decisions (W-ACT-05, W-ACC-04) and two to-be gaps (W-INT-02, W-ACC-01). A plain-language pass over the 24 November to-be wording.
 
@@ -7553,7 +7553,7 @@ Tests: reports only; no code changed. Hosted CI on `3e9eab4`: all jobs passed.
 ### The inherited to-be specs reworded in plain language (2026-11-25)
 
 Owner direction: reword the 14 to-be specs inherited from 24 November before the review.
-- **What changed.** [`tools/s4_plain_language.py`](../reports/2026-11-25-systems-analysis-finalisation/tools/s4_plain_language.py) rewords 325 titles, problem statements, node labels and decision guards.
+- **What changed.** `tools/s4_plain_language.py` ([archived: `reports/2026-11-25-systems-analysis-finalisation/tools/s4_plain_language.py`](ARCHIVED.md)) rewords 325 titles, problem statements, node labels and decision guards.
   - Every rule and workstream code now says what it means: Rule 15 is the permission envelope approved once, MC-10 the budget reserved before each dispatch, OD-05 the open Owner decision on sensitivity exceptions, and so on.
   - Labels start with the actor's verb, so the generated written use case reads "The Core checks…".
   - Model names (GLM-5.3) are out of the labels.
@@ -7575,10 +7575,10 @@ ChatGPT reviewed the packs; the Owner asked for a correction round and a seconda
   - The authority table reconciles tier 0's authority with the policy. A permission is granted once and never prompted; the policy's reserved decisions (sensitivity reviews, rebuttals, spend beyond the budget, a wider mandate, promotion mode, lead overrides) are non-blocking agenda decisions.
   - W-INT-02 and W-ACC-01 now have to-be elements. The Oracle checks unchanged children by their receipts' hashes. The pack specs' self-pointing `superseded_by` is removed and now refused by the renderer, as are clone nodes. All four packs pass with no warnings.
 - **Second pass** (19 DeepInfra calls, $0.83 charged).
-  - [REGRESSION-MATRIX.md](../reports/2026-11-25-systems-analysis-finalisation/REGRESSION-MATRIX.md): 240 reader items, 224 passing the script's quote and reference checks. Claude adjudicated every unresolved, rejected and deferred item; result 207 preserved, 13 deferred on the record, 2 rejected with evidence, 2 unresolved.
+  - REGRESSION-MATRIX.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/REGRESSION-MATRIX.md`](ARCHIVED.md)): 240 reader items, 224 passing the script's quote and reference checks. Claude adjudicated every unresolved, rejected and deferred item; result 207 preserved, 13 deferred on the record, 2 rejected with evidence, 2 unresolved.
   - It found one regression from the plain-language pass (the capture step had lost "restores a queued reference's framing"), now restored.
-  - [ADVERSARIAL-REVIEW.md](../reports/2026-11-25-systems-analysis-finalisation/ADVERSARIAL-REVIEW.md): Qwen3.5 and MiMo, 56 findings with verbatim quotes, 39 accepted (23 changes), 17 rejected with reasons. Among the changes: sensitivity flags and low-confidence drafts go to the Owner; only unmet items are held, not the whole ingestion; every ticket and agenda decision has an owner and a review date.
-- [VALIDATION.md](../reports/2026-11-25-systems-analysis-finalisation/VALIDATION.md) separates what the model checks prove from what needs runtime implementation or acceptance tests. Every to-be flow stays `PROPOSED_UNACCEPTED`.
+  - ADVERSARIAL-REVIEW.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/ADVERSARIAL-REVIEW.md`](ARCHIVED.md)): Qwen3.5 and MiMo, 56 findings with verbatim quotes, 39 accepted (23 changes), 17 rejected with reasons. Among the changes: sensitivity flags and low-confidence drafts go to the Owner; only unmet items are held, not the whole ingestion; every ticket and agenda decision has an owner and a review date.
+- VALIDATION.md ([archived: `reports/2026-11-25-systems-analysis-finalisation/VALIDATION.md`](ARCHIVED.md)) separates what the model checks prove from what needs runtime implementation or acceptance tests. Every to-be flow stays `PROPOSED_UNACCEPTED`.
 
 Open: the Owner's decisions (delegating a reserved decision, W-ACT-05, W-ACC-04, unlicensed nested repositories, the layer rule's same-layer question); the retention, concurrency and review-date numbers; two unresolved requirements (closed choices for models; bounded concurrency within a stage).
 
@@ -7601,7 +7601,7 @@ Tests: reports only; no code changed.
 
 Owner decision: an unlicensed repository is treated the same as any external source; the ingest sequence differs per repository and per document, because of their content and how their layers of detail are treated. This reaffirms the 19 November ruling: licence status is a label, never a gate.
 - **The decision.** `folder-review:folderscreen` labels an unlicensed repository as an external source and never withholds it.
-- **The new view.** [source-kinds](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/source-kinds.md) shows the two sequences through the same gates, from `dik.py`:
+- **The new view.** source-kinds ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/source-kinds.md`](ARCHIVED.md)) shows the two sequences through the same gates, from `dik.py`:
   - a repository splits into files, modules, entry points and settings, with static-structure relations only;
   - a document splits into chapters, sections and chunks, with document-order relations and chapter relations inferred from two or more read chapters;
   - each feeds its own graph.
@@ -7615,7 +7615,7 @@ Tests: reports only; no code changed.
 ### High risk stays with the person when no tier 0 oversees; licence status never holds a folder (2026-11-26)
 
 Owner direction: high-risk decisions stay with the person when no tier 0 oversees the run, and the design should cut the tokens and turns tier 0 spends using the Librarian on the person's behalf. ChatGPT's review of `8b9cac2` found one policy conflict and two wording gaps; all three are fixed.
-- **Risk levels.** The [authority table](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/authority.md) gives each gate a level: routine, bounded, high, critical or reserved. It also adds a column for runs with no tier 0 overseeing and no person present.
+- **Risk levels.** The authority table ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/authority.md`](ARCHIVED.md)) gives each gate a level: routine, bounded, high, critical or reserved. It also adds a column for runs with no tier 0 overseeing and no person present.
   - A run is overseen when tier 0 commissioned it and receives its handover.
   - With no tier 0 overseeing, a high-risk decision (gates 1 and 2, starting a batch, a code change, an uncovered bridge) is held on the Owner's agenda. It is never passed down to a Lead, unless a standing policy the Owner set covers that kind.
 - **Fewer tier-0 turns** (`tools/s8_risk_and_licence.py`):
@@ -7645,16 +7645,16 @@ What was done:
   - cite-graph checked whether Geo-Grapher was connected after its search had already succeeded, so that branch could never fire. It is removed.
   - folder-review read a degraded parse from inside a success receipt. Geo-Grapher's partial outcome now carries it.
 - **Two new to-be use cases.**
-  - UC9 [Decide the agenda](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/views/agenda.views.md): held items are re-screened if their inputs changed, decided once, recorded as the person's, and resumed at their recorded point. It costs 0 tier-0 turns from the Web UI and 1 through chat.
-  - UC0.4 [Delegate a task](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/views/delegate.views.md): tier 0's own read-only work through `delegate` and `dispatch_plan`. Work is planned in waves within the effort cap instead of being refused, and costs 2 tier-0 turns.
-- **[Who starts each use case](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/initiators.md)** maps the person, tier 0, an external project, a schedule and the parent processes, and all eight MCP session purposes.
+  - UC9 Decide the agenda ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/views/agenda.views.md`](ARCHIVED.md)): held items are re-screened if their inputs changed, decided once, recorded as the person's, and resumed at their recorded point. It costs 0 tier-0 turns from the Web UI and 1 through chat.
+  - UC0.4 Delegate a task ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/views/delegate.views.md`](ARCHIVED.md)): tier 0's own read-only work through `delegate` and `dispatch_plan`. Work is planned in waves within the effort cap instead of being refused, and costs 2 tier-0 turns.
+- **Who starts each use case ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/initiators.md`](ARCHIVED.md))** maps the person, tier 0, an external project, a schedule and the parent processes, and all eight MCP session purposes.
   - Seven use cases are listed but not drawn yet: UC10 to UC16.
   - Five of them are session purposes that run today with no to-be flow.
-- **[The weave](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/weave.md).**
+- **The weave ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/weave.md`](ARCHIVED.md)).**
   - Every Librarian call to Geo-Grapher is now a reference named `geo-grapher/to-be/<process>`: folder review, publication, citing, placing findings, comparing projects and delegation packets.
   - `render_pack.py` checks the caller handles exactly that process's outcomes. A deliberate wrong guard was refused.
   - One regression-matrix reference moved with the change: `cite-graph:search` became `cite-graph:query`.
-- **[Stage contracts and CI/CD pathways](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/stages.md)** are proposed only.
+- **Stage contracts and CI/CD pathways ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/stages.md`](ARCHIVED.md))** are proposed only.
   - MCP sessions already declare each phase's tools and exit gate. The batch's nine stages share one flat grant (`batch.py` 54-67).
   - The table proposes one stage contract (tools, entry, exit gate, receipt, recipe, risk) and eight CI and CD pathways. Examples: a pack check (none runs in CI today), a reports-only path, tool-to-stage coverage, a Geo-Grapher receipt schema tested in both repositories, and hosted CI for Geo-Grapher (it has no `.github`).
 - All four packs pass with no warnings. The regression matrix still reads 210 preserved, 12 deferred, 2 rejected, none unresolved. The flows stay proposed and unaccepted.
@@ -7706,7 +7706,7 @@ Changed:
   - Terminology and the diagram-workflows proposal follow.
 - **Packs.**
   - Lanes are renamed by tier. Four tier-2 lanes move to the Clerk (tier 3), because the code's Clerk does that work today: claim verdicts, folder screening, two title drafts.
-  - The new [builds-on table](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/builds-on.md) gives each to-be mechanism one specification, the module it extends.
+  - The new builds-on table ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/builds-on.md`](ARCHIVED.md)) gives each to-be mechanism one specification, the module it extends.
   - The README records the decisions and closes the same-layer question (composition rule 1).
   - All four packs pass with no warnings, now in a fresh checkout too. `render_pack.py` hashed specs with their line endings. Windows working trees hold CRLF and git stores LF, so every view failed `--check` in a clean clone; the hash now ignores line endings.
 - **[The implementation plan](proposals/implementation-plan-2026-11.md), rewritten.** Corrections to the first version:
@@ -7727,7 +7727,7 @@ Tests: docs and reports only; no code changed.
 
 ### M0: baselines and room to work (2026-11-26)
 
-The Owner accepted the [implementation plan](proposals/implementation-plan-2026-11.md) and its order, and started M0. [The baselines](../reports/2026-11-26-m0-baselines/README.md) record what tier 0 and the in-app models cost on the 19–20 November ingestion.
+The Owner accepted the [implementation plan](proposals/implementation-plan-2026-11.md) and its order, and started M0. The baselines ([archived: `reports/2026-11-26-m0-baselines/README.md`](ARCHIVED.md)) record what tier 0 and the in-app models cost on the 19–20 November ingestion.
 - 4,147 in-app model calls on 19 November, $0.62, 92% of them by the Clerk.
 - 246 and 36 tier-0 writes through MCP, on 18 and 19 November.
 - 8 and 10 tier-0 turns, on the main and worst paths: still a model figure. The run's transcript is not local, and its scripts hid many calls behind one turn.
@@ -7945,7 +7945,7 @@ Tests: `test_ingestion.py` (+4); `test_macro_permissions.py` adds `folder_queue_
 
 ### G6 inventory and four-defect triage (2026-11-26)
 
-Read-only code audit comparing Geo-Grapher Phase 6–7 (`e71967a`) and v1.1 contracts against GT6 (`query-graph`) and GT5 (`federated-search`), plus triage of the four deferred defects from the systems-analysis README ([report](../reports/2026-11-26-geo-grapher-inventory/README.md)):
+Read-only code audit comparing Geo-Grapher Phase 6–7 (`e71967a`) and v1.1 contracts against GT6 (`query-graph`) and GT5 (`federated-search`), plus triage of the four deferred defects from the systems-analysis README (report ([archived: `reports/2026-11-26-geo-grapher-inventory/README.md`](ARCHIVED.md))):
 - **GT6:** graph discovery (`list_graphs`), label/alias resolution, consumer-role/profile enforcement, paginated `search_entities`, token budgets/profile ceilings/`GreedyPacker`, `compile_task_packet`, and `cite_as` handles **exist**; `list_graphs` paging (`G-QRY-01`, **partly**) and single-item outline + part-handle fallback (`G-QRY-02`, **missing**) remain open.
 - **GT5:** bounded 2–8 graph `federated_search` (`pc-mckp-v1`), bridge candidate scoring, catalog/HTTP `bridge_proposals` review + declared `bridges` + `lineage.py` staleness, and `cross_graph` analysis **exist**; inline accepted bridges in `federated_search` (**partly**), Oracle Tier A witness gate (**missing**), and standing-policy auto-approval (**partly**) remain open.
 - **Four defects:** `t4/recon-25` (Python function deps) **confirmed** for flat MCP `direction='incoming'` lock and `DEFAULT_FILTER` dropping `candidate` edges (direct incoming calls exist); `t4/recon-26` (omitted `repo_ids`) **not reproduced** on flat MCP/`federated_search`; `t4/recon-29` (conversions persisting a source graph) **not reproduced**; `t4/recon-30` (attached repos read-only) **confirmed** on `init`/`deploy_survey` allowing direct opening/adoption of `.git` repos (attached content roots are enforced read-only).
@@ -7954,7 +7954,7 @@ Verified: report reviewed via DeepInfra (`deepseek-ai/DeepSeek-V4.1-Flash`, run 
 
 ### UC10–UC16 in systems-analysis packs (2026-11-26)
 
-Drew the seven remaining use cases mapped on the initiators table (`UC10` through `UC16`) in both `librarian/as-is` and `librarian/to-be` packs, rendered the views, and updated the packs and initiators table ([index](../reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/INDEX.md)):
+Drew the seven remaining use cases mapped on the initiators table (`UC10` through `UC16`) in both `librarian/as-is` and `librarian/to-be` packs, rendered the views, and updated the packs and initiators table (index ([archived: `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/INDEX.md`](ARCHIVED.md))):
 - **`search-and-read.spec.yaml` (`UC10`):** read-only zero-generation search (`search.py`, `work_search.py`, `THIRD_PARTY_ROUTE_REQUIRED`); to-be adds Geo-Grapher `query-graph` (`UC-G3`) and Doctor repair for broken index or unreadable notes.
 - **`add-project.spec.yaml` (`UC11`):** as-is walks `add_project` eight-phase session gates (`phases.yaml`, `session.py`); to-be commissions one envelope, delegates supplied sources through `ingestion` (`UC1`), checks via `oracle`, and sends promotion to `agenda`.
 - **`suggest.spec.yaml` (`UC12`):** as-is walks `suggest` phases with silent `read_project` fallback; to-be logs workspace-access gaps explicitly, checks via `oracle`, and lands promotion on `agenda`.
@@ -7967,7 +7967,7 @@ Protected files (`stages.table.yaml`, `stages.md`, `builds-on.table.yaml`, `buil
 
 ### M1a Web UI browser verification (2026-11-26)
 
-Verified all four M1a Web UI behaviours against live disposable Core instances (`tests/folder_review_demo.py`, zero model calls, temp dir on `G:\Librarian-work\tmp`, [report](../reports/2026-11-26-m1a-browser-check/README.md)):
+Verified all four M1a Web UI behaviours against live disposable Core instances (`tests/folder_review_demo.py`, zero model calls, temp dir on `G:\Librarian-work\tmp`, report ([archived: `reports/2026-11-26-m1a-browser-check/README.md`](ARCHIVED.md))):
 - **`ui/folders-smoke.mjs`:** updated fixture root guard to allow `G:\Librarian-work\tmp` alongside `G:\Libraries\_qa` and wait for async waiting-filter re-renders before expanding `details.lib-inherited-folders` (`PASS`).
 - **`ui/m1a-smoke.mjs`:** added repeatable Playwright verification + 6 screenshots confirming: (1) finished `gather-agenda` chip `Details` button opens the `run_status` modal dialog; (2) stale-revision `409` on `Accept as captured` -> `"Reload item, keeping your edits"` preserves the edited `Bottom Line` (`#lib-bl`); (3) `"Which sources"` exposes `processing` (`Being ingested`) and `accepted` (`Accepted into the library`) and lists newly accepted `m1a-fixture`; (4) folder cards render `"Selected for the description batch; not decided yet"` separately from `"Decided and applied by a person"`.
 - **Clean-clone verification:** both browser smokes pass with zero `pageerror`s and zero unexpected console errors; full `pytest tests/test_*.py` run before commit. No `src/resource_librarian/` files modified.
@@ -7991,7 +7991,7 @@ Addressed the post-review findings on Briefs 5 and 2 (committed before Brief 4 U
 
 ### M1a Web UI processing-filter mutual-exclusion check (2026-11-26)
 
-Updated `ui/m1a-smoke.mjs` and [report](../reports/2026-11-26-m1a-browser-check/README.md) after review to verify mutual exclusion between two distinct fixtures under `"Which sources"`:
+Updated `ui/m1a-smoke.mjs` and report ([archived: `reports/2026-11-26-m1a-browser-check/README.md`](ARCHIVED.md)) after review to verify mutual exclusion between two distinct fixtures under `"Which sources"`:
 - Seeded `m1a-processing-fixture-*` (`status="processing"`, `batch="batch-m1a-demo"`) alongside `m1a-accepted-fixture-*` (`status="accepted"`).
 - Under `processing` (`Being ingested`), asserted the processing row renders with `"Being ingested in batch-m1a-demo."` while the accepted row count is `0`; under `accepted` (`Accepted into the library`), asserted the accepted row renders while the processing row count is `0`.
 - Re-ran both `ui/folders-smoke.mjs` and `ui/m1a-smoke.mjs` against fresh `tests/folder_review_demo.py` instances (`PASS`, 0 `pageerror`s, 0 unexpected console errors) and full clean-clone `pytest tests/test_*.py`. No `src/resource_librarian/` files modified.
@@ -8294,19 +8294,19 @@ Tests: `test_paper_from_file.py` (6, new):
 
 ### Branch vs. `master` audit (`c4eb76f..383a3d1` and `origin/master` `f8dc6b8`, 2026-11-27)
 
-Extended the regression audit ([report](../reports/2026-11-27-branch-vs-master-audit/README.md)) on local branch `audit/branch-vs-master` from `383a3d1`:
+Extended the regression audit (report ([archived: `reports/2026-11-27-branch-vs-master-audit/README.md`](ARCHIVED.md))) on local branch `audit/branch-vs-master` from `383a3d1`:
 - **Part A (`c4eb76f..383a3d1`, 167 commits):** Compared `c4eb76f` vs `383a3d1` using `scripts/regression_audit.py`, accounted for all 53 surface/constant/standard differences and `deletions` entries as `intended`, read all deletion hunks in changed `src/resource_librarian/` modules, and loaded sanitized copies of all 4 live vaults' `.librarian/` state on `G:` (`Resource-Library`, `Parallax`, `Nonlinear Field Lab`, `Librarian ACCEPT-02 Vault`; 0 live paths retained, 32/32 sessions, all role routes/checkpoints/SQLite stores `ok`). Zero source regressions found (`0 lost`, `0 unclear`).
 - **Part B (`c4eb76f..f8dc6b8` vs `c4eb76f..383a3d1`):** Distinguished public-curation removals in `origin/master` `f8dc6b8` (576 internal reports/docs + `.gitignore` swap) from tip-to-tip differences; `0` files added or modified in `f8dc6b8` are absent on `383a3d1` (87 identical, 64 strictly newer on `383a3d1`). Recorded bidirectional merge-loss analysis and Owner decision list without merging.
 
 ### Original specs vs. `to-be` packs audit (Brief 2, 2026-11-27)
 
-Completed a strictly read-only bidirectional audit ([report](../reports/2026-11-27-spec-vs-pack/README.md), [appendix](../reports/2026-11-27-spec-vs-pack/APPENDIX.md), [machine-readable matrix](../reports/2026-11-27-spec-vs-pack/trace-matrix.json)) across all `29` `.spec.yaml` files (`500` non-start/end step records) and all `51` `handles` + `3` `open` entries (`54` records; `554` records total) in `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/` against original V2 specs (`Requirements 2026-09-30`, `Addendum R1–R17`, `Parity Ledger`, `Finalisation Assessment`, `Co-work Roadmap`), starter & per-library Content Models, `docs/policy/`, and implementing code at `383a3d1`:
+Completed a strictly read-only bidirectional audit (report ([archived: `reports/2026-11-27-spec-vs-pack/README.md`](ARCHIVED.md)), appendix ([archived: `reports/2026-11-27-spec-vs-pack/APPENDIX.md`](ARCHIVED.md)), machine-readable matrix ([archived: `reports/2026-11-27-spec-vs-pack/trace-matrix.json`](ARCHIVED.md))) across all `29` `.spec.yaml` files (`500` non-start/end step records) and all `51` `handles` + `3` `open` entries (`54` records; `554` records total) in `reports/2026-11-25-systems-analysis-finalisation/librarian/to-be/` against original V2 specs (`Requirements 2026-09-30`, `Addendum R1–R17`, `Parity Ledger`, `Finalisation Assessment`, `Co-work Roadmap`), starter & per-library Content Models, `docs/policy/`, and implementing code at `383a3d1`:
 - Highlighted confirmed M5 findings for Claude at the top (`paper-publication:dpub` / `W-PUB-02` vs `paper_graph.py:175-194`, unwired `unlinked_paper` ticket in `standard/tickets.yaml:36`, `metadata` `role: clerk` vs Scribe in `stages.yaml:47`/`batch.py:_metadata:539`, `acceptance.enforce: report` vs `W-STI-01`, `folder-review` `folderscreen`/`target_groups` gaps, `batch-enrichment` Scribe/ticket gaps, and `Resource-Library` per-vault Content Model delta).
 - Traced every step and handle with strictly the four brief verdicts (`Steps`: `327 agrees`, `75 the pack is less precise`, `85 no original specification`, `13 diverges`; `Handles/Open`: `36 agrees`, `7 no original specification`, `11 diverges`) plus a separate, evidence-tightened `Runtime Status` (`Steps`: `41 implemented`, `260 partial`, `199 missing`; `Handles/Open`: `11 implemented`, `29 partial`, `14 missing`), kept implementation paths/symbols strictly in `code_evidence` (not `authoritative_clause`), documented reverse omissions (`R1–R8`), separated Rank 1/2 policy supersessions from `6` cited Owner decisions (`D1–D6`, separating intended Clerk responsibility vs. stale tier-2 label on `source-reading:metapropose`), and fixed `Addendum R8`/`R11`/`R15` references.
 
 ### Obsidian plugin & Web UI before/after audit (Brief 3, 2026-11-27)
 
-Completed the before/after UI and Obsidian plugin audit ([report](../reports/2026-11-27-ui-plugin-audit/README.md)) on local branch `audit/branch-vs-master`:
+Completed the before/after UI and Obsidian plugin audit (report ([archived: `reports/2026-11-27-ui-plugin-audit/README.md`](ARCHIVED.md))) on local branch `audit/branch-vs-master`:
 - Diffed `obsidian/src/` and `ui/src/` across `04acfe4..383a3d1` and `c4eb76f..383a3d1` (`136` deleted source lines across 10 `ui/src/` files accounted as intended), verified `82 / 82` `/api/` call patterns against `src/resource_librarian/app.py`, and rebuilt both packages from lockfiles (`npm ci && npm run build`) in scratch (`0` line-normalized diff lines vs committed `app.js`/`main.js`; SHA-256 identical CSS/HTML/manifest).
 - Executed `obsidian-view-smoke.mjs`, `m1a-smoke.mjs`, `folders-smoke.mjs`, all 5 `phase8-*` standalone smokes, `permissions-staging-smoke.mjs`, and scratch-pathed `staging-race-check.mjs` against rebuilt bundles (**10/10 PASS**, zero models, zero live vaults). Documented `run-smoke.mjs` (`tests/ui_demo_core.py:280` missing `actor=None` + `smoke.mjs:599` stale `text=Accepted` selector), `live-permissions-staging-check.mjs`, and wheel-only smokes (`packaged-smoke.mjs`, `phase8-woven-smoke.mjs`) as explicit coverage gaps; `0` shipping regressions found.
 
@@ -8314,7 +8314,7 @@ Completed the before/after UI and Obsidian plugin audit ([report](../reports/202
 
 Completed Brief 4 across two isolated local feature branches without pushing:
 - **Part A — Geo-Grapher G4 (`G:\Librarian-work\geo-grapher-g4`, `feat/g4-incremental-groups` at `b39897f` from `0dcfb9a`; prior `de97dbe`, `846c4b1`):** Implemented single-group incremental apply (`target_groups` with move/exclusion transition detection leaving siblings intact), cross-process `group_write_lock` + `bounded_concurrency_slot` + `catalog_write_lock`, pre-lock vs. locked baseline membership/existence/`created_at` checks and conditional catalog CAS guards (`GROUP_STALE_CONFLICT`) on both publication (including concurrent added-folder membership refusal) and group retirement (refusing on concurrent new-root or same-root modified/unmodified updates while preserving `target_groups=None` full-review retirement), SQLite `atomic_transaction` + `publication_tickets`, parser/normalizer version invalidation, snapshot-scoped `entity_identity_map` + `lineage.py` alias resolution preserving accepted inbound bridge state across unique renames (while duplicates stay ambiguous and pinned historical queries keep literal original IDs), `5 GiB` disk reserve checks, paper CAS retry + `paper_import_staging` cleanup, and opt-in `prune_snapshots` / `prune_paper_generations` (`allow_prune=False` default). Verified `0` diffs on `contracts/`, `0` removed public symbols/routes/CLI/MCP tools, `npm ci && npm run build` pass (`✓ built in 797ms`), and unified full unit suite **`988 passed, 2 skipped, 2 deselected in 169.32s`** with Windows junction tests running together (hosted CI pending authorized push; explicit rename exception documented for Owner acceptance of alias-based continuity vs. literal ID across rename).
-- **Part B — Geo-Grapher G5 read-only measurement ([report](../reports/2026-11-27-geo-g5-measurement/README.md)):** Measured `5` libraries (`m5-acceptance`, `Resource-Library`, `Parallax`, `Nonlinear Field Lab`, `E:\Librarian ACCEPT-02 Vault`) with `0` writable DB opens, `0` checkpoints, and `0` deletions: `52` code DBs (`81,724,981,248` B sqlite, `136,024` B wal, `1,572,864` B shm), `20` active paper DBs (`43,532,288` B sqlite, `0` B wal, `262,144` B shm), and `214` retained paper DBs (`1,202,171,904` B sqlite, `0` B wal, `7,012,352` B shm; `28.62x` aggregate amplification / `96.51%` retained). Confirmed `234 / 234` `1:1` timestamp correlation (`<= 0.94 s`) with `.librarian/runs/*.jsonl` publish events, documented `G:\Libraries\_geo-hub` (`956,797,041` B total, `1` distinct code DB `librarian-v2` + `0` paper DBs + `0` references to/from the 5 libraries) as a separate non-library store with zero double-counting, tabulated explicit **Estimated** $O(N^2)$ growth projections for `N=100..1000`, and mapped all `11` rows of `incremental-safety.md`.
+- **Part B — Geo-Grapher G5 read-only measurement (report ([archived: `reports/2026-11-27-geo-g5-measurement/README.md`](ARCHIVED.md))):** Measured `5` libraries (`m5-acceptance`, `Resource-Library`, `Parallax`, `Nonlinear Field Lab`, `E:\Librarian ACCEPT-02 Vault`) with `0` writable DB opens, `0` checkpoints, and `0` deletions: `52` code DBs (`81,724,981,248` B sqlite, `136,024` B wal, `1,572,864` B shm), `20` active paper DBs (`43,532,288` B sqlite, `0` B wal, `262,144` B shm), and `214` retained paper DBs (`1,202,171,904` B sqlite, `0` B wal, `7,012,352` B shm; `28.62x` aggregate amplification / `96.51%` retained). Confirmed `234 / 234` `1:1` timestamp correlation (`<= 0.94 s`) with `.librarian/runs/*.jsonl` publish events, documented `G:\Libraries\_geo-hub` (`956,797,041` B total, `1` distinct code DB `librarian-v2` + `0` paper DBs + `0` references to/from the 5 libraries) as a separate non-library store with zero double-counting, tabulated explicit **Estimated** $O(N^2)$ growth projections for `N=100..1000`, and mapped all `11` rows of `incremental-safety.md`.
 
 ### Review of the delegated work of 27 November, and the Owner's decisions (2026-11-27)
 

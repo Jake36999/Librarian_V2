@@ -74,7 +74,7 @@ This specification extends, but does not replace:
 - [Model expectations registry](model-expectations-registry.md)
 - [Qualification](qualification.md)
 - [Workbench](workbench.md)
-- [System attention, deployment, and runtime review](../reports/2026-10-23-system-attention-deployment-and-runtime-review.md)
+- System attention, deployment, and runtime review ([archived: `reports/2026-10-23-system-attention-deployment-and-runtime-review.md`](ARCHIVED.md))
 
 The existing Workbench Engagement record remains the authority for
 source-bound code execution and Docker or non-isolated host execution.

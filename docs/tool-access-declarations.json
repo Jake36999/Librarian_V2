@@ -3007,7 +3007,7 @@
         "symbol": "show_macro_plan"
       },
       "fingerprint": {
-        "source_sha256": "cc65a04ec2346f413a39f7db48de0d50ebc8663bf1fa26776b6548a4c24bb6a3",
+        "source_sha256": "39e613eecd33eb5c5543a05bbcfaab653bcb52063915984bd403c559e85edd1e",
         "schema_sha256": "94ae789082ff5d36a913ebc710189f9a0af68b54dbedcad7062553a39673d4db",
         "effect": "read",
         "open_world": false,
@@ -3073,7 +3073,7 @@
         "symbol": "execute_macro"
       },
       "fingerprint": {
-        "source_sha256": "99fae73c1f5fc2979b9ac09c4cd6fe0f056c144d1305b7279ead5a14eead47ba",
+        "source_sha256": "cd1d990546e10c5104e45043c03d7cfaee2669bf14ee3667dbc10bdf6034324a",
         "schema_sha256": "e24bb252eda947d09d0fe26afcbddb78dbaac85150bd24dcc9e43cee1ad5d333",
         "effect": "vault_write",
         "open_world": false,
@@ -3255,13 +3255,14 @@
         "S3",
         "S4"
       ],
+      "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps. The produced conversion is user-visible and is not yet the required hidden, page-anchored library work.",
       "evidence": {
         "path": "src/resource_librarian/tools/pdf.py",
         "line": 111,
         "symbol": "ocr_pdf_tool"
       },
       "fingerprint": {
-        "source_sha256": "65144b45dfdb96e9f263eaa7486d50dc1c6e7a03604099888d3b2a1063f7d891",
+        "source_sha256": "79e8b7bace9f29003c9e0ee3fec124f40b9c596420b42d0c584ec31f9a2814f6",
         "schema_sha256": "c0ed618c07ce2bc5d2c89031133be3d552be0113a78189872c418488dd8d980d",
         "effect": "write",
         "open_world": true,
@@ -3387,13 +3388,14 @@
         "S3",
         "S4"
       ],
+      "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps. The produced conversion is user-visible and is not yet the required hidden, page-anchored library work.",
       "evidence": {
         "path": "src/resource_librarian/tools/pdf.py",
         "line": 16,
         "symbol": "pdf_to_markdown_tool"
       },
       "fingerprint": {
-        "source_sha256": "f2a94697f827966d1995b4774a6611efd2e425990a04489b8d1f0f72b862a6b0",
+        "source_sha256": "c97a0f2efd13aff83db41120b8a1dcc4ab3660e3d12664d9de580bb6b03404cc",
         "schema_sha256": "a26de509015c627856703e51d4a693b638e645d261fddf2c4676a9187a67f2ed",
         "effect": "write",
         "open_world": true,

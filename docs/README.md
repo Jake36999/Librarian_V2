@@ -37,4 +37,4 @@
 - [workbench.md](workbench.md) — Local workbench reference
 
 ## Archive
-- `archive/v2-history/` — Historical V2 handoffs, proposals, reviews, phase notes, and benchmark logs preserved for reference.
+- [ARCHIVED.md](ARCHIVED.md) — Historical V2 handoffs, proposals, reviews, phase notes and benchmark logs, now kept outside the repository (`E:\Librarian-archive\Librarian_V2-history-20261207`, with a SHA-256 manifest) and in git history.

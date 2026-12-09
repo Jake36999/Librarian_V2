@@ -137,5 +137,5 @@ smoke passed. Full frozen-source verification against `f11e98d` passed **1,302
 tests, 2 skipped, 1 deselected in 449.18s**, no warnings. A post-run module
 docstring clarification changes no runtime behavior. INDEX-05 remains
 partial, not a G1 or stable-release sign-off. See the
-[validation report](../reports/2026-10-25-core-concurrency-validation.md) and
+validation report ([archived: `reports/2026-10-25-core-concurrency-validation.md`](ARCHIVED.md)) and
 [regression manifest](regression-manifest.md) for methodology and limits.

@@ -8,7 +8,7 @@ and expected boundary explicit.
 
 The dated rows further down are kept as history; read them with this table.
 Remaining work follows the adopted master finalization queue
-([execution queue](../reports/2026-11-04-master-finalization/execution-queue.json), plan §10.2).
+(execution queue ([archived: `reports/2026-11-04-master-finalization/execution-queue.json`](ARCHIVED.md)), plan §10.2).
 
 | Area | Current status | Note |
 | --- | --- | --- |
@@ -74,9 +74,9 @@ separate cells.
 | INDEX-03 | partial | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_core_index_service.py tests/test_sqlite_ownership.py tests/test_authoring.py tests/test_sessions.py tests/test_review_gate.py tests/test_offering_view.py tests/test_learn.py tests/test_start_pursuit.py tests/test_weekly_review.py tests/test_pursuits.py` | Interleaved work receives copied data only from Core-owned SQLite; Markdown/session mutations remain on writer; Clerk/Scribe IO releases index worker; changed schemas refresh before validation. | Serving-path debt 33 → 17; further promotion batches and Windows stress remain. | `2e95158`, `86941d3`; final combined suite 1,039 passed, 2 skipped, 1 deselected. |
 | Macro writer-wait follow-up | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_macro_permissions.py tests/test_person_waits.py tests/test_registry.py`; full browser smoke | Ask-mode waits never own the writer; explicit Deny/Plan still hold; partial work stays durable; external tools cannot opt out of writer serialization. | Automatic macro resume is not claimed. | `5b3be1f`; expanded focused group: 116 passed; final combined suite: 1,039 passed, 2 skipped, 1 deselected; browser smoke passed. |
 | INDEX-04 serving gateway/pack boundary | implemented | `tests/test_index_ownership_runtime.py`, `tests/test_sqlite_ownership.py`, coordinated Core fixtures | A missing/closed/foreign service cannot open a direct fallback; graph/extract offline use is explicit; serving debt is zero. | Low-level offline compatibility remains; not an arbitrary-Python sandbox. | `ded98c0`, `d31cda5`; combined focused: 381 passed, 45 new ownership checks; UI build/smoke passed; full: 1,284 passed, 2 skipped, 1 deselected. |
-| INDEX-05 | partial | `tests/test_core_concurrency.py`, `tests/test_auxiliary_store_lifecycle.py`, `tests/test_index_snapshot_consistency.py`, `tests/test_core_process_interruption.py`, `tests/test_index_large_vault.py`, `tests/test_index_sustained_traffic.py`, coordinated read/write/WAL/editor/store fixtures | Bounded native Core API stress preserves state and ownership; active-handle snapshots catch replacements; crash and authenticated force-stop recover without replay; 5,000-note refresh and 30-round mixed traffic converge exactly with one index owner. | Packaged real adapters, unsupported external handles, large attachments/encoder occupancy and packaged/Python matrix remain. | Through `ae00300`; slow scale group: 2 passed; default focused: 18 passed, 2 deselected; full: 1,439 passed, 2 skipped, 3 deselected; [scale report](../reports/2026-10-27-index05-scale-sustained.md). |
-| Extract reviewed-plan pinning | implemented | `tests/test_extract_pinning.py`, extract/upkeep fixtures | Registered-tool materialization requires one reviewed survey tree revision and a deterministic token for the exact recomputed plan before network access. | Direct Python compatibility may omit both explicit pins together but still uses its internally derived pins; network/provider qualification is separate. | `74c6081`; included in 69 dedicated, 310 combined and 1,435 full-suite passes; [report](../reports/2026-10-26-index05-snapshot-continuation.md). |
-| Fresh-rejection quarantine safety | implemented | `tests/test_staging.py`, `tests/test_staging_safety.py`, `tests/test_model_expectation_authoring.py` | Rejection WriteIntent/preflight binds a collision-safe quarantine target and complete/partial attachment fingerprints; changed inputs refuse; older records and source attachments are retained. | Hard-crash exactly-once quarantine is not claimed; encoder IO still occupies an enclosing writer call. | `74c6081`; included in 69 dedicated, 310 combined and 1,435 full-suite passes; [report](../reports/2026-10-26-index05-snapshot-continuation.md). |
+| INDEX-05 | partial | `tests/test_core_concurrency.py`, `tests/test_auxiliary_store_lifecycle.py`, `tests/test_index_snapshot_consistency.py`, `tests/test_core_process_interruption.py`, `tests/test_index_large_vault.py`, `tests/test_index_sustained_traffic.py`, coordinated read/write/WAL/editor/store fixtures | Bounded native Core API stress preserves state and ownership; active-handle snapshots catch replacements; crash and authenticated force-stop recover without replay; 5,000-note refresh and 30-round mixed traffic converge exactly with one index owner. | Packaged real adapters, unsupported external handles, large attachments/encoder occupancy and packaged/Python matrix remain. | Through `ae00300`; slow scale group: 2 passed; default focused: 18 passed, 2 deselected; full: 1,439 passed, 2 skipped, 3 deselected; scale report ([archived: `reports/2026-10-27-index05-scale-sustained.md`](ARCHIVED.md)). |
+| Extract reviewed-plan pinning | implemented | `tests/test_extract_pinning.py`, extract/upkeep fixtures | Registered-tool materialization requires one reviewed survey tree revision and a deterministic token for the exact recomputed plan before network access. | Direct Python compatibility may omit both explicit pins together but still uses its internally derived pins; network/provider qualification is separate. | `74c6081`; included in 69 dedicated, 310 combined and 1,435 full-suite passes; report ([archived: `reports/2026-10-26-index05-snapshot-continuation.md`](ARCHIVED.md)). |
+| Fresh-rejection quarantine safety | implemented | `tests/test_staging.py`, `tests/test_staging_safety.py`, `tests/test_model_expectation_authoring.py` | Rejection WriteIntent/preflight binds a collision-safe quarantine target and complete/partial attachment fingerprints; changed inputs refuse; older records and source attachments are retained. | Hard-crash exactly-once quarantine is not claimed; encoder IO still occupies an enclosing writer call. | `74c6081`; included in 69 dedicated, 310 combined and 1,435 full-suite passes; report ([archived: `reports/2026-10-26-index05-snapshot-continuation.md`](ARCHIVED.md)). |
 | Core fingerprint/replacement exclusion | implemented | `tests/test_file_access.py` plus watcher/authoring/staging fixtures | A Core fingerprint closes before same-path atomic replacement; unrelated notes stay writable; external access errors remain visible. | Native Windows baseline; no mutation retry, global/editor lock, or bounded large-file hash claim. | `e40a4a6`; 7 new checks; combined focused: 381 passed; full: 1,284 passed, 2 skipped, 1 deselected. |
 | CORE-05 / INDEX-03/04 mixed acceptance | partial | `tests/test_core_mixed_acceptance.py` plus source/staging/taxonomy/revisions/ownership/recovery fixtures; UI build/smoke | Approved footprint bounds ordered replanning; earlier rows/prose survive; interrupted primaries cannot be modified; no direct staging engine. | Runtime enforcement, Windows/desk/lens stress, quarantine and rehash costs remain open. | `87e2460`; 185 focused passed, 27 new checks; UI build/smoke passed; full: 1,215 passed, 2 skipped, 1 deselected; static debt 3 → 2. |
 | Watcher read-failure recovery | implemented | `tests/test_watcher_recovery.py` plus coordinated staging/index/lease/shutdown/Host fixtures, with thread warnings treated as errors | Failed observations retry without unlocking unreadable notes or stopping the watcher; diagnostics are bounded and non-secret. | Adopted-root scoping and full Windows multi-client stress remain separate. | `89e609d`; 210 focused passed, 17 new checks; UI build/smoke passed; full: 1,232 passed, 2 skipped, 1 deselected. |
@@ -90,12 +90,12 @@ separate cells.
 | ROUTE-03 (services) / ROUTE-04/05 (routing) | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_service_routes.py tests/test_app.py tests/test_stt.py tests/test_role_route_bindings.py`; service-adapter group; `npm.cmd run build`; `npm.cmd run smoke` in `ui/` | Canonical assignments execute exact hosts; Clerk evidence never qualifies Lead; custom OCR/embedding routes and native speech remain explicit; stale/late service calls refuse. | Full suite during development: 1,028 passed, 2 skipped, 1 deselected; expanded focused group 84 passed, final service group 38 passed; browser smoke passed. Transport extraction/cancellation remains ADAPT-06. | 2026-10-25 service/readiness continuation; final combined full run follows next ownership batch. |
 | ADAPT-01 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_provider_failures.py tests/test_loop.py tests/test_model_invocation.py` | Metadata/continuation preserves legacy provider ABI, redacts secrets, and replays reasoning only for tool continuation. | Live L1 only when opted in. | `48b61a8` |
 | ADAPT-02–05 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_provider_failures.py tests/test_loop.py tests/test_model_invocation.py tests/test_openai_chat_adapter.py tests/test_anthropic_messages_adapter.py` | Identity, redacted evidence, continuation, and trusted rendering preserve the legacy provider ABI. | Live L1 only when opted in. | `344a49c`, `d2f7f81`, `b242d8b` |
-| ADAPT-06/07 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_approved_transports.py tests/test_host_local_yield.py tests/test_qualification_jobs.py` | Shared host policy and two-turn tool continuation are enforced. | Provider budget for the recorded L1 route probes. | `999fe1a`, `e8b5d15`; [probe report](../reports/2026-10-26-adapt07-continuation-probe.md). |
+| ADAPT-06/07 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_approved_transports.py tests/test_host_local_yield.py tests/test_qualification_jobs.py` | Shared host policy and two-turn tool continuation are enforced. | Provider budget for the recorded L1 route probes. | `999fe1a`, `e8b5d15`; probe report ([archived: `reports/2026-10-26-adapt07-continuation-probe.md`](ARCHIVED.md)). |
 | ADAPT-08 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_model_dialect.py` | Declarative dialect packs fail closed and cannot carry executable fields. | Exact reviewed route evidence before behavior changes. | `b70af09`; 49 focused passed, full suite 1,376 passed, 2 skipped, 1 deselected. |
-| ADAPT-09 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_prompt_layout.py tests/test_openai_chat_adapter.py tests/test_anthropic_messages_adapter.py tests/test_loop.py tests/test_arguments.py tests/test_assumptions.py tests/test_d_items.py tests/test_lens_use.py` | Vault-derived text remains outside system instructions; delimiters cannot be escaped; prior history and the stable prefix retain their order. | Provider-specific cache billing only when opted in; no route-specific layout is enabled. | `c06d1b6`; [measurement](../reports/2026-10-26-adapt09-prompt-layout.md); 93 focused passed, full suite 1,383 passed, 2 skipped, 1 deselected. |
+| ADAPT-09 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_prompt_layout.py tests/test_openai_chat_adapter.py tests/test_anthropic_messages_adapter.py tests/test_loop.py tests/test_arguments.py tests/test_assumptions.py tests/test_d_items.py tests/test_lens_use.py` | Vault-derived text remains outside system instructions; delimiters cannot be escaped; prior history and the stable prefix retain their order. | Provider-specific cache billing only when opted in; no route-specific layout is enabled. | `c06d1b6`; measurement ([archived: `reports/2026-10-26-adapt09-prompt-layout.md`](ARCHIVED.md)); 93 focused passed, full suite 1,383 passed, 2 skipped, 1 deselected. |
 | ADAPT-04B | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_provider_cancellation.py tests/test_model_invocation.py tests/test_model_session_evidence.py tests/test_loop.py tests/test_shutdown.py tests/test_host_local_yield.py -p no:cacheprovider` | First-party transports abort active calls; cancellation is typed through runtime, durable Session evidence, Loop and Core shutdown while legacy provider ABI remains compatible. | Normal calls retain configured timeout semantics; custom synchronous providers can only observe cancellation before/after their call. | `6960d84`; included in 184 focused and 1,417 full-suite passes. |
 | ADAPT-10 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_model_expectation_authoring.py tests/test_model_dialect.py tests/test_model_invocation.py tests/test_staging.py tests/test_arguments.py -p no:cacheprovider` | Only a person-reviewed, revision-matched, exact-route, provenance-linked declarative model-card record can enter the active personal pack; rejected/malformed records change no route. | Signed/sharded global pack distribution remains deferred. | `6960d84`; included in 184 focused and 1,417 full-suite passes. |
-| ADAPT-11 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_result_handles.py tests/test_loop.py tests/test_prompt_size.py tests/test_effort.py tests/test_shared_models.py -p no:cacheprovider` | Bare loops stay within the bundle cap; oversized supported reads return a bounded projection whose exact text is retrievable only through the originating loop. | Provider billing measurement remains opt-in; deterministic schema estimate recorded. | `6960d84`; [measurement](../reports/2026-10-26-adapt11-tool-surface.md); included in 184 focused and 1,417 full-suite passes. |
+| ADAPT-11 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_result_handles.py tests/test_loop.py tests/test_prompt_size.py tests/test_effort.py tests/test_shared_models.py -p no:cacheprovider` | Bare loops stay within the bundle cap; oversized supported reads return a bounded projection whose exact text is retrievable only through the originating loop. | Provider billing measurement remains opt-in; deterministic schema estimate recorded. | `6960d84`; measurement ([archived: `reports/2026-10-26-adapt11-tool-surface.md`](ARCHIVED.md)); included in 184 focused and 1,417 full-suite passes. |
 | DEPLOY-01–05 | planned | Adoption survey/apply/dedupe fixtures | Existing document trees remain byte-preserved and searchable without hidden user docs. | Windows/Obsidian fixture as applicable. | — |
 | HARNESS-01–09 | planned | Session replay, verifier, and closure fixtures | Audited work reuses Session, never auto-promotes, and remains evidence bounded. | Tier-B evaluation budget only after its gate. | — |
 | ACCEPT-01 | implemented | `& .\.venv\Scripts\python.exe -m pytest -q tests/test_acceptance_matrix.py tests/test_accept_failures.py tests/test_accept_ranking.py tests/test_accept_workbench.py` | Each workflow has success, refusal, recovery, and no-mutation-on-failure coverage; the matrix test fails on an empty cell or a cited test that is missing or not in the default run. | G1, G2 and G4 closed; G3 not yet closed. | `tests/test_acceptance_matrix.py` (8 workflows x 4 kinds) |
@@ -342,7 +342,7 @@ requests, 378 activity iterations, 54 checkpoints**, no unfinished operations,
 all handles closed. Per-fixture HTTP p95 **235–281 ms**, maximum individual
 request **359 ms**. These are instrumented local micro-fixtures, not a pooled
 percentile, live model validation or performance SLA. Methodology and precise
-limits: [validation report](../reports/2026-10-25-core-concurrency-validation.md).
+limits: validation report ([archived: `reports/2026-10-25-core-concurrency-validation.md`](ARCHIVED.md)).
 
 UI `npm.cmd run build` and full `npm.cmd run smoke` passed, including the
 existing picker, service slots, desk, note pane and staging/recovery UX; bundle
@@ -378,7 +378,7 @@ the revision/CAS fixture from the independently tested watcher without
 weakening either assertion. The normal host environment was used with approval
 because the Codex app sandbox denied atomic replacement in its redirected
 temporary directory and stalled a socket-pair fixture. Scope and remaining G1
-work are recorded in the [continuation report](../reports/2026-10-26-index05-snapshot-continuation.md).
+work are recorded in the continuation report ([archived: `reports/2026-10-26-index05-snapshot-continuation.md`](ARCHIVED.md)).
 
 INDEX-05 process-interruption continuation (`2e9df4a`):
 
@@ -425,7 +425,7 @@ deselected in 506.43s (8m26s)**. The normal host environment was again
 required because the app sandbox denied atomic replacement in its redirected
 temporary tree. This closes the Host force-stop slice only; scale, real
 adapters, unsupported external handles and the supported-Python/packaged
-matrix remain. See the [force-stop report](../reports/2026-10-27-index05-host-force-stop.md).
+matrix remain. See the force-stop report ([archived: `reports/2026-10-27-index05-host-force-stop.md`](ARCHIVED.md)).
 
 INDEX-05 large-vault and sustained-traffic continuation (`ae00300`):
 
@@ -446,7 +446,7 @@ frozen-source default suite passed **1,439 tests, 2 skipped, 3 deselected in
 481.36s (8m01s)**; the two additional deselections are the explicit slow
 characterizations. Packaged adapters, unsupported long-lived external handles,
 large attachments/encoder occupancy and the supported-Python/packaged matrix
-remain. See the [scale report](../reports/2026-10-27-index05-scale-sustained.md).
+remain. See the scale report ([archived: `reports/2026-10-27-index05-scale-sustained.md`](ARCHIVED.md)).
 
 INDEX-05 packaged-adapter prerequisite continuation (`bcf687a`):
 
@@ -486,7 +486,7 @@ This packet is not a packaged-runtime or matrix result. It does not cover
 simultaneous packaged Browser/Cowork execution, real Obsidian execution,
 Python 3.12/3.13, a clean installed-wheel smoke, signed artifacts, external
 handles, large attachments or encoder writer occupancy. See the
-[prerequisite report](../reports/2026-10-27-index05-package-prerequisites.md).
+prerequisite report ([archived: `reports/2026-10-27-index05-package-prerequisites.md`](ARCHIVED.md)).
 
 INDEX-05 clean installed-wheel continuation (`6fb2389`):
 
@@ -520,7 +520,7 @@ deselected in 518.59s (8m38s)**.
 This packet does not prove Python 3.12/3.13 execution, real Browser UI
 automation, the Claude/Cowork host UI, real Obsidian, or a signed bundle.
 External handles, large attachments and encoder writer occupancy remain open.
-See the [installed-wheel report](../reports/2026-10-27-index05-installed-wheel-smoke.md).
+See the installed-wheel report ([archived: `reports/2026-10-27-index05-installed-wheel-smoke.md`](ARCHIVED.md)).
 
 INDEX-05 packaged Browser/Cowork continuation (`788540e`):
 
@@ -563,7 +563,7 @@ run in hosted CI. This is packaged protocol/runtime evidence, not execution in
 the real Claude/Cowork host UI or Obsidian. Python 3.12/3.13 runtime evidence,
 a signed bundle, external handles, large attachments and encoder occupancy
 remain open. See the
-[packaged-adapter report](../reports/2026-10-27-index05-packaged-adapters.md).
+packaged-adapter report ([archived: `reports/2026-10-27-index05-packaged-adapters.md`](ARCHIVED.md)).
 
 INDEX-05 unsupported external-handle continuation (`ef143be`):
 
@@ -592,7 +592,7 @@ This is fail-safe and recovery evidence for unsupported foreign handles, not a
 promise that arbitrary external file or SQLite handles are coordinated or
 time-bounded. Large attachments/scan amplification, encoder writer occupancy,
 hosted matrix/signing evidence and external real-host execution remain open.
-See the [external-handle report](../reports/2026-10-27-index05-external-handles.md).
+See the external-handle report ([archived: `reports/2026-10-27-index05-external-handles.md`](ARCHIVED.md)).
 
 INDEX-05 large-attachment characterization (`901ec65`):
 
@@ -626,4 +626,4 @@ deselected in 497.98s (8m17s)**.
 This packet characterizes but does not reduce repeated attachment hashing.
 Scan amplification, encoder writer occupancy, hosted matrix/signing evidence
 and external real-host execution remain open. See the
-[large-attachment report](../reports/2026-10-28-index05-large-attachments.md).
+large-attachment report ([archived: `reports/2026-10-28-index05-large-attachments.md`](ARCHIVED.md)).
