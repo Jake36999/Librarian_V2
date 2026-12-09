@@ -161,8 +161,10 @@ phases:
     budget: 30
     bundle:
       purpose: Find, open and use sources for the work in hand
+      # Geo-Grapher's read-only discovery/read tools (Gate 2 2026-12-07: the apply phases had
+      # no graph group, so a Lead in a research session could not reach a registered graph).
       tools: [search, get_note, read_source_file, log_use, write_note, edit_note, task_add,
-              update_plan, advance, ask_user]
+              update_plan, advance, ask_user, "@graph_find", "@graph_read"]
     gate:
       - check: find
         remedies: [log_use, update_plan]

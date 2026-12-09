@@ -3095,9 +3095,13 @@ class App:
         return chosen
 
     # -- chat -------------------------------------------------------------
-    CONTINUE_TEXT = ("Continue the current research session from its next step. Read session_status first, "
-                     "complete the open work, and report any information you cannot verify as a gap. Do not "
-                     "claim the session or requested work is complete while session_status still shows open items.")
+    # R6 (2026-12-09): the text named session_status, which is not in every phase's bundle
+    # (check_out), so the model asked for a tool it did not hold. Every tool result already
+    # carries the session envelope (phase, open items, next step).
+    CONTINUE_TEXT = ("Continue the current research session from its next step. Read the session "
+                     "envelope on your latest tool result (phase, open items, next), complete the open "
+                     "work, and report any information you cannot verify as a gap. Do not claim the "
+                     "session or requested work is complete while the envelope still shows open items.")
 
     def chat(self, text: str, display: str = "", *, retry: bool = False) -> dict[str, Any]:
         text = (text or "").strip()

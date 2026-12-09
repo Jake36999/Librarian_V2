@@ -51,6 +51,19 @@ ENVELOPE_KEYS = frozenset({"session", "outcome", "adjusted_arguments", "session_
 MAX_LOCATOR_CHARS = 2_000
 MAX_MINTED = 50
 HANDLE_ID = re.compile(r"sha256:[0-9a-f]{64}")
+# Every ephemeral handle this process has issued, so a read can tell a handle whose loop has
+# ended (expired) from one that was never issued at all - a model copying a hash from the
+# preview into the sha256: form (Gate 2 R3, 2026-12-07: six invented handles were refused as
+# "expired", which sent the model looking for a loop that never existed).
+_ISSUED: dict[str, None] = {}
+MAX_ISSUED = 4096
+
+
+def _remember_issued(handle: str) -> None:
+    _ISSUED.pop(handle, None)
+    _ISSUED[handle] = None
+    while len(_ISSUED) > MAX_ISSUED:
+        _ISSUED.pop(next(iter(_ISSUED)))
 REFERENCE_ID = re.compile(r"ref:([0-9a-f]{32})")
 
 Call = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -412,7 +425,9 @@ class ResultHandleStore:
         if summary not in self.minted:
             self.minted = (self.minted + [summary])[-MAX_MINTED:]
         return {"durable": True, "reference": record["reference"],
-                "reference_sha256": record["sha256"], "kept_until": record["kept_until"][:10]}
+                # Prefixed so it is never mistaken for a handle (R3).
+                "reference_sha256": "content-sha256:" + record["sha256"],
+                "kept_until": record["kept_until"][:10]}
 
     def project(self, tool: str, result: dict[str, Any],
                 arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -425,6 +440,7 @@ class ResultHandleStore:
         digest = _digest(content)
         handle = f"sha256:{digest}"
         self._items[handle] = content
+        _remember_issued(handle)
         durable = self._mint(tool, arguments, result)
 
         # Keep the current workflow envelope visible even when the result body
@@ -437,7 +453,6 @@ class ResultHandleStore:
             "oversized_result": True,
             "tool": tool,
             "result_handle": handle,
-            "sha256": digest,
             "characters": len(content),
             **durable,
             "preview": "",
@@ -511,6 +526,12 @@ class ResultHandleStore:
             if HANDLE_ID.fullmatch(str(handle)) is None:
                 raise TypeError("a result handle looks like sha256:<64 hex characters>, and "
                                 "a durable reference like ref:<32 hex characters>")
+            if str(handle) not in _ISSUED:
+                raise _unresolved(str(handle), "unknown", (
+                    "no result was ever issued with this handle. Copy the handle exactly as "
+                    "retrieval.arguments.handle gives it in the result you are reading; never "
+                    "build one from a hash in the result. If you have no such result, run the "
+                    "read again"))
             raise _unresolved(str(handle), "expired", (
                 "this result handle was ephemeral: it lasted only for the conversation loop "
                 "that made it, which has ended (a helper finished, or the app restarted), or "

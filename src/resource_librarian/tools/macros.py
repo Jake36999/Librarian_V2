@@ -16,7 +16,8 @@ def _normalize_macro(macro: str) -> str:
 
 
 @REGISTRY.tool("macro_plan", tier="consult", effect="read",
-               card=Card("Show the audited steps and checkpoints of a macro.",
+               card=Card("Show the audited steps and checkpoints of a macro. Macros: "
+                         + ", ".join(sorted(MACROS)) + ".",
                          "you want a compact repeatable research path before running it"),
                returns=("id", "steps"))
 def show_macro_plan(ctx: Context, macro: str, inputs: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -33,7 +34,8 @@ def show_macro_plan(ctx: Context, macro: str, inputs: dict[str, Any] | None = No
 
 
 @REGISTRY.tool("macro_run", tier="contribute", effect="vault_write",
-               card=Card("Run an audited multi-step macro through normal policy gates.",
+               card=Card("Run an audited multi-step macro through normal policy gates. Macros: "
+                         + ", ".join(sorted(MACROS)) + ".",
                          "a known path such as inspect_map_source or intake_to_stage fits"),
                scope="session", idempotent=False, returns=("status", "steps"), orchestrates=True)
 def execute_macro(ctx: Context, macro: str, inputs: dict[str, Any]) -> dict[str, Any]:

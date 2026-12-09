@@ -123,3 +123,30 @@ def test_an_unknown_macro_is_refused_before_anyone_is_asked(vault):
                         Context(tier="contribute", vault=vault, extras={"broker": broker}))
     assert out.get("error") and "no macro" in str(out.get("detail")), out
     assert not broker.pending()
+
+
+def test_macro_cards_name_the_macros():
+    """R6 (Gate 2, 2026-12-07): the cards gave no macro names, so models guessed."""
+    from resource_librarian import tools  # noqa: F401
+    from resource_librarian.agent_runtime import MACROS
+    from resource_librarian.registry import REGISTRY
+    for tool in ("macro_plan", "macro_run"):
+        purpose = REGISTRY.get(tool).card.purpose
+        assert all(name in purpose for name in MACROS), purpose
+
+
+def test_the_find_phase_reaches_the_graph_read_tools():
+    """Gate 2 (2026-12-07): no apply phase held a graph group."""
+    from resource_librarian.agent_runtime import BUNDLES, MAX_BUNDLE_TOOLS
+    import yaml
+    from pathlib import Path
+    import resource_librarian
+    spec = yaml.safe_load((Path(resource_librarian.__file__).parent / "standard/phases.yaml")
+                          .read_text(encoding="utf-8"))
+    find = spec["phases"]["find"]["bundle"]["tools"]
+    assert "@graph_find" in find and "@graph_read" in find
+    groups = spec["tool_groups"]
+    expanded = set()
+    for name in find + spec.get("tail", []):
+        expanded |= set(groups[name[1:]]) if name.startswith("@") else {name}
+    assert len(expanded) <= MAX_BUNDLE_TOOLS

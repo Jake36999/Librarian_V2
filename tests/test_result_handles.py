@@ -383,3 +383,18 @@ def test_route_allocation_receipts_are_not_part_of_durable_source_bytes():
 def test_every_status_is_one_of_the_declared_ones():
     assert set(REFERENCE_STATUSES) == {"changed", "missing", "expired", "forbidden",
                                        "withdrawn", "unavailable", "unknown"}
+
+
+def test_a_never_issued_handle_is_unknown_not_expired(vault):
+    """R3 (Gate 2, 2026-12-07): invented handles were refused as "expired"."""
+    loop = Loop(vault, Provider())
+    projected = loop._result_handles.project("get_note", {"sections": {  # noqa: SLF001
+        "Evidence": "private" * 2_000}})
+    invented = "sha256:" + "ab" * 32
+    refused = loop.call("read_result", {"handle": invented})
+    assert refused["refused"] == "REFERENCE_UNRESOLVED" and refused["status"] == "unknown"
+    assert "retrieval.arguments.handle" in refused["detail"]
+    # The preview no longer offers a bare 64-hex digest to copy into a handle.
+    assert "sha256" not in projected
+    if projected.get("reference_sha256"):
+        assert projected["reference_sha256"].startswith("content-sha256:")
