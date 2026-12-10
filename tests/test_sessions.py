@@ -453,3 +453,22 @@ def test_a_skipped_search_hands_the_briefs_held_sources_to_judge(library):
     m.decide_all(keep={"osquery"})
     m.ok("record_assumptions", assumptions=[])
     assert m.ok("advance")["moved"] == "synthesise"
+
+
+def test_a_stop_after_an_empty_library_round_keeps_the_named_targets_open(library):
+    """F-B4-9: the stopping rule fired on one empty vault round while the Lead's next
+    targets were an outside code graph; the reply now says the targets are still open."""
+    m = Model(library)
+    m.ok("open_session", purpose="explore", question="where is the manifest doctor?")
+    m.ok("advance")
+    m.ok("update_plan", fields={"map": "the vault holds no code notes"})
+    m.ok("advance")
+    m.ok("open_brief", need="zzqx manifest doctor", disqualifiers=["none"])
+    assert m.ok("advance")["moved"] == "search"
+    m.ok("research_round", queries=["zzqx manifest doctor nothing matches"], brief="B1")
+    named = ["aletheia_toolchain graph: entities matching 'manifest doctor'"]
+    reply = m.ok("checkpoint", learned="the vault holds nothing; the code graph does",
+                 subthreads=["where it lives", "what main does"], next_targets=named)
+    assert reply["stop"] is True
+    assert reply["open_targets"] == named
+    assert "library rounds only" in reply["note"] and "outside graph" in reply["note"]

@@ -712,7 +712,7 @@
         "symbol": "checkpoint"
       },
       "fingerprint": {
-        "source_sha256": "7b9c1a21740c50df8deb8ea44ed028b500e36026fa05b2f6c94d785b05f086c9",
+        "source_sha256": "23bfc93cf9c085de820d5514db7cd35e2d4ad4cd7e361fe72473e7d995b27f82",
         "schema_sha256": "c6b9173805e13ed6edc87f9a1c8d9a6d6d8e6870c5986b02c1acd45be76e5e41",
         "effect": "write",
         "open_world": false,

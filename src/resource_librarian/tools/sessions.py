@@ -1644,7 +1644,18 @@ def checkpoint(ctx: Context, learned: str, subthreads: list[str] | None = None,
                  "next_targets": targets, "stop": stop,
                  "stop_reason": "the last round added no new candidates and no new "
                                 "vocabulary" if stop else ""})
-    return {"round": last["n"], "stop": stop, **({"note": kept_note} if kept_note else {})}
+    notes_ = [kept_note] if kept_note else []
+    if stop and targets:
+        # F-B4-9 (Gate 2, 2026-12-10): one empty library round fired the stopping rule while
+        # the Lead's own next targets were an outside code graph it had not read yet; it took
+        # stop for "done", advanced, and closed the brief a gap with the graph tools offered.
+        notes_.append("the stopping rule covers library rounds only, not the targets you "
+                      "named: read them with the tools this phase offers (an outside graph's "
+                      "search and content tools, read_source_*, web_search) before you "
+                      "advance, or say in the synthesis why not")
+    return {"round": last["n"], "stop": stop,
+            **({"open_targets": targets} if stop and targets else {}),
+            **({"note": "; ".join(notes_)} if notes_ else {})}
 
 
 @tool("add_candidate", tier="contribute", effect="write", phases=("search", "judge"),
