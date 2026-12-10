@@ -309,8 +309,12 @@ def estimate_call_usd(
     return math.ceil(unrounded * 100_000_000) / 100_000_000
 
 
-def _external_ledgers_unlocked(vault: Any) -> dict[str, float]:
-    """Read per-vault committed spend from shared ``media-spend.jsonl`` and ``tts-spend.jsonl``."""
+def _external_ledgers_unlocked(vault: Any, *, strict: bool = True) -> dict[str, Any]:
+    """Read per-vault committed spend from shared ``media-spend.jsonl`` and ``tts-spend.jsonl``.
+
+    ``strict`` (paid-call gates) raises when a ledger cannot be read. Status readers pass
+    ``strict=False`` and get the readable totals plus ``unreadable``: a status page reports a
+    broken ledger instead of failing with it, and still shows the ceiling as reached."""
     # N2 (2026-12-09): a ledger that does not exist yet is $0 (`_entries` returns []), but one
     # that cannot be read or parsed fails closed - it was counted as $0, so a corrupt or locked
     # ledger let paid calls through the library ceiling.
@@ -318,15 +322,22 @@ def _external_ledgers_unlocked(vault: Any) -> dict[str, float]:
     # (`committed(..., vault=)`), instead of against no library's ceiling.
     from . import media_router, tts
 
-    totals: dict[str, float] = {}
+    totals: dict[str, Any] = {"unreadable": [], "untagged_usd": 0.0}
     for label, ledger in (("media", media_router), ("tts", tts)):
         try:
             with ledger._ledger():
-                totals[label] = round(ledger.committed(ledger._entries(), vault=vault), 8)
+                entries = ledger._entries()
+                totals[label] = round(ledger.committed(entries, vault=vault), 8)
+                # Shown, not subtracted: rows from before ledgers carried a library tag.
+                totals["untagged_usd"] = round(totals["untagged_usd"] + ledger.committed(
+                    [e for e in entries if not e.get("vault")]), 8)
         except Exception as exc:                                   # noqa: BLE001
-            raise BudgetCeilingError(
-                f"the {label} spend ledger could not be read ({type(exc).__name__}: "
-                f"{str(exc)[:160]}); paid calls stop until it is repaired") from exc
+            if strict:
+                raise BudgetCeilingError(
+                    f"the {label} spend ledger could not be read ({type(exc).__name__}: "
+                    f"{str(exc)[:160]}); paid calls stop until it is repaired") from exc
+            totals[label] = 0.0
+            totals["unreadable"].append(f"{label}: {type(exc).__name__}: {str(exc)[:120]}")
     return totals
 
 
@@ -515,6 +526,8 @@ class UsageLog:
             return False
         try:
             return committed_usd(self.vault) >= ceiling - _EPS
+        except BudgetCeilingError:
+            return True                       # an unreadable spend ledger stops paid calls
         except OSError:
             return False
 
@@ -627,7 +640,7 @@ def spent_usd(vault: Any) -> float:
     """Dollars known to be spent: reported costs plus priced cleanup tokens (and per-vault media/TTS)."""
     with _spend_lock(vault):
         usage_spent = _spent_usd_unlocked(vault)
-        external = _external_ledgers_unlocked(vault)
+        external = _external_ledgers_unlocked(vault, strict=False)
         return round(usage_spent + external["media"] + external["tts"], 8)
 
 
@@ -674,13 +687,19 @@ def budget_details(vault: Any) -> dict[str, Any]:
         ceiling = _ceiling_value(vault)
         usage_spent, unpriced = _scan_usage_totals_unlocked(vault)
         open_reserved, unknown_liability = _reservation_totals_unlocked(vault)
-        external = _external_ledgers_unlocked(vault)
+        external = _external_ledgers_unlocked(vault, strict=False)
         usage_committed = round(usage_spent + open_reserved + unknown_liability, 8)
         spent_total = round(usage_spent + external["media"] + external["tts"], 8)
         committed = round(usage_committed + external["media"] + external["tts"], 8)
         remaining = max(0.0, round(ceiling - committed, 6)) if ceiling is not None else None
         over = ceiling is not None and committed >= ceiling - _EPS
+        if external["unreadable"] and ceiling is not None:
+            over, remaining = True, 0.0        # paid calls are stopped until the ledger is repaired
         return {
+            "ledger_unreadable": external["unreadable"],
+            # Media/TTS spend recorded before rows carried a library tag; it counts against
+            # every library's ceiling (N3). Reported so a person can see where it comes from.
+            "shared_untagged_usd": external["untagged_usd"],
             "ceiling_usd": ceiling,
             "spent_usd": spent_total,
             "reserved_usd": open_reserved,

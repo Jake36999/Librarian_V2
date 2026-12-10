@@ -91,9 +91,27 @@ def test_untagged_media_row_counts_against_the_library_ceiling(vault):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"type": "charge", "cost_usd": 0.08, "service": "video",
                                 "model": "m"}) + "\n", encoding="utf-8")
-    assert usage_log.budget_details(vault)["by_ledger"]["media"] == pytest.approx(0.08)
+    details = usage_log.budget_details(vault)
+    assert details["by_ledger"]["media"] == pytest.approx(0.08)
+    assert details["shared_untagged_usd"] == pytest.approx(0.08)
     with pytest.raises(usage_log.BudgetCeilingError):
         usage_log.reserve_budget(vault, estimate_usd=0.05, role="lead", task="over")
+
+
+def test_status_reports_an_unreadable_ledger_and_stays_closed(vault):
+    """N2 refined (2026-12-10): the status readers report a broken side ledger instead of
+    raising, show the ceiling as reached, and the paid-call gate still refuses."""
+    vault.set_setting("budget", "ceiling_usd", 0.10)
+    path = media_router.ledger_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{not json\n', encoding="utf-8")
+    details = usage_log.budget_details(vault)
+    assert details["ledger_unreadable"] and details["ledger_unreadable"][0].startswith("media:")
+    assert details["over"] is True and details["remaining_usd"] == 0.0
+    assert usage_log.spent_usd(vault) == 0.0
+    assert usage_log.UsageLog(vault).over_ceiling() is True
+    with pytest.raises(usage_log.BudgetCeilingError):
+        usage_log.committed_usd(vault)
 
 
 # --- N4 -------------------------------------------------------------------------------
