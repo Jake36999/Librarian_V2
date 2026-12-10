@@ -218,3 +218,12 @@ def test_head_moving_after_approval_is_recorded_at_implement(toy: Path, tmp_path
     assert done["status"] == "completed", done
     drift = done["implement_repository_state"]["head_drift"]
     assert drift and drift["head"] == git(toy, "rev-parse", "HEAD").strip()
+
+
+def test_a_relative_repository_is_refused_at_create(toy: Path, tmp_path: Path):  # noqa: F811
+    """LH-3 2026-12-10: a project name in repository resolved against the Core's own folder."""
+    service, ctx, _workers, ticket = implementation_ticket(toy, tmp_path, ["good"], target="candidate")
+    spec = {**ticket["spec"], "repository": "Gate2-DevRepo"}
+    spec.pop("execution_path", None)
+    with pytest.raises(WorkError, match="full folder path"):
+        service.create(ctx, spec, "relative-repo")

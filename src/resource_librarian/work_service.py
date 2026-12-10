@@ -128,6 +128,12 @@ def validate_spec(spec: dict) -> dict:
     if spec["type"] == "implementation":
         if not all(spec.get(k) for k in ("repository", "python", "work_package")):
             raise WorkError("implementation needs repository, python and work_package")
+        # A relative repository resolves against the Core's own working folder at implement
+        # time, not the project (LH-3, 2026-12-10: "Gate2-DevRepo" became <core cwd>\Gate2-DevRepo).
+        from pathlib import Path as _Path
+        if not _Path(str(spec["repository"])).is_absolute():
+            raise WorkError("WORK_SPEC_INVALID: repository is the working tree's full folder path "
+                            "(the project's attached folder), not a project name or relative path")
         if target == "landed" and not all(spec.get(k) for k in ("target_branch", "target_head")):
             raise WorkError("landing requires an explicit target_branch and target_head")
     return spec
