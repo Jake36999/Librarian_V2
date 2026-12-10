@@ -228,3 +228,25 @@ def test_a_note_cannot_quote_the_summary_card_of_a_backed_source(vault):
     ok = call(vault, "write_note", folder="Notes", name="Latency", frontmatter=related,
               body='It says "measured latency dropped from 40ms to 12ms in bench".')
     assert ok["written"] == "Notes/Latency.md"
+
+
+def test_a_source_linked_only_in_the_body_is_held_to_its_words(vault):
+    """LH-2 attempt 4: the Source was linked in the body, not in `related`, and its
+    summary card was quoted as "the source states"."""
+    from resource_librarian.evidence import EvidenceStore
+    ev = EvidenceStore(vault).put("pdf_text", "https://example.org/backed2",
+                                  {"text": "Measured latency dropped from 40ms to 12ms in bench."})
+    add_source(vault.root, "Backed Paper",
+               "Card-only summary paraphrase claiming zero latency everywhere.",
+               "Fast inference.", extra_fm=f"kind: paper\nevidence: ['{ev.id}']")
+    card = call(vault, "write_note", folder="Notes", name="Brief",
+                body='[[Sources/repository/Backed Paper|Backed Paper]] says "card-only summary '
+                     'paraphrase claiming zero latency everywhere".')
+    assert card["error"] == "invalid_arguments" and "card-only" in card["detail"]
+    call(vault, "write_note", folder="Notes", name="Older Draft Of The Latency Brief",
+         body="An older line that someone wrote down here once.")
+    ok = call(vault, "write_note", folder="Notes", name="Brief",
+              body='[[Backed Paper]] says "measured latency dropped from 40ms to 12ms in bench"; '
+                   'the older note "Older Draft Of The Latency Brief" said "an older line that '
+                   'someone wrote down here once" ([[Older Draft Of The Latency Brief]]).')
+    assert ok["written"] == "Notes/Brief.md", ok
