@@ -149,8 +149,34 @@ def terms_from(text: str) -> list[str]:
     return out
 
 
+_LETTER_DIGIT = re.compile(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])")
+
+
+def split_spellings(term: str) -> list[str]:
+    """The ways the index may have split a word that mixes letters and digits ("H2O" written
+    "H$_2$O" reads as "h 2 o", and "H_2O" as "h 2o"), as FTS phrases. F-B4-14 (Gate 2,
+    2026-12-10): a search for "H2O" missed the library's own H2O paper."""
+    if " " in term or not term.isalnum():
+        return []
+    parts = [p for p in _LETTER_DIGIT.split(term) if p]
+    if len(parts) < 2 or len(parts) > 4:
+        return []
+    out: list[str] = []
+    for mask in range(1, 2 ** (len(parts) - 1)):
+        words, word = [], parts[0]
+        for i, part in enumerate(parts[1:]):
+            if mask >> i & 1:
+                words.append(word)
+                word = part
+            else:
+                word += part
+        out.append(" ".join(words + [word]))
+    return out
+
+
 def _fts_query(terms: Sequence[str]) -> str:
-    return " OR ".join('"' + t.replace('"', "") + '"' for t in terms if t.strip())
+    phrases = [v for t in terms if t.strip() for v in (t, *split_spellings(t))]
+    return " OR ".join('"' + t.replace('"', "") + '"' for t in phrases)
 
 
 def _matched(text: str, terms: Sequence[str]) -> tuple[str, ...]:

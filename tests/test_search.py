@@ -131,3 +131,29 @@ def test_a_need_is_not_covered_by_its_common_words(vault):
         assert search(Engine(index, heuristics), "lattice QCD MILC").verdict == "covered"
     finally:
         index.close()
+
+
+@pytest.mark.parametrize("query", ["H2O", "h2o heavy hitter", "the H2O paper"])
+def test_a_name_written_with_markup_or_an_underscore_is_found_by_its_plain_spelling(vault, query):
+    """F-B4-14 (Gate 2, 2026-12-10): 'H2O' found nothing, because the note is titled
+    'H$_2$O: ...' and filed as 'H_2O ...'; the index reads those as 'h 2 o' and 'h 2o'.
+    The Lead then told the person the library held no H2O paper."""
+    add_source(vault.root, "Zhang, 2023 - H_2O Heavy-Hitter Oracle",
+               "H$_2$O: Heavy-Hitter Oracle evicts KV cache entries by accumulated attention.",
+               "Bounded KV cache memory for long generation.", kind_folder="paper")
+    for i in range(4):
+        add_source(vault.root, f"filler {i}", f"Unrelated tool number {i} for pictures.")
+    index = Index(vault)
+    index.refresh()
+    try:
+        r = search(Engine(index, vault.config()["heuristics"]), query)
+        assert "Zhang, 2023 - H_2O Heavy-Hitter Oracle" in [x.name for x in r.results]
+    finally:
+        index.close()
+
+
+def test_split_spellings_cover_the_ways_an_index_reads_a_letter_digit_word():
+    from resource_librarian.search import split_spellings
+    assert split_spellings("H2O") == ["H 2O", "H2 O", "H 2 O"]
+    assert split_spellings("Llama2") == ["Llama 2"]
+    assert split_spellings("database") == [] and split_spellings("change data") == []
