@@ -141,11 +141,14 @@ resource-librarian --vault ~/MyResearch doctor   # vault health check
 
 ### MCP server
 
-Exposes the same tool registry over the Model Context Protocol (stdio), so any MCP-compatible host (Claude Code, Cursor, etc.) can use it as a research tool.
+Offers the library's tools over the Model Context Protocol (stdio), so any MCP-compatible host (Claude Code, Cursor, etc.) can use it as a research tool.
+
+The MCP server **never opens the library itself**. It is a thin client: every call is forwarded to the **running Librarian Core** for that library over its private loopback endpoint, so the Core's access rules, spend ceiling and write serialisation apply to MCP calls exactly as to the app. Start the library's Core first; without one, calls are refused with `CORE_REQUIRED`. One MCP process serves one library, fixed at launch. Its server instructions name the build it runs (`Build: ...`, the same line as `resource-librarian --version`). See [docs/agent-guide.md](docs/agent-guide.md) for connection troubleshooting.
 
 ```bash
 resource-librarian --vault ~/MyResearch mcp                    # consult tier (read-only)
 resource-librarian --vault ~/MyResearch mcp --tier contribute  # contribute tier (sessions + writes)
+resource-librarian identity                                    # this build: version, commit, dirty flag
 ```
 
 ### Obsidian plugin

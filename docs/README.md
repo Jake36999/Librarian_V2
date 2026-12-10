@@ -12,6 +12,9 @@
 - [terminology.md](terminology.md) — Canonical Librarian V3 glossary
 - [migration.md](migration.md) — Vault format and upgrade notes
 - [regression-manifest.md](regression-manifest.md) — Release acceptance gate and regression mapping
+- [architecture-contracts.md](architecture-contracts.md) — The five cross-cutting contracts (identity, offer trace, receipts, context manifest, plugin handshake) and their V3.0 status
+- [plugin-discovery.md](plugin-discovery.md) — How the Core finds and checks plugins (Geo-Grapher, Digital Studio)
+- [release/v3.0-scope.md](release/v3.0-scope.md) — What V3.0 contains and what it leaves out
 - [policy/README.md](policy/README.md) — Agent authority ([agent-roles-and-authority.md](policy/agent-roles-and-authority.md)) and composition ([composition.md](policy/composition.md))
 
 ## Routing, Qualification & Models

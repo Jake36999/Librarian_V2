@@ -12,10 +12,10 @@ you can re-check rather than trust this page.
 The MCP server (`resource-librarian mcp`) **holds no library state**
 (`src/resource_librarian/mcp_server.py`). It is a thin client: every tool call is
 forwarded to the **running Librarian Core** for one library, over that Core's
-loopback endpoint (`call_core`, `mcp_server.py:114`). Two things must be true:
+loopback endpoint (`call_core`, `mcp_server.py:108`). Two things must be true:
 
 1. **The MCP process knows which library.** It looks for one in this order
-   (`serve`, `mcp_server.py:232`):
+   (`serve`, `mcp_server.py:266`):
    - `--vault <path>` on its command line;
    - the environment variable `LIBRARIAN_VAULT`;
    - otherwise, the library that contains the session's working directory.

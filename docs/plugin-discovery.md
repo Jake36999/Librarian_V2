@@ -1,0 +1,62 @@
+# Plugins: how the Core finds them and what it checks
+
+Updated 2026-12-10 (V3 closeout A2.6, A2.9). This page replaces `docs/studio-repository.md`
+from `feat/video-plugin`. The plugin contract (AM-03) is in `src/resource_librarian/plugin_contract.py`.
+
+## The rule
+
+A plugin is something the Core runs or serves, but whose code lives in its own repository.
+The Core owns the library, the API keys, the spend ceiling and the access rules. A plugin
+reaches them only through the Core's routes and tools. A plugin never adds its own schema
+to a normal library: an expansion pack is active only in a library whose `library_type`
+names it (`/api/library/mode`, `.librarian/library-mode.json`).
+
+| Plugin | Kind | Repository | How the Core finds it |
+|---|---|---|---|
+| Geo-Grapher | `sidecar` (one service per library) | `F:\uv-data\Geo_Grapher` | the library's `.librarian/geographer.json` names the pinned wheel's command; the Core starts `serve-graphs` when the library opens |
+| Digital Studio | `library_mode` expansion | `F:\video generation\Librarian_Digital_Studio` | the Studio's own MCP server (`video-pipeline`) calls the Core's media, review and TTS routes; the Core does not load Studio code |
+
+## The handshake (contract 5)
+
+1. **Core contract.** `core_contract()` advertises the contract version (`"1"`), the Core
+   version, the protocol version, plugin kinds, the five degraded states (`healthy`,
+   `absent`, `unavailable`, `incompatible`, `interrupted`) and Core capabilities.
+2. **Plugin manifest.** A plugin answers with `plugin_id`, `plugin_version`, `kind`,
+   `contract_version`, `core_version_range` (for example `">=3.0.0,<4.0.0"`),
+   `library_types` and `capabilities`.
+3. **Evaluation.** `evaluate_handshake(manifest, library_type=...)` returns `ok`, `state`,
+   `active_for_library` and a reason. A wrong contract version or a Core version outside
+   the range is `incompatible`.
+
+**The Core observes; it does not take a plugin's word for its state.**
+- Geo-Grapher: once its service reports ready, the Core calls `GET /api/contract` with the
+  per-library token and evaluates the manifest (`GeoService._probe_contract`). The Geo
+  MCP endpoint is handed to the library's agents only after that probe, and never when the
+  contract is incompatible. A Geo-Grapher built before the contract route (0.2.0) is
+  reported `unverified` and keeps working.
+- `/api/meta` → `plugins.geo-grapher` shows what the Core observed: `state`,
+  `plugin_version`, `contract_state`, `contract_reason` and `capabilities`.
+- `POST /api/plugins/handshake` answers for `geo-grapher` from that observation
+  (`observed: true`) whatever the request body says. For any other plugin it evaluates the
+  manifest sent and marks the answer `observed: false`.
+- `geographer contract` prints the same manifest without starting a service, so an install
+  can be checked before a library uses it.
+
+## Digital Studio
+
+What stays in Core, because it extends the Librarian's own architecture (owner, 2026-12-10):
+- the media client, routes and service pack (`media_client.py`, `service_adapters.py`,
+  `service_routes.py`, `standard/service_expectations/core.json`), `media_router.py`,
+  `review_router.py`, `tts.py` and `stt.py`; every spend is reserved against the library
+  ceiling and receipted (contract 3);
+- the generic project media route `GET /api/project/media` (images, video, audio from an
+  attached project folder, with byte ranges; `media_view.py`).
+
+What belongs to the Studio plugin and is out of Core's scope: the Studio UI (Tracks and
+Videos pages), the episode, track and draft-decision routes, the video pipeline, episode
+schemas and the Studio profile and skin. They live in `Librarian_Digital_Studio`, or on
+`feat/studio-track-ui` until the Studio carries them.
+
+The Studio finds this repository through `LIBRARIAN_REPO_ROOT` (the folder that contains
+`src/resource_librarian`) and runs its own tests there. Its own plugin manifest lives in
+the Studio repository.
