@@ -210,3 +210,21 @@ def test_a_note_naming_no_source_quotes_freely(vault):
     out = call(vault, "write_note", folder="Notes", name="Plan",
                body='The person said "read the Scrum Guide before the first sprint starts".')
     assert out["written"] == "Notes/Plan.md"
+
+
+def test_a_note_cannot_quote_the_summary_card_of_a_backed_source(vault):
+    """LH-2 attempt 3: card-only lines were quoted while the note said they were
+    paraphrased - a note quotes the source's passages, as a draft does."""
+    from resource_librarian.evidence import EvidenceStore
+    ev = EvidenceStore(vault).put("pdf_text", "https://example.org/backed",
+                                  {"text": "Measured latency dropped from 40ms to 12ms in bench."})
+    add_source(vault.root, "Backed Paper",
+               "Card-only summary paraphrase claiming zero latency everywhere.",
+               "Fast inference.", extra_fm=f"kind: paper\nevidence: ['{ev.id}']")
+    related = {"related": ["[[Backed Paper]]"]}
+    card = call(vault, "write_note", folder="Notes", name="Latency", frontmatter=related,
+                body='It says "card-only summary paraphrase claiming zero latency everywhere".')
+    assert card["error"] == "invalid_arguments" and "card-only" in card["detail"]
+    ok = call(vault, "write_note", folder="Notes", name="Latency", frontmatter=related,
+              body='It says "measured latency dropped from 40ms to 12ms in bench".')
+    assert ok["written"] == "Notes/Latency.md"

@@ -167,9 +167,11 @@ def _check_related_quotes(ctx: Context, related: Any, text: str) -> None:
     """A note that names Sources in `related` quotes them truly (LH-2, 2026-12-10: a
     synthesis note said every quotation was checked, and one was not in the source).
 
-    Each double-quoted span of six or more words must be found in one of those Sources:
-    its own passages, or its note (a summary card is the librarian's reading, not a
-    fabrication). Quotes of anything else, and notes naming no Source, are not checked."""
+    Each double-quoted span of six or more words must be found in one of those Sources as
+    check_quote finds a citable quote: in its own passages, never only on the summary card
+    of a Source that has them (LH-2 attempt 3: card lines were quoted while the note said
+    they were paraphrased). Quotes of anything else, and notes naming no Source, are not
+    checked."""
     prose = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", text or "", flags=re.S))
     spans = [m.group(1) or m.group(2) for m in _QUOTED.finditer(prose)]
     pieces = [p.strip(" .,;:") for s in spans for p in re.split(r"\.\.\.|…", s)]
@@ -178,16 +180,13 @@ def _check_related_quotes(ctx: Context, related: Any, text: str) -> None:
         return
 
     def check(engine):
-        from .sessions import _normal, _quote_found, _quote_miss
+        from .sessions import _quote_found, _quote_miss
         sources = _related_sources(engine, related)
         if not sources:
             return []
-        cards = {s: _normal((ctx.vault.root / engine.index.note_row(s)["path"]).read_text(
-            encoding="utf-8", errors="replace")) for s in sources}
         missing = []
         for piece in pieces:
-            needle = _normal(piece)
-            if any(needle in cards[s] or _quote_found(ctx, engine, s, piece) for s in sources):
+            if any(_quote_found(ctx, engine, s, piece) for s in sources):
                 continue
             missing.append(f"\"{piece[:160]}\": {_quote_miss(ctx, engine, sources[0], piece)}")
         return missing
