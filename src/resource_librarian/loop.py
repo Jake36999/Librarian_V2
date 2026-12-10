@@ -142,6 +142,23 @@ RESULT_CHARS = 16_000
 KEEP_RESULTS = 6
 OLD_RESULT_CHARS = 700
 OLD_ARGUMENT_CHARS = 300
+# F-B4-8 (Gate 2, 2026-12-10): a session's bookkeeping after its reads (checkpoint, advance,
+# decide, record_*, close_*) is more than KEEP_RESULTS calls, so by the time the Lead wrote
+# its synthesis the code it had read from an outside graph was down to 700 chars of envelope
+# and two Leads described main() and run_checks from memory, wrongly. The newest
+# KEEP_EVIDENCE results of tools that return source text stay whole (envelope dropped)
+# however much bookkeeping follows them; each is already capped at RESULT_CHARS.
+KEEP_EVIDENCE = 4
+EVIDENCE_READS = frozenset({
+    "get_note", "read_file", "read_project", "read_source_file", "read_source_section",
+    "read_evidence", "read_result", "read_url", "deep_read", "deep_read_note", "sandbox_read",
+})
+
+
+def _is_evidence_read(name: str) -> bool:
+    """A tool whose result is source text the answer will rest on: the built-in readers, and
+    every offered outside tool (the outside offer is read-only, BCR-08)."""
+    return name in EVIDENCE_READS or name.startswith("mcp__")
 # MF-011: compaction bounds each old result, not the whole request. Every
 # dispatched request - system prompt, tool schemas, the whole rendered
 # history - plus its output reserve must fit the route's context window.
@@ -288,16 +305,17 @@ ADOPTED_LENSES = (
 LENS_CHARS = 800
 
 
-def _compact_result(content: str) -> str:
-    """An older tool result: its session envelope dropped, the rest clipped."""
+def _compact_result(content: str, clip: bool = True) -> str:
+    """An older tool result: its session envelope dropped, the rest clipped (unless it is
+    evidence kept whole, `clip=False`)."""
     try:
         value = json.loads(content)
     except ValueError:
         value = None
-    if isinstance(value, dict):
+    if isinstance(value, dict) and "session" in value:
         value.pop("session", None)
         content = json.dumps(value, ensure_ascii=False, default=str)
-    if len(content) > OLD_RESULT_CHARS:
+    if clip and len(content) > OLD_RESULT_CHARS:
         content = (content[:OLD_RESULT_CHARS] + f"... [older result, {len(content)} chars, "
                    f"trimmed: call the tool again if you need it]")
     return content
@@ -1186,11 +1204,15 @@ class Loop:
         immediately before the current user turn, preserving the cacheable prior history."""
         tool_at = [i for i, m in enumerate(self.messages) if m.get("role") == "tool"]
         keep = set(tool_at[-KEEP_RESULTS:])
+        evidence = set([i for i in tool_at
+                        if _is_evidence_read(str(self.messages[i].get("name") or ""))]
+                       [-KEEP_EVIDENCE:]) - keep
         cutoff = tool_at[-KEEP_RESULTS] if len(tool_at) > KEEP_RESULTS else 0
         out: list[dict[str, Any]] = []
         for i, m in enumerate(self.messages):
             if m.get("role") == "tool" and i not in keep:
-                m = {**m, "content": _compact_result(str(m.get("content") or ""))}
+                m = {**m, "content": _compact_result(str(m.get("content") or ""),
+                                                     clip=i not in evidence)}
             elif m.get("role") == "assistant" and m.get("tool_calls") and i < cutoff:
                 m = {**m, "tool_calls": [_compact_call(c) for c in m["tool_calls"]]}
             out.append(m)

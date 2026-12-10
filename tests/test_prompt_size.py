@@ -56,3 +56,32 @@ def test_upkeep_tools_are_not_offered_while_a_session_is_working():
     assert "vault_commit" not in working and "doctor" not in working
     assert {"web_search", "ingest", "advance", "capabilities"} <= working
     assert not working & loop_mod.UPKEEP_TOOLS
+
+
+def test_source_text_read_before_the_bookkeeping_is_still_whole_when_the_answer_is_written():
+    """F-B4-8: after a session read code from an outside graph, checkpoint / advance /
+    record_* / close_* pushed the reads out of the KEEP_RESULTS window, and the Lead wrote
+    its synthesis from a 700-char envelope. The newest evidence reads stay whole."""
+    from resource_librarian.loop import KEEP_EVIDENCE
+    lp = make_loop()
+    body = {"chunks": [{"text": "def run_checks(rows):\n" + "    pass\n" * 300}],
+            "session": {"phase": "search"}}
+    reads = ["get_note", "mcp__geo-grapher__get_entity_content", "read_source_section",
+             "mcp__geo-grapher__get_entity_content", "read_project"]
+    upkeep = ["checkpoint", "research_round", "advance", "decide", "record_assumptions",
+              "advance", "record_synthesis", "write_note", "close_brief", "close_session"]
+    for i, name in enumerate(reads + upkeep):
+        lp.messages.append({"role": "assistant", "content": "",
+                            "tool_calls": [{"id": f"c{i}", "name": name, "arguments": {}}]})
+        lp.messages.append({"role": "tool", "tool_call_id": f"c{i}", "name": name,
+                            "content": json.dumps(body)})
+    tools = [m for m in lp.view() if m["role"] == "tool"]
+    whole = [m["name"] for m in tools[:len(reads)] if "older result" not in m["content"]]
+    assert whole == reads[-KEEP_EVIDENCE:]                       # the newest reads, whole
+    kept = next(m for m in tools if m["name"] == "read_project")["content"]
+    assert "def run_checks" in kept and "    pass\n" * 300 in json.loads(kept)["chunks"][0]["text"]
+    assert '"session"' not in kept                                # the envelope still goes
+    assert "older result" in tools[0]["content"]                  # the oldest read is clipped
+    upkeep_views = tools[len(reads):]
+    assert all(m["content"] == json.dumps(body) for m in upkeep_views[-6:])
+    assert all("older result" in m["content"] for m in upkeep_views[:-6])
