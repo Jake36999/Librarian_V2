@@ -1312,3 +1312,14 @@ def test_idempotent_finding_note_is_committed_once(vault):
         "version": first_version, "status": "draft"}]
     with pytest.raises(WorkError, match="WORK_REQUEST_CONFLICT"):
         service.note(ticket["id"], {**event, "complete": False}, idempotency_key="finding:stable")
+
+
+def test_a_source_naming_a_project_reads_the_project_not_the_library(vault):
+    """LH-3 2026-12-10: tool-less project sources defaulted to read_file and all went missing."""
+    ctx = person(vault)
+    result = assemble(ctx, [{"id": "p", "reason": "target",
+                             "arguments": {"project": "Nowhere", "path": "src/a.py"}},
+                            {"id": "f", "reason": "library file", "arguments": {"path": "absent.md"}}])
+    by_id = {s["id"]: s for s in result["sources"]}
+    assert by_id["p"]["tool"] == "read_project" and by_id["f"]["tool"] == "read_file"
+    assert set(result["required_gaps"]) == {"p", "f"} and by_id["p"]["gap"]

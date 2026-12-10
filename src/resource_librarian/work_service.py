@@ -1023,7 +1023,9 @@ class WorkService:
                 self._record(ticket_id, context=context["reference"],
                              context_reuse={"key": context["reuse_key"], "reused": context["reused"]})
                 if not context["complete"]:
-                    raise WorkError("WORK_CONTEXT_GAPS: " + ", ".join(context["required_gaps"]))
+                    why = {e["id"]: e.get("gap", "") for e in context.get("sources", []) if isinstance(e, dict)}
+                    raise WorkError("WORK_CONTEXT_GAPS: " + "; ".join(
+                        g + (" (" + why[g] + ")" if why.get(g) else "") for g in context["required_gaps"]))
                 plan_payload = {"specification": t["spec"], "context": context}
                 if repo_state is not None:
                     plan_payload["repository_state"] = repo_state

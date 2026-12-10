@@ -170,6 +170,13 @@ def _content(result: dict) -> str:
     return canonical(result)
 
 
+def _default_tool(source: dict) -> str:
+    """A source that names a project is a project file (LH-3, 2026-12-10: defaulting it to
+    read_file looked for the path inside the library and every source came back missing)."""
+    args = source.get("arguments")
+    return "read_project" if isinstance(args, dict) and args.get("project") else "read_file"
+
+
 def assemble(ctx: Any, sources: list[dict]) -> dict:
     """Every acquisition goes through Registry: artifacts never grant read authority."""
     if not isinstance(sources, list) or not 1 <= len(sources) <= 100:
@@ -182,7 +189,7 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
         identities.add(identity)
         parts: list[dict] = []
         entry = {"id": identity, "required": source.get("required", True),
-                 "reason": source["reason"], "tool": source.get("tool", "read_file"),
+                 "reason": source["reason"], "tool": source.get("tool", _default_tool(source)),
                  "arguments": source.get("arguments", {}), "status": "missing"}
         try:
             tool, args = entry["tool"], entry["arguments"]
