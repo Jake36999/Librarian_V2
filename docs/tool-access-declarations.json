@@ -112,7 +112,7 @@
         "symbol": "add_candidate"
       },
       "fingerprint": {
-        "source_sha256": "e3647d588bd287bac09bde9be07cee3ea49892b5614b1ba873cb30d136228311",
+        "source_sha256": "51604b357e202fa9dc41dd236f4cc3e0dc31ec84c08a6b7a9930e7fd91250228",
         "schema_sha256": "7ed6fbc2fd45ad3f8d844bf67cbf32995ec491d78eed485d1bd4988d17c5d184",
         "effect": "write",
         "open_world": false,

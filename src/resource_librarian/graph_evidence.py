@@ -229,6 +229,10 @@ def resolve(ctx: Any, handle: str) -> dict[str, Any]:
     if match is None:
         raise TypeError(f"{handle!r} is not a graph citation; one reads '<graph-label>/doc:N'")
     if GET_DOCUMENT not in REGISTRY:
+        if GET_ENTITY_CONTENT in REGISTRY:
+            raise Refusal("GRAPH_UNAVAILABLE", f"{handle}: this library's Geo-Grapher is "
+                          "connected with code graphs only, and no paper-document tool; a "
+                          "code graph has no doc:N citations")
         raise Refusal("GRAPH_UNAVAILABLE", f"{handle}: this library's Geo-Grapher is not "
                       "connected, so the citation cannot be resolved")
     out = REGISTRY.get(GET_DOCUMENT).fn(ctx, graph_id=match["graph"],

@@ -40,9 +40,9 @@ def note(ctx: Context, value: str) -> str:
         # This is a returned, root-qualified index name, not a vault path.
         # Never collapse it to README (or guess when it no longer exists).
         return value.strip()
-    from ..graph_evidence import is_handle
-    if is_handle(value):
-        return value.strip()            # a paper graph's cite_as, never cut to 'doc:N'
+    from ..graph_evidence import is_code_handle, is_handle
+    if is_handle(value) or is_code_handle(value):
+        return value.strip()            # a graph's cite_as, never cut to 'doc:N' or 'entity:...'
     name = _clean_note(value)
     stems: dict[str, list[str]] = {}
     for path in notes.iter_paths(ctx.vault.root):

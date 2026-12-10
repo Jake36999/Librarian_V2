@@ -112,3 +112,21 @@ def test_this_librarys_own_graph_is_not_called_a_candidate_never_evidence():
                      effect="read", card=Card("search papers", "x"), external=True, schema={})
     assert phase_tool_hint("search", [geo]) == ""
     assert "mcp__scholar__paper_search" in phase_tool_hint("search", [geo, other])
+
+
+def test_a_paper_citation_with_only_code_graphs_connected_says_so():
+    """Gate 2 B4: the refusal said Geo was 'not connected' while its code tools were live."""
+    from resource_librarian import graph_evidence
+    from resource_librarian.registry import REGISTRY, Card, ToolSpec
+    from resource_librarian.rules import Refusal
+    if graph_evidence.GET_DOCUMENT in REGISTRY or graph_evidence.GET_ENTITY_CONTENT in REGISTRY:
+        pytest.skip("a Geo-Grapher is registered in this process")
+    REGISTRY.register(ToolSpec(name=graph_evidence.GET_ENTITY_CONTENT, tier="contribute", effect="read",
+                               card=Card("x"), fn=lambda ctx, **kw: {}, needs_vault=False, external=True,
+                               schema={"type": "object", "properties": {}}))
+    try:
+        with pytest.raises(Refusal) as err:
+            graph_evidence.resolve(None, "aletheia_toolchain/doc:1")
+        assert "code graphs only" in str(err.value)
+    finally:
+        REGISTRY.unregister(graph_evidence.GET_ENTITY_CONTENT)

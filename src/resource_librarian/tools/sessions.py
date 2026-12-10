@@ -1658,6 +1658,9 @@ def checkpoint(ctx: Context, learned: str, subthreads: list[str] | None = None,
             **({"note": "; ".join(notes_)} if notes_ else {})}
 
 
+CODE_ENTITY_ID = re.compile(r"(?:entity:)+[0-9a-f]{64}")
+
+
 @tool("add_candidate", tier="contribute", effect="write", phases=("search", "judge"),
       resolve={"source": "note", "brief": "brief"},
       card=Card("Put a catalogued source forward as a candidate by hand: a note name, or a "
@@ -1666,7 +1669,14 @@ def checkpoint(ctx: Context, learned: str, subthreads: list[str] | None = None,
                 "you know of a source a round did not surface, such as a paper you read in "
                 "the graph"))
 def add_candidate(ctx: Context, source: str, brief: str = "") -> dict:
-    from ..graph_evidence import is_handle, resolve
+    from ..graph_evidence import is_code_handle, is_handle, resolve
+    if is_code_handle(source) or CODE_ENTITY_ID.fullmatch(source.strip()):
+        # F-B4-10 (Gate 2, 2026-12-10): the Lead tried three spellings of a code-entity
+        # handle and got "no note named ..." each time, then a paper-graph refusal.
+        raise TypeError(
+            "a code entity is not a catalogued source, so it cannot be a candidate: cite it "
+            "by its handle in your answer and in claims (record_application checks a quote "
+            "against the entity), and close the brief with what the graph showed")
     session = _session(ctx)
     target_brief = (session.briefs.get(brief) if brief
                     else (next(iter(session.briefs.values())) if len(session.briefs) == 1 else None))
