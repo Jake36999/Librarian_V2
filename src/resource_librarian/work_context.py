@@ -299,6 +299,11 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
     artifact = {"schema_version": 1, "assembler_version": SETTINGS["assembler_version"],
                 "settings": SETTINGS, "sources": entries, "required_gaps": gaps,
                 "complete": not gaps, "source_count": len(entries) - sum(bool(s.get("part_of")) for s in entries),
+                # Which delivered sources came from a modified working copy, and which could
+                # not be checked (FND-29): research and implementation tickets alike record it.
+                "dirty_state": {"dirty": [s["id"] for s in delivered if s.get("dirty") is True],
+                                "unknown": [s["id"] for s in delivered
+                                            if "dirty" in s and s["dirty"] is None]},
                 # The same content hashes under the same settings give the same artifact.
                 "reuse_key": digest({"settings": SETTINGS,
                                      "sources": sorted(s["content_key"] for s in delivered)})}

@@ -310,7 +310,7 @@ def test_repo_dirty_status_and_scan_include_dirty_tree_state(vault, tmp_path):
     subprocess.run(["git", "-C", str(repo), "commit", "--quiet", "-m", "init"], check=True)
 
     clean = projects.repo_dirty_status(repo)
-    assert clean == {"dirty": False, "dirty_count": 0, "dirty_files": []}
+    assert clean == {"dirty": False, "dirty_count": 0, "dirty_files": [], "status": "clean"}
 
     projects.set_enabled(vault, True)
     projects.add_root(vault, str(repo), project="DirtyProj")

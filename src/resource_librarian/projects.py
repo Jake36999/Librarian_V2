@@ -394,16 +394,22 @@ def file_dirty(root: Path, relative: str) -> bool | None:
 
 
 def repo_dirty_status(root: Path) -> dict[str, Any]:
-    """Return repository-wide working-tree dirty state and modified file paths."""
+    """Return repository-wide working-tree dirty state and modified file paths.
+
+    When Git cannot answer (not a repository, Git missing, a timeout) the state is unknown:
+    ``dirty`` is None and ``status`` is "unknown", never a clean report (FND-29, V3 closeout
+    A2.7; it used to return dirty=False)."""
     try:
         result = subprocess.run(
             ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return {"dirty": False, "dirty_count": 0, "dirty_files": []}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"dirty": None, "dirty_count": None, "dirty_files": [], "status": "unknown",
+                "reason": f"git status failed ({type(exc).__name__})"}
     if result.returncode != 0:
-        return {"dirty": False, "dirty_count": 0, "dirty_files": []}
+        return {"dirty": None, "dirty_count": None, "dirty_files": [], "status": "unknown",
+                "reason": f"git status exited {result.returncode}"}
     files: list[str] = []
     for raw in result.stdout.splitlines():
         if len(raw) >= 4:
@@ -414,7 +420,8 @@ def repo_dirty_status(root: Path) -> dict[str, Any]:
             if not norm or norm == "librarian-app" or norm.startswith("librarian-app/"):
                 continue
             files.append(norm)
-    return {"dirty": bool(files), "dirty_count": len(files), "dirty_files": files[:200]}
+    return {"dirty": bool(files), "dirty_count": len(files), "dirty_files": files[:200],
+            "status": "dirty" if files else "clean"}
 
 
 def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:

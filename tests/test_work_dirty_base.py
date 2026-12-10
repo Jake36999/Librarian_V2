@@ -180,3 +180,41 @@ def test_clean_repo_strict_vs_nonstrict_and_post_approval_mutation(toy: Path, tm
     assert post["status"] == "blocked", post
     assert "WORK_DIRTY_BASE" in post["reason"]
     assert w_ok["clerk"].calls == 0
+
+
+# --- V3 closeout A2.7: the remaining FND-29 bypasses ------------------------------------
+
+def test_an_unreadable_repository_is_unknown_not_clean(tmp_path: Path):
+    from resource_librarian.projects import repo_dirty_status
+    plain = tmp_path / "not-a-repo"
+    plain.mkdir()
+    (plain / "a.txt").write_text("x", encoding="utf-8")
+    state = repo_dirty_status(plain)
+    assert state["dirty"] is None and state["status"] == "unknown" and state["reason"]
+
+
+def test_implement_records_its_base_check(toy: Path, tmp_path: Path):  # noqa: F811
+    from test_delegation_controller import prepared_and_approved
+    service, ctx, _workers, ticket = implementation_ticket(toy, tmp_path, ["good"], target="candidate")
+    done = prepared_and_approved(service, ctx, ticket)
+    assert done["status"] == "completed", done
+    state = done["implement_repository_state"]
+    assert state["clean"] is True and state["head_drift"] is None
+    assert state["head_sha"] == git(toy, "rev-parse", "HEAD").strip()
+
+
+def test_head_moving_after_approval_is_recorded_at_implement(toy: Path, tmp_path: Path):  # noqa: F811
+    """Drift does not block implement (landing refuses a moved target and keeps the candidate,
+    test_target_moved_before_landing_blocks_and_keeps_the_candidate); it is recorded."""
+    from test_delegation_controller import prepared_and_approved
+    service, ctx, _workers, ticket = implementation_ticket(toy, tmp_path, ["good"], target="candidate")
+
+    def commit_elsewhere():
+        write(toy, "docs/later.md", "a commit made after the plan\n")
+        git(toy, "add", "docs/later.md")
+        git(toy, "commit", "-q", "-m", "later")
+
+    done = prepared_and_approved(service, ctx, ticket, before_approval=commit_elsewhere)
+    assert done["status"] == "completed", done
+    drift = done["implement_repository_state"]["head_drift"]
+    assert drift and drift["head"] == git(toy, "rev-parse", "HEAD").strip()

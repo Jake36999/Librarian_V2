@@ -256,4 +256,5 @@ def source_file(vault: Vault, engine: Engine | None, fetcher: Any, source: str, 
     part = page_fields(text, offset, limit, what=repr(clean), remedy_tool="read_source_file")
     return {"source": source, "path": clean, "version": version, **part,
             "revision": tree_sha, "original_sha256": hashlib.sha256(raw).hexdigest(),
-            "note": UNTRUSTED}
+            # A blob of the surveyed tree, not a working copy: it cannot be dirty (FND-29).
+            "dirty": False, "note": UNTRUSTED}

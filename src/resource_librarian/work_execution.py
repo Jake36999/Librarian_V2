@@ -336,9 +336,14 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                 if ledger_path.is_relative_to(repository)
                 else ()
             )
-            assert_repository_base_clean(
+            # FND-29 (V3 closeout A2.7): implement re-checks the dirty scope and records what
+            # it found, HEAD drift included. Drift itself does not block here: the candidate is
+            # built from base_revision and landing refuses a moved target, keeping the
+            # candidate. A recovered run passes through here before any saved completion is used.
+            implement_state = assert_repository_base_clean(
                 repository, spec, operational_paths=operational, check_head_drift=False
             )
+            service._record(ticket_id, implement_repository_state=implement_state)
         if not candidate and folder.exists() and ticket.get("controller_package_sha256"):
             saved_input = json.loads((folder / "package-input.json").read_text(encoding="utf-8"))
             if digest(saved_input) != ticket["controller_package_sha256"] or saved_input != package:
