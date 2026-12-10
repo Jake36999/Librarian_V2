@@ -197,15 +197,20 @@ def _check_related_quotes(ctx: Context, related: Any, text: str, links: str = ""
         sources, others = _named_notes(engine, items)
         if not sources:
             return []
-        other_text = " ".join(_normal((ctx.vault.root / engine.index.note_row(o)["path"])
-                                      .read_text(encoding="utf-8", errors="replace"))
-                              for o in others)
+        def text_of(name):
+            return _normal((ctx.vault.root / engine.index.note_row(name)["path"])
+                           .read_text(encoding="utf-8", errors="replace"))
+        other_text = " ".join(text_of(o) for o in others)
+        source_text = " ".join(text_of(s) for s in sources)
         missing = []
         for piece in pieces:
             if engine.index.note_row(piece) is not None:      # a quoted note title
                 continue
-            if _normal(piece) in other_text or \
-                    any(_quote_found(ctx, engine, s, piece) for s in sources):
+            if any(_quote_found(ctx, engine, s, piece) for s in sources):
+                continue
+            # A Source's card line repeated in another note is still the card, not the
+            # source (LH-2 attempt 5 quoted card lines an older linked note carried).
+            if _normal(piece) in other_text and _normal(piece) not in source_text:
                 continue
             missing.append(f"\"{piece[:160]}\": {_quote_miss(ctx, engine, sources[0], piece)}")
         return missing

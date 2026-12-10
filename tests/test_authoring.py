@@ -250,3 +250,19 @@ def test_a_source_linked_only_in_the_body_is_held_to_its_words(vault):
                    'the older note "Older Draft Of The Latency Brief" said "an older line that '
                    'someone wrote down here once" ([[Older Draft Of The Latency Brief]]).')
     assert ok["written"] == "Notes/Brief.md", ok
+
+
+def test_a_card_line_repeated_in_a_linked_note_is_still_the_card(vault):
+    """LH-2 attempt 5: card lines quoted by an older linked note passed as that note's."""
+    from resource_librarian.evidence import EvidenceStore
+    ev = EvidenceStore(vault).put("pdf_text", "https://example.org/backed3",
+                                  {"text": "Measured latency dropped from 40ms to 12ms in bench."})
+    add_source(vault.root, "Backed Paper",
+               "Card-only summary paraphrase claiming zero latency everywhere.",
+               "Fast inference.", extra_fm=f"kind: paper\nevidence: ['{ev.id}']")
+    call(vault, "write_note", folder="Notes", name="Old Brief",
+         body="Earlier: card-only summary paraphrase claiming zero latency everywhere.")
+    out = call(vault, "write_note", folder="Notes", name="New Brief",
+               body='[[Backed Paper]] and [[Old Brief]]: "card-only summary paraphrase '
+                    'claiming zero latency everywhere".')
+    assert out["error"] == "invalid_arguments" and "card-only" in out["detail"]
