@@ -61,11 +61,14 @@ def test_batch_lookups_use_core_worker_without_refresh(core, monkeypatch):
     core.index_service.refresh()
     item = _item(core)
     sql = []
-    original = Index.note_row
-    def row(self, name):
+    # The validate lookup is promote.name_conflicts since 2026-12-10 (it exempts the item's
+    # own Inbox original); it must still run on the Core's index worker, without a refresh.
+    from resource_librarian import promote
+    original = promote.name_conflicts
+    def row(index, name, **kw):
         sql.append(threading.current_thread())
-        return original(self, name)
-    monkeypatch.setattr(Index, "note_row", row)
+        return original(index, name, **kw)
+    monkeypatch.setattr(promote, "name_conflicts", row)
     monkeypatch.setattr(library, "Index", _fail_index)
     monkeypatch.setattr(Index, "refresh", _fail_index)
     assert batch._validate(_ctx(core), {**item, "name": "held"})["status"] == "failed"

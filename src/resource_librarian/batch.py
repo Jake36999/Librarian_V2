@@ -212,9 +212,16 @@ def _item_precondition(ctx: Context, item: dict[str, Any]) -> dict[str, str]:
 
 def _validate(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
     from .tools.library import IndexGateway
-    held = IndexGateway(ctx, refresh=False).run(lambda e: e.index.note_row(item["name"]))
-    if held is not None:
-        return {"status": "failed", "reason": f"already in the library: {held['path']}"}
+    from .promote import name_conflicts
+    from .staging import markdown_original
+    # Gate 2 B5 2026-12-10: an Inbox dossier approved for ingestion failed here as "already in
+    # the library: Inbox/<its own file>". Acceptance exempts the staged item's own in-vault
+    # original (R5); approving it for a full read must use the same check.
+    origin = markdown_original(ctx.vault, item)
+    clashes = IndexGateway(ctx, refresh=False).run(
+        lambda e: name_conflicts(e.index, item["name"], origin=origin))
+    if clashes:
+        return {"status": "failed", "reason": f"already in the library: {clashes[0]}"}
     if not (item.get("evidence") or item.get("file")):
         return {"status": "failed", "reason": "no evidence was captured"}
     return {"status": "complete", "captured_at": item.get("captured_at", ""),

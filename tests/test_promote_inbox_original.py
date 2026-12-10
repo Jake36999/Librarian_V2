@@ -80,3 +80,18 @@ def test_inbox_original_does_not_hide_an_existing_source_of_that_name(core):
     staging.StagingStore(core.vault).add(_item(f"Inbox/{NAME}.md"))
     out = _accept(core)
     assert out["results"][0].get("refused") == "UNIQUE_NOTE_NAMES", out["results"]
+
+
+def test_approving_the_inbox_original_for_a_full_read_passes_validation(core):
+    """Gate 2 B5 2026-12-10: "Approve for ingestion" on an Inbox dossier failed at the batch's
+    validate stage as "already in the library: Inbox/<its own file>". It now uses the same
+    exemption as acceptance, and still fails on an unrelated note of that name."""
+    from resource_librarian.batch import _validate
+    from resource_librarian.registry import Context
+    ctx = Context(tier="curate", vault=core.vault, extras={"caller_kind": "person"})
+    item = {**_item(f"Inbox/{NAME}.md"), "evidence": [{"quote": "x"}]}
+    assert _validate(ctx, item)["status"] == "complete"
+    write_note(core.vault.root, f"Notes/{NAME}.md", "", "# Someone else's note\n")
+    core.index_service.run(lambda ix: ix.refresh())
+    out = _validate(ctx, item)
+    assert out["status"] == "failed" and "Notes/" in out["reason"]
