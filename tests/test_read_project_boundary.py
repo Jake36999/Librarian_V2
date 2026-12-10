@@ -105,3 +105,30 @@ def test_a_credential_path_on_the_file_routes_is_a_403_not_a_500(served):
         assert status == 403, (path, status, body)
         assert "credential" in str(body).lower(), (path, body)
     assert client.get("/api/files?dir=Notes/.env")[0] == 403
+
+
+def test_a_long_file_is_paged_and_the_cut_is_recorded(vault, codebase):
+    """Contract 4 (V3 closeout A2.5): read_project used to cut a file at 20,000 characters
+    with only truncated=True; now each part says what it holds and where the next starts."""
+    from resource_librarian.tools.sessions import MAX_PROJECT_FILE
+    body = "".join(f"line {i:06d}\n" for i in range(4000))             # 48,000 characters
+    (codebase / "big.txt").write_text(body, encoding="utf-8", newline="\n")
+    c = _ready(vault, codebase)
+    parts, offset = [], 0
+    while offset is not None:
+        out = REGISTRY.call("read_project", {"path": "big.txt", "offset": offset}, c)
+        assert not _failed(out), out
+        assert out["total_chars"] == len(body)
+        parts.append(out["text"])
+        if out["next_offset"] is not None:
+            assert out["truncated"] and out["omission"]["kind"] == "paged"
+            # The part holds at most MAX_PROJECT_FILE characters; the read allocation may clip it
+            # further, and then next_offset follows the clip so nothing is skipped.
+            assert out["omission"]["shown"] == [offset, out["next_offset"]]
+            assert out["next_offset"] - offset == len(out["text"]) <= MAX_PROJECT_FILE
+        offset = out["next_offset"]
+    assert "".join(parts) == body and len(parts) >= 3
+    short = REGISTRY.call("read_project", {"path": "hostwatch/core.py"}, c)
+    assert short["next_offset"] is None and "omission" not in short
+    past = REGISTRY.call("read_project", {"path": "big.txt", "offset": len(body) + 5}, c)
+    assert _failed(past)

@@ -28,6 +28,25 @@ SECRET_NAME = re.compile(r"^(?:\.env(?:\..*)?|id_rsa.*|.*\.(?:pem|key|token|p12)
 SECRET_VALUE = re.compile(r"(?im)((?:api[_-]?key|password|secret|access[_-]?token)\s*[:=]\s*)[^\s,;]+")
 
 
+def page_fields(text: str, offset: int, limit: int, *, what: str, remedy_tool: str) -> dict[str, Any]:
+    """One part of a long source text, with the context-manifest fields a chat read and a work
+    ticket's context share (architecture-map contract 4, V3 closeout A2.5): which characters
+    are shown, how many there are, where the next part starts, and an omission record when
+    something is left out. A source is paged, never silently cut."""
+    start = max(0, int(offset or 0))
+    if start and start >= len(text):
+        raise TypeError(f"offset {start} is past the end of {what} ({len(text)} characters)")
+    end = min(len(text), start + max(1, int(limit)))
+    truncated = end < len(text)
+    out: dict[str, Any] = {"text": text[start:end], "truncated": truncated, "offset": start,
+                           "next_offset": end if truncated else None, "total_chars": len(text)}
+    if truncated or start:
+        out["omission"] = {"kind": "paged", "shown": [start, end], "total_chars": len(text),
+                           "remedy": f"{remedy_tool} again with offset=next_offset"
+                                     if truncated else ""}
+    return out
+
+
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -193,7 +212,9 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
                     or result.get("structured_result_withheld")):
                 raise WorkError("source read refused or unavailable")
             pages = []
-            if tool == "read_file" and not result.get("error"):
+            # read_project pages the same way (A2.5); it used to cut a long file at 20,000
+            # characters, and the cut text was assembled as if it were the whole file.
+            if tool in ("read_file", "read_project", "read_source_file") and not result.get("error"):
                 while result.get("truncated") and result.get("next_offset") is not None:
                     pages.append(result.get("text", ""))
                     if sum(map(len, pages)) > HARD_LIMIT_CHARS:

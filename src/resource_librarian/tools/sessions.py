@@ -850,11 +850,12 @@ def create_project(ctx: Context, name: str, stage: str, summary: str,
 @tool("read_project", tier="consult", effect="read", needs_projects=True,
       card=Card("Read the project's own files, read-only",
                 "mapping a project for a suggestion (1A)",
-                "Lists the project's repository, or returns one file's text. Only a folder a "
-                "person allowed in Settings -> Projects; every read is logged in its "
+                "Lists the project's repository, or returns one file's text. A long file "
+                "comes in parts: read again with offset=next_offset for the rest. Only a "
+                "folder a person allowed in Settings -> Projects; every read is logged in its "
                 "librarian-app/. Never writes to a project: changing a file is "
                 "project_edit, allowed separately (OBSERVER_WITHOUT_ACTUATION)"))
-def read_project(ctx: Context, path: str = "", project: str = "") -> dict:
+def read_project(ctx: Context, path: str = "", project: str = "", offset: int = 0) -> dict:
     from ..credentials import refuse_credentials, credential_path
     refuse_credentials(path)
     # `project` names a folder a person allowed, so a caller with no session (a helper agent, or a
@@ -898,13 +899,18 @@ def read_project(ctx: Context, path: str = "", project: str = "") -> dict:
         raise TypeError(f"{path!r} changed revision while it was being read; read it again")
     text = raw.decode("utf-8", errors="replace")
     relative = target.relative_to(root).as_posix()
+    # A file longer than one part is paged, never silently cut (contract 4, V3 closeout A2.5).
+    from ..work_context import page_fields
+    part = page_fields(text, offset, MAX_PROJECT_FILE, what=repr(path), remedy_tool="read_project")
     if ctx.session:
-        _event(ctx, {"type": "plan", "fields": {"project_read": path}})
-    return {"path": path, "text": text[:MAX_PROJECT_FILE],
-            "truncated": len(text) > MAX_PROJECT_FILE,
-            "cite_as": f"project:{path}", "revision": revision_after,
-            "sha256": hashlib.sha256(raw).hexdigest(),
-            "dirty": projects.file_dirty(root, relative)}
+        shown = path if "omission" not in part else \
+            f"{path} (characters {part['offset']}-{part['offset'] + len(part['text'])} of {len(text)})"
+        _event(ctx, {"type": "plan", "fields": {"project_read": shown}})
+    out = {"path": path, **part,
+           "cite_as": f"project:{path}", "revision": revision_after,
+           "sha256": hashlib.sha256(raw).hexdigest(),
+           "dirty": projects.file_dirty(root, relative)}
+    return out
 
 
 # --------------------------------------------------------------- W2 · learn

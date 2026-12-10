@@ -137,3 +137,32 @@ def test_context_records_geo_snapshot_and_required_anchor_omission(vault):
             "synthetic-snapshot-01"
     finally:
         REGISTRY.unregister(name)
+
+
+def test_a_long_project_file_is_assembled_whole_not_cut(vault, tmp_path):
+    """V3 closeout A2.5: a work ticket's read_project source was cut at 20,000 characters
+    and assembled as if it were the whole file; it is now paged to the end."""
+    ctx = person(vault)
+    project_root = tmp_path / "long-project"
+    project_root.mkdir()
+    body = "".join(f"row {i:06d}\n" for i in range(5000))                # 55,000 characters
+    (project_root / "long.txt").write_text(body, encoding="utf-8", newline="\n")
+    subprocess.run(["git", "init", "--quiet", str(project_root)], check=True)
+    subprocess.run(["git", "-C", str(project_root), "config", "user.name", "Scratch"], check=True)
+    subprocess.run(["git", "-C", str(project_root), "config", "user.email",
+                    "scratch@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(project_root), "add", "long.txt"], check=True)
+    subprocess.run(["git", "-C", str(project_root), "commit", "--quiet", "-m", "baseline"], check=True)
+    set_enabled(vault, True)
+    add_root(vault, str(project_root), project="Long Project")
+    note = vault.root / "Projects" / "Long Project.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text("---\ntype: project\nstatus: active\nrepository: " + json.dumps(str(project_root)) +
+                    "\n---\n\n## Summary\nLong file fixture.\n", encoding="utf-8")
+    package = assemble(ctx, [
+        {"id": "long", "reason": "the whole file", "tool": "read_project",
+         "arguments": {"project": "Long Project", "path": "long.txt"}}])
+    (entry,) = [s for s in package["sources"] if s["id"] == "long"]
+    assert entry["status"] == "supplied", entry.get("gap")
+    assert entry["text"] == body
+    assert entry["original_sha256"] == hashlib.sha256(body.encode("utf-8")).hexdigest()

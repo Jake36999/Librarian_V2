@@ -364,9 +364,16 @@ def bound_raw_result(spec, result, ctx, arguments):
         remaining = max(0, remaining - size(field[key]))
         if low != len(content):
             clipped = True
-            if key == 'text' and field is not out:
-                field['next_offset'] = max(0, int(arguments.get('offset', 0))) + low
+            # A paged result (one that names next_offset, as read_file and read_project do) gets
+            # its next part moved back to where this clip ended; otherwise a reader following
+            # next_offset skipped the clipped characters (V3 closeout A2.5, 2026-12-10).
+            if key == 'text' and (field is not out or 'next_offset' in field):
+                base = field.get('offset') if type(field.get('offset')) is int else \
+                    max(0, int(arguments.get('offset', 0)))
+                field['next_offset'] = base + low
                 field['truncated'] = True
+                if isinstance(field.get('omission'), dict):
+                    field['omission'] = {**field['omission'], 'shown': [base, base + low]}
     if clipped:
         out.update(truncated=True, omissions=['Text cut to the actual route allocation and existing character cap; use located sections/pages for the remainder'])
     return out
