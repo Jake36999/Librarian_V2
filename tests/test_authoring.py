@@ -181,3 +181,32 @@ def test_a_write_inside_a_session_is_listed_with_its_path_in_any_phase(vault):
     assert status["phase"] == "frame"
     assert {"tool": "write_note", "path": "Notes/Agile Plan.md"}.items() <= \
         [w for w in status["writes"] if w["tool"] == "write_note"][0].items()
+
+
+def test_a_note_naming_its_sources_cannot_carry_a_quotation_they_do_not_hold(vault):
+    """LH-2 (2026-12-10): a synthesis note said every quotation was checked; one read
+    "supercapacitors preserved ..." where the source says "power-fail capacitors"."""
+    add_source(vault.root, "Field Dossier",
+               "Power-fail capacitors preserved the ring-buffer superblock in 120 of 120 trials.")
+    related = {"related": ["Sources/repository/Field Dossier.md"]}
+    bad = call(vault, "write_note", folder="Notes", name="Synthesis", frontmatter=related,
+               body='The source says "supercapacitors preserved the ring-buffer superblock in '
+                    '120 of 120 trials" - a short "false friend" is not checked.')
+    assert bad["error"] == "invalid_arguments" and "supercapacitors" in bad["detail"]
+    assert "power-fail capacitors" in bad["detail"].lower()      # what to quote instead
+    assert not (vault.root / "Notes" / "Synthesis.md").exists()
+    good = call(vault, "write_note", folder="Notes", name="Synthesis", frontmatter=related,
+                body='The source says "power-fail capacitors preserved the ring-buffer '
+                     'superblock in 120 of 120 trials" - my reading: hold-up works. '
+                     '`"code with six words in it here"` is not a quotation.')
+    assert good["written"] == "Notes/Synthesis.md"
+    added = call(vault, "edit_note", note="Synthesis", section="More",
+                 text='It "kept every committed frame through each brownout test run".',
+                 revision=good["revision"])
+    assert added["error"] == "invalid_arguments" and "kept every committed" in added["detail"]
+
+
+def test_a_note_naming_no_source_quotes_freely(vault):
+    out = call(vault, "write_note", folder="Notes", name="Plan",
+               body='The person said "read the Scrum Guide before the first sprint starts".')
+    assert out["written"] == "Notes/Plan.md"

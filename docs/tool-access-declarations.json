@@ -1656,7 +1656,7 @@
         "symbol": "edit_note"
       },
       "fingerprint": {
-        "source_sha256": "3572a412eed02767a3107b16c6c31499fc960ff3451b29e68445c3a5e7a02ab9",
+        "source_sha256": "8fb99f53eb0579db55296a2e55b7ad655d4adf1462e5025e223d92ca030a2ff4",
         "schema_sha256": "96f4904eee9b21a46d6a8d058f15f864534c0d636f3a028f86cf82d57b779981",
         "effect": "vault_write",
         "open_world": false,
@@ -7006,7 +7006,7 @@
         "symbol": "write_note"
       },
       "fingerprint": {
-        "source_sha256": "94c419c254c2b73f30fa94f8e7ad696f5d02c639be02aea45ec7a40550bd9003",
+        "source_sha256": "2c1d21935b3ae70f3703e2d7b553948f3637412548fa8c5ca3f2f1fa42217453",
         "schema_sha256": "ba0414567eb5ce21d634b635c3ef427da5ff138fdf6253d17e65862a50ec8b00",
         "effect": "vault_write",
         "open_world": false,

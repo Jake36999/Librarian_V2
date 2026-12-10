@@ -146,6 +146,59 @@ def _writable(ctx: Context, path: Path) -> None:
                         f"librarian's own notes (Notes/ or Projects/)")
 
 
+_QUOTED = re.compile(r'"([^"\n]*)"|“([^”\n]*)”')   # every span, so pairs never shift
+_QUOTE_MIN_WORDS = 6
+
+
+def _related_sources(engine, related: Any) -> list[str]:
+    """The Source notes a note's `related` field names (path, [[link]] or plain name)."""
+    items = related if isinstance(related, list) else [related] if related else []
+    out: list[str] = []
+    for item in items:
+        name = str(item).strip().strip("[]").split("|", 1)[0].rsplit("/", 1)[-1]
+        name = name[:-3] if name.lower().endswith(".md") else name
+        row = engine.index.note_row(name) if name else None
+        if row is not None and row["shape"] == "source" and row["name"] not in out:
+            out.append(row["name"])
+    return out
+
+
+def _check_related_quotes(ctx: Context, related: Any, text: str) -> None:
+    """A note that names Sources in `related` quotes them truly (LH-2, 2026-12-10: a
+    synthesis note said every quotation was checked, and one was not in the source).
+
+    Each double-quoted span of six or more words must be found in one of those Sources:
+    its own passages, or its note (a summary card is the librarian's reading, not a
+    fabrication). Quotes of anything else, and notes naming no Source, are not checked."""
+    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", text or "", flags=re.S))
+    spans = [m.group(1) or m.group(2) for m in _QUOTED.finditer(prose)]
+    pieces = [p.strip(" .,;:") for s in spans for p in re.split(r"\.\.\.|…", s)]
+    pieces = [p for p in pieces if len(p.split()) >= _QUOTE_MIN_WORDS]
+    if not pieces or not related:
+        return
+
+    def check(engine):
+        from .sessions import _normal, _quote_found, _quote_miss
+        sources = _related_sources(engine, related)
+        if not sources:
+            return []
+        cards = {s: _normal((ctx.vault.root / engine.index.note_row(s)["path"]).read_text(
+            encoding="utf-8", errors="replace")) for s in sources}
+        missing = []
+        for piece in pieces:
+            needle = _normal(piece)
+            if any(needle in cards[s] or _quote_found(ctx, engine, s, piece) for s in sources):
+                continue
+            missing.append(f"\"{piece[:160]}\": {_quote_miss(ctx, engine, sources[0], piece)}")
+        return missing
+    missing = IndexGateway(ctx).run(check)
+    if missing:
+        raise TypeError("this note names its sources in `related`, and these quotations are "
+                        "not in them - quote the source word for word (check_quote), or "
+                        "drop the quotation marks and say it is your reading: "
+                        + "; ".join(missing[:3]))
+
+
 def _editable(ctx: Context, path: Path, note: str) -> notes.Note:
     """edit_note's target checks: one of the librarian's own notes, untyped."""
     _writable(ctx, path)
@@ -206,6 +259,7 @@ def write_note(ctx: Context, folder: str, name: str, body: str,
     # Fail before touching Markdown if the owning Core index is already shut
     # down. Registry callers keep the surrounding write on VaultWriter.
     IndexGateway(ctx).run(lambda engine: None)
+    _check_related_quotes(ctx, fm.get("related"), text_body)
     path.parent.mkdir(parents=True, exist_ok=True)
     rendered = notes.render(fm, text_body)
     atomic_write_text(path, rendered)
@@ -263,6 +317,7 @@ def edit_note(ctx: Context, note: str, section: str = "", text: str = "",
         fm["librarian_digest"] = _digest(body)
     rendered = notes.render(fm, body)
     IndexGateway(ctx).run(lambda engine: None)
+    _check_related_quotes(ctx, fm.get("related"), text if section else "")
     atomic_write_text(path, rendered)
     with_index(ctx, lambda index: index.upsert(path))
     rel = path.relative_to(ctx.vault.root).as_posix()
