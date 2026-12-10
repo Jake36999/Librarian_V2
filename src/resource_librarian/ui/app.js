@@ -2054,8 +2054,10 @@ Result: ${info.result}` : info.does : "";
       if (existing && existing.isConnected) return;
       const args = event.arguments ?? {};
       const preview = event.preview ?? null;
-      const detail = preview ? `${preview.path ?? ""}` : null;
-      const argLines = !preview && event.tool !== "sandbox_output" && Object.keys(args).length ? h(
+      const changed = preview && (preview.path || preview.diff) ? preview : null;
+      const detail = changed ? `${changed.path ?? ""}` : null;
+      const review = preview?.publication_review ? h("div", { class: "dim" }, String(preview.publication_review)) : null;
+      const argLines = !changed && event.tool !== "sandbox_output" && Object.keys(args).length ? h(
         "pre",
         { class: "args", style: "max-height:14em;overflow:auto;white-space:pre-wrap;margin:.3em 0" },
         Object.entries(args).map(([k, v]) => `${k}: ${v}`).join("\n")
@@ -2085,6 +2087,7 @@ Result: ${info.result}` : info.does : "";
           h("p", {}, "After execution: ", String(args.after_the_run ?? "unreported"))
         ) : detail ? h("div", { class: "dim" }, detail) : argLines,
         diff,
+        review,
         event.always_ask ? h("div", { class: "dim" }, "Asked before every change: allowing it applies this one only.") : null,
         h(
           "div",

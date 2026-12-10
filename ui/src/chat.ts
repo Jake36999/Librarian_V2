@@ -1011,12 +1011,17 @@ export class Chat {
     if (existing && existing.isConnected) return;
     const args = (event.arguments ?? {}) as Record<string, string>;
     const preview = (event.preview ?? null) as Record<string, string> | null;
-    // A previewed change (project_edit) shows its diff, not its raw arguments.
-    const detail = preview ? `${preview.path ?? ""}` : null;
+    // A previewed change (project_edit) shows its diff, not its raw arguments. Only a preview
+    // with a path or a diff replaces them: a publication-review preview carries neither, and
+    // a write after reading graph content showed an empty card (Gate 2 B4, F-B4-12).
+    const changed = preview && (preview.path || preview.diff) ? preview : null;
+    const detail = changed ? `${changed.path ?? ""}` : null;
+    const review = preview?.publication_review
+      ? h("div", { class: "dim" }, String(preview.publication_review)) : null;
     // Every argument, one per line, in a box that scrolls: the first three joined on one line hid a
     // `rows` list from the person approving the write (2026-12-03). Long values arrive clipped by the
     // Core with their full length; a list or object arrives as JSON text.
-    const argLines = !preview && event.tool !== "sandbox_output" && Object.keys(args).length
+    const argLines = !changed && event.tool !== "sandbox_output" && Object.keys(args).length
       ? h("pre", { class: "args", style: "max-height:14em;overflow:auto;white-space:pre-wrap;margin:.3em 0" },
           Object.entries(args).map(([k, v]) => `${k}: ${v}`).join("\n"))
       : null;
@@ -1037,7 +1042,7 @@ export class Chat {
       event.tool === "sandbox_output" ? h("div",{},h("strong",{},"Keep the files this run writes?"),
         h("p",{},"Destination: ",String(args.writes_to ?? "unreported")),h("p",{},"During execution: ",String(args.while_running ?? "unreported")),
         h("p",{},"After execution: ",String(args.after_the_run ?? "unreported"))) : detail ? h("div", { class: "dim" }, detail) : argLines,
-      diff,
+      diff, review,
       event.always_ask ? h("div", { class: "dim" }, "Asked before every change: allowing it applies this one only.") : null,
       h("div", { class: "row" },
         h("button", { onclick: answer("allow_once") }, event.always_ask ? "Apply this change" : "Allow once"),
