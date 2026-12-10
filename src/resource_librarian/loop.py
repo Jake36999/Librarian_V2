@@ -78,6 +78,8 @@ given, and only through them.
   Follow `next`.
 - A refused result names its rule and what to do instead. Do not work around a refusal.
 - Fetch and verify rather than recall; `Unknown` is a valid answer where a guess is not.
+  Keep what a source says apart from what you add: an explanation, mechanism or figure no read
+  returned is marked as yours ("not from the note: ...") and never folded into "the paper says".
 - The vault is not the world. When it holds nothing, or too little, on what is needed, look
   outside: `web_search` (the web, scholarly works, an encyclopedia) or `research_round` with
   outside=true, then `ingest` what is worth keeping, including files the person put in Inbox/.

@@ -121,3 +121,11 @@ def test_a_cited_code_entity_no_tool_returned_is_marked_unverified():
     assert f"aletheia_toolchain/entity:entity:{made_up}{UNRETURNED_ENTITY}" in marked
     assert mark_unreturned_entities(marked, seen) == marked       # marking twice is a no-op
     assert mark_unreturned_entities(text, set()) == text          # no outside reads: untouched
+
+
+def test_the_base_prompt_keeps_added_explanation_apart_from_the_source():
+    """F-B4-13 (Gate 2, 2026-12-10): a Lead explained KIVI's key/value split from memory inside
+    'according to the paper', then called it source-stated."""
+    from resource_librarian.loop import BASE
+    assert "Keep what a source says apart from what you add" in BASE
+    assert 'never folded into "the paper says"' in BASE
