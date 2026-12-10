@@ -1350,9 +1350,19 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
                  **({"corpus": corpus_spec} if corpus_spec else {})})
     manifest = compile_research_manifest(ctx.vault, _session(ctx))
     _event(ctx, {"type": "research_manifest", "manifest": manifest})
+    # F-B4-39: a corpus written as prose ("... notes in Sources/") became a folder that
+    # matched nothing, and the thread learned it only at judge, where every note was out of
+    # scope. Say so when the brief opens, while the corpus is cheap to restate.
+    corpus_warning = (
+        {"corpus_warning": "nothing the library holds matched this corpus for this need. A "
+                           "corpus lists vault folders (Sources/Research), note names, or "
+                           "graph:<label>, as a list or separated by ';'. Restate it now if "
+                           "it was meant to cover notes you have seen; research and judge "
+                           "keep only what is inside it"}
+        if corpus_spec and not held_names else {})
     return {"brief": brief_id, "topic": topic, "verdict": verdict["verdict"],
             **({"disqualifiers_from": applied} if applied else {}),
-            **({"corpus": corpus_spec} if corpus_spec else {}),
+            **({"corpus": corpus_spec} if corpus_spec else {}), **corpus_warning,
             "manifest_budget": manifest,
             "already_held": held_names,
             **({"comparison_gap": "G6 federated comparison is not available; comparison will be stated as a gap"}

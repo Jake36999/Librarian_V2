@@ -176,8 +176,9 @@ _RULES = [
     Rule("PERMISSION_DENIED", "sessions",
          "A person, the tool's own setting or the permission mode denied this action; "
          "nothing was done. The refusal's message says which: 'denied by a person' is a "
-         "person's answer to this one request, not the mode. Plan mode proposes and never "
-         "writes."),
+         "person's answer to this one request, not the mode. A person denying "
+         "promote_offering declines that offering: it stays in Staging for the person, "
+         "and is not asked for again. Plan mode proposes and never writes."),
     Rule("GRAPH_UNAVAILABLE", "sessions",
          "A paper graph's citation ('<graph-label>/doc:N') is resolved by this library's own "
          "Geo-Grapher; it is not connected now, so nothing was recorded. Cite the paper's "

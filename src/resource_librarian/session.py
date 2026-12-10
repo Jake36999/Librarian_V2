@@ -443,7 +443,12 @@ def normalize_corpus(raw: Any) -> dict[str, Any]:
         stripped = raw.strip()
         if not stripped:
             return {}
-        add_token(stripped)
+        # Gate 2 B5 2026-12-10 (F-B4-39): two live research threads named their corpus as
+        # "Sources/Research/S1-....md; Sources/Research/S2-....md", one string read as one
+        # folder that matched nothing. ';' and line breaks separate entries; a comma does
+        # not, since a paper's name carries one ("Liu, 2024 - KIVI ...").
+        for token in re.split(r"[;\n]", stripped):
+            add_token(token)
     elif isinstance(raw, (list, tuple, set)):
         for item in raw:
             add_token(item)
@@ -2072,6 +2077,18 @@ def after_call(tool_name: str, arguments: dict[str, Any], result: dict[str, Any]
         event["items"] = [_trace_item(i) for i in result.get("results", [])[:20]
                           if isinstance(i, dict)]
     store.append(ctx.session, event)
+    # Gate 2 B5 2026-12-10 (F-B4-40): a person denied promoting an offering and the lead asked
+    # again twice, and the synthesise gate kept the denied offering as open work, so the
+    # thread could only be parked. Denying the promotion is the person's "no" to it, the
+    # same as answering the confirm question "no": the offering stays staged, the person can
+    # still promote it from Staging, and the gate and the lead stop asking.
+    if (tool_name == "promote_offering" and result.get("refused") == "PERMISSION_DENIED"
+            and "denied by a person" in str(result.get("detail") or "")):
+        offering = str(arguments.get("offering") or "")
+        if any(o.get("id") == offering and o.get("status") == "staged"
+               for o in before.offerings):
+            store.append(ctx.session, {"type": "offering", "id": offering,
+                                       "status": "declined", "by": "person"})
     after_session = store.load(ctx.session)
     env_budget = after_session.research_envelope_status()
     if (charged and env_budget is not None and env_budget["enforce"] == "report"

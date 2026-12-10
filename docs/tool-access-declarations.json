@@ -3294,7 +3294,7 @@
         "symbol": "open_brief"
       },
       "fingerprint": {
-        "source_sha256": "61b4cb5f4aa69686c26e47d69e3fdeee519d66248747e2968ac482561fa831cf",
+        "source_sha256": "401e53fc4027cd18a269c136897681a7e27c7c6422bcc8e0f95124521ffb8d0a",
         "schema_sha256": "493f5c6e7b16a7559287b0dd0ecc998fe35c99f525f3138a9acdc7b1ae3c485d",
         "effect": "write",
         "open_world": false,

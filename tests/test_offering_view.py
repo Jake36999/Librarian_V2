@@ -166,3 +166,32 @@ def test_the_live_wait_carries_the_call_again_instruction(library):
     out = finished.finish({**asked, "needs_person": True})
     assert out["answer"] == "yes" and out["promoted"] is False
     assert "again" in out["next"]
+
+
+def test_a_denied_promotion_is_the_persons_no_and_closes_the_gate_item(library):
+    """Gate 2 B5 2026-12-10 (F-B4-40): a person denied promoting an offering at the
+    permission prompt; the lead asked again twice and the synthesise gate kept the offering
+    as open work, so the thread could only be parked. The denial now declines it: the gate
+    and the lead stop asking, and the person can still promote it from Staging."""
+    from resource_librarian.session import _gate_synthesise, after_call
+    m, offering = drafted(library)
+    store = SessionStore(library)
+    assert any(offering in item for item in _gate_synthesise(store.load(m.ctx.session), None))
+    after_call("promote_offering", {"offering": offering},
+               {"error": "refused", "refused": "PERMISSION_DENIED",
+                "detail": "promote_offering: denied by a person"}, m.ctx)
+    session = store.load(m.ctx.session)
+    assert not any(offering in item for item in _gate_synthesise(session, None))
+    assert m("promote_offering", offering=offering)["error"]
+    out = decide_offering(person(library), offering, "promote")
+    assert out["promoted"] == "Offerings/Host Watch/Host Watch Starter.md"
+
+
+def test_a_denial_by_the_mode_is_not_the_persons_no(library):
+    from resource_librarian.session import _gate_synthesise, after_call
+    m, offering = drafted(library)
+    after_call("promote_offering", {"offering": offering},
+               {"error": "refused", "refused": "PERMISSION_DENIED",
+                "detail": "Plan mode proposes and does not write"}, m.ctx)
+    session = SessionStore(library).load(m.ctx.session)
+    assert any(offering in item for item in _gate_synthesise(session, None))
