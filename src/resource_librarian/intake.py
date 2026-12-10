@@ -38,6 +38,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -401,14 +402,78 @@ def fetch_model(key: str, fetcher: Fetcher, store: EvidenceStore) -> Fetched:
     return fetched
 
 
+_PAGE_CHROME = frozenset({"head", "script", "style", "noscript", "template", "svg", "nav", "header",
+                          "footer", "aside", "form"})
+_VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+                        "param", "source", "track", "wbr"})
+
+
+class _PageText(HTMLParser):
+    """A page's text without its chrome (navigation, header, footer, sidebars, forms), and
+    separately the text of its <main>/<article>, when it has one."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[str] = []
+        self.chrome = 0
+        self.main = 0
+        self.all: list[str] = []
+        self.content: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag in _VOID_TAGS:
+            return
+        self.stack.append(tag)
+        self.chrome += tag in _PAGE_CHROME
+        self.main += tag in ("main", "article")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _VOID_TAGS or tag not in self.stack:
+            return
+        while self.stack:                         # an unclosed <p> or <li> closes with its parent
+            open_tag = self.stack.pop()
+            self.chrome -= open_tag in _PAGE_CHROME
+            self.main -= open_tag in ("main", "article")
+            if open_tag == tag:
+                break
+
+    def handle_data(self, data: str) -> None:
+        if self.chrome:
+            return
+        self.all.append(data)
+        if self.main:
+            self.content.append(data)
+
+
+def page_text(raw: str) -> str:
+    """The readable text of an HTML page (Gate 2 B4 2026-12-10, F-B4-32). A Wikipedia article's
+    first sentence sat 6,292 characters in, behind its menus and contents list, so the clerk's
+    6,000-character window saw only chrome and drafted no claims. Chrome elements are dropped
+    and <main>/<article> is preferred when it carries the text; a page this cannot read (no
+    useful structure, or markup that hides most of it) keeps the old whole-page text."""
+    visible = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw)
+    whole = " ".join(html.unescape(TAG.sub(" ", visible)).split())
+    parser = _PageText()
+    try:
+        parser.feed(raw)
+        parser.close()
+    except Exception:                                   # noqa: BLE001 - the old text stands
+        return whole
+    main = " ".join(" ".join(parser.content).split())
+    rest = " ".join(" ".join(parser.all).split())
+    for candidate in (main, rest):
+        if len(candidate) >= 500 and len(candidate) * 10 >= len(whole):
+            return candidate
+    return whole
+
+
 def fetch_page(url: str, fetcher: Fetcher, store: EvidenceStore) -> Fetched:
     raw = fetcher.get(url, "text/html").decode("utf-8", "replace")
     title = html.unescape(re.search(r"<title[^>]*>(.*?)</title>", raw, re.S | re.I).group(1)
                           if re.search(r"<title[^>]*>(.*?)</title>", raw, re.S | re.I)
                           else url).strip()
     scripts = len(re.findall(r"(?i)<script\b", raw))
-    visible = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw)
-    body = " ".join(html.unescape(TAG.sub(" ", visible)).split())[:README_CHARS]
+    body = page_text(raw)[:README_CHARS]
     fetched = Fetched("page", notes.safe_name(title)[:120] or notes.safe_name(url)[:120],
                       title, url)
     _record(store, fetched, "page", url, {"title": title, "text": body})
