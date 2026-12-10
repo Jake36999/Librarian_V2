@@ -252,6 +252,28 @@ def mark_unreturned_entities(text: str, seen: set[str]) -> str:
     return _CITED_ENTITY.sub(mark, text)
 
 
+# F-B4-11 (Gate 2, 2026-12-10): the person asked for the code-intelligence server "not the
+# Geo-Grapher graph"; its tools declare no read-only hint, so none was offered, nothing said
+# so, and the Lead answered from Geo and called it "the code-intelligence outside tool".
+WITHHELD_OUTSIDE_NOTE = (
+    "Outside servers connected to this library with no tool offered in this phase: {servers}. "
+    "Outside tools join only the research phases, and only those their server marks "
+    "read-only. If the person asks for one of these servers, say it is not available here "
+    "and why; never present another tool's result as that server's.")
+
+
+def withheld_outside_servers(external: list[str], shown: set[str]) -> list[str]:
+    """Connected outside servers (not the library's own Geo-Grapher) none of whose tools is
+    offered now, by name (F-B4-11)."""
+    servers: dict[str, bool] = {}
+    for name in external:
+        parts = name.split("__")
+        if len(parts) < 3 or name.startswith(GEO_PREFIX):
+            continue
+        servers[parts[1]] = servers.get(parts[1], False) or name in shown
+    return sorted(server for server, offered in servers.items() if not offered)
+
+
 # Tool choice (`branch offerings/Library Methodology/Lenses for Tool Selection.md`,
 # distilled): each note joins the system prompt only while its condition
 # holds, so a thread that never meets the situation never carries the text.
@@ -913,6 +935,11 @@ class Loop:
         if any(spec.external and not spec.name.startswith(GEO_PREFIX) for spec in shown):
             parts.append(EXTERNAL_TOOLS_ADDENDUM)
             parts.append(TOOL_CHOICE_NOTES["outside"])
+        outside = [n for n in REGISTRY.external_names() if not n.startswith(GEO_PREFIX)]
+        withheld = withheld_outside_servers(outside, {t.name for t in self.tools()}) \
+            if outside else []
+        if withheld:
+            parts.append(WITHHELD_OUTSIDE_NOTE.format(servers=", ".join(withheld)))
         if any(spec.name == "folder_survey" for spec in shown):
             parts.append(
                 "External disk paths (such as `D:/...` or `Z:/...`) are outside the vault: "

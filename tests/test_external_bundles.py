@@ -138,3 +138,23 @@ def test_an_outside_server_error_is_logged_as_not_ok(vault):
         assert turn.calls[0] == {"tool": "mcp__demo__broken", "ok": False}
     finally:
         REGISTRY.unregister("mcp__demo__broken")
+
+
+def test_a_connected_server_with_nothing_offered_is_named_to_the_model(vault):
+    """F-B4-11: a server whose tools declare no read-only hint is offered nothing; the Lead was
+    not told, and presented Geo's answer as that server's. The prompt now names it."""
+    from resource_librarian.loop import WITHHELD_OUTSIDE_NOTE, withheld_outside_servers
+    assert withheld_outside_servers(
+        ["mcp__code-intelligence__find_symbol", "mcp__demo__lookup", "mcp__geo-grapher__list_graphs"],
+        {"mcp__demo__lookup"}) == ["code-intelligence"]
+    names = [_register("mcp__code-intel__find_symbol", effect="write"),
+             _register("mcp__code-intel__get_node", effect="write")]
+    try:
+        loop = Loop(vault, providers.Scripted(lambda s, m, t: Reply(text="ok")))
+        loop.call("open_session", {"purpose": "explore", "question": "q"})
+        prompt = loop.system_prompt()
+        assert "code-intel" in prompt and "never present another tool's result" in prompt
+        assert WITHHELD_OUTSIDE_NOTE.split(":")[0] in prompt
+    finally:
+        for name in names:
+            REGISTRY.unregister(name)
