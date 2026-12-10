@@ -1778,10 +1778,22 @@ def add_candidate(ctx: Context, source: str, brief: str = "") -> dict:
       card=Card("Record that a source was used, and for what",
                 "you opened or relied on a source"))
 def log_use(ctx: Context, source: str, used_for: str) -> dict:
-    if IndexGateway(ctx).run(lambda engine: engine.index.note_row(source)) is None:
-        raise TypeError(f"no note named {source!r}")
-    _event(ctx, {"type": "use", "source": source, "used_for": used_for})
-    return {"logged": source}
+    if IndexGateway(ctx).run(lambda engine: engine.index.note_row(source)) is not None:
+        _event(ctx, {"type": "use", "source": source, "used_for": used_for})
+        return {"logged": source}
+    # Gate 2 B4 2026-12-10 (F-B4-28): Find offers the graph tools, but a graph result is no
+    # vault note, so a thread answered from a graph could not log what it used and stayed open.
+    # A graph source is logged by the exact `cite_as` an outside tool returned in this
+    # conversation; an invented handle is still refused.
+    returned = ctx.extras.get("_outside_handles") or set()
+    seen_ids = ctx.extras.get("_outside_entity_ids") or set()
+    entity = re.search(r"entity:([0-9a-f]{64})", source)
+    if source in returned or (entity and entity.group(1) in seen_ids and "/" in source):
+        _event(ctx, {"type": "use", "source": source, "used_for": used_for, "kind": "graph"})
+        return {"logged": source, "kind": "graph"}
+    hint = (f" A graph result is logged by the cite_as a tool returned, e.g. {sorted(returned)[0]!r}."
+            if returned else " A graph result is logged by the cite_as its tool returned.")
+    raise TypeError(f"no note named {source!r}.{hint}")
 
 
 # -------------------------------------------------------------------- judge

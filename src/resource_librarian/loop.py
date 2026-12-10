@@ -636,6 +636,9 @@ class Loop:
         self.turn_seconds: float | None = None       # the effort setting's time limit
         self._external_handles: set[str] = set()     # `cite_as` handles from outside tools
         self._seen_entity_ids: set[str] = set()      # every code-entity id outside tools returned
+        # F-B4-28: log_use records a graph result by a handle a tool returned, never an invented one.
+        self.ctx.extras["_outside_handles"] = self._external_handles
+        self.ctx.extras["_outside_entity_ids"] = self._seen_entity_ids
         # Profile budgets constrain an individual model walk in addition to
         # the person's effort ceiling.  Providers do not expose a universal
         # token/cost usage contract, so reservations are deliberately
@@ -1569,6 +1572,7 @@ class Loop:
         self._turn_reserved_cost = 0.0
         self._turn_denials = []
         self._external_handles: set[str] = set()   # `cite_as` handles outside tools returned
+        self.ctx.extras["_outside_handles"] = self._external_handles
         shown = display or text
         reuse_dangling = (
             retry

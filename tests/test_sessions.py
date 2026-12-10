@@ -490,3 +490,21 @@ def test_a_code_entity_handle_is_refused_as_a_candidate_with_what_to_do_instead(
         out = m("add_candidate", source=spelling, brief="B1")
         assert "error" in out and "cannot be a candidate" in json.dumps(out), out
         assert "no note named" not in json.dumps(out)
+
+
+def test_an_apply_thread_answered_from_a_graph_logs_the_handle_a_tool_returned(library):
+    # Gate 2 B4 2026-12-10 (F-B4-28): Find offers the graph tools, but log_use took only vault
+    # notes, so a thread answered from a code graph could not meet its gate and stayed open.
+    handle = "toolchain/entity:entity:" + "ab" * 32
+    m = Model(library, tier="consult")
+    m.ok("open_session", purpose="apply", question="where is the forbidden-import check?")
+    m.ok("advance")
+    invented = m("log_use", source="toolchain/entity:entity:" + "cd" * 32, used_for="x")
+    assert "error" in invented and "cite_as" in str(invented)
+    m.ctx.extras["_outside_handles"] = {handle}          # what the loop shares after a Geo call
+    assert m.ok("log_use", source=handle, used_for="located the check")["kind"] == "graph"
+    assert m("log_use", source="toolchain/doc:9", used_for="x").get("error")
+    assert m.ok("log_use", source="osquery", used_for="inventory")["logged"] == "osquery"
+    assert m.ok("advance")                                # the find gate is met
+    uses = SessionStore(library).load(m.ctx.session).uses
+    assert [u.get("kind") for u in uses] == ["graph", None]

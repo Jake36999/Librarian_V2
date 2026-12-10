@@ -125,6 +125,8 @@ class DeskStore:
                                     "why": "pinned" if row["pinned"] else "opened"}
         for session in _sessions_for(self.vault, project):
             for use in session.uses:
+                if use.get("kind") == "graph":
+                    continue                      # a graph handle is no vault note (F-B4-28)
                 name = str(use.get("source") or "").strip()
                 if name:
                     _bump(signals, name, use["t"], "used")

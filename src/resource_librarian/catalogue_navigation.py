@@ -19,7 +19,7 @@ def all_use_rollups(vault, *, application_rows=None):
     for path in sorted(store.folder.glob('*.jsonl')):
         try:
             for event in store.events(path.stem):
-                if event.get('type') == 'use' and event.get('source'):
+                if event.get('type') == 'use' and event.get('source') and event.get('kind') != 'graph':
                     uses.setdefault(_name(event['source']), []).append({'session': path.stem,
                         'used_for': str(event.get('used_for', ''))[:300], 'authorship': 'generated'})
         except (OSError, ValueError):

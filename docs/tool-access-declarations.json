@@ -2972,7 +2972,7 @@
         "symbol": "log_use"
       },
       "fingerprint": {
-        "source_sha256": "33ecd7935583b96ee75b8d3481caf99d4ab8641496fdd7a099dea41ecb866d80",
+        "source_sha256": "3a9aac8337a660197697760e854549a5cd57f7a17476915387eca4ff62e50ce9",
         "schema_sha256": "600a2439163cee34b669bed507df90b231c8671c415e8cb99418a07e1ddfb6e0",
         "effect": "write",
         "open_world": false,
