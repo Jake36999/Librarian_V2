@@ -4044,8 +4044,8 @@
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "551f3a6f34caac5d3d277a0918deb9638052d5d9629bedebb02e219530bfb7b7",
-        "schema_sha256": "b70c3f1c5d07f5bcdbead688cfbf2ae0a1f48cdad2ce4ae3947599f243c1b0b4",
+        "source_sha256": "55a4fa527fc9cf0e8070ef2138b5593dca59c24e57fef415209c72b5de70ef66",
+        "schema_sha256": "65c54cf677f613484792d32be5adf95edc40939099f504ea66cfd96d2f6ae4de",
         "effect": "read",
         "open_world": false,
         "external": false,
@@ -4116,8 +4116,8 @@
         "symbol": "read_source_file"
       },
       "fingerprint": {
-        "source_sha256": "c66d44fa607ffac3695d38a701fb0670cabc83af1168b16cf13e32e44532a5d2",
-        "schema_sha256": "532bfbfe1f9337006e59b9f9af9993ffe717cdc0c8f34939aef444f92c838756",
+        "source_sha256": "dd3506f23a458010a8dd329aaf8b1c8ce0329ae516cbd61b0bfc903a8b4ec611",
+        "schema_sha256": "75a1ccc145634611c91abb14fb7f226f2d4d90d02c8ef0631e4de69b82c47d7f",
         "effect": "read",
         "open_world": true,
         "external": false,
