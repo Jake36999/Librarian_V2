@@ -62,12 +62,14 @@ def test_source_text_read_before_the_bookkeeping_is_still_whole_when_the_answer_
     """F-B4-8: after a session read code from an outside graph, checkpoint / advance /
     record_* / close_* pushed the reads out of the KEEP_RESULTS window, and the Lead wrote
     its synthesis from a 700-char envelope. The newest evidence reads stay whole."""
-    from resource_librarian.loop import KEEP_EVIDENCE
+    from resource_librarian.loop import EVIDENCE_CHARS
     lp = make_loop()
-    body = {"chunks": [{"text": "def run_checks(rows):\n" + "    pass\n" * 300}],
+    body = {"chunks": [{"text": "def run_checks(rows):\n" + "    pass\n" * 750}],
             "session": {"phase": "search"}}
-    reads = ["get_note", "mcp__geo-grapher__get_entity_content", "read_source_section",
-             "mcp__geo-grapher__get_entity_content", "read_project"]
+    # A code question that reads ten entities (b12 run 1): the budget holds eight of these.
+    fits = EVIDENCE_CHARS // len(json.dumps(body))
+    reads = ["get_note", "mcp__geo-grapher__search_entities", "read_source_section"] + \
+        ["mcp__geo-grapher__get_entity_content"] * 6 + ["read_project"]
     upkeep = ["checkpoint", "research_round", "advance", "decide", "record_assumptions",
               "advance", "record_synthesis", "write_note", "close_brief", "close_session"]
     for i, name in enumerate(reads + upkeep):
@@ -77,11 +79,45 @@ def test_source_text_read_before_the_bookkeeping_is_still_whole_when_the_answer_
                             "content": json.dumps(body)})
     tools = [m for m in lp.view() if m["role"] == "tool"]
     whole = [m["name"] for m in tools[:len(reads)] if "older result" not in m["content"]]
-    assert whole == reads[-KEEP_EVIDENCE:]                       # the newest reads, whole
+    assert fits >= 8 and whole == reads[-fits:]                  # the newest reads, whole
     kept = next(m for m in tools if m["name"] == "read_project")["content"]
-    assert "def run_checks" in kept and "    pass\n" * 300 in json.loads(kept)["chunks"][0]["text"]
+    assert "def run_checks" in kept and "    pass\n" * 750 in json.loads(kept)["chunks"][0]["text"]
     assert '"session"' not in kept                                # the envelope still goes
     assert "older result" in tools[0]["content"]                  # the oldest read is clipped
     upkeep_views = tools[len(reads):]
     assert all(m["content"] == json.dumps(body) for m in upkeep_views[-6:])
     assert all("older result" in m["content"] for m in upkeep_views[:-6])
+
+
+def test_a_small_window_keeps_less_evidence_whole():
+    """The evidence budget is at most a quarter of the route's window, so a small local
+    model is not parked by its own reads."""
+    lp = make_loop()
+    lp.context_limit = 16_384                                     # a quarter: 12,288 chars
+    body = {"text": "x" * 5_000}
+    for i in range(10):
+        lp.messages.append({"role": "assistant", "content": "",
+                            "tool_calls": [{"id": f"r{i}", "name": "read_source_section",
+                                            "arguments": {}}]})
+        lp.messages.append({"role": "tool", "tool_call_id": f"r{i}",
+                            "name": "read_source_section", "content": json.dumps(body)})
+    for i in range(8):
+        lp.messages.append({"role": "tool", "tool_call_id": f"u{i}", "name": "advance",
+                            "content": "{}"})
+    reads = [m for m in lp.view() if m.get("name") == "read_source_section"]
+    assert sum("older result" not in m["content"] for m in reads) == 2
+
+
+def test_a_cited_code_entity_no_tool_returned_is_marked_unverified():
+    """F-B4-8: the reply cited run_checks as entity d2563d0b..., an id no tool returned."""
+    from resource_librarian.loop import UNRETURNED_ENTITY, mark_unreturned_entities
+    real, made_up = "ed6d01ba" + "0" * 56, "d2563d0b" + "1" * 56
+    seen = {real}
+    text = (f"run_checks is aletheia_toolchain/entity:entity:{real}; its helper is "
+            f"aletheia_toolchain/entity:entity:{made_up} and bare entity:{made_up}.")
+    marked = mark_unreturned_entities(text, seen)
+    assert f"entity:entity:{real};" in marked                     # a returned id is untouched
+    assert marked.count(UNRETURNED_ENTITY) == 2
+    assert f"aletheia_toolchain/entity:entity:{made_up}{UNRETURNED_ENTITY}" in marked
+    assert mark_unreturned_entities(marked, seen) == marked       # marking twice is a no-op
+    assert mark_unreturned_entities(text, set()) == text          # no outside reads: untouched

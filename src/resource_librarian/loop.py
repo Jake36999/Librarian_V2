@@ -145,10 +145,12 @@ OLD_ARGUMENT_CHARS = 300
 # F-B4-8 (Gate 2, 2026-12-10): a session's bookkeeping after its reads (checkpoint, advance,
 # decide, record_*, close_*) is more than KEEP_RESULTS calls, so by the time the Lead wrote
 # its synthesis the code it had read from an outside graph was down to 700 chars of envelope
-# and two Leads described main() and run_checks from memory, wrongly. The newest
-# KEEP_EVIDENCE results of tools that return source text stay whole (envelope dropped)
-# however much bookkeeping follows them; each is already capped at RESULT_CHARS.
-KEEP_EVIDENCE = 4
+# and two Leads described main() and run_checks from memory, wrongly. Results of tools that
+# return source text stay whole (envelope dropped), newest first, while they fit
+# EVIDENCE_CHARS - and never more than a quarter of the route's window (chars / 3 per
+# token), so a small window is not parked by its own evidence. A count of four was too few:
+# one code question read ten entities, and the answer got wrong exactly the six read first.
+EVIDENCE_CHARS = 64_000
 EVIDENCE_READS = frozenset({
     "get_note", "read_file", "read_project", "read_source_file", "read_source_section",
     "read_evidence", "read_result", "read_url", "deep_read", "deep_read_note", "sandbox_read",
@@ -227,6 +229,27 @@ def unlink_external_handles(text: str, handles: set[str]) -> str:
     if not text or not handles:
         return text
     return _WIKI_LINK.sub(lambda m: f"`{m.group(1)}`" if m.group(1) in handles else m.group(0), text)
+
+
+# F-B4-8 (Gate 2, 2026-12-10): a Lead cited `aletheia_toolchain/entity:entity:d2563d0b…` for
+# run_checks, an id no tool had returned (it had read ed6d01ba…). A code-graph entity id is
+# 64 hex digits and is never paraphrased, so one the reply cites that no outside result
+# carried this conversation is marked for the person rather than shown as a citation.
+_ENTITY_ID = re.compile(r"entity:([0-9a-f]{64})")
+_CITED_ENTITY = re.compile(r"(?:[\w.-]+(?:/[\w.-]+)*/)?entity:(?:entity:)?([0-9a-f]{64})")
+UNRETURNED_ENTITY = " *(no tool returned this handle: unverified)*"
+
+
+def mark_unreturned_entities(text: str, seen: set[str]) -> str:
+    """Mark each cited code-entity id that no outside tool returned (F-B4-8). Only once an
+    outside tool has returned some, so a resumed thread's older citations are left alone."""
+    if not text or not seen:
+        return text
+    def mark(m: re.Match) -> str:
+        if m.group(1) in seen or text[m.end():m.end() + len(UNRETURNED_ENTITY)] == UNRETURNED_ENTITY:
+            return m.group(0)
+        return m.group(0) + UNRETURNED_ENTITY
+    return _CITED_ENTITY.sub(mark, text)
 
 
 # Tool choice (`branch offerings/Library Methodology/Lenses for Tool Selection.md`,
@@ -576,6 +599,7 @@ class Loop:
         self.max_steps = max_steps
         self.turn_seconds: float | None = None       # the effort setting's time limit
         self._external_handles: set[str] = set()     # `cite_as` handles from outside tools
+        self._seen_entity_ids: set[str] = set()      # every code-entity id outside tools returned
         # Profile budgets constrain an individual model walk in addition to
         # the person's effort ceiling.  Providers do not expose a universal
         # token/cost usage contract, so reservations are deliberately
@@ -1198,15 +1222,31 @@ class Loop:
                        "error": turn.error, "preflight": preflight})
         return turn
 
+    def _evidence_kept(self, tool_at: list[int]) -> set[int]:
+        """The evidence reads kept whole: newest first, within EVIDENCE_CHARS and a quarter
+        of the route's window (F-B4-8)."""
+        window, _ = self._effective_context_limit()
+        budget = min(EVIDENCE_CHARS, window * 3 // 4)
+        kept: set[int] = set()
+        used = 0
+        for i in reversed(tool_at):
+            m = self.messages[i]
+            if not _is_evidence_read(str(m.get("name") or "")):
+                continue
+            size = len(str(m.get("content") or ""))
+            if used + size > budget:
+                break
+            kept.add(i)
+            used += size
+        return kept
+
     def view(self) -> list[dict[str, Any]]:
         """The conversation as the model is sent it: older tool results and arguments
         compacted (KEEP_RESULTS), everything else as it is. Library context is inserted
         immediately before the current user turn, preserving the cacheable prior history."""
         tool_at = [i for i, m in enumerate(self.messages) if m.get("role") == "tool"]
         keep = set(tool_at[-KEEP_RESULTS:])
-        evidence = set([i for i in tool_at
-                        if _is_evidence_read(str(self.messages[i].get("name") or ""))]
-                       [-KEEP_EVIDENCE:]) - keep
+        evidence = self._evidence_kept(tool_at) - keep
         cutoff = tool_at[-KEEP_RESULTS] if len(tool_at) > KEEP_RESULTS else 0
         out: list[dict[str, Any]] = []
         for i, m in enumerate(self.messages):
@@ -1674,7 +1714,8 @@ class Loop:
                               f"limit{why}. Say “continue” for the rest.)*")
             self.messages.append(reply.message())
             # What the person sees: an outside handle is not shown as a vault link (BCR-08).
-            reply.text = unlink_external_handles(reply.text, self._external_handles)
+            reply.text = mark_unreturned_entities(
+                unlink_external_handles(reply.text, self._external_handles), self._seen_entity_ids)
             final = not reply.tool_calls
             reply_id = f"r-{secrets.token_hex(6)}" if final and reply.text else ""
             if reply.text and not (final and recovery is not None):
@@ -1695,7 +1736,9 @@ class Loop:
                 if recovery is not None:
                     from .source_scope import annotate
                     turn.reply = annotate(turn.reply, self.ctx.extras.get('_source_provenance', {}), self.on_event)
-                    turn.reply = unlink_external_handles(turn.reply, self._external_handles)
+                    turn.reply = mark_unreturned_entities(
+                        unlink_external_handles(turn.reply, self._external_handles),
+                        self._seen_entity_ids)
                 if recovery is not None and turn.reply and turn.stopped!='cancelled':
                     self.on_event(dict(type='text',text=turn.reply,reply_id=turn.reply_id,turn_id=turn.turn_id,
                         **({'completed_at_step_limit':True} if turn.completed_at_step_limit else {})))
@@ -1715,6 +1758,8 @@ class Loop:
                 if isinstance(result, dict) and result.get("untrusted"):
                     self._external_handles.update(
                         EXTERNAL_CITE_AS.findall(str(result.get("content") or "")))
+                    self._seen_entity_ids.update(
+                        _ENTITY_ID.findall(str(result.get("content") or "")))
                 from .source_scope import collect
                 collect(result, self.ctx.extras.setdefault('_source_provenance', {}))
                 self._flush_pending()          # `call` may be what just opened the session
