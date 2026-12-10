@@ -2671,9 +2671,16 @@ def promote_offering(ctx: Context, offering: str) -> dict:
             shown_digest = review_digest(read_staged_bytes(staged_path))
             question_id = f"q{len(session.questions) + 1}"
             remember_person_question(ctx, staged_path, question_id, shown_digest)
+            # Gate 2 B5 2026-12-10 (F-B4-37): asked in the app, this call returns once the
+            # person has answered, still "promoted": False, because it asked rather than
+            # promoted. A lead read that as a failed promotion after a "yes"; say what the
+            # answer needs next.
+            again = {"next": f"call promote_offering(offering={offering!r}) again: that call "
+                             "acts on the person's answer (yes promotes it into the vault, "
+                             "anything else declines it)"}
             return {**_ask(ctx, f"Promote the offering {record['title']!r} "
                                 f"({record['path']}) into the vault?", "confirm", offering,
-                           ["yes", "no"]), "promoted": False}
+                           ["yes", "no"], refresh=lambda: again), "promoted": False, **again}
         if str(confirmed["answer"]).strip().lower() not in ("yes", "y", "promote"):
             _event(ctx, {"type": "offering", "id": offering, "status": "declined"})
             return {"promoted": False, "declined_by_person": True}

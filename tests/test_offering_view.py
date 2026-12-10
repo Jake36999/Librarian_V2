@@ -129,3 +129,40 @@ def test_declared_agent_cannot_use_the_person_offering_decision(library):
     with pytest.raises(Refusal, match="PERSON_CONFIRMS"):
         decide_offering(ctx, offering, "promote")
     assert staged_offerings(library)[0]["status"] == "staged"
+
+
+def test_an_answered_promotion_question_says_to_call_again(library):
+    """Gate 2 B5 2026-12-10 (F-B4-37): asked in the app, promote_offering returns once the
+    person answers, still "promoted": False because that call only asked. The Lead read it
+    as a failed promotion after a "yes". The result now says the next call promotes."""
+    m, offering = drafted(library)
+    asked = m.ok("promote_offering", offering=offering)
+    assert asked["promoted"] is False
+    assert f"promote_offering(offering={offering!r}) again" in asked["next"]
+    SessionStore(library).append(m.ctx.session, {"type": "answer", "id": asked["question_id"],
+                                                 "answer": "yes", "by": "person"})
+    again = m.ok("promote_offering", offering=offering)
+    assert again["promoted"] == "Offerings/Host Watch/Host Watch Starter.md"
+
+
+def test_the_live_wait_carries_the_call_again_instruction(library):
+    """The app's PersonWait merges the ask's refresh after the answer, so the instruction
+    survives the wait the live run went through."""
+    from resource_librarian.tools.sessions import PersonWait
+    m, offering = drafted(library)
+    m.ctx.extras["waiters"] = None
+    asked = m.ok("promote_offering", offering=offering)
+    finished = PersonWait.__new__(PersonWait)
+    finished.ctx, finished.asked = m.ctx, {k: asked[k] for k in
+                                           ("question_id", "question", "options", "kind")}
+    finished.refresh = lambda: {"next": asked["next"]}
+
+    class Answered:
+        timeout = 1.0
+
+        def wait(self, *a, **k):
+            return "yes"
+    finished.waiters, finished.key, finished.done = Answered(), "k", None
+    out = finished.finish({**asked, "needs_person": True})
+    assert out["answer"] == "yes" and out["promoted"] is False
+    assert "again" in out["next"]
