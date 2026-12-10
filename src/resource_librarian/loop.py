@@ -156,6 +156,10 @@ EVIDENCE_CHARS = 64_000
 EVIDENCE_READS = frozenset({
     "get_note", "read_file", "read_project", "read_source_file", "read_source_section",
     "read_evidence", "read_result", "read_url", "deep_read", "deep_read_note", "sandbox_read",
+    # F-B4-15 (Gate 2, 2026-12-10): a five-file listing, clipped a few calls later, was listed
+    # four times over, and the person was told the Lead "could not see whether there is a
+    # sixth". What a folder holds is the evidence for a question about what the library holds.
+    "list_files", "folder_overview",
 })
 
 

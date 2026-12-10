@@ -240,12 +240,12 @@ def test_loop_maps_provider_cancellation_to_a_stop_not_an_error(vault) -> None:
     cancel = threading.Event()
     events = []
     loop = Loop(vault, WaitingProvider(), on_event=events.append)
-    timer = threading.Timer(0.1, cancel.set)
-    timer.start()
-    try:
-        turn = loop.send("hello", cancel=cancel)
-    finally:
-        timer.cancel()
+    # Cancel once the provider call is under way: a fixed 0.1 s timer fired before the call
+    # was entered when the suite ran under full parallel load (2026-12-10, twice).
+    canceller = threading.Thread(target=lambda: entered.wait(10) and cancel.set(), daemon=True)
+    canceller.start()
+    turn = loop.send("hello", cancel=cancel)
+    canceller.join(5)
 
     assert entered.is_set()
     assert turn.stopped == "cancelled" and not turn.error and not turn.reply

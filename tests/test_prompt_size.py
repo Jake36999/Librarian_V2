@@ -129,3 +129,21 @@ def test_the_base_prompt_keeps_added_explanation_apart_from_the_source():
     from resource_librarian.loop import BASE
     assert "Keep what a source says apart from what you add" in BASE
     assert 'never folded into "the paper says"' in BASE
+
+
+def test_a_folder_listing_stays_whole_after_later_calls():
+    """F-B4-15: a 5-file listing clipped after six later calls was re-listed four times and the
+    person was told a sixth file might be hidden. A listing is kept whole like a note read."""
+    lp = make_loop()
+    listing = {"folder": "Sources/paper",
+               "entries": [{"name": f"Paper {i}, 2023 - a long descriptive title for a paper about attention, caching and serving number {i}.md",
+                            "kind": "file", "bytes": 2000} for i in range(5)]}
+    calls = ["list_files"] + ["get_note"] * 8
+    for i, name in enumerate(calls):
+        lp.messages.append({"role": "assistant", "content": "",
+                            "tool_calls": [{"id": f"c{i}", "name": name, "arguments": {}}]})
+        lp.messages.append({"role": "tool", "tool_call_id": f"c{i}", "name": name,
+                            "content": json.dumps(listing if name == "list_files" else {"text": "x"})})
+    first = next(m for m in lp.view() if m["role"] == "tool")
+    assert len(json.dumps(listing)) > 700 and "older result" not in first["content"]
+    assert "Paper 4, 2023" in first["content"]
