@@ -190,3 +190,34 @@ def test_coerce_uses_the_external_schema_not_fn_hints(reg):
     assert unknown["error"] == "invalid_arguments" and "nope" in unknown["detail"]
     bad_enum = reg.call("mcp__demo__search", {"query": "x", "mode": "c"}, Context(tier="contribute"))
     assert bad_enum["error"] == "invalid_arguments"
+
+
+def test_a_python_type_error_inside_a_tool_is_logged_with_its_arguments(tmp_path):
+    """Gate 2 B4 2026-12-10: read_project failed "'NoneType' object is not iterable" as an argument
+    error and left nothing saying where, or with which arguments. A tool refusing its arguments
+    (an explicit raise) and a call that cannot bind stay unlogged."""
+    from types import SimpleNamespace
+    r = Registry()
+
+    @r.tool("iterates", tier="consult", effect="read", needs_vault=False, card=Card("Bug"))
+    def iterates(ctx, path: str = "") -> dict:
+        return {"n": len(list(None))}
+
+    @r.tool("refuses", tier="consult", effect="read", needs_vault=False, card=Card("Refuses"))
+    def refuses(ctx, path: str = "") -> dict:
+        raise TypeError(f"{path!r} is not a file")
+
+    @r.tool("needs_arg", tier="consult", effect="read", needs_vault=False, card=Card("Needs"))
+    def needs_arg(ctx, path: str) -> dict:
+        return {}
+
+    ctx = Context(vault=SimpleNamespace(librarian=tmp_path / ".librarian"))
+    log = tmp_path / ".librarian" / "logs" / "tool-failures.log"
+    out = r.call("iterates", {"path": "big.py"}, ctx)
+    assert out["error"] == "invalid_arguments" and "NoneType" in out["detail"]
+    logged = log.read_text(encoding="utf-8")
+    assert " iterates\n" in logged and "'path': 'big.py'" in logged and "in iterates" in logged
+    assert r.call("refuses", {"path": "x"}, ctx)["error"] == "invalid_arguments"
+    assert r.call("needs_arg", {}, ctx)["error"] == "invalid_arguments"
+    assert " refuses\n" not in log.read_text(encoding="utf-8")
+    assert " needs_arg\n" not in log.read_text(encoding="utf-8")

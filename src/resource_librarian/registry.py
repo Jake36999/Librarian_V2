@@ -62,7 +62,21 @@ def note_person_wait(ctx: Any, seconds: float) -> None:
         pass
 
 
-def _log_tool_failure(name: str, exc: BaseException, ctx: Any) -> None:
+def _raised_on_purpose(exc: BaseException) -> bool:
+    """Whether the innermost frame is a `raise` statement: a tool refusing its arguments,
+    rather than Python raising inside it."""
+    import traceback
+    try:
+        frames = traceback.extract_tb(exc.__traceback__)
+        if not frames or frames[-1].filename == __file__:   # binding the call: an argument problem
+            return True
+        return (frames[-1].line or "").lstrip().startswith("raise")
+    except Exception:                                       # noqa: BLE001 - classify as unexpected
+        return False
+
+
+def _log_tool_failure(name: str, exc: BaseException, ctx: Any,
+                      arguments: dict[str, Any] | None = None) -> None:
     """Keep an unexpected tool failure's traceback in the library's own log (2026-12-03).
 
     The caller still gets only `Type: message` (no tracebacks reach a model), which left
@@ -79,8 +93,9 @@ def _log_tool_failure(name: str, exc: BaseException, ctx: Any) -> None:
         logs.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))[-6000:]
+        shown = f"arguments: {repr(arguments)[:800]}\n" if arguments is not None else ""
         with open(logs / "tool-failures.log", "a", encoding="utf-8") as handle:
-            handle.write(f"--- {stamp} {name}\n{trace}\n")
+            handle.write(f"--- {stamp} {name}\n{shown}{trace}\n")
     except Exception:                                       # noqa: BLE001 - diagnostics only
         pass
 
@@ -809,6 +824,11 @@ class Registry:
                         pass
         except TypeError as exc:
             result = {"error": "invalid_arguments", "tool": name, "detail": clip(exc, 400)}
+            if not _raised_on_purpose(exc):
+                # Python's own TypeError (iterating None, a bad call) is a bug reported as an
+                # argument error; Gate 2 B4 2026-12-10: read_project failed "'NoneType' object
+                # is not iterable" and nothing said where, or with which arguments.
+                _log_tool_failure(name, exc, ctx, arguments)
         except Exception as exc:                            # noqa: BLE001
             result = {"error": "failed", "tool": name,
                       "detail": f"{type(exc).__name__}: {clip(exc, 400)}"}
