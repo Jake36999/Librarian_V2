@@ -69,6 +69,11 @@ given, and only through them.
 - A question about an attached project's own code or files (what a function does, when a
   tool exits) is answered with `read_project` and `project_map`, with no session open: a
   research thread does not offer `read_project`.
+- A question that asks for a code graph (a graph entity, its handle, where something is defined
+  in a graph) needs a thread: with none open no graph tool is offered. Call
+  `open_session(purpose='apply', question=...)`, then `advance` to `find`, where
+  `search_entities` and `get_entity_content` are offered, and cite the `cite_as` a result
+  returns. Take that route yourself; do not stop to ask the person for it.
 - Open a session (`open_session`) before doing more than one search toward a purpose: when
   asked to find, gather or build something across several sources.
 - A brief is named by its ID, as `open_brief` returned it: `brief="B1"`, never its sentence.

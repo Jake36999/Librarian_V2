@@ -149,6 +149,17 @@ def test_a_folder_listing_stays_whole_after_later_calls():
     assert "Paper 4, 2023" in first["content"]
 
 
+def test_the_base_prompt_sends_code_graph_questions_through_an_apply_thread_to_find():
+    # Gate 2 B4 2026-12-10 (F-B4-27): asked to find a function "using the code graph", a Lead
+    # with no thread had no graph tool, named the route, and stopped to ask instead of taking it.
+    from resource_librarian.loop import BASE
+    from resource_librarian.agent_runtime import _PHASE_DECLARATION
+    assert "open_session(purpose='apply', question=...)" in BASE and "`advance` to `find`" in BASE
+    find_tools = _PHASE_DECLARATION.phases["find"].tools
+    assert {"mcp__geo-grapher__search_entities", "mcp__geo-grapher__get_entity_content"} <= set(find_tools)
+    assert _PHASE_DECLARATION.purposes["apply"][:2] == ("check_in", "find")
+
+
 def test_the_base_prompt_sends_project_code_questions_to_read_project_without_a_thread():
     # Gate 2 B4 2026-12-10 (F-B4-17): a Lead opened an explore thread for a question about a
     # project's code; no explore phase offers read_project, so the project was never read.
