@@ -88,11 +88,10 @@ def raw_target(spec, arguments, ctx):
 
 def _project_file(ctx, path, project=''):
     from .credentials import refuse_credentials
-    from .session import SessionStore
-    from .tools.sessions import _project_root
+    from .tools.sessions import _project_name, _project_root
     refuse_credentials(path)
     # A named project needs no session (a helper agent reads that way); otherwise the session's own.
-    name = project or SessionStore(ctx.vault).load(ctx.session).project
+    name = _project_name(ctx, project)
     root = _project_root(ctx, name).resolve()
     target = (root / path).resolve()
     refuse_credentials(target)

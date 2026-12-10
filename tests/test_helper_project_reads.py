@@ -89,3 +89,16 @@ def test_a_project_is_read_by_its_alias_or_any_case_of_its_name(vault, codebase)
         assert "hostwatch/core.py" in listing.get("files", []), (name, listing)
     assert vault.project_note("hostwatch_repo") == note
     assert vault.project_note("Nope") == vault.root / "Projects" / "Nope.md"   # where a new note goes
+
+
+def test_a_path_with_no_project_and_no_session_says_to_name_the_project(vault, codebase):
+    # Gate 2 B4 2026-12-10 (F-B4-19): read_project(path=...) with no session crashed in the read
+    # guard ("'NoneType' object is not iterable"), and the tool's own refusal sent the Lead to
+    # open_session, where no research phase offers read_project.
+    c = _allowed(vault, codebase)
+    for tool, args in (("read_project", {"path": "hostwatch/core.py"}), ("read_project", {}),
+                       ("project_map", {})):
+        out = REGISTRY.call(tool, args, c)
+        assert out.get("refused") == "SESSION_REQUIRED", (tool, out)
+        assert "project=" in out["detail"] and "HostWatch" in out["detail"], out
+        assert "NoneType" not in str(out)

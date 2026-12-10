@@ -3516,7 +3516,7 @@
         "symbol": "project_map"
       },
       "fingerprint": {
-        "source_sha256": "07980489e7e4f3142dfdc33c38d8634bdbb90d6a1c70b6677178adde354792c3",
+        "source_sha256": "6cb7c13d267de233b38cd49f28dac3f443fa02100984e0c45ee58c931fdee53f",
         "schema_sha256": "580939fb407b5c248b3df99babc22fcd8f4adc8d51868d28584f50fc4184fc7a",
         "effect": "read",
         "open_world": false,
@@ -4043,7 +4043,7 @@
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "55a4fa527fc9cf0e8070ef2138b5593dca59c24e57fef415209c72b5de70ef66",
+        "source_sha256": "743fb6dd49ed6123f84b4f1adbfb6ba127c7dccc0496cdeec6c2a483441ae58c",
         "schema_sha256": "65c54cf677f613484792d32be5adf95edc40939099f504ea66cfd96d2f6ae4de",
         "effect": "read",
         "open_world": false,

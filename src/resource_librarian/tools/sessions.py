@@ -71,6 +71,26 @@ def _store(ctx: Context) -> SessionStore:
     return SessionStore(ctx.vault)
 
 
+def _project_name(ctx: Context, project: str = "") -> str:
+    """The project a project read names: its own `project`, else the open session's.
+
+    With neither, the remedy is naming the project, not opening a research thread (no research
+    phase offers read_project). Gate 2 B4 2026-12-10: read_project(path=...) with no session
+    crashed in the read guard ("'NoneType' object is not iterable"), and the tool's own refusal
+    sent the Lead to open_session, where the project could not be read at all."""
+    if project:
+        return project
+    if ctx.session:
+        return _store(ctx).load(ctx.session).project
+    names = []
+    if ctx.vault is not None and (ctx.vault.root / "Projects").is_dir():
+        names = sorted(p.stem for p in (ctx.vault.root / "Projects").glob("*.md"))
+    known = f" (Projects: {', '.join(names[:12])})" if names else ""
+    raise Refusal("SESSION_REQUIRED", "no session is open, so name the project: call it again "
+                                      f"with project=<the Project note's name>{known}. Do not "
+                                      "open a session to read a project's files.")
+
+
 def _session(ctx: Context):
     if not ctx.session:
         raise Refusal("SESSION_REQUIRED", "no session is open here: for vault-wide state use tickets/agenda/staging_list/folder_overview (no session needed); open_session or resume_session(id) only to start or continue research work")
@@ -861,9 +881,7 @@ def read_project(ctx: Context, path: str = "", project: str = "", offset: int = 
     # `project` names a folder a person allowed, so a caller with no session (a helper agent, or a
     # session opened for something else) can read it; without it, the session's own project is read.
     session = _session(ctx) if (ctx.session and not project) else None
-    if session is None and not project:
-        _session(ctx)                                   # raises SESSION_REQUIRED with its remedy
-    root = _project_root(ctx, project or session.project)
+    root = _project_root(ctx, _project_name(ctx, project))
     from .. import projects
     projects.log(root, {"event": "read", "path": path or "(listing)",
                         "session": session.id if session else (ctx.session or "")}, vault=ctx.vault)
@@ -1093,8 +1111,7 @@ def project_restore(ctx: Context, backup: str, dry_run: bool = False, project: s
                 "working in a project: which module does what, and what depends on what"))
 def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60) -> dict:
     import json as _json
-    session = SessionStore(ctx.vault).load(ctx.session) if ctx.session else None
-    name = project or (session.project if session else "")
+    name = _project_name(ctx, project)
     root = _project_root(ctx, name)
     from .. import projects
     app = projects.sidecar(ctx.vault, root)
