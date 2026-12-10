@@ -181,7 +181,10 @@ def normalize_geo_status(raw: dict[str, Any] | None) -> dict[str, Any]:
     error = str(raw.get("error") or "").strip()
     upper = (code + " " + error).upper()
 
-    if raw_state == "running":
+    contract = raw.get("contract") if isinstance(raw.get("contract"), dict) else None
+    if raw_state == "running" and contract is not None and contract.get("state") == "incompatible":
+        unified = "incompatible"          # observed by the Core's probe (contract 5)
+    elif raw_state == "running":
         unified = "healthy"
     elif raw_state == "disabled":
         unified = "absent"
@@ -200,4 +203,10 @@ def normalize_geo_status(raw: dict[str, Any] | None) -> dict[str, Any]:
         "code": code,
         "error": error,
         "open_url": raw.get("open_url") or "",
+        # What the Core's own probe found: plugin version, contract state, capabilities.
+        "plugin_version": str((contract or {}).get("plugin_version") or ""),
+        "contract_state": str((contract or {}).get("state") or ("unprobed" if raw_state != "running"
+                                                                 else "unverified")),
+        "contract_reason": str((contract or {}).get("reason") or ""),
+        "capabilities": list((contract or {}).get("capabilities") or []),
     }

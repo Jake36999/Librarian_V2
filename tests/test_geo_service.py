@@ -325,3 +325,61 @@ def test_geo_browses_nothing_until_project_access_is_on_and_a_folder_is_attached
     (vault.librarian / "projects.json").write_text(json.dumps(
         {"enabled": False, "roots": [{"id": "r0", "path": str(folder)}]}), encoding="utf-8")
     assert "--browse-root" not in _argv_of(vault, record)                      # attached, but project access is off
+
+
+# --- contract 5: the Core probes its Geo-Grapher's plugin contract (V3 closeout A2.6) ------
+
+def _contract_server(manifest, *, status=200, token="tok"):
+    import http.server
+    import threading as _threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):                                         # noqa: N802
+            if self.path != "/api/contract" or status == 404:
+                self.send_response(404); self.end_headers(); return
+            if self.headers.get("X-Geo-Token") != token:
+                self.send_response(401); self.end_headers(); return
+            body = json.dumps(manifest).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json")
+            self.end_headers(); self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    _threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _geo_manifest(**over):
+    return {"plugin_id": "geo-grapher", "plugin_version": "0.3.0", "kind": "sidecar",
+            "contract_version": "1", "core_version_range": ">=3.0.0,<4.0.0",
+            "capabilities": ["graph_mcp"], **over}
+
+
+@pytest.mark.parametrize("manifest,status,state,offered", [
+    (_geo_manifest(), 200, "healthy", True),
+    (_geo_manifest(core_version_range=">=9.0.0,<10.0.0"), 200, "incompatible", False),
+    (_geo_manifest(), 404, "unverified", True),
+])
+def test_the_core_probes_the_running_service_contract(library, manifest, status, state, offered):
+    from resource_librarian.geo_service import GeoService
+    from resource_librarian.plugin_contract import normalize_geo_status
+    vault, _record = library
+    server = _contract_server(manifest, status=status)
+    try:
+        service = GeoService(vault)
+        service.token = "tok"
+        info = {"url": f"http://127.0.0.1:{server.server_port}/", "port": server.server_port, "pid": 1}
+        contract = service._probe_contract(info)
+        assert contract["observed"] is True and contract["state"] == state
+        with service._lock:
+            service._info, service._state, service._contract = info, "running", contract
+        assert (service.mcp_definition() is not None) is offered
+        shown = normalize_geo_status({"state": "running", "contract": contract})
+        assert shown["state"] == ("incompatible" if state == "incompatible" else "healthy")
+        assert shown["contract_state"] == state
+        if state == "healthy":
+            assert shown["plugin_version"] == "0.3.0" and shown["capabilities"] == ["graph_mcp"]
+    finally:
+        server.shutdown()

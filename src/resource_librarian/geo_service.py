@@ -2,8 +2,15 @@
 
 Geo-Grapher follows the Librarian deployment pattern: one library, one Core, one
 Geo service. The Core starts the pinned wheel's `serve-graphs` for this library's
-catalog (`.librarian/geographer/catalog.sqlite`) when the library starts, and stops
-it when the library closes or the Core switches away.
+catalog (the path `folder_review.catalog_path` resolves: `.librarian/geographer/
+catalog.sqlite` by default, or the catalog the library's configuration names) when the
+library starts, and stops it when the library closes or the Core switches away.
+
+- Once the service is ready the Core probes its plugin contract (`GET /api/contract`,
+  AM-03 contract 5) and checks it against its own (`plugin_contract.evaluate_handshake`).
+  The result is what the Core observed, never a state the plugin reported about itself.
+  A Geo-Grapher older than the contract is reported "unverified" and keeps working; one
+  that names an incompatible contract is not handed to agents.
 
 - The port is chosen by the service (`--port 0`) and read back from a ready file.
 - A per-library token travels in the child's environment, never in argv, and is
@@ -45,6 +52,7 @@ class GeoService:
         self._listener_start: str | None = None       # the listener's start identity, captured when it reported ready
         self._state = "stopped"
         self._error = ""
+        self._contract: dict[str, Any] | None = None   # the probed handshake, while running
         self._stopping = threading.Event()
         # Called with mcp_definition() whenever the service starts or ends (None when it is
         # not running): the Core hands its agents this library's Geo through it.
@@ -133,8 +141,15 @@ class GeoService:
                 if isinstance(info, dict) and isinstance(info.get("port"), int):
                     with self._lock:
                         self._info, self._state = info, "running"
+                        self._contract = {"ok": False, "state": "probing", "observed": False,
+                                          "reason": "the Core is checking the plugin contract"}
                         self._listener_start = process_identity.process_start(info["pid"]) if isinstance(info.get("pid"), int) else None
-                    self._notify()
+                    contract = self._probe_contract(info)
+                    with self._lock:
+                        if self._info is not info:      # stopped or reaped while probing
+                            return
+                        self._contract = contract
+                    self._notify()                      # agents get Geo only after the probe
                     return
             code = proc.poll()
             if code is not None:
@@ -149,9 +164,43 @@ class GeoService:
                 return
             time.sleep(0.1)
 
+    def _probe_contract(self, info: dict[str, Any]) -> dict[str, Any]:
+        """Ask the ready service for its plugin manifest and check it (contract 5)."""
+        import urllib.error
+        import urllib.request
+        from .plugin_contract import evaluate_handshake, library_mode
+        request = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/contract",
+                                         headers={"X-Geo-Token": self.token})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as reply:
+                manifest = json.loads(reply.read(65_536).decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return {"ok": True, "state": "unverified", "observed": True,
+                        "reason": "this Geo-Grapher predates the plugin contract; rebuild the "
+                                  "pinned wheel to check it"}
+            return {"ok": True, "state": "unverified", "observed": True,
+                    "reason": f"the contract probe answered HTTP {exc.code}"}
+        except (OSError, ValueError) as exc:
+            return {"ok": True, "state": "unverified", "observed": True,
+                    "reason": f"the contract probe failed ({type(exc).__name__})"}
+        try:
+            result = evaluate_handshake(manifest if isinstance(manifest, dict) else {},
+                                        library_type=library_mode(self.vault)["library_type"])
+        except ValueError as exc:
+            result = {"ok": False, "state": "incompatible", "reason": str(exc)[:200]}
+        return {**result, "observed": True,
+                "capabilities": list(manifest.get("capabilities") or [])
+                if isinstance(manifest, dict) else []}
+
+    def contract(self) -> dict[str, Any] | None:
+        """The handshake the Core observed for the running service, or None."""
+        with self._lock:
+            return dict(self._contract) if self._contract is not None else None
+
     def _fail(self, error: str) -> None:
         with self._lock:
-            self._state, self._error, self._info = "failed", error, None
+            self._state, self._error, self._info, self._contract = "failed", error, None, None
         self._notify()
 
     def mcp_definition(self) -> dict[str, Any] | None:
@@ -161,6 +210,8 @@ class GeoService:
         with self._lock:
             if self._state != "running" or not self._info or not self.token:
                 return None
+            if self._contract is not None and self._contract.get("state") in {"incompatible", "probing"}:
+                return None               # an incompatible (or not yet checked) plugin is not handed to agents
             return {"url": f"http://127.0.0.1:{int(self._info['port'])}/mcp",
                     "headers": {"X-Geo-Token": self.token},
                     "provenance_authority": "geographer",
@@ -182,6 +233,7 @@ class GeoService:
         self._terminate()
         with self._lock:
             self._state, self._info, self.token, self._listener_start = "stopped", None, "", None
+            self._contract = None
         (self._runtime / "geographer-ready.json").unlink(missing_ok=True)
         self._notify()
 
@@ -240,6 +292,7 @@ class GeoService:
             if self._state != "running":          # stop() or a new start() got there first
                 return
             self._proc, self._info, self.token, self._listener_start = None, None, "", None
+            self._contract = None
             self._state = "stopped" if code == 0 else "failed"
             self._error = ("" if code == 0 else
                            f"GEOGRAPHER_EXITED: code {code}; see .librarian/logs/geographer.log" if code is not None else
@@ -250,9 +303,12 @@ class GeoService:
     def status(self) -> dict[str, Any]:
         self._reap_if_dead()
         with self._lock:
-            return {"state": self._state, "error": self._error,
-                    "url": self._info.get("url") if self._info else None,
-                    "library": self.vault.title}
+            out = {"state": self._state, "error": self._error,
+                   "url": self._info.get("url") if self._info else None,
+                   "library": self.vault.title}
+            if self._contract is not None:
+                out["contract"] = dict(self._contract)
+            return out
 
     def open_url(self) -> str | None:
         """The one-time browser entry for the authenticated person UI only."""

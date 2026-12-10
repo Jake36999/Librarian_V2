@@ -5687,11 +5687,19 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             if path == "/api/folders/split":
                 return app.folder_split(str(body.get("source_root") or ""), str(body.get("path") or ""))
             if path == "/api/plugins/handshake":
-                from .plugin_contract import evaluate_handshake, library_mode
+                from .plugin_contract import evaluate_handshake, library_mode, normalize_geo_status
                 mode_info = library_mode(app.vault)
+                manifest = body.get("manifest") if isinstance(body.get("manifest"), dict) else body
+                if isinstance(manifest, dict) and str(manifest.get("plugin_id") or "") == "geo-grapher":
+                    # The Core runs this library's Geo-Grapher and probes it itself (contract 5):
+                    # a state sent in the request is not taken for it (V3 closeout A2.6).
+                    geo = normalize_geo_status(app.geo.status())
+                    return {**(app.geo.contract() or {"ok": False, "state": geo["state"],
+                                                     "reason": "the service is not running"}),
+                            "observed": True, "service_state": geo["state"]}
                 try:
-                    return evaluate_handshake(
-                        body.get("manifest") if isinstance(body.get("manifest"), dict) else body,
+                    out = evaluate_handshake(
+                        manifest,
                         library_type=str(body.get("library_type") or mode_info["library_type"]),
                         installed=bool(body.get("installed", True)),
                         reachable=bool(body.get("reachable", True)),
@@ -5699,6 +5707,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     )
                 except ValueError as exc:
                     raise ApiError(400, str(exc)) from exc
+                # A plugin the Core does not run reports its own state; say so.
+                return {**out, "observed": False}
             if path == "/api/library/mode":
                 from .plugin_contract import set_library_mode
                 started = time.monotonic()

@@ -500,3 +500,29 @@ def test_grant_bearer_token_isolation_mcp_enforcement_multiline_and_standalone_s
         server.server_close()
         if app.mcp is not None:
             app.mcp.stop()
+
+
+def test_geo_handshake_is_observed_not_taken_from_the_request(vault: Vault):
+    """Contract 5 (V3 closeout A2.6): the Core answers for its own Geo-Grapher from its probe;
+    a body claiming a healthy, compatible Geo is not believed. Other plugins are evaluated
+    from their manifest and marked observed=False."""
+    app = App(vault, token="owner-secret", keys=KeyStore(use_keyring=False), broker_timeout=5, host_managed=False)
+    server = build(app)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        claim = {"plugin_id": "geo-grapher", "plugin_version": "9.9.9", "kind": "sidecar",
+                 "contract_version": PLUGIN_CONTRACT_VERSION, "core_version_range": f">={__version__}",
+                 "reachable": True}
+        code, out = _api(url, "owner-secret", "/api/plugins/handshake", claim)
+        assert code == 200 and out["observed"] is True and out["ok"] is False
+        assert out["service_state"] in {"absent", "unavailable"}     # nothing is running here
+        other = {**claim, "plugin_id": "someone-elses"}
+        code, out = _api(url, "owner-secret", "/api/plugins/handshake", other)
+        assert code == 200 and out["observed"] is False and out["state"] == "healthy"
+        code, meta = _api(url, "owner-secret", "/api/meta")
+        geo = meta["plugins"]["geo-grapher"]
+        assert geo["contract_state"] == "unprobed" and geo["plugin_version"] == ""
+    finally:
+        server.shutdown()
+        server.server_close()
