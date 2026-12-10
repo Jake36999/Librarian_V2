@@ -33,12 +33,20 @@ VISION_PRICES: dict[str, tuple[float, float]] = {
     "meta-llama/Llama-4-Scout-17B-16E-Instruct": (0.10, 0.30),
     "google/gemma-3-4b-it": (0.05, 0.10),
 }
-# USD per second of audio.
-STT_PRICES: dict[str, float] = {
-    "openai/whisper-large-v3-turbo": 0.0000033,
-    "Qwen/Qwen3-ASR-0.6B": 0.0000033,
-    "mistralai/Voxtral-Mini-3B-2507": 0.0000167,
-}
+def stt_price_per_second(model: str, *, provider: str = "deepinfra") -> float:
+    """USD per second of audio for a speech-to-text model, from the reviewed service pack.
+
+    One price source for both transcription paths (chat dictation in `stt.py` and this
+    router), replacing the fixed table and the dictation fallback (V3 closeout A2.3). A model
+    with no current price is refused rather than sent without an estimate."""
+    from .service_adapters import ServiceContractError, binding
+    contract = binding("stt", provider, model).expectation
+    if contract is None or contract.price_estimate_usd is None or contract.price_unit != "per_second":
+        raise MediaNotSent(f"{model} has no reviewed transcription price")
+    if not contract.price_is_current():
+        raise MediaNotSent(f"price evidence for {model!r} is stale or expired; refresh the "
+                           "service expectation pack before spending")
+    return float(contract.price_estimate_usd)
 MAX_IMAGES = 48
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
 MAX_TOTAL_IMAGE_BYTES = 24 * 1024 * 1024
@@ -209,10 +217,9 @@ def vision(vault: Vault, *, model: str, prompt: str, images: Sequence[str], syst
 # ------------------------------------------------------------------ transcription
 
 def stt_estimate(model: str, *, audio_bytes: int, duration_hint_s: float) -> float:
-    if model not in STT_PRICES:
-        raise MediaNotSent(f"{model} has no reviewed transcription price; choose one of {', '.join(sorted(STT_PRICES))}")
+    per_second = stt_price_per_second(model)
     seconds = max(float(duration_hint_s or 0.0), audio_bytes / AUDIO_BYTES_PER_SECOND_BOUND)
-    return seconds * STT_PRICES[model]
+    return seconds * per_second
 
 
 def transcribe(vault: Vault, *, model: str, audio_path: str, language: str = "",
@@ -245,7 +252,7 @@ def transcribe(vault: Vault, *, model: str, audio_path: str, language: str = "",
     cost = _reported_cost(raw)
     if cost is None:
         length_ms = raw.get("input_length_ms")
-        cost = (float(length_ms) / 1000.0 * STT_PRICES[model]
+        cost = (float(length_ms) / 1000.0 * stt_price_per_second(model)
                 if isinstance(length_ms, (int, float)) and not isinstance(length_ms, bool) else estimate)
     media_router.settle(rid, cost, outcome="charged")
     segments = []

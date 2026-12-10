@@ -299,8 +299,9 @@ def estimate_call_usd(
 
     # One token per three characters errs high for text. Tool definitions receive
     # an additional 25% allowance because JSON schemas can tokenize densely.
-    input_tokens = max(1, math.ceil(in_chars / 3.0))
-    tool_tokens = math.ceil(math.ceil(tool_size / 3.0) * 1.25)
+    from .token_estimate import CHARS_PER_TOKEN, text_tokens, with_tool_headroom
+    input_tokens = text_tokens(in_chars)
+    tool_tokens = with_tool_headroom(math.ceil(tool_size / CHARS_PER_TOKEN))
     total_input_tokens = input_tokens + tool_tokens
     unrounded = (
         total_input_tokens * pair[0] + output_tokens * pair[1]
@@ -484,6 +485,103 @@ def committed_usd(vault: Any) -> float:
         return round(spent + open_reserved + unknown_liability + external["media"] + external["tts"], 8)
 
 
+# A provider failure of these kinds happens before the request is accepted: nothing was sent
+# that could be charged (the runtime releases the reservation for the same set).
+_NOT_SENT_FAILURES = frozenset({"credentials", "route_configuration", "local_environment",
+                                "provider_rejected", "provider_rate_limited"})
+
+
+def _runtime_receipt(row: dict[str, Any], line: dict[str, Any]) -> dict[str, Any]:
+    """The receipt for an InvocationRuntime row (the chat loop, work tickets, agents)."""
+    plan = row.get("plan") or {}
+    result = row.get("result") or {}
+    route = plan.get("route") or {}
+    outcome = str(result.get("outcome") or "")
+    category = str((result.get("failure") or {}).get("category") or "")
+    if outcome in ("completed", "tool_calls"):
+        delivery = "delivered"
+    elif category in _NOT_SENT_FAILURES:
+        delivery = "not_sent"
+    else:
+        delivery = "unknown"
+    reservation = row.get("reservation") or {}
+    tokens = sum(v for v in (line.get("in"), line.get("out")) if isinstance(v, int))
+    return invocation_receipt(
+        owner="work_service" if line.get("work_ticket_id") else "invocation_runtime",
+        outcome=outcome, delivery=delivery, session=line.get("session", ""),
+        attempt=line.get("attempt_id", ""),
+        route_fingerprint=route.get("endpoint_fingerprint", ""),
+        reservation_id=reservation.get("id", ""), cost_unit="tokens",
+        cost_quantity=tokens if line.get("in") is not None else None,
+        estimated_usd=reservation.get("estimate_usd"), actual_usd=line.get("usd"),
+        request_id=line.get("request_id", ""))
+
+
+MAX_OFFER_NAMES = 80
+
+
+def _bounded_offer(trace: Any, result: dict[str, Any]) -> dict[str, Any]:
+    """The capability-offer trace kept with a usage row (architecture-map contract 2, V3
+    closeout A2.4): which tools were offered and why others were not, and which the model then
+    called - so "why could the model not reach X" is answerable after the fact. Bounded: names
+    and counts only, never arguments or results."""
+    if not isinstance(trace, dict) or not trace:
+        return {}
+    offered = [str(n) for n in (trace.get("offered") or [])][:MAX_OFFER_NAMES]
+    out: dict[str, Any] = {
+        "bundle_id": str(trace.get("bundle_id") or ""),
+        "offered": offered,
+        "offered_count": int(trace.get("offered_count") or len(offered)),
+        "omitted_count": int(trace.get("omitted_count") or 0),
+        "omitted_by_reason": {str(k): int(v) for k, v in
+                              dict(trace.get("omitted_by_reason") or {}).items()},
+    }
+    for key in ("fallback", "external_omitted"):
+        if trace.get(key):
+            out[key] = trace[key]
+    if trace.get("external_offered"):
+        out["external_offered"] = [str(n) for n in trace["external_offered"]][:16]
+    called = [str(c.get("name") or "") for c in (result.get("tool_calls") or [])
+              if isinstance(c, dict)]
+    if called:
+        out["called"] = called[:32]
+        offered_set = set(offered)
+        if len(offered) == out["offered_count"]:
+            outside = [name for name in called if name not in offered_set]
+            if outside:
+                out["called_not_offered"] = outside
+    return out
+
+
+def offer_history(vault: Any, session: str, *, limit: int = 20, days: int = 31) -> dict[str, Any]:
+    """The most recent capability offers made to one chat thread, newest last (contract 2)."""
+    wanted = str(session or "").strip()
+    out: dict[str, Any] = {"session": wanted, "offers": [], "window_days": days}
+    folder = UsageLog(vault).folder()
+    if not wanted or not folder.is_dir():
+        return out
+    oldest = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d")
+    rows: list[dict[str, Any]] = []
+    for path in sorted(folder.glob("usage-*.jsonl")):
+        if path.stem.removeprefix("usage-") < oldest:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            try:
+                line = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(line, dict) and line.get("session") == wanted and line.get("offer"):
+                rows.append({"ts": line.get("ts"), "role": line.get("role"),
+                             "model": line.get("model"), "outcome": line.get("outcome"),
+                             "offer": line["offer"]})
+    out["offers"] = rows[-max(1, min(int(limit), 200)):]
+    return out
+
+
 class UsageLog:
     def __init__(self, vault: Any):
         self.vault = vault
@@ -584,6 +682,10 @@ class UsageLog:
             cost = usage.get("estimated_cost_usd") if isinstance(usage, dict) else None
             if isinstance(cost, (int, float)) and not isinstance(cost, bool):
                 line["usd"] = round(float(cost), 6)
+            line["receipt"] = _runtime_receipt(row, line)
+            offer = _bounded_offer(row.get("capability_offer_trace"), result)
+            if offer:
+                line["offer"] = offer
             text = json.dumps(line, separators=(",", ":"))
             with _spend_lock(self.vault):
                 with self._lock:
@@ -613,10 +715,58 @@ class UsageLog:
         return totals
 
 
+RECEIPT_OWNERS = frozenset({"invocation_runtime", "work_service", "direct",
+                            "media_router", "review_router", "tts"})
+DELIVERY = frozenset({"delivered", "not_sent", "unknown"})
+
+
+def _usd_or_none(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return round(float(value), 8)
+
+
+def invocation_receipt(*, owner: str, outcome: str, delivery: str, session: str = "",
+                       attempt: str = "", route_fingerprint: str = "", reservation_id: str = "",
+                       cost_unit: str = "", cost_quantity: float | None = None,
+                       estimated_usd: float | None = None, actual_usd: float | None = None,
+                       request_id: str = "", receipt_id: str = "") -> dict[str, Any]:
+    """One paid call's receipt, the same shape in every ledger (architecture-map contract 3).
+
+    Each dispatch owner writes it into its own ledger row (usage log, media, TTS); nothing is
+    written twice, so `budget_details` and `session_totals` can read all three ledgers and
+    count each call once. ``delivery``: ``delivered`` (a reply came back), ``not_sent`` (the
+    request certainly never left), ``unknown`` (it may have been charged)."""
+    if owner not in RECEIPT_OWNERS:
+        raise ValueError(f"unknown receipt owner {owner!r}")
+    if delivery not in DELIVERY:
+        raise ValueError(f"unknown delivery {delivery!r}")
+    receipt: dict[str, Any] = {"receipt_id": str(receipt_id or secrets.token_hex(8))[:40],
+                               "owner": owner, "outcome": str(outcome or "")[:40],
+                               "delivery": delivery}
+    for key, value, limit in (("session", session, 160), ("attempt", attempt, 120),
+                              ("route_fingerprint", route_fingerprint, 160),
+                              ("reservation_id", reservation_id, 40),
+                              ("cost_unit", cost_unit, 40), ("request_id", request_id, 160)):
+        text = str(value or "").strip()
+        if text and text != "unavailable":
+            receipt[key] = text[:limit]
+    quantity = _usd_or_none(cost_quantity)
+    if quantity is not None:
+        receipt["cost_quantity"] = quantity
+    for key, value in (("estimated_usd", estimated_usd), ("actual_usd", actual_usd)):
+        amount = _usd_or_none(value)
+        if amount is not None:
+            receipt[key] = amount
+    return receipt
+
+
 def record_call(vault: Any, *, role: str, task: str, model: str = "", host: str = "",
                 tokens_in: int | None = None, tokens_out: int | None = None,
-                usd: float | None = None, outcome: str = "ok", request_id: str = "") -> None:
-    """One paid call made outside InvocationRuntime: tokens and dollar cost."""
+                usd: float | None = None, outcome: str = "ok", request_id: str = "",
+                session: str = "", reservation: dict[str, Any] | None = None,
+                cost_unit: str = "", cost_quantity: float | None = None) -> None:
+    """One paid call made outside InvocationRuntime: tokens and dollar cost, with its receipt."""
     try:
         line = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "role": role,
                 "task": task, "host": host, "model": model, "outcome": outcome, "ms": None,
@@ -626,6 +776,14 @@ def record_call(vault: Any, *, role: str, task: str, model: str = "", host: str 
         req_id = str(request_id or "").strip()
         if req_id and req_id != "unavailable":
             line["request_id"] = req_id
+        if session:
+            line["session"] = str(session)[:160]
+        line["receipt"] = invocation_receipt(
+            owner="direct", outcome=outcome, delivery="delivered" if outcome == "ok" else "unknown",
+            session=session, reservation_id=(reservation or {}).get("id", ""),
+            cost_unit=cost_unit, cost_quantity=cost_quantity,
+            estimated_usd=(reservation or {}).get("estimate_usd"), actual_usd=usd,
+            request_id=req_id)
         log = UsageLog(vault)
         with _spend_lock(vault):
             log.folder().mkdir(parents=True, exist_ok=True)
@@ -677,7 +835,31 @@ def session_totals(vault: Any, session: str, *, days: int = 31) -> dict[str, Any
                 out["spent_usd"] += float(usd)
             elif line.get("in"):
                 out["unpriced_calls"] += 1
-    out["spent_usd"] = round(out["spent_usd"], 8)
+    usage_spent = round(out["spent_usd"], 8)
+    # Contract 3 (V3 closeout A2.3): the shared media and TTS ledgers carry the session on
+    # rows whose caller knew it; each settled call is counted once, from its own ledger.
+    by_ledger = {"usage_log": usage_spent}
+    oldest_iso = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    from . import media_router, tts
+    for label, ledger in (("media", media_router), ("tts", tts)):
+        total = 0.0
+        try:
+            with ledger._ledger():
+                entries = ledger._entries()
+        except Exception as exc:                               # noqa: BLE001 - a status read
+            out.setdefault("ledger_unreadable", []).append(f"{label}: {type(exc).__name__}")
+            entries = []
+        for entry in entries:
+            if entry.get("session") != wanted or entry.get("type") != "settle":
+                continue
+            if str(entry.get("t") or "") < oldest_iso:
+                continue
+            amount = _usd_or_none(entry.get("cost_usd"))
+            out["calls"] += 1
+            total += amount or 0.0
+        by_ledger[label] = round(total, 8)
+    out["spent_usd"] = round(sum(by_ledger.values()), 8)
+    out["by_ledger"] = by_ledger
     return out
 
 

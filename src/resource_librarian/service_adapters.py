@@ -41,6 +41,7 @@ FORMAT_FIELDS = frozenset({"", "output_format", "response_format"})
 CONTENT_TYPES = frozenset({"", "application/json", "multipart/form-data"})
 PRICE_UNITS = frozenset({
     "", "per_million_chars", "per_second", "per_video", "per_million_output_tokens",
+    "per_million_input_tokens",
 })
 _SAFE_VIDEO_EXTS = frozenset({"mp4", "webm", "mov", "mkv"})
 
@@ -171,6 +172,8 @@ class ServiceExpectation:
     source_revision: str = ""
     l1_probe: str = ""
     fingerprint: str = ""
+    # Where the price was read (V3 closeout A2.3); provenance only, not in the fingerprint.
+    price_source: str = ""
 
     def __post_init__(self) -> None:
         service = _compact(self.service, 40).casefold()
@@ -269,6 +272,7 @@ class ServiceExpectation:
             "price_unit", "price_estimate_usd", "default_duration_s",
             "required_params", "allowed_params", "default_params",
             "price_as_of", "price_expires_on", "source_url", "source_revision", "l1_probe",
+            "price_source",
         }
         extra = sorted(set(row) - allowed)
         if extra:
@@ -309,6 +313,7 @@ class ServiceExpectation:
             source_url=_compact(row.get("source_url"), 1_000),
             source_revision=_compact(row.get("source_revision"), 300),
             l1_probe=_compact(row.get("l1_probe"), 200),
+            price_source=_compact(row.get("price_source"), 300),
         )
 
     def price_is_current(self, today: date | None = None) -> bool:
@@ -786,6 +791,17 @@ def estimate_media_cost(selected: ServiceBinding, params: Mapping[str, Any] | No
             "refresh the service expectation pack before spending")
     args = params or {}
     unit = contract.price_unit or ("per_million_chars" if selected.service == "tts" else "per_second")
+    if unit == "per_million_input_tokens":
+        # Embeddings (V3 closeout A2.3): one token per three characters errs high for text,
+        # the same bound usage_log uses for chat calls. Rounded up, never down.
+        if contract.price_per_million is None:
+            raise ServiceContractError(f"no per-million-token price for {selected.model_id!r}")
+        ppm = _finite_float(contract.price_per_million, label="price_per_million")
+        raw_chars = args.get("input_chars")
+        chars = len(text) if raw_chars is None else _finite_float(raw_chars, label="input_chars")
+        tokens = math.ceil(max(0.0, float(chars)) / 3.0)
+        # Round away float noise (1000 * 0.01 / 1e6 is a hair over 1e-5) before rounding up.
+        return math.ceil(round(tokens * ppm / 1_000_000 * 100_000_000, 6)) / 100_000_000
     if unit == "per_million_chars":
         if contract.price_per_million is None:
             raise ServiceContractError(f"no per-million-character price for {selected.model_id!r}")

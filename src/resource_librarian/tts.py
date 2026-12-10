@@ -33,6 +33,7 @@ charged too. Speech to text has no reviewed prices, so it has no cap here.
 """
 from __future__ import annotations
 
+import math
 import base64
 import contextlib
 import hashlib
@@ -213,7 +214,25 @@ def _ledger() -> Any:
                          "try again in a moment") from exc
 
 
-def reserve(amount: float, chars: int, model: str, mode: str, *, vault: Vault | None = None) -> tuple[str, float]:
+def cap_usd(vault: Vault | None = None) -> float:
+    """This library's text-to-speech cap: `[tts] cap_usd`, else `CAP_USD` (V3 closeout A2.3).
+
+    The ledger is shared, but each library counts only its own rows (and untagged ones), so
+    the cap is per library; this makes its size per library too, as `[media] cap_usd` is."""
+    raw = vault.setting("tts", "cap_usd") if vault is not None else None
+    if raw is None or raw == "" or isinstance(raw, bool):
+        return CAP_USD
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return CAP_USD
+    if not math.isfinite(value) or value < 0.0:
+        return CAP_USD
+    return value
+
+
+def reserve(amount: float, chars: int, model: str, mode: str, *, vault: Vault | None = None,
+            session: str = "") -> tuple[str, float]:
     """Hold `amount` against the cap before sending; refused if it would not fit."""
     from .usage_log import BudgetCeilingError, external_budget_guard, vault_spend_key
 
@@ -222,14 +241,17 @@ def reserve(amount: float, chars: int, model: str, mode: str, *, vault: Vault | 
         with external_budget_guard(vault, amount, kind="tts"):
             with _ledger():
                 so_far = committed(_entries(), vault=vault)
-                if so_far + amount > CAP_USD:
-                    raise TtsNotSent(f"text to speech has spent ${so_far:.2f} of its ${CAP_USD:.2f} "
+                limit = cap_usd(vault)
+                if so_far + amount > limit:
+                    raise TtsNotSent(f"text to speech has spent ${so_far:.2f} of its ${limit:.2f} "
                                      f"cap; this part would cost ${amount:.4f}")
                 rid = secrets.token_hex(8)
                 entry = {"type": "reserve", "id": rid, "amount": amount, "chars": chars,
                          "model": model, "mode": mode}
                 if vkey:
                     entry["vault"] = vkey
+                if session:
+                    entry["session"] = str(session)[:160]
                 _append(entry)
     except BudgetCeilingError as exc:
         raise TtsNotSent(str(exc)) from exc
@@ -241,18 +263,38 @@ def _close(rid: str, entry: dict[str, Any], *, vault: Vault | None = None) -> bo
     from .usage_log import vault_spend_key
 
     vkey = vault_spend_key(vault) if vault is not None else ""
+    reserved: dict[str, Any] = {}
     with _ledger():
         for row in _entries():
             if row.get("id") == rid:
                 if row.get("type") in ("settle", "release"):
                     return False
+                if row.get("type") == "reserve":
+                    reserved = row
                 if not vkey and row.get("vault"):
                     vkey = str(row["vault"])
         row_out = {**entry, "id": rid}
         if vkey:
             row_out["vault"] = vkey
+        if reserved.get("session"):
+            row_out["session"] = reserved["session"]
+        row_out["receipt"] = _receipt(rid, reserved, entry)
         _append(row_out)
     return True
+
+
+def _receipt(rid: str, reserved: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """The contract-3 receipt for a settle or release row of this ledger."""
+    from .usage_log import invocation_receipt
+    charged = entry.get("type") == "settle"
+    outcome = str(entry.get("outcome") or ("released" if not charged else ""))
+    return invocation_receipt(
+        owner="tts", outcome=outcome,
+        delivery=("delivered" if outcome == "charged" else "unknown") if charged else "not_sent",
+        session=str(reserved.get("session") or ""), reservation_id=rid,
+        cost_unit="characters", cost_quantity=reserved.get("chars"),
+        estimated_usd=reserved.get("amount"),
+        actual_usd=entry.get("cost_usd") if charged else 0.0)
 
 
 def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:
@@ -396,7 +438,7 @@ def _cached(folder: Path, digest: str, *, vault: Vault | None = None) -> dict[st
         cache = folder / f"{digest}.{ext}"
         if cache.is_file():
             return {"audio": _data_uri(mime, cache.read_bytes()), "cost_usd": 0.0,
-                    "cached": True, "spent_usd": round(spent(vault=vault), 6), "cap_usd": CAP_USD}
+                    "cached": True, "spent_usd": round(spent(vault=vault), 6), "cap_usd": cap_usd(vault)}
     return None
 
 
@@ -441,7 +483,7 @@ def _speak_once(vault: Vault, text: str, mode: str, model: str, body: dict[str, 
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{digest}.{AUDIO_EXT.get(mime, 'bin')}").write_bytes(raw)
     return {"audio": _data_uri(mime, raw), "cost_usd": actual, "cached": False,
-            "spent_usd": round(so_far + actual, 6), "cap_usd": CAP_USD}
+            "spent_usd": round(so_far + actual, 6), "cap_usd": cap_usd(vault)}
 
 
 def plan(text: str, model: str = "") -> dict[str, Any]:

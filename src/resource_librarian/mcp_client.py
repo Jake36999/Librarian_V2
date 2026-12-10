@@ -165,7 +165,8 @@ def _result_text(result: Any) -> str:
             pass
     parts = [text for block in (getattr(result, "content", None) or [])
             if (text := getattr(block, "text", None))]
-    return "\n".join(parts) if parts else str(result)
+    # An empty result is empty, not the SDK object's repr (V3 closeout A2.4).
+    return "\n".join(parts)
 
 
 def _resolve_package(pkg: dict[str, Any]) -> dict[str, Any] | None:
@@ -612,6 +613,8 @@ class McpManager:
         wrapped.update(project_result_metadata(definition, result))
         if len(text) > limit:
             wrapped['truncated'] = True
+        if not text:
+            wrapped['empty'] = True
         return wrapped
 
     def tool_names(self, server: str) -> list[str]:

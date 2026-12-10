@@ -175,9 +175,14 @@ def transcribe(vault: Vault, audio: bytes, *, filename: str = "recording.wav",
         vault.setting("budget", "ceiling_usd"), bool
     )
     if has_ceiling:
-        from .review_router import AUDIO_BYTES_PER_SECOND_BOUND, STT_PRICES
+        from .media_router import MediaNotSent
+        from .review_router import AUDIO_BYTES_PER_SECOND_BOUND, stt_price_per_second
 
-        per_sec = STT_PRICES.get(selected.model_id, 0.0000167)
+        # One price source for both transcription paths; no fallback price (A2.3).
+        try:
+            per_sec = stt_price_per_second(selected.model_id, provider=selected.provider)
+        except MediaNotSent as exc:
+            raise SttError(f"{exc}, so the library's budget ceiling cannot hold") from exc
         est = max(0.000001, (len(audio) / AUDIO_BYTES_PER_SECOND_BOUND) * per_sec)
         try:
             reservation = usage_log.reserve_budget(
@@ -226,6 +231,8 @@ def transcribe(vault: Vault, audio: bytes, *, filename: str = "recording.wav",
         host=getattr(route, "host_id", ""),
         usd=out.get("cost_usd"),
         request_id=out.get("request_id", ""),
+        reservation=reservation,
+        cost_unit="audio_seconds",
     )
     if reservation is not None:
         usage_log.settle_budget(

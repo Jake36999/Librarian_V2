@@ -244,7 +244,8 @@ def _ledger() -> Any:
         ) from exc
 
 
-def reserve(amount: float, service: str, model: str, *, limit: float, vault: Vault | None = None) -> tuple[str, float]:
+def reserve(amount: float, service: str, model: str, *, limit: float, vault: Vault | None = None,
+            session: str = "") -> tuple[str, float]:
     from .usage_log import BudgetCeilingError, external_budget_guard, vault_spend_key
 
     amt = _finite_nonneg(amount, "estimate_usd", err_cls=MediaNotSent)
@@ -272,6 +273,8 @@ def reserve(amount: float, service: str, model: str, *, limit: float, vault: Vau
                 }
                 if vkey:
                     entry["vault"] = vkey
+                if session:
+                    entry["session"] = str(session)[:160]
                 _append(entry)
     except BudgetCeilingError as exc:
         raise MediaNotSent(str(exc)) from exc
@@ -282,18 +285,42 @@ def _close(rid: str, entry: dict[str, Any], *, vault: Vault | None = None) -> bo
     from .usage_log import vault_spend_key
 
     vkey = vault_spend_key(vault) if vault is not None else ""
+    reserved: dict[str, Any] = {}
     with _ledger():
         for row in _entries():
             if row.get("id") == rid:
                 if row.get("type") in ("settle", "release"):
                     return False
+                if row.get("type") == "reserve":
+                    reserved = row
                 if not vkey and row.get("vault"):
                     vkey = str(row["vault"])
         row_out = {**entry, "id": rid}
         if vkey:
             row_out["vault"] = vkey
+        if reserved.get("session"):
+            row_out["session"] = reserved["session"]
+        row_out["receipt"] = _receipt(rid, reserved, entry)
         _append(row_out)
     return True
+
+
+_REVIEW_SERVICES = frozenset({"vision", "stt", "voice"})
+
+
+def _receipt(rid: str, reserved: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """The contract-3 receipt for a settle or release row of this ledger."""
+    from .usage_log import invocation_receipt
+    charged = entry.get("type") == "settle"
+    outcome = str(entry.get("outcome") or ("released" if not charged else ""))
+    service = str(reserved.get("service") or "")
+    return invocation_receipt(
+        owner="review_router" if service in _REVIEW_SERVICES else "media_router",
+        outcome=outcome,
+        delivery=("delivered" if outcome == "charged" else "unknown") if charged else "not_sent",
+        session=str(reserved.get("session") or ""), reservation_id=rid,
+        cost_unit=service, estimated_usd=reserved.get("amount"),
+        actual_usd=entry.get("cost_usd") if charged else 0.0)
 
 
 def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:

@@ -1589,7 +1589,12 @@
       "response_shape": "transcription_json",
       "source_url": "https://deepinfra.com/Qwen/Qwen3-ASR-0.6B/api",
       "source_revision": "provider-api-page-2026-10-23",
-      "l1_probe": "short_wav_known_phrase"
+      "l1_probe": "short_wav_known_phrase",
+      "price_unit": "per_second",
+      "price_estimate_usd": 3.33e-06,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2027-01-30",
+      "price_source": "deepinfra-openai-models-listing-2026-12-10"
     },
     {
       "id": "deepinfra-whisper-v3-turbo-stt",
@@ -1604,7 +1609,12 @@
       "response_shape": "transcription_json",
       "source_url": "https://deepinfra.com/openai/whisper-large-v3-turbo/api",
       "source_revision": "provider-api-page-2026-10-23",
-      "l1_probe": "short_wav_known_phrase"
+      "l1_probe": "short_wav_known_phrase",
+      "price_unit": "per_second",
+      "price_estimate_usd": 3.33e-06,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2027-01-30",
+      "price_source": "deepinfra-openai-models-listing-2026-12-10"
     },
     {
       "id": "deepinfra-voxtral-mini-stt",
@@ -1619,7 +1629,12 @@
       "response_shape": "transcription_json",
       "source_url": "https://deepinfra.com/mistralai/Voxtral-Mini-3B-2507/api",
       "source_revision": "provider-api-page-2026-10-23",
-      "l1_probe": "short_wav_known_phrase"
+      "l1_probe": "short_wav_known_phrase",
+      "price_unit": "per_second",
+      "price_estimate_usd": 1.66667e-05,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2027-01-30",
+      "price_source": "deepinfra-openai-models-listing-2026-12-10"
     },
     {
       "id": "deepinfra-bge-m3-embeddings",
@@ -1637,7 +1652,12 @@
       "max_input_tokens": 8192,
       "source_url": "https://huggingface.co/BAAI/bge-m3",
       "source_revision": "model-card-2026-10-23",
-      "l1_probe": "near_far_embedding_pair"
+      "l1_probe": "near_far_embedding_pair",
+      "price_unit": "per_million_input_tokens",
+      "price_per_million": 0.01,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2027-01-30",
+      "price_source": "deepinfra-openai-models-listing-2026-12-10"
     },
     {
       "id": "deepinfra-qwen3-embedding-8b",
@@ -1656,7 +1676,12 @@
       "max_input_tokens": 32768,
       "source_url": "https://huggingface.co/Qwen/Qwen3-Embedding-8B",
       "source_revision": "model-card-2026-10-23",
-      "l1_probe": "near_far_embedding_pair"
+      "l1_probe": "near_far_embedding_pair",
+      "price_unit": "per_million_input_tokens",
+      "price_per_million": 0.01,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2027-01-30",
+      "price_source": "deepinfra-openai-models-listing-2026-12-10"
     },
     {
       "id": "deepinfra-embeddinggemma-300m",
@@ -1696,7 +1721,12 @@
       "max_input_tokens": 2048,
       "source_url": "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5",
       "source_revision": "model-card-2026-10-23",
-      "l1_probe": "near_far_embedding_pair"
+      "l1_probe": "near_far_embedding_pair",
+      "price_unit": "per_million_input_tokens",
+      "price_per_million": 0.0,
+      "price_as_of": "2026-12-10",
+      "price_expires_on": "2099-12-31",
+      "price_source": "local-model-no-provider-charge"
     }
   ]
 }

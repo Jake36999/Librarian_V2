@@ -137,14 +137,16 @@ def _api_encoder(provider: str, model: str, *, representation_kind: str = "", ro
             )
             if has_ceiling:
                 chars = sum(len(t) for t in batch_inputs)
-                est = usage_log.estimate_call_usd(
-                    vault,
-                    role="embeddings",
-                    model=model,
-                    input_chars=chars,
-                    max_tokens=0,
-                    rate_card={"usd_per_mtok_in": 0.05, "usd_per_mtok_out": 0.0},
-                )
+                # The price comes from the reviewed service pack (V3 closeout A2.3), not a fixed
+                # rate card: a model with no current price is refused under a ceiling.
+                from .service_adapters import binding as service_binding, estimate_media_cost
+                try:
+                    est = estimate_media_cost(service_binding("embeddings", provider, model),
+                                              {"input_chars": chars})
+                except ServiceContractError as exc:
+                    raise EncoderUnavailable(
+                        f"{provider}:{model}: no current price, so the library's budget ceiling "
+                        f"cannot hold ({exc})") from exc
                 try:
                     reservation = usage_log.reserve_budget(
                         vault,
@@ -207,6 +209,9 @@ def _api_encoder(provider: str, model: str, *, representation_kind: str = "", ro
                     tokens_in=tokens_in if isinstance(tokens_in, int) else None,
                     usd=cost_usd,
                     request_id=rid_hdr,
+                    reservation=reservation,
+                    cost_unit="input_tokens",
+                    cost_quantity=tokens_in if isinstance(tokens_in, int) else None,
                 )
                 if reservation is not None:
                     usage_log.settle_budget(

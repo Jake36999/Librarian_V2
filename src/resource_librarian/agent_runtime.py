@@ -31,11 +31,61 @@ SMALL_WINDOW_TOKENS = 32768
 SMALL_WINDOW_CAP = 18
 SMALL_WINDOW_PRIORITY = (
     "search", "get_note", "read_file", "list_files", "read_source_section", "verify_source_pages",
-    "check_quote", "open_session", "resume_session", "session_status", "advance", "ask_user",
+    "check_quote",
+    # The library's own graph search (V3 closeout A2.4, FND-15): a small model in a research
+    # phase keeps the way into the library's Geo-Grapher graphs.
+    "mcp__geo-grapher__list_graphs", "mcp__geo-grapher__paper_search_documents",
+    "mcp__geo-grapher__search_entities",
+    "open_session", "resume_session", "session_status", "advance", "ask_user",
     "open_brief", "close_brief", "ingest", "decide", "record_synthesis", "draft_offering",
     "promote_offering", "write_note", "edit_note", "work_contract", "work_create", "work_get",
     "work_list", "read_result", "request_budget", "park_session",
 )
+
+
+# Outside (MCP) tools join only the evidence-gathering phases, read-only, and are capped
+# separately so they never displace the phase's own tools (BCR-08, ported 2026-12-10 from the
+# owner-parked WIP of 2026-11-14). A server that offers many tools should expose a compact
+# preset; the rest are counted in the offer trace, not hidden. The library's own Geo-Grapher
+# tools are declared per phase in standard/phases.yaml and are not part of this offer.
+RESEARCH_PHASES = frozenset({"frame", "focus", "map", "need", "search", "judge"})
+MAX_EXTERNAL_PER_SERVER = 6
+MAX_EXTERNAL_TOOLS = 8
+MAX_EXTERNAL_TOOLS_SMALL_WINDOW = 2
+GEO_TOOL_PREFIX = "mcp__geo-grapher__"
+
+
+def external_offer(phase_id: str, by_name: dict[str, ToolSpec], *, already: set[str] | None = None,
+                   small_window: bool = False) -> tuple[list[ToolSpec], list[ToolSpec]]:
+    """Read-only outside tools for an evidence-gathering phase, and those the caps left out.
+
+    Only connected servers have registered tools, and a server connects only where its library
+    enabled it, so nothing here widens a library's choice; the registry and broker still admit
+    each call. Within a server, tools the phase's hint names (loop.PHASE_TOOL_HINTS) come first,
+    then the server's own order; servers are taken in name order."""
+    if phase_id.replace("-", "_") not in RESEARCH_PHASES:
+        return [], []
+    from .loop import PHASE_TOOL_HINTS  # avoids the loop/runtime import cycle at module load
+    taken = already or set()
+    candidates = [s for s in by_name.values()
+                  if s.external and s.effect == "read" and s.name not in taken
+                  and not s.name.startswith(GEO_TOOL_PREFIX)]
+    patterns = [pattern for phases, _, pattern in PHASE_TOOL_HINTS if phase_id in phases]
+
+    def hinted(spec: ToolSpec) -> bool:
+        return any(re.search(p, f"{spec.name} {spec.card.purpose}", re.I) for p in patterns)
+
+    by_server: dict[str, list[ToolSpec]] = {}
+    for spec in candidates:
+        parts = spec.name.split("__")
+        by_server.setdefault(parts[1] if len(parts) > 2 else spec.name, []).append(spec)
+    offered: list[ToolSpec] = []
+    for server in sorted(by_server):
+        ranked = sorted(by_server[server], key=lambda s: not hinted(s))   # stable: server order kept
+        offered.extend(ranked[:MAX_EXTERNAL_PER_SERVER])
+    offered = offered[:MAX_EXTERNAL_TOOLS_SMALL_WINDOW if small_window else MAX_EXTERNAL_TOOLS]
+    kept = {s.name for s in offered}
+    return offered, [s for s in candidates if s.name not in kept]
 
 
 class ProfileCapacityError(RuntimeError):
@@ -143,11 +193,10 @@ class ProfiledEndpoint:
 
     @staticmethod
     def _token_estimate(value: Any) -> int:
-        try:
-            text = json.dumps(value, ensure_ascii=False, default=str)
-        except (TypeError, ValueError):
-            text = repr(value)
-        return max(1, (len(text) + 3) // 4)
+        # The same estimate as the loop's context budget and the dollar reservation (FND-15);
+        # it was one token per four characters here, so a profile budget admitted more.
+        from .token_estimate import value_tokens
+        return value_tokens(value)
 
     @staticmethod
     def _prices(rate_card: dict[str, Any] | None) -> tuple[float, float] | None:
@@ -570,6 +619,7 @@ class BundleSelection:
     offered: tuple[ToolSpec, ...]
     fallback: str = ""
     omitted: tuple[dict[str, str], ...] = ()
+    external_omitted: int = 0
 
     def offer_trace(self) -> dict[str, Any]:
         """Compact diagnostic summary showing registered/offered counts and omitted reasons."""
@@ -581,11 +631,15 @@ class BundleSelection:
             "bundle_id": self.bundle_id,
             "purpose": self.purpose,
             "registered_count": len(self.registered),
+            "offered": [spec.name for spec in self.offered],
             "offered_count": len(self.offered),
             "omitted_count": len(self.omitted),
             "omitted_by_reason": by_reason,
             "omitted_sample": [dict(row) for row in self.omitted[:25]],
             "fallback": self.fallback,
+            "external_offered": [s.name for s in self.offered if s.external
+                                 and not s.name.startswith(GEO_TOOL_PREFIX)],
+            "external_omitted": self.external_omitted,
         }
 
 
@@ -664,6 +718,17 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
     for spec in clipped:
         omitted.append({"tool": spec.name, "reason": "cap_clipped"})
 
+    # Outside tools come after the cap, under their own caps (BCR-08), so they never clip the
+    # phase's own tools.
+    small = bool(context_limit and 0 < int(context_limit) <= SMALL_WINDOW_TOKENS)
+    external, external_left = (external_offer(phase_id, by_name,
+                                               already={s.name for s in selected},
+                                               small_window=small)
+                                if bundle_allowed else ([], []))
+    selected = [*selected, *external]
+    for spec in external_left:
+        omitted.append({"tool": spec.name, "reason": "external_capped"})
+
     offered_names = {spec.name for spec in selected}
     candidate_pool = tuple(dict.fromkeys([*declared_names, *names]))
     already_omitted = {row["tool"] for row in omitted}
@@ -687,6 +752,7 @@ def bundle_selection(tier: str, phase: str = "", *, projects_on: bool = True,
         offered=tuple(selected),
         fallback="" if bundle_allowed else "profile_read_fallback",
         omitted=tuple(omitted),
+        external_omitted=len(external_left),
     )
 
 

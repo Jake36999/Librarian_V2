@@ -1433,7 +1433,8 @@ class InvocationRuntime:
 
     def _record(self, plan: InvocationPlan, result: InvocationResult,
                 compatibility: CompatibilityResult,
-                capability_offer_trace: dict[str, Any] | None = None) -> None:
+                capability_offer_trace: dict[str, Any] | None = None,
+                reservation: dict[str, Any] | None = None) -> None:
         row = {"plan": plan.trace(), "compatibility": {
             "accepted": compatibility.accepted, "disposition": compatibility.disposition,
             "errors": list(compatibility.errors), "warnings": list(compatibility.warnings),
@@ -1441,6 +1442,10 @@ class InvocationRuntime:
         }, "result": result.trace()}
         if capability_offer_trace:
             row["capability_offer_trace"] = dict(capability_offer_trace)
+        if reservation:
+            # The receipt names the reservation it settles (contract 3); id and estimate only.
+            row["reservation"] = {"id": str(reservation.get("id") or ""),
+                                  "estimate_usd": reservation.get("estimate_usd")}
         with self._lock:
             self._records.append(copy.deepcopy(row))
         if self.trace_sink is not None:
@@ -1552,7 +1557,7 @@ class InvocationRuntime:
                         request_id=result.request_id,
                     )
                 raise err from error
-            self._record(plan, result, compatibility, offer_trace)
+            self._record(plan, result, compatibility, offer_trace, reservation)
             if reservation is not None:
                 from . import usage_log
                 from .providers import provider_failure_category
@@ -1584,7 +1589,7 @@ class InvocationRuntime:
                     request_id=result.request_id,
                 )
             raise err
-        self._record(plan, result, compatibility, offer_trace)
+        self._record(plan, result, compatibility, offer_trace, reservation)
         if reservation is not None:
             from . import usage_log
             actual = (result.usage or {}).get("estimated_cost_usd") if isinstance(result.usage, dict) else None

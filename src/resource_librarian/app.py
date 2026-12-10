@@ -4546,7 +4546,7 @@ class App:
                 row.update(tts.choice(self.vault) or {"provider": "", "model": ""}, built=True,
                            default=own.get("tts", tts.DEFAULT) == tts.DEFAULT,
                            # this library's speech spend, not every vault's (finding #7)
-                           spent_usd=round(tts.spent(vault=self.vault), 4), cap_usd=tts.CAP_USD)
+                           spent_usd=round(tts.spent(vault=self.vault), 4), cap_usd=tts.cap_usd(self.vault))
             elif name == "stt":
                 from . import stt
                 row.update(stt.choice(self.vault) or {"provider": "", "model": ""}, built=True,
@@ -5526,6 +5526,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, app.usage((query.get("provider") or [""])[0]))
                 if url.path == "/api/budget":
                     return self._json(200, app.budget_status((query.get("session") or [""])[0]))
+                if url.path == "/api/diagnostics/offer":
+                    from .usage_log import offer_history
+                    try:
+                        limit = int((query.get("limit") or ["20"])[0])
+                    except ValueError:
+                        limit = 20
+                    return self._json(200, offer_history(
+                        app.vault, (query.get("session") or [""])[0], limit=limit))
                 if url.path == "/api/spend/reconcile":
                     return self._json(200, app.spend_reconcile(
                         start_time=(query.get("start_time") or [""])[0],
