@@ -207,11 +207,21 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
     if any(t['tier'] == 3 for t in tasks.values()) and not _cancelled(ctx):
         catalog = _call_external(ctx, server, 'list_graphs', {})
         graphs = {g['graph_id']: g for g in catalog.get('graphs', [])}
+        # A graph's label names it as well as its id (Geo-Grapher asks clients to prefer labels);
+        # Gate 2 B4 2026-12-10: a Lead passed 'aletheia_toolchain' and was told the graph was not
+        # available. Resolve the label once, for every task, so later checks see the id.
+        labels = {g.get('label'): g['graph_id'] for g in graphs.values() if g.get('label')}
+        for tid, t in tasks.items():
+            if t['graph_id'] not in graphs and t['graph_id'] in labels:
+                normalised.append(f"task {tid}: graph label {t['graph_id']!r} -> {labels[t['graph_id']]}")
+                t['graph_id'] = labels[t['graph_id']]
         for tid, t in tasks.items():
             if t['tier'] != 3: continue
             graph = graphs.get(t['graph_id'])
             if graph is None:
-                raise ValueError(f'PLAN_SCOPE: task {tid}: graph not available')
+                known = ', '.join(sorted(labels)) or ', '.join(sorted(graphs)) or 'none'
+                raise ValueError(f'PLAN_SCOPE: task {tid}: graph not available '
+                                 f'(give a graph_id or label from list_graphs: {known})')
             if (graph.get('stratum', {}).get('role') in {'third_party', 'external_reference', 'research_docs'}
                     or graph.get('provenance') == 'third_party'):
                 raise ValueError(f'PLAN_SCOPE: task {tid}: tier-3 cannot read third-party graph {t["graph_id"]}')

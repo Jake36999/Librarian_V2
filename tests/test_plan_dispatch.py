@@ -384,3 +384,29 @@ def test_helper_answer_is_durable_before_slowest_sibling(vault, monkeypatch):
              if event.get("type") == "finding_ready"]
     assert len(later) == 1
     assert later[0]["question_sha256"] == digest("slow question")
+
+
+def test_a_graph_label_resolves_to_its_id_for_every_task(world, monkeypatch):
+    # Gate 2 B4 2026-12-10 (F-B4-17): a Lead passed the label list_graphs shows and was told the
+    # graph was not available.
+    pd, ctx, calls = world
+    original = pd._call_external
+    def call(c, s, t, a):
+        if t == 'list_graphs':
+            return {'graphs': [dict(graph_id='g1', label='toolchain', snapshot_id='s1')]}
+        return original(c, s, t, a)
+    monkeypatch.setattr(pd, '_call_external', call)
+    out = pd.dispatch_plan(ctx, plan([{**task('t1'), 'graph_id': 'toolchain'},
+                                      {**task('t2', ['t1'], 2), 'graph_id': 'toolchain'}]))
+    assert [a['graph_id'] for a in calls] == ['g1', 'g1']
+    assert out['results']['t1']['state'] == 'ok'
+    assert any("'toolchain' -> g1" in n for n in out['normalised'])
+
+
+def test_an_unknown_graph_names_the_graphs_that_exist(world, monkeypatch):
+    pd, ctx, calls = world
+    original = pd._call_external
+    monkeypatch.setattr(pd, '_call_external', lambda c, s, t, a: {'graphs': [dict(graph_id='g1', label='toolchain', snapshot_id='s1')]} if t == 'list_graphs' else original(c, s, t, a))
+    with pytest.raises(ValueError, match="graph not available.*toolchain"):
+        pd.dispatch_plan(ctx, plan([{**task('t1'), 'graph_id': 'nope'}]))
+    assert calls == []

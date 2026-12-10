@@ -66,6 +66,9 @@ given, and only through them.
   `ingest`. To bring a whole folder in, call `run_pipeline(name="ingest-folder",
   inputs={"path": "<the folder>"})`: its `path` is required, and it surveys, queues and captures
   that folder only. Do not guess macro names; `run_status` reports a run.
+- A question about an attached project's own code or files (what a function does, when a
+  tool exits) is answered with `read_project` and `project_map`, with no session open: a
+  research thread does not offer `read_project`.
 - Open a session (`open_session`) before doing more than one search toward a purpose: when
   asked to find, gather or build something across several sources.
 - A brief is named by its ID, as `open_brief` returned it: `brief="B1"`, never its sentence.

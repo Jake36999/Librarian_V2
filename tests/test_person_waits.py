@@ -61,7 +61,10 @@ def test_an_ask_inside_an_operation_leaves_the_writer_before_it_waits(core, vaul
     assert core.waiters._pending, "the question never started waiting"
     started = time.monotonic()
     core.writer.submit(lambda: None, caller="unrelated")
-    assert time.monotonic() - started < 1                    # not held by the open question
+    # Not held by the open question: a held writer would block until the 20 s broker timeout,
+    # since the answer comes only after this returns. 1 s was exceeded (1.06 s) under full
+    # parallel load on 2026-12-10, so the bound leaves room for load, not for a hold.
+    assert time.monotonic() - started < 5
     answered = core.person_call("answer", {"question_id": "q1", "answer": "this one"}, sid)
     thread.join(10)
     assert answered["resumed"] is True

@@ -147,3 +147,10 @@ def test_a_folder_listing_stays_whole_after_later_calls():
     first = next(m for m in lp.view() if m["role"] == "tool")
     assert len(json.dumps(listing)) > 700 and "older result" not in first["content"]
     assert "Paper 4, 2023" in first["content"]
+
+
+def test_the_base_prompt_sends_project_code_questions_to_read_project_without_a_thread():
+    # Gate 2 B4 2026-12-10 (F-B4-17): a Lead opened an explore thread for a question about a
+    # project's code; no explore phase offers read_project, so the project was never read.
+    from resource_librarian.loop import BASE
+    assert "with `read_project` and `project_map`, with no session open" in BASE
