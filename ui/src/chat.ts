@@ -1369,7 +1369,7 @@ export function summarise(tool: string, r: Record<string, any>, openNote: (name:
     return h("span", {}, "listed ", h("code", {}, r.folder || "/"), ` (${count})`);
   }
   if (tool === "check_quote" && typeof r.source_path === "string") {
-    return h("span", {}, r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
+    return h("span", {}, r.card_only ? "summary card only, not citable: " : r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
   }
   // A project file's path is relative to the project folder, not the vault: no vault link, and
   // reading is not writing.
