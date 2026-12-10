@@ -83,7 +83,7 @@ phases:
     budget: 20
     bundle:
       purpose: Map relevant sources and structure
-      tools: [get_note, search, read_source_file, source_verification_plan, request_raw_source_access,
+      tools: [get_note, search, read_source_file, check_quote, source_verification_plan, request_raw_source_access,
               record_assumptions, update_plan, advance, ask_user, dispatch_plan]
     # suggest has no Need phase, so its brief is opened in Map, and its Map phase reads the
     # project's own files when project access is on (the registry still refuses either if not allowed).
@@ -117,7 +117,7 @@ phases:
     assumptions: true
     bundle:
       purpose: Judge staged and source evidence
-      tools: [get_note, search, staging_list, staging_show, staging_review, source_review_request, provenance_check, decide,
+      tools: [get_note, search, check_quote, staging_list, staging_show, staging_review, source_review_request, provenance_check, decide,
               record_assumptions, advance, ask_user, session_status, add_candidate, "@graph_check"]
     gate:
       # The gate says "N undecided candidate(s)"; decide is the tool that settles one.
@@ -128,7 +128,7 @@ phases:
     budget: 16
     bundle:
       purpose: Record a grounded synthesis or identify the gap
-      tools: [get_note, search, record_synthesis, record_trace, draft_offering, promote_offering,
+      tools: [get_note, search, check_quote, record_synthesis, record_trace, draft_offering, promote_offering,
               write_note, edit_note, task_add, advance, ask_user, "@graph_check", "@graph_code"]
     gate:
       - check: synthesise
@@ -163,7 +163,7 @@ phases:
       purpose: Find, open and use sources for the work in hand
       # Geo-Grapher's read-only discovery/read tools (Gate 2 2026-12-07: the apply phases had
       # no graph group, so a Lead in a research session could not reach a registered graph).
-      tools: [search, get_note, read_source_file, log_use, write_note, edit_note, task_add,
+      tools: [search, get_note, read_source_file, check_quote, log_use, write_note, edit_note, task_add,
               update_plan, advance, ask_user, "@graph_find", "@graph_read"]
     gate:
       - check: find
@@ -349,7 +349,7 @@ bundles:
   read:
     purpose: Read-only help
     tools: [get_note, search, read_source_file, read_file, read_source_section, verify_source_pages,
-            list_files, session_status]
+            check_quote, list_files, session_status]
   draft:
     purpose: Draft and review bounded text
     tools: [get_note, search, record_trace, write_note, edit_note, ask_user]

@@ -667,8 +667,7 @@
       "actors": [
         "person",
         "lead (bundle/profile-gated)",
-        "external agent (MCP tier-capped)",
-        "task worker (sessionless protocol only)"
+        "external agent (MCP tier-capped)"
       ],
       "returns_content": true,
       "authorship_may_return": [
@@ -685,12 +684,12 @@
         "symbol": "check_quote"
       },
       "fingerprint": {
-        "source_sha256": "04da8e951959d38166c51b97745099bb05b358fa50a299a72c73361a2a0227d5",
+        "source_sha256": "744e6eced41b8554c639f41c96c45b7adb1f6ff9931c15643bbf97b1c40d5745",
         "schema_sha256": "922898e888766342f3d26ff2f64d22cf136cb7b3a9a04900d678dc69456e302b",
         "effect": "read",
         "open_world": false,
         "external": false,
-        "sessionless": true
+        "sessionless": false
       },
       "reason": "Read-only quote verification returning explicit authorship and bounded excerpt only."
     },

@@ -56,8 +56,9 @@ given, and only through them.
   answer.
 - A plain question about what the library holds ("summarise X", "what does Y say") needs no
   session: with none open you have the read tools (`search`, `get_note`, `read_source_section`,
-  `verify_source_pages`). Search, read, and answer in this turn, citing the notes by name and
-  their `graph_paper` handle where a result gives one.
+  `verify_source_pages`, `check_quote`). Search, read, and answer in this turn, citing the notes
+  by name and their `graph_paper` handle where a result gives one. A verbatim quote is copied
+  from what a read returned, never recalled; `check_quote` confirms one is in its source.
 - Reading, organising or ingesting files that are already in the library or an attached folder
   (for example "read what is in D:/Techno and say how to ingest it") is not a search for
   candidates, so it needs no brief and no disqualifier question. With no session open you have

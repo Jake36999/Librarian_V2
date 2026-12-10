@@ -87,6 +87,11 @@ def test_a_tool_call_never_loses_its_result_when_rounds_are_trimmed(vault):
                  {"role": "tool", "tool_call_id": f"call-{n}", "content": "r" * 200},
                  {"role": "assistant", "content": f"answer {n}"}]
     view.append({"role": "user", "content": "the current turn"})
+    # Measure the fixed part on the surface the request will carry: a window this small narrows
+    # the offer (SMALL_WINDOW_CAP), so measuring at the default window over-counts the tools and
+    # left trimming to a ~200-token coincidence (V3 closeout B7, 2026-12-10).
+    from resource_librarian.agent_runtime import SMALL_WINDOW_TOKENS
+    loop.context_limit = SMALL_WINDOW_TOKENS
     loop.context_limit = math.ceil((_fixed(loop) + loop.profile_output_budget + 1_500)
                                    / (1 - CONTEXT_MARGIN))
     system, kept, fit = loop._fit_context(loop.system_prompt(), view, loop.tools())

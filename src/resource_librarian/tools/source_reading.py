@@ -109,7 +109,7 @@ def read_source_section(ctx: Context, source: str, pages: list[int]) -> dict:
     raise Refusal('THIRD_PARTY_ROUTE_REQUIRED', 'Catalogue only: no complete page-anchored conversion matches this original; no OCR was run', {'route': ROUTE})
 
 
-@tool('check_quote', tier='consult', effect='read', sessionless=True,
+@tool('check_quote', tier='consult', effect='read',
       returns=('found', 'exact', 'match_mode', 'locator', 'excerpt', 'source_path', 'source_sha256'),
       card=Card('Verify whether a quote exists inside an accepted source or conversion without needing a model read route',
                 'when checking a citation or performing a read-only cross-library verification',

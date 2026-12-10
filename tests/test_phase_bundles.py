@@ -61,6 +61,29 @@ def test_no_session_lead_can_create_and_inspect_work_without_execution_controls(
     assert len(selection.offered) <= MAX_BUNDLE_TOOLS
 
 
+@pytest.mark.parametrize("tier", ["consult", "contribute"])
+@pytest.mark.parametrize("phase", ["", "map", "find", "judge", "synthesise"])
+def test_the_quote_check_is_offered_where_quotes_are_read_or_judged(tier, phase):
+    """V3 closeout B4 (2026-12-10): a Lead asked to verify its verbatim quotes never saw
+    check_quote (no bundle named it), tried two macros that refuse vault-native notes, and an
+    earlier reply in the same library carried invented quotes. The registered quote check must
+    be offered with the read tools and in the phases that read or judge evidence."""
+    selection = bundle_selection(tier, phase)
+    names = {spec.name for spec in selection.offered}
+    assert "check_quote" in names
+    assert len(selection.offered) <= MAX_BUNDLE_TOOLS
+
+
+def test_the_reviewer_profiles_can_check_quotes():
+    """The Oracle and Doctor profiles are limited to the read bundle; the quote check is part of it.
+    `sessionless` marks the Clerk's own tools, hidden from the conversation and refused inside it
+    (DATA_IS_UNFRAMED); check_quote carried it from 19f16953 and so was never reachable."""
+    from resource_librarian.agent_runtime import BUNDLES
+    from resource_librarian.registry import REGISTRY
+    assert "check_quote" in BUNDLES["read"].names
+    assert REGISTRY.get("check_quote").sessionless is False
+
+
 @pytest.mark.parametrize("purpose", sorted(PURPOSES))
 def test_a_phase_bundle_is_never_clipped_by_the_tool_cap(purpose):
     """Gate tools, required actions and the tail tools (read_result, macro_run, macro_plan) must
