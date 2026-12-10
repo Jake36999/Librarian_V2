@@ -75,3 +75,17 @@ def test_helpers_are_offered_the_project_reads_only_while_access_is_on():
     off = {s.name for s in narrowed("consult", projects_on=False, working=False)} & HELPER_TOOLS
     assert {"read_project", "project_map"} <= on
     assert not {"read_project", "project_map"} & off
+
+
+def test_a_project_is_read_by_its_alias_or_any_case_of_its_name(vault, codebase):
+    # Gate 2 B4 2026-12-10: read_project('aletheia_toolchain') said "no Project note yet" beside
+    # Projects/Aletheia Toolchain.md, whose aliases (written by create_project) name it.
+    c = _allowed(vault, codebase)
+    note = vault.root / "Projects" / "HostWatch.md"
+    text = note.read_text(encoding="utf-8")
+    note.write_text(text.replace("type: project", "type: project\naliases:\n- hostwatch_repo", 1), encoding="utf-8")
+    for name in ("hostwatch_repo", "hostwatch", "HOSTWATCH"):
+        listing = REGISTRY.call("read_project", {"project": name}, c)
+        assert "hostwatch/core.py" in listing.get("files", []), (name, listing)
+    assert vault.project_note("hostwatch_repo") == note
+    assert vault.project_note("Nope") == vault.root / "Projects" / "Nope.md"   # where a new note goes

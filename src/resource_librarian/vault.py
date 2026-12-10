@@ -174,7 +174,33 @@ class Vault:
             raise Refusal("VAULT_REQUIRED", f"{name!r} is not a project name: a Project is "
                           f"named by its plain name, never a path"
                           + (f" - {plain!r}" if plain and plain != name else ""))
-        return self.root / "Projects" / f"{name}.md"
+        path = self.root / "Projects" / f"{name}.md"
+        if path.exists():
+            return path
+        # A Project note answers to its own `aliases` (create_project writes them) and to its name
+        # in any case. Gate 2 B4 2026-12-10: read_project('aletheia_toolchain') said "no Project
+        # note yet" beside Projects/Aletheia Toolchain.md, whose aliases name it. An exact file
+        # still wins, and a name nothing answers to keeps the path a new note would be written to.
+        return self._project_answering(name) or path
+
+    def _project_answering(self, name: str) -> Path | None:
+        from . import notes
+        wanted = name.casefold()
+        folder = self.root / "Projects"
+        if not folder.is_dir():
+            return None
+        for candidate in sorted(folder.glob("*.md")):
+            if candidate.stem.casefold() == wanted:
+                return candidate
+            try:
+                aliases = notes.load(candidate).frontmatter.get("aliases") or []
+            except Exception:  # noqa: BLE001 - an unreadable note answers to nothing
+                continue
+            if isinstance(aliases, str):
+                aliases = [aliases]
+            if any(str(a).casefold() == wanted for a in aliases):
+                return candidate
+        return None
 
     def topics(self) -> list[str]:
         """The closed list of topics in `About/Topics.md`: its table's first

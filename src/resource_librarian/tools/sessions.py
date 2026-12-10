@@ -1018,7 +1018,8 @@ def _project_root(ctx: Context, project: str) -> Path:
     if not path.exists():
         raise TypeError(f"project {project!r} has no Project note yet: create_project first")
     repository = str(notes.load(path).frontmatter.get("repository") or "")
-    return projects.root_for(ctx.vault, project, repository)
+    # The note's own name, not the alias or spelling it was found by (Vault.project_note).
+    return projects.root_for(ctx.vault, path.stem, repository)
 
 
 @tool("project_scan", tier="contribute", effect="write", scope="session", needs_projects=True,
