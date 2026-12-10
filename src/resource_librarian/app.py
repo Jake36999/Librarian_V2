@@ -4957,6 +4957,14 @@ class App:
         except code_view.CodeViewError as exc:
             raise ApiError(exc.status, exc.message) from exc
 
+    def project_media(self, root: str, path: str) -> tuple[Path, str, int]:
+        """One image, video or audio file of an attached project folder (media_view.py)."""
+        from . import code_view, media_view
+        try:
+            return media_view.media_file(self.vault, root, path)
+        except code_view.CodeViewError as exc:
+            raise ApiError(exc.status, exc.message) from exc
+
     @mutation_entry("the project setting")
     def set_projects_enabled(self, on: bool) -> dict[str, Any]:
         from . import projects
@@ -5475,6 +5483,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if url.path == "/api/project/file":
                     return self._json(200, app.project_file((query.get("root") or [""])[0],
                                                             (query.get("path") or [""])[0]))
+                if url.path == "/api/project/media":
+                    return self._media(*app.project_media((query.get("root") or [""])[0],
+                                                          (query.get("path") or [""])[0]))
                 if url.path == '/api/folders':
                     return self._json(200, app.folders())
                 if url.path == "/api/offerings/staged":
@@ -5565,6 +5576,46 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 # A failed GET answers, as a POST does, instead of dropping the connection
                 # (stress ST-F09).
                 return self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+        def _media(self, path: Path, kind: str, size: int) -> None:
+            """One allowed media file, with a single byte range for seeking. Served inline, never run: the
+            type is from an allow-list, `nosniff` stops a browser guessing another, and the sandbox CSP
+            keeps anything inside it from doing more than display (media_view.py)."""
+            from . import code_view, media_view
+            try:
+                span = media_view.byte_range(self.headers.get("Range") or "", size)
+            except code_view.CodeViewError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            first, last = span if span else (0, max(size - 1, 0))
+            try:
+                handle = path.open("rb")
+            except OSError as exc:
+                raise ApiError(404, "that file is no longer available") from exc
+            with handle:
+                self.send_response(206 if span else 200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(last - first + 1 if size else 0))
+                if span:
+                    self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'")
+                for key, value in self._cors().items():
+                    self.send_header(key, value)
+                self.end_headers()
+                handle.seek(first)
+                left = last - first + 1 if size else 0
+                try:
+                    while left > 0 and (chunk := handle.read(min(65536, left))):
+                        self.wfile.write(chunk)
+                        left -= len(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return                                  # a player seeking away closes the connection
 
         def _refuse_unread(self, payload: dict[str, Any]) -> None:
             """Answer a refused POST after reading its body. Closing a socket
