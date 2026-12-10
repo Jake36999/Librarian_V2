@@ -40,3 +40,10 @@ def test_a_prose_corpus_that_matches_nothing_is_flagged_when_the_brief_opens(lib
                   corpus="serving research notes and paper sources in Sources/")
     assert opened["already_held"] == []
     assert "matched this corpus" in opened["corpus_warning"]
+
+
+def test_the_review_task_leaves_room_for_a_reasoning_oracle():
+    """Gate 2 B5 2026-12-10 (F-B4-38): live reviews by a reasoning Oracle ran to 2524 output
+    tokens; at 1500 (+1024 reserve) six of ~45 returned nothing and held their claims."""
+    from resource_librarian.clerk import KINDS
+    assert KINDS["review"].max_tokens >= 3000

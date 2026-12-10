@@ -353,7 +353,10 @@ KINDS: dict[str, Kind] = {k.name: k for k in (
                  "arguments": {"type": "string", "maxLength": 2000},
                  "expect": {"type": "string", "enum": ["none", "raises", "returns"]},
                  "value": {"type": "string", "maxLength": 500}}}}},
-         max_tokens=1500, chunk_chars=5000, quote_fields=("counter_quote",)),
+         # Gate 2 B5 2026-12-10 (F-B4-38): a reasoning Oracle spent its whole 1500 (+1024
+         # reserve) on thinking in 6 of ~45 live reviews and returned nothing, which held the
+         # claims; completed reviews ran up to 2524 out. 3000 leaves room for that tail.
+         max_tokens=3000, chunk_chars=5000, quote_fields=("counter_quote",)),
     # Roadmap §4 C4: the document-level pass over a fully read source. Which
     # claims each stance rests on is checked by code (they must exist and
     # come from two or more parts); its verbatim quotes come from `lens_support`.
