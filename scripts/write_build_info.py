@@ -27,6 +27,20 @@ def _git_hex(root: Path, *args: str) -> str:
     return "unknown"
 
 
+def _git_dirty(root: Path) -> bool | None:
+    """Whether tracked files differ from HEAD at stamp time (None: git unavailable)."""
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return bool(out.strip())
+
+
 def _built_at_epoch(root: Path) -> int:
     raw_epoch = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
     if raw_epoch.isdigit():
@@ -60,6 +74,7 @@ def build_info(root: Path) -> dict[str, object]:
     return {
         "built_at_epoch": _built_at_epoch(root),
         "commit": commit,
+        "dirty": _git_dirty(root),
         "tree": tree,
         "ui_build_id": f"{version}-{commit}",
         "ui_css_sha256": _sha256_file(ui_dir / "app.css"),

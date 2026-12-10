@@ -1304,6 +1304,7 @@ class App:
             "commit": stamp.get("commit", ""),
             "source_tree": stamp.get("source_tree", ""),
             "build_info": stamp,
+            "tool_import_errors": dict(tools.IMPORT_ERRORS),
             "compatible_adapter_range": ADAPTER_PROTOCOL_RANGE,
             "library_type": mode_info["library_type"],
             "library_skin": mode_info["skin"],
@@ -5264,71 +5265,9 @@ class App:
         cached = getattr(self, "_cached_code_stamp", None)
         if isinstance(cached, dict):
             return dict(cached)
-        import subprocess
-        module_path = Path(__file__).resolve()
-        source_tree = "src" if "src" in module_path.parts else "installed"
-        build_info = _load_build_info()
-        stamped_commit = str(build_info.get("commit") or "").strip()
-        commit_hash = ""
-        if source_tree == "installed" and stamped_commit and stamped_commit != "unknown":
-            commit_hash = stamped_commit
-        else:
-            try:
-                result = subprocess.run(
-                    ["git", "rev-parse", "--short", "HEAD"],
-                    cwd=str(module_path.parent),
-                    capture_output=True,
-                    text=True,
-                    timeout=5,
-                )
-                if result.returncode == 0 and result.stdout.strip():
-                    commit_hash = result.stdout.strip()
-                else:
-                    head_path = module_path.parents[2] / ".git" / "HEAD"
-                    if head_path.is_file():
-                        head_content = head_path.read_text(encoding="utf-8").strip()
-                        if head_content.startswith("ref: "):
-                            ref_path = head_path.parent / head_content[5:]
-                            commit_hash = ref_path.read_text(encoding="utf-8").strip()[:7] if ref_path.is_file() else "unknown-ref"
-                        else:
-                            commit_hash = head_content[:7]
-                    elif stamped_commit and stamped_commit != "unknown":
-                        commit_hash = stamped_commit
-                    else:
-                        commit_hash = "no-git"
-            except Exception:                                       # noqa: BLE001
-                if stamped_commit and stamped_commit != "unknown":
-                    commit_hash = stamped_commit
-                else:
-                    commit_hash = "no-subprocess"
-
-        ui_js_sha256 = str(build_info.get("ui_js_sha256") or "")
-        if not ui_js_sha256:
-            raw_js = _asset("app.js")
-            if raw_js is not None:
-                ui_js_sha256 = hashlib.sha256(raw_js).hexdigest()
-        ui_build_id = str(build_info.get("ui_build_id") or "")
-        if not ui_build_id:
-            if re.fullmatch(r"[0-9a-f]{7,40}", commit_hash):
-                ui_build_id = f"{__version__}-{commit_hash}"
-            else:
-                ui_build_id = "development" if __version__.endswith(".dev0") else __version__
-
-        stamp: dict[str, Any] = {
-            "version": __version__,
-            "commit": commit_hash,
-            "module": str(module_path),
-            "source_tree": source_tree,
-            "ui_build_id": ui_build_id,
-        }
-        if ui_js_sha256:
-            stamp["ui_js_sha256"] = ui_js_sha256
-        if build_info.get("ui_css_sha256"):
-            stamp["ui_css_sha256"] = str(build_info["ui_css_sha256"])
-        if build_info.get("tree"):
-            stamp["tree"] = str(build_info["tree"])
-        if isinstance(build_info.get("built_at_epoch"), int):
-            stamp["built_at_epoch"] = build_info["built_at_epoch"]
+        from .build_identity import code_stamp
+        # One identity record for the app, the CLI and MCP (build_identity.py, FND-01).
+        stamp = code_stamp(Path(__file__), _load_build_info(), _asset)
         self._cached_code_stamp = stamp
         return dict(stamp)
 
@@ -5336,14 +5275,8 @@ class App:
 
 def _load_build_info() -> dict[str, Any]:
     """Read wheel-embedded build identity from ``standard/build_info.json`` if present."""
-    try:
-        path = resources.files("resource_librarian").joinpath("standard", "build_info.json")
-        if not path.is_file():
-            return {}
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, ModuleNotFoundError, OSError, ValueError):
-        return {}
+    from .build_identity import load_build_info
+    return load_build_info()
 
 
 def _asset(name: str) -> bytes | None:

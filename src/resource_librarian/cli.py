@@ -120,11 +120,25 @@ def _union_cli_value(schema: dict[str, Any]):
     return parse
 
 
+class _VersionAction(argparse.Action):
+    """``--version``: the build identity line, computed only when asked (it may run git)."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS, help=None):
+        super().__init__(option_strings=option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        from .build_identity import describe
+        print(describe())                       # stdout, as argparse's own version action
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="resource-librarian",
-        description="Librarian V2: a research library for a vault of sources someone "
+        description="Librarian: a research library for a vault of sources someone "
                     "has actually read.")
+    parser.add_argument("--version", action=_VersionAction,
+                        help="show the version, commit and tree this code was built from")
     parser.add_argument("--vault", help="the vault to use (default: the one containing "
                                         "the current directory)")
     parser.add_argument("--session", help="run the tool inside this session (its phase "
@@ -202,13 +216,24 @@ def build_parser() -> argparse.ArgumentParser:
     pm_inv.add_argument("--filename-stem", default="")
     pm_inv.add_argument("--max-cost-usd", type=float, default=None)
 
+    sub.add_parser("identity", help="the build identity record (version, commit, tree, UI "
+                                    "asset hashes, dirty flag) and any tool that failed to load")
+
     _add_tool_parsers(sub)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if tools.IMPORT_ERRORS:
+        print("some tools failed to load and are unavailable: "
+              + "; ".join(f"{name}: {err}" for name, err in sorted(tools.IMPORT_ERRORS.items())),
+              file=sys.stderr)
     try:
+        if args.command == "identity":
+            from .build_identity import identity
+            _emit({**identity(), "tool_import_errors": dict(tools.IMPORT_ERRORS)})
+            return 0
         if args.command == "init":
             try:
                 report = init(args.folder, args.name, args.profile)

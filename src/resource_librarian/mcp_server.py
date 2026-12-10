@@ -188,9 +188,12 @@ class LibrarianServer:
         self.timeout = timeout
         self.grant_token = str(grant_token or os.environ.get("LIBRARIAN_GRANT_TOKEN") or "").strip()
         self._states: dict[str, dict[str, Any]] = {}
+        from .build_identity import describe
         self.server: Server[Any] = Server(
             "resource-librarian", version=__version__,
-            title="Librarian", instructions=INSTRUCTIONS,
+            # The build identity travels with the server's instructions (FND-01), so an
+            # agent can tell which commit and tree it is talking to.
+            title="Librarian", instructions=f"{INSTRUCTIONS}\nBuild: {describe()}.",
             on_list_tools=self._list_tools, on_call_tool=self._call_tool)
 
     @property

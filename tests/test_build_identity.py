@@ -86,3 +86,39 @@ def test_installed_app_code_stamp_and_meta_use_embedded_build_info(vault, tmp_pa
     assert meta["commit"] == "abcdef012345"
     assert meta["source_tree"] == "installed"
     assert meta["build_info"] == stamp
+
+
+def test_every_tool_module_imports() -> None:
+    """REX-12: tool modules import one by one; none may fail in a release."""
+    from resource_librarian import tools
+    assert tools.IMPORT_ERRORS == {}
+
+
+def test_installed_stamp_carries_the_build_time_dirty_flag(tmp_path: Path) -> None:
+    from resource_librarian.build_identity import code_stamp
+    fake = tmp_path / "venv" / "Lib" / "site-packages" / "resource_librarian" / "app.py"
+    stamp = code_stamp(fake, {"commit": "abcdef012345", "tree": "1234567890ab", "dirty": False})
+    assert stamp["source_tree"] == "installed" and stamp["dirty"] is False
+    older = code_stamp(fake, {"commit": "abcdef012345"})
+    assert older["dirty"] is None                   # a wheel stamped before the flag existed
+
+
+def test_write_build_info_records_the_dirty_flag(monkeypatch) -> None:
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1733500000")
+    payload = build_info_mod.build_info(ROOT)
+    assert payload["dirty"] in (True, False)
+
+
+def test_cli_version_and_identity(capsys) -> None:
+    import pytest
+    from resource_librarian import cli
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--version"])
+    assert exit_info.value.code == 0
+    line = capsys.readouterr().out.strip()
+    assert line.startswith(f"resource-librarian {__version__}, commit ")
+    assert cli.main(["identity"]) == 0
+    record = json.loads(capsys.readouterr().out)
+    assert record["version"] == __version__ and record["tool_import_errors"] == {}
+    assert "protocol_version" in record and "dirty" in record
+    assert "Librarian V2" not in cli.build_parser().description
