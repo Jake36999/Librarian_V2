@@ -393,6 +393,46 @@ def test_card_only_quote_rejected_on_backed_accepted_note(library):
     assert fm["claim_sources"][0]["source_locator"] == f"evidence:{ev.id}"
 
 
+def test_card_only_quote_is_named_by_the_check_and_the_refusal_offers_the_source(library):
+    """F-B4-5 (live B4 R2): check_quote said 'verified' for a Clerk-drafted card line;
+    draft_offering then refused it as card-only, twice, with nothing to copy instead."""
+    from resource_librarian.evidence import EvidenceStore
+    ev = EvidenceStore(library).put("abstract", "https://example.org/kv",
+                                    {"text": "We propose an eviction policy that keeps heavy hitter "
+                                             "tokens and cuts KV cache memory by five times."})
+    add_source(library.root, "KV Paper",
+               "An eviction policy keeps heavy hitter tokens to cut KV cache memory.",
+               "Memory.", extra_fm=f"kind: paper\nevidence: ['{ev.id}']")
+    m = Model(library)
+    card = m("check_quote", source="KV Paper",
+             quote="An eviction policy keeps heavy hitter tokens to cut KV cache memory.")
+    assert card["found"] is True and card["card_only"] is True and card["citable"] is False
+    own = m("check_quote", source="KV Paper", quote="cuts KV cache memory by five times")
+    assert own["found"] is True and "card_only" not in own
+
+    m.ctx.extras["oracle"] = enable_oracle(library)
+    _walk_to_need(m, question="kv memory")
+    m.ok("open_brief", need="kv memory", disqualifiers=["GPU"])
+    m.ok("advance")
+    m.ok("research_round", queries=["eviction"], brief="B1")
+    m.ok("checkpoint", learned="checked", subthreads=["a", "b"], next_targets=["KV Paper"])
+    m.ok("research_round", queries=["eviction"], brief="B1")
+    m.ok("checkpoint", learned="done", subthreads=["a", "b"], next_targets=["KV Paper"])
+    m.ok("advance")
+    m.decide_all(keep={"KV Paper"})
+    m.ok("record_assumptions", assumptions=[])
+    m.ok("advance")
+    m.ok("record_synthesis", outcome="offering", together="KV Paper covers it",
+         unknowns="none", open_first="KV Paper")
+    refused = m("draft_offering", title="KV", summary="s", claims=[
+        {"text": "Eviction cuts memory.", "source": "KV Paper",
+         "quote": "An eviction policy keeps heavy hitter tokens to cut KV cache memory."}])
+    assert refused["refused"] == "EVIDENCE_QUOTE_VERIFIED"
+    assert "card-only quote rejected" in refused["detail"]
+    assert "closest source passage" in refused["detail"]
+    assert "heavy hitter tokens and cuts KV cache memory" in refused["detail"]
+
+
 # --------------------------------------------------------------- B3 seam + D6
 
 def test_b3_seam_resolves_library_papers_group_without_folder_card(library):

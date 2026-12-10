@@ -2021,17 +2021,18 @@ def _quote_miss(ctx: Context, engine, source: str, quote: str) -> str:
         return (f"no catalogued note is named {source!r}" +
                 (f"; the sources this session can cite are: "
                  f"{', '.join(repr(h) for h in held[:10])}" if held else " - names are exact"))
+    card_only = ""
     if staged_read is not None and _is_staged_card_only(staged_read, quote):
-        return (f"card-only quote rejected for {source!r}: the quote appears only on the "
-                f"summary card, not in its source passages")
+        card_only = (f"card-only quote rejected for {source!r}: the quote appears only on the "
+                     f"summary card, not in its source passages")
     if row is not None:
         fm = json.loads(row["frontmatter"])
         _, has_backing = _note_source_passages(ctx, engine, row, fm)
         if has_backing:
             note_text = (ctx.vault.root / row["path"]).read_text(encoding="utf-8", errors="replace")
             if _normal(quote) in _normal(note_text):
-                return (f"card-only quote rejected for {source!r}: the quote appears only on the "
-                        f"note's summary card, not in its source passages")
+                card_only = (f"card-only quote rejected for {source!r}: the quote appears only "
+                             f"on the note's summary card, not in its source passages")
     words = set(re.findall(r"\w+", quote.lower()))
     best, score = "", 0.0
     for text in _texts_of(ctx, engine, source):
@@ -2048,6 +2049,14 @@ def _quote_miss(ctx: Context, engine, source: str, quote: str) -> str:
             share = len(words & got) / max(1, len(words))
             if share > score:
                 best, score = window, share
+    if card_only:
+        # F-B4-5: say which source passage to quote instead, so a redraft has
+        # something to copy rather than a second card-only try.
+        if score < NEAREST_FLOOR:
+            return f"{card_only}; no source passage is close to it: quote the source's own words"
+        if len(best) > 400:
+            best = best[:400].rsplit(" ", 1)[0] + "..."
+        return f"{card_only}; its closest source passage is \"{best}\" - quote that word for word"
     if score < NEAREST_FLOOR:
         return (f"the quote was not found in {source!r}, and no passage there is close to it: "
                 f"quote the source's own words")

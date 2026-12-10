@@ -117,13 +117,74 @@ def read_source_section(ctx: Context, source: str, pages: list[int]) -> dict:
 def check_quote(ctx: Context, source: str, quote: str,
                 normalize_whitespace: bool = True, grant_id: str = '') -> dict:
     from ..library_grants import check_quote_in_vault
+
+    def run(target: str) -> dict:
+        return check_quote_in_vault(ctx.vault, target, quote,
+                                    normalize_whitespace=normalize_whitespace,
+                                    grant_id=grant_id)
     try:
-        return check_quote_in_vault(
-            ctx.vault,
-            source,
-            quote,
-            normalize_whitespace=normalize_whitespace,
-            grant_id=grant_id,
-        )
-    except (PermissionError, FileNotFoundError, ValueError) as exc:
+        return _mark_card_only(ctx, run(source), quote, grant_id)
+    except FileNotFoundError as exc:
+        # A note name, as search and get_note give it, resolves through the
+        # same index get_note uses; a grant names another library's path.
+        path = '' if grant_id else _note_path(ctx, source)
+        if not path:
+            return {'found': False, 'error': type(exc).__name__, 'detail': str(exc)}
+        try:
+            return _mark_card_only(ctx, run(path), quote, grant_id)
+        except (PermissionError, FileNotFoundError, ValueError) as inner:
+            return {'found': False, 'error': type(inner).__name__, 'detail': str(inner)}
+    except (PermissionError, ValueError) as exc:
         return {'found': False, 'error': type(exc).__name__, 'detail': str(exc)}
+
+
+def _mark_card_only(ctx: Context, result: dict, quote: str, grant_id: str) -> dict:
+    """Check a source note against its source passages too (F-B4-5, live B4 R2).
+
+    A match only in the note's summary card (Bottom Line, Claim: drafted by a model)
+    is not the source's words, so a draft refuses it as card-only: the check says so
+    up front instead of 'verified'. And a quote of the source's own words (a captured
+    abstract, the attached file) is found there although the note file lacks it."""
+    rel = str(result.get('source_path') or '')
+    if grant_id or not rel.lower().endswith('.md'):
+        return result
+    from .library import with_engine
+    from .sessions import _normal, _note_source_passages
+    from ..library_grants import _safe_excerpt
+    import json
+    needle = _normal(quote)
+
+    def layers(engine):
+        row = engine.index.note_row(rel.rsplit('/', 1)[-1][:-3])
+        if row is None or row['path'] != rel:
+            return None
+        return _note_source_passages(ctx, engine, row, json.loads(row['frontmatter']))
+    try:
+        found_layers = with_engine(ctx, layers) if needle else None
+    except Exception:  # noqa: BLE001 - the plain file check stands
+        return result
+    if not found_layers:
+        return result
+    passages, backed = found_layers
+    for locator, text in passages:
+        norm = _normal(text)
+        at = norm.find(needle)
+        if at >= 0:
+            return {**result, 'found': True, 'exact': False, 'match_mode': 'source_passage',
+                    'locator': locator, 'citable': True,
+                    'excerpt': _safe_excerpt(norm, at, at + len(needle), 240)}
+    if result.get('found') and backed:
+        return {**result, 'card_only': True, 'citable': False,
+                'detail': ("the quote is on the note's summary card, drafted from the source, "
+                           "not in the source's own passages (its evidence or text): a draft "
+                           "refuses it - quote the source's words instead")}
+    return result
+
+
+def _note_path(ctx: Context, name: str) -> str:
+    from .library import with_engine
+    try:
+        row = with_engine(ctx, lambda engine: engine.index.note_row(str(name or '').strip()))
+    except Exception:  # noqa: BLE001 - an unreadable index is just "not found"
+        return ''
+    return str(row['path']) if row else ''

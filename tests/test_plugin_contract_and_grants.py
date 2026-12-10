@@ -526,3 +526,24 @@ def test_geo_handshake_is_observed_not_taken_from_the_request(vault: Vault):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_check_quote_resolves_a_note_name_as_search_gives_it(tmp_path: Path):
+    """F-B4-3: the Lead passed get_note's name ('S1-...', no folder); the quote
+    check answered 'source not found' because it only tried Sources/<name>.md."""
+    init(tmp_path / "Lib", name="Lib")
+    vault = Vault(tmp_path / "Lib")
+    note = vault.root / "Sources" / "Research" / "S1-Prefix-Cache.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text("---\ntype: source\nstatus: accepted\n---\n\n# Finding\n"
+                    "Prefix KV caching cut median TTFT by 62.4 percent.\n", encoding="utf-8")
+    ctx = Context(tier="consult", vault=vault, extras={})
+    by_name = REGISTRY.call("check_quote", {"source": "S1-Prefix-Cache",
+                                            "quote": "cut median TTFT by 62.4 percent"}, ctx)
+    assert by_name["found"] is True, by_name
+    assert by_name["source_path"] == "Sources/Research/S1-Prefix-Cache.md"
+    missing = REGISTRY.call("check_quote", {"source": "No-Such-Note", "quote": "x"}, ctx)
+    assert missing["found"] is False and missing["error"] == "FileNotFoundError"
+    # A path escape is still refused, never retried as a name.
+    escape = REGISTRY.call("check_quote", {"source": "../outside.md", "quote": "x"}, ctx)
+    assert escape["found"] is False and escape["error"] == "PermissionError"

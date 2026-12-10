@@ -2452,7 +2452,7 @@ Result: ${info.result}` : info.does : "";
       return h("span", {}, "listed ", h("code", {}, r.folder || "/"), ` (${count})`);
     }
     if (tool === "check_quote" && typeof r.source_path === "string") {
-      return h("span", {}, r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
+      return h("span", {}, r.card_only ? "summary card only, not citable: " : r.found ? "verified quote in " : "checked quote in ", h("code", {}, r.source_path));
     }
     if (tool === "read_project" || tool === "project_map") return h("span", {}, "read ", h("code", {}, String(r.path || r.project || "the project")));
     if ((tool === "project_edit" || tool === "project_restore") && typeof r.path === "string") {
