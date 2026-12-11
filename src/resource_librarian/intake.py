@@ -473,12 +473,13 @@ def fetch_page(url: str, fetcher: Fetcher, store: EvidenceStore) -> Fetched:
                           if re.search(r"<title[^>]*>(.*?)</title>", raw, re.S | re.I)
                           else url).strip()
     scripts = len(re.findall(r"(?i)<script\b", raw))
-    body = page_text(raw)[:README_CHARS]
+    whole = page_text(raw)
+    body = whole[:README_CHARS]
     fetched = Fetched("page", notes.safe_name(title)[:120] or notes.safe_name(url)[:120],
                       title, url)
     _record(store, fetched, "page", url, {"title": title, "text": body})
     fetched.texts = {"documentation": body}
-    fetched.quality = quality.page(body, scripts)
+    fetched.quality = quality.page(body, scripts, total_chars=len(whole.strip()))
     fetched.digest = hashlib.sha256(body.encode()).hexdigest()[:24] if len(body) > 200 else ""
     if fetched.quality["verdict"] == "js_shell":
         fetched.notes.append(fetched.quality["reason"])

@@ -75,15 +75,20 @@ def _noise(pages: list[str]) -> dict[str, Any]:
     return {"score": score, "signs": signs}
 
 
-def page(text: str, scripts: int) -> dict[str, Any]:
+def page(text: str, scripts: int, total_chars: int | None = None) -> dict[str, Any]:
     if len(text.strip()) < SHELL_TEXT and scripts >= SHELL_SCRIPTS:
         return verdict("js_shell", f"only {len(text.strip())} characters of text beside "
                        f"{scripts} scripts: the page builds its content in the browser",
                        "render it with the Playwright MCP server (Settings → MCP servers) "
                        "and ingest what it shows, or find a static copy",
                        text_chars=len(text.strip()), scripts=scripts)
-    return verdict("usable", "text read from the HTML", "nothing",
-                   text_chars=len(text.strip()))
+    kept = len(text.strip())
+    if total_chars is not None and total_chars > kept:
+        # Contract 4: a cut is said, so nobody reports the capture as the whole page.
+        return verdict("usable", f"text read from the HTML: the first {kept:,} of "
+                       f"{total_chars:,} characters (the capture stops there)", "nothing",
+                       text_chars=kept, total_chars=total_chars, truncated=True)
+    return verdict("usable", "text read from the HTML", "nothing", text_chars=kept)
 
 
 def repository(readme: str, truncated: bool) -> dict[str, Any]:

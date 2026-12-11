@@ -177,6 +177,28 @@ def test_a_script_built_page_is_flagged(library):
     assert out["quality"]["verdict"] == "js_shell" and "Playwright" in out["quality"]["next"]
 
 
+def test_a_long_page_says_its_capture_was_cut(library):
+    # B7 2026-12-11: a 60k-character Wikipedia article was captured as its first 20,000
+    # characters and reported only as "text read from the HTML"; the Lead told the person the
+    # capture covered the article. The cut is recorded (Contract 4: an omission is said).
+    from resource_librarian.intake import README_CHARS
+    words = " ".join(f"word{i}" for i in range(12000))
+    page = f"<html><head><title>Long Article</title></head><body><p>{words}</p></body></html>"
+    out = call(ctx(library, {"https://wiki.example.org/Long": page}), "ingest",
+               ref="https://wiki.example.org/Long")
+    q = out["quality"]
+    assert q["verdict"] == "usable" and q["truncated"] is True
+    assert q["text_chars"] == README_CHARS and q["total_chars"] > README_CHARS
+    assert f"first {README_CHARS:,}" in q["reason"] and f"{q['total_chars']:,}" in q["reason"]
+
+
+def test_a_short_page_is_not_marked_cut(library):
+    page = "<html><head><title>Short</title></head><body><p>" + "A sentence of text. " * 40 + "</p></body></html>"
+    out = call(ctx(library, {"https://wiki.example.org/Short": page}), "ingest",
+               ref="https://wiki.example.org/Short")
+    assert out["quality"]["verdict"] == "usable" and "truncated" not in out["quality"]
+
+
 def test_a_papers_open_access_pdf_is_fetched_by_the_batch(library, tmp_path):
     pdf = make_pdf(tmp_path / "paper.pdf", BODY)
     c = ctx(library, {"https://arxiv.org/pdf/2405.01234": pdf.read_bytes()})
