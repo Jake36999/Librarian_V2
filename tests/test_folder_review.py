@@ -710,3 +710,40 @@ def test_accept_by_policy_targets_only_chosen_groups(library, tmp_path):
     after = {c['path']: c for c in review.list() if c['source_root'] == str(source.resolve())}
     assert after['docs']['decision']['graph'] == ''
     assert 'docs' in out['accepted']
+
+
+@pytest.mark.parametrize('pinned', ['0.2.0', '0.3.0', '0.3.1'])
+def test_a_geographer_wheel_inside_the_supported_range_is_accepted(library, tmp_path, pinned):
+    # B6 2026-12-11: the Core pinned exactly 0.2.0, so the V3 Geo runtime (0.3.1, the same facts
+    # protocol plus the contract manifest) refused every folder survey with GEOGRAPHER_CONFIGURATION.
+    import sys
+    from resource_librarian.folder_review import cli
+    vault, _ = library
+    script = tmp_path / 'geo.py'
+    script.write_text("import json; print(json.dumps({'geographer_version': %r, 'graphs': []}))" % pinned)
+    config = dict(enabled=True, command=[sys.executable, str(script)], wheel_version=pinned,
+                  log_dir=str(vault.root / 'logs'))
+    assert cli(config, ['facts'], {})['geographer_version'] == pinned
+
+
+@pytest.mark.parametrize('pinned', ['0.1.9', '0.4.0', '1.0.0', 'latest'])
+def test_a_geographer_wheel_outside_the_supported_range_is_refused(library, tmp_path, pinned):
+    import sys
+    from resource_librarian.folder_review import cli
+    vault, _ = library
+    config = dict(enabled=True, command=[sys.executable, '-c', 'print(1)'], wheel_version=pinned,
+                  log_dir=str(vault.root / 'logs'))
+    with pytest.raises(ValueError, match='GEOGRAPHER_CONFIGURATION'):
+        cli(config, ['facts'], {})
+
+
+def test_a_runtime_reporting_another_version_than_the_pin_is_still_refused(library, tmp_path):
+    import sys
+    from resource_librarian.folder_review import cli
+    vault, _ = library
+    script = tmp_path / 'geo.py'
+    script.write_text("import json; print(json.dumps({'geographer_version': '0.3.1', 'graphs': []}))")
+    config = dict(enabled=True, command=[sys.executable, str(script)], wheel_version='0.3.0',
+                  log_dir=str(vault.root / 'logs'))
+    with pytest.raises(ValueError, match='GEOGRAPHER_VERSION_MISMATCH'):
+        cli(config, ['facts'], {})

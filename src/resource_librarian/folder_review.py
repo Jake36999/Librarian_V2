@@ -326,12 +326,19 @@ def inventory(found):
 LONG_OPERATIONS = frozenset({'apply-folder-review', 'import-library-paper'})
 
 
+# Geo-Grapher wheels whose facts/apply protocol this Core speaks. 0.3.x adds the plugin
+# contract manifest (AM-03 contract 5) and the multi-root picker; the CLI protocol is 0.2.0's.
+GEOGRAPHER_WHEEL_RANGE = '>=0.2.0,<0.4.0'
+
+
 def cli(config, operation, payload):
+    from .plugin_contract import version_matches_range
     command = config.get('command')
     if (not config.get('enabled') or not isinstance(command, list) or not command
             or not all(isinstance(s, str) and s for s in command)
-            or config.get('wheel_version') != '0.2.0'):
-        raise ValueError('GEOGRAPHER_CONFIGURATION: enable a pinned 0.2.0 installed-wheel command')
+            or not version_matches_range(str(config.get('wheel_version') or ''), GEOGRAPHER_WHEEL_RANGE)):
+        raise ValueError('GEOGRAPHER_CONFIGURATION: enable a pinned installed-wheel command '
+                         f'(wheel_version {GEOGRAPHER_WHEEL_RANGE})')
     # Graph building scales with the project (quantule_mapper: ~8,000 files); planning does not.
     timeout = 14400 if operation[:1] and operation[0] in LONG_OPERATIONS else 120
     try:

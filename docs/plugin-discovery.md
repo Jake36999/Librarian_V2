@@ -34,6 +34,10 @@ names it (`/api/library/mode`, `.librarian/library-mode.json`).
   MCP endpoint is handed to the library's agents only after that probe, and never when the
   contract is incompatible. A Geo-Grapher built before the contract route (0.2.0) is
   reported `unverified` and keeps working.
+- Folder review calls the Geo-Grapher CLI with the wheel version pinned in
+  `.librarian/geographer.json` (`wheel_version`). The Core accepts any pin in
+  `GEOGRAPHER_WHEEL_RANGE` (`>=0.2.0,<0.4.0`, the facts/apply protocol of 0.2.0) and
+  still refuses a runtime that reports a different version than its pin.
 - `/api/meta` → `plugins.geo-grapher` shows what the Core observed: `state`,
   `plugin_version`, `contract_state`, `contract_reason` and `capabilities`.
 - `POST /api/plugins/handshake` answers for `geo-grapher` from that observation
