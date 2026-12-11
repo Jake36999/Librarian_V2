@@ -270,3 +270,15 @@ def test_every_usable_capture_says_what_approval_and_acceptance_do(library):
     page = "<html><head><title>Short</title></head><body><p>" + "A sentence of text. " * 40 + "</p></body></html>"
     out = call(ctx(library, {"https://wiki.example.org/S": page}), "ingest", ref="https://wiki.example.org/S")
     assert out["quality"]["next"] == quality.USABLE_NEXT
+
+
+def test_a_staged_capture_says_approval_reads_the_capture_and_acceptance_is_separate(library):
+    # B7 2026-12-11 (b39): "approve it for ingestion (read in full)" was repeated to the person
+    # as "the batch reads it in full" for a repository and "once you accept it, it joins this
+    # conversation". The next step says what the batch reads and that only acceptance adds it.
+    page = "<html><head><title>Short</title></head><body><p>" + "A sentence of text. " * 40 + "</p></body></html>"
+    out = call(ctx(library, {"https://wiki.example.org/T": page}), "ingest", ref="https://wiki.example.org/T")
+    assert out["state"] == "staged"
+    assert "reads all of what was captured" in out["next"]
+    assert "only an accepted item joins the library" in out["next"]
+    assert "(read in full)" not in out["next"]
