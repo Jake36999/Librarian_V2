@@ -842,7 +842,7 @@ def ingest(vault: Vault, engine: Engine | None, ref: str, *, endpoint: clerk.End
                  "found_for": found_by or {}, "proposed_by": "intake",
                  "sensitivity": sensitivity, "review": review,
                  "intake": {"stages": ledger, "quality": fetched.quality or
-                            quality.verdict("usable", "captured", "nothing")},
+                            quality.verdict("usable", "captured", quality.USABLE_NEXT)},
                  **({"digest": fetched.digest} if fetched.digest else {}),
                  **_paper_proposals(fetched, fields),
                  **({"possible_duplicate_of": near} if near else {}),

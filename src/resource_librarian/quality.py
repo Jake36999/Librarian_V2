@@ -23,6 +23,11 @@ OCR_SHARE = 0.3            # this share of pages without text: the file needs OC
 SHELL_TEXT = 400           # a page with less text than this and several scripts is a shell
 SHELL_SCRIPTS = 3
 
+# What a person's decision does with a usable capture (B7 2026-12-11: with only "nothing" here
+# the Lead told the person approval would read a repository "in full" and add it to the library).
+USABLE_NEXT = ("nothing more to fetch: approving queues the batch, which reads what was captured "
+               "here; accepting afterwards adds it to the library")
+
 
 def verdict(name: str, reason: str, next_action: str, **detail: Any) -> dict[str, Any]:
     return {"verdict": name, "reason": reason, "next": next_action, **detail}
@@ -39,13 +44,13 @@ def document(pages: list[str], empty_pages: int, is_pdf: bool = True) -> dict[st
                        "OCR the file for the missing pages; the rest can be read as it is",
                        pages=len(pages), empty_pages=empty_pages)
     if not is_pdf:
-        return verdict("usable", "text extracted", "nothing", pages=len(pages))
+        return verdict("usable", "text extracted", USABLE_NEXT, pages=len(pages))
     noise = _noise(pages)
     if noise["score"] >= 1:
         return verdict("cleanup", "the extracted text is mechanical: " + ", ".join(
             noise["signs"]), "the approved batch cleans it into markdown (pdf_to_markdown) "
             "before reading it", pages=len(pages), empty_pages=empty_pages, signs=noise["signs"])
-    return verdict("usable", "text extracted cleanly", "nothing", pages=len(pages),
+    return verdict("usable", "text extracted cleanly", USABLE_NEXT, pages=len(pages),
                    empty_pages=empty_pages)
 
 
@@ -91,7 +96,7 @@ def page(text: str, scripts: int, total_chars: int | None = None) -> dict[str, A
                        "fetched again; if the rest matters, save the whole page as a file and "
                        "ingest that",
                        text_chars=kept, total_chars=total_chars, truncated=True)
-    return verdict("usable", "text read from the HTML", "nothing", text_chars=kept)
+    return verdict("usable", "text read from the HTML", USABLE_NEXT, text_chars=kept)
 
 
 def repository(readme: str, truncated: bool) -> dict[str, Any]:
@@ -100,7 +105,7 @@ def repository(readme: str, truncated: bool) -> dict[str, Any]:
     if missing:
         return verdict("partial", "; ".join(missing), "read the repository's own docs or "
                        "tree in the batch; the description rests on what was fetched")
-    return verdict("usable", "README and file tree read", "nothing")
+    return verdict("usable", "README and file tree read", USABLE_NEXT)
 
 
 def paper(abstract: str, full_text_url: str) -> dict[str, Any]:
@@ -115,7 +120,7 @@ def paper(abstract: str, full_text_url: str) -> dict[str, Any]:
 
 def dataset(access_points: list[dict[str, str]]) -> dict[str, Any]:
     if access_points:
-        return verdict("usable", f"{len(access_points)} access point(s) found", "nothing",
+        return verdict("usable", f"{len(access_points)} access point(s) found", USABLE_NEXT,
                        access_points=len(access_points))
     return verdict("no_access_point", "no downloadable file or API link on the page",
                    "find the dataset's download or API page and ingest that")

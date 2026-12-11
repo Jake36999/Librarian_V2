@@ -253,3 +253,20 @@ def test_every_result_says_where_the_reference_went(library):
     assert captured["state"] == "staged"
     again = call(c, "ingest", ref="acme/rowstream")
     assert again["state"] == "waiting in staging"
+
+
+def test_every_usable_capture_says_what_approval_and_acceptance_do(library):
+    # B7 2026-12-11 (b38): a repository's verdict said next "nothing"; the Lead told the person
+    # approval would read it "in full" and add it to the library. The batch reads what was
+    # captured, and only a later accept adds the Source.
+    from resource_librarian import quality
+    usable = [quality.repository("# Readme\nText.", truncated=False),
+              quality.page("Some text " * 50, scripts=0),
+              quality.dataset([{"url": "https://x.org/a.csv", "format": "csv"}])]
+    for q in usable:
+        assert q["verdict"] == "usable" and q["next"] == quality.USABLE_NEXT, q
+    assert "reads what was captured" in quality.USABLE_NEXT
+    assert "accepting afterwards adds it to the library" in quality.USABLE_NEXT
+    page = "<html><head><title>Short</title></head><body><p>" + "A sentence of text. " * 40 + "</p></body></html>"
+    out = call(ctx(library, {"https://wiki.example.org/S": page}), "ingest", ref="https://wiki.example.org/S")
+    assert out["quality"]["next"] == quality.USABLE_NEXT
