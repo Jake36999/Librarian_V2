@@ -155,6 +155,26 @@ def _committed_sha256(repository: Path, revision: str, path: str) -> str | None:
     return sha256(result.stdout)
 
 
+def _committed_sha256s(repository: Path, revision: str, path: str) -> set[str]:
+    """The committed file's sha256 both as stored and as git checks it out.
+
+    With core.autocrlf (the Windows default) the working copy holds CRLF while the blob
+    holds LF, so a hash read off the working tree never equals the raw blob's (LH-3,
+    2026-12-10). Both name the same committed content; either is accepted.
+    """
+    raw = _committed_sha256(repository, revision, path)
+    if raw is None:
+        return set()
+    shas = {raw}
+    result = subprocess.run(
+        ["git", "-C", str(repository), "cat-file", "--filters", f"{revision}:{path}"],
+        capture_output=True, check=False,
+    )
+    if result.returncode == 0:
+        shas.add(sha256(result.stdout))
+    return shas
+
+
 def environment_identity(repository: Path, venv_python: Path, revision: str) -> dict[str, Any]:
     """Return the environment identity dict for admission comparison."""
     py_ver = subprocess.run(
@@ -287,8 +307,7 @@ def run_package(
 
     # 2. Verify protected targets at base.
     for target in admission["protected_targets"]:
-        actual = _committed_sha256(repository, base, target["path"])
-        if actual != target["sha256"]:
+        if target["sha256"] not in _committed_sha256s(repository, base, target["path"]):
             raise SystemExit(
                 f"protected target {target['path']} sha256 mismatch at {base}; "
                 "fixtures must be committed in base_revision before delegation"
@@ -298,7 +317,9 @@ def run_package(
     identity = environment_identity(repository, venv_python, base)
     env_admission = admission["environment"]
     if (identity["python"] != env_admission["python"]
-            or identity["dependency_sha256"] != env_admission["dependency_sha256"]):
+            or (env_admission["dependency_sha256"] not in
+                _committed_sha256s(repository, base, "pyproject.toml")
+                and identity["dependency_sha256"] != env_admission["dependency_sha256"])):
         return _finish(
             package, out_dir, base, [], [], [],
             proposed_disposition="escalate",

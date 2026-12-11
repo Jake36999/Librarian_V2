@@ -878,3 +878,23 @@ def test_checks_must_use_the_venv():
     assert controller.venv_command(".venv\\Scripts\\python.exe -m pytest -q", VENV_PYTHON)[0] == str(VENV_PYTHON)
     with pytest.raises(ValueError):
         controller.venv_command("pytest -q", VENV_PYTHON)
+
+
+def test_a_committed_hash_matches_the_blob_or_its_crlf_checkout(tmp_path: Path):
+    """LH-3 2026-12-10: with core.autocrlf the working copy is CRLF, the blob LF; every
+    hash a Lead could read off the tree failed the protected-target check."""
+    from resource_librarian.development.controller import _committed_sha256s
+    repo = tmp_path / "r"
+    repo.mkdir()
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t",
+                                     "-c", "user.email=t@example.invalid", *a],
+                                    check=True, capture_output=True)
+    run("init", "-q")
+    run("config", "core.autocrlf", "true")
+    (repo / "t.py").write_bytes(b"a = 1\nb = 2\n")
+    run("add", "t.py")
+    run("commit", "-qm", "base")
+    shas = _committed_sha256s(repo, "HEAD", "t.py")
+    assert hashlib.sha256(b"a = 1\nb = 2\n").hexdigest() in shas
+    assert hashlib.sha256(b"a = 1\r\nb = 2\r\n").hexdigest() in shas
+    assert _committed_sha256s(repo, "HEAD", "absent.py") == set()

@@ -399,7 +399,8 @@
         },
         "command": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Runs with the repository venv: begin with .venv/Scripts/python.exe (or .venv/bin/python); the controller replaces it with the specification's python. Any other leading program, git included, is refused when the work runs."
         },
         "kind": {
           "enum": [
@@ -580,18 +581,22 @@
           ],
           "properties": {
             "python": {
-              "type": "string"
+              "type": "string",
+              "description": "The interpreter version the checks run with, as platform.python_version() reports it (for example 3.11.3), not a path."
             },
             "venv": {
-              "type": "string"
+              "type": "string",
+              "description": ".venv: check commands name .venv/Scripts/python.exe and the specification's python is used in its place."
             },
             "dependency_sha256": {
-              "$ref": "#/$defs/sha256"
+              "$ref": "#/$defs/sha256",
+              "description": "sha256 of pyproject.toml at base_revision, either as committed or as checked out (with core.autocrlf the checked-out copy has CRLF line endings)."
             }
           }
         },
         "owner_host_gate": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True only when a write target is one of the Librarian's own host files (src/resource_librarian/host.py, coordination.py, connection.py, cli.py, mcp_server.py); such packages stay Lead-led and are not run by a worker. False for any other repository."
         },
         "roles": {
           "type": "object",
