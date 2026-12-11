@@ -86,7 +86,10 @@ def page(text: str, scripts: int, total_chars: int | None = None) -> dict[str, A
     if total_chars is not None and total_chars > kept:
         # Contract 4: a cut is said, so nobody reports the capture as the whole page.
         return verdict("usable", f"text read from the HTML: the first {kept:,} of "
-                       f"{total_chars:,} characters (the capture stops there)", "nothing",
+                       f"{total_chars:,} characters (the capture stops there)",
+                       "approving reads only this captured text: the rest of the page is not "
+                       "fetched again; if the rest matters, save the whole page as a file and "
+                       "ingest that",
                        text_chars=kept, total_chars=total_chars, truncated=True)
     return verdict("usable", "text read from the HTML", "nothing", text_chars=kept)
 

@@ -190,6 +190,9 @@ def test_a_long_page_says_its_capture_was_cut(library):
     assert q["verdict"] == "usable" and q["truncated"] is True
     assert q["text_chars"] == README_CHARS and q["total_chars"] > README_CHARS
     assert f"first {README_CHARS:,}" in q["reason"] and f"{q['total_chars']:,}" in q["reason"]
+    # Live B7 (b37): the Lead then said approving "reads it in full ... the truncated tail";
+    # the batch never re-fetches a usable page, so the next step says so.
+    assert "not fetched again" in q["next"] and "as a file" in q["next"]
 
 
 def test_a_short_page_is_not_marked_cut(library):
