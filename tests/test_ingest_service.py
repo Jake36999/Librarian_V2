@@ -138,6 +138,9 @@ def test_the_same_file_under_another_name_is_caught(library):
     again = call(c, "ingest", ref="Inbox/slides-final.pdf")
     assert again["status"] == "already_held" and "the same content" in again["detail"]
     assert again["state"] == "waiting in staging" and staged["item"] in again["next"]
+    # B7 2026-12-11 (b40): "decide the staged item X" read as the agent's to decide; under
+    # promotion.mode person only a person accepts.
+    assert again["next"].startswith("a person decides") and "only an accepted item joins" in again["next"]
 
 
 def test_a_similar_title_is_flagged_not_blocked(library):

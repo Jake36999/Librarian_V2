@@ -700,7 +700,10 @@ def lifecycle(result: "IntakeResult") -> dict[str, str]:
                 ("" if q == "usable" else f". Capture found: {result.quality.get('reason')}")}
     if result.status == "already_held":
         where = str(result.detail)
-        return ({"state": "waiting in staging", "next": f"decide the staged item {result.item}"}
+        return ({"state": "waiting in staging",
+                 "next": f"a person decides the staged item {result.item} in Staging (approve it "
+                         "for ingestion, or accept it as captured); only an accepted item "
+                         "joins the library"}
                 if result.item else {"state": "in the library",
                                      "next": f"use it: get_note({result.name!r}) - {where}"})
     if result.status == "screened_out":
