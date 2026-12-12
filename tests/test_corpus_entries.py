@@ -40,6 +40,8 @@ def test_a_prose_corpus_that_matches_nothing_is_flagged_when_the_brief_opens(lib
                   corpus="serving research notes and paper sources in Sources/")
     assert opened["already_held"] == []
     assert "matched this corpus" in opened["corpus_warning"]
+    assert opened["brief_opened"] is False
+    assert "brief" not in opened
 
 
 def test_the_review_task_leaves_room_for_a_reasoning_oracle():

@@ -1313,6 +1313,20 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
                                 f"account, prior knowledge you lack, a particular tool)? Answer \"none\" if "
                                 f"there is nothing. (BRIEF_REQUIRED)", "disqualifier"),
                     "brief_opened": False}
+    if corpus_spec and not corpus_spec.get("graphs"):
+        from ..staging import StagingStore
+
+        has_indexed = gateway.run(lambda engine: any(
+            _in_corpus(ctx.vault, engine, corpus_spec, row=row)
+            for row in engine.index.conn.execute(
+                "SELECT name, path, frontmatter FROM note WHERE shape = 'source'")))
+        has_staged = not has_indexed and corpus_spec.get("include_unaccepted", True) and any(
+            is_read_unaccepted(item) and _in_corpus(ctx.vault, None, corpus_spec, staged_item=item)
+            for item in StagingStore(ctx.vault).items(kind="source"))
+        if not (has_indexed or has_staged):
+            return {"brief_opened": False, "already_held": [], "corpus": corpus_spec,
+                    "corpus_warning": "Nothing matched this corpus. Supply exact note names, vault "
+                                      "folders or graph:<label>; separate multiple entries with semicolons."}
     search_limit = 25 if corpus_spec else 5
     verdict = gateway.run(lambda engine: {
         **search(engine, need, "donor", merged, limit=search_limit).to_dict(),
