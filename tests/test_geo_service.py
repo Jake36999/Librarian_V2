@@ -383,3 +383,50 @@ def test_the_core_probes_the_running_service_contract(library, manifest, status,
             assert shown["plugin_version"] == "0.3.0" and shown["capabilities"] == ["graph_mcp"]
     finally:
         server.shutdown()
+
+def test_geo_runtime_cli_binds_contract_and_preserves_other_library_settings(vault, tmp_path, monkeypatch, capsys):
+    from subprocess import CompletedProcess
+
+    from resource_librarian import __version__, geo_service
+    from resource_librarian.cli import main
+    from resource_librarian.coordination import VaultCoordinator
+
+    executable = tmp_path / "geographer.exe"
+    executable.touch()
+    manifest = _geo_manifest(core_version_range=f"=={__version__}")
+    calls = []
+
+    def probe(argv, **kwargs):
+        calls.append(argv)
+        return CompletedProcess(argv, 0, json.dumps(manifest).encode(), b"")
+
+    monkeypatch.setattr(geo_service.subprocess, "run", probe)
+    config = vault.librarian / "geographer.json"
+    config.write_text(json.dumps({"enabled": False, "catalog_path": "existing/catalog.sqlite"}),
+                      encoding="utf8")
+    args = ["--vault", str(vault.root), "geo-runtime", str(executable)]
+    assert main(args) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["wheel_version"] == manifest["plugin_version"]
+    assert calls == [[str(executable.resolve()), "contract"]]
+    assert json.loads(config.read_bytes())["enabled"] is False
+    with VaultCoordinator(vault):
+        assert main(args + ["--fingerprint", plan["fingerprint"]]) == 2
+    assert json.loads(capsys.readouterr().out)["refused"] == "VAULT_IN_USE"
+
+    manifest["core_version_range"] = ">=100.0.0"
+    assert main(args) == 0
+    incompatible = json.loads(capsys.readouterr().out)
+    assert not incompatible["handshake"]["ok"]
+    assert main(args + ["--fingerprint", incompatible["fingerprint"]]) == 2
+    assert "Incompatible" in json.loads(capsys.readouterr().out)["detail"]
+    assert json.loads(config.read_bytes())["enabled"] is False
+
+    manifest["core_version_range"] = f"=={__version__}"
+    assert main(args + ["--fingerprint", plan["fingerprint"]]) == 0
+    assert json.loads(capsys.readouterr().out)["applied"]
+    assert json.loads(config.read_bytes()) == {
+        "enabled": True, "catalog_path": "existing/catalog.sqlite",
+        "command": [str(executable.resolve())], "wheel_version": manifest["plugin_version"]}
+    assert main(args + ["--fingerprint", plan["fingerprint"]]) == 2
+    assert "plan changed" in json.loads(capsys.readouterr().out)["detail"]

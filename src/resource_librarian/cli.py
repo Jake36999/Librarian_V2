@@ -183,6 +183,11 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--fingerprint", help="apply the exact preview with Core stopped")
     mode.add_argument("--restore", metavar="JOURNAL", help="restore files from a folder-prune journal")
 
+    p = sub.add_parser("geo-runtime", help="preview an installed Geo runtime for this library")
+    p.add_argument("executable")
+    p.add_argument("--python-module", action="store_true", help="use the executable's geographer module")
+    p.add_argument("--fingerprint", help="apply the reviewed compatible runtime with Core stopped")
+
     p = sub.add_parser("mcp", help="serve the tools over MCP on stdio (needs the `mcp` extra)")
     p.add_argument("--tier", dest="mcp_tier", default="consult",
                    choices=(*TIERS, "consult_readonly"),
@@ -296,6 +301,19 @@ def main(argv: list[str] | None = None) -> int:
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 _emit({"error": "folder_prune", "detail": str(exc)})
                 return 2
+            return 0
+        if args.command == "geo-runtime":
+            from . import geo_service
+            vault = Vault.find(args.vault)
+            options = {"python_module": args.python_module}
+            try:
+                result = (geo_service.plan_runtime(vault, args.executable, **options)
+                          if args.fingerprint is None else
+                          geo_service.apply_runtime(vault, args.executable, args.fingerprint, **options))
+            except (OSError, ValueError) as exc:
+                _emit({"error": "geo_runtime", "detail": str(exc)})
+                return 2
+            _emit(result)
             return 0
         if args.command == "mcp":
             try:

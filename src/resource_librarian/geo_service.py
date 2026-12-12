@@ -41,6 +41,72 @@ READY_TIMEOUT = 60.0
 STOP_TIMEOUT = 10.0
 
 
+def _runtime_configuration(vault):
+    from hashlib import sha256
+
+    path = vault.librarian / "geographer.json"
+    raw = path.read_bytes() if path.exists() else b""
+    data = json.loads(raw) if raw else {"enabled": False}
+    if not isinstance(data, dict):
+        raise ValueError("the Geo-Grapher configuration must be an object")
+    return path, data, sha256(raw).hexdigest()
+
+
+def _plan_runtime(vault, executable: str, *, python_module: bool) -> tuple[dict, dict]:
+    """Inspect an explicitly chosen local Geo runtime without starting a graph service."""
+    from .folder_review import GEOGRAPHER_WHEEL_RANGE, digest
+    from .plugin_contract import evaluate_handshake, library_mode, version_matches_range
+
+    path = Path(executable)
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError("choose the absolute path of an installed Geo-Grapher executable")
+    command = [str(path.resolve()), "-m", "geographer"] if python_module else [str(path.resolve())]
+    try:
+        probe = subprocess.run([*command, "contract"], capture_output=True, timeout=10, check=True,
+                               cwd=path.parent, stdin=subprocess.DEVNULL,
+                               env={key: val for key, val in os.environ.items()
+                                    if key not in {"PYTHONPATH", "PYTHONHOME", "GEOGRAPHER_ACCESS_TOKEN"}})
+        manifest = json.loads(probe.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"Geo-Grapher contract probe failed ({type(exc).__name__})") from exc
+    if not isinstance(manifest, dict) or manifest.get("plugin_id") != "geo-grapher" or manifest.get("kind") != "sidecar":
+        raise ValueError("the executable did not report a Geo-Grapher sidecar contract")
+    version = manifest.get("plugin_version")
+    if not version_matches_range(version, GEOGRAPHER_WHEEL_RANGE):
+        raise ValueError(f"the installed wheel must satisfy {GEOGRAPHER_WHEEL_RANGE}")
+    handshake = evaluate_handshake(manifest, library_type=library_mode(vault)["library_type"])
+    _, data, current = _runtime_configuration(vault)
+    updated = {**data, "enabled": True, "command": command, "wheel_version": version}
+    return ({"command": command, "wheel_version": version, "handshake": handshake,
+             "fingerprint": digest([current, updated, manifest])}, updated)
+
+
+def plan_runtime(vault, executable: str, *, python_module: bool = False) -> dict[str, Any]:
+    plan, _ = _plan_runtime(vault, executable, python_module=python_module)
+    return plan
+
+
+def apply_runtime(vault, executable: str, fingerprint: str, *, python_module: bool = False) -> dict[str, Any]:
+    """Persist the reviewed runtime for this library with the usual offline Core lease."""
+    from .coordination import LeaseHeldError, VaultCoordinator, atomic_write_text
+    from .rules import Refusal
+
+    if not vault.exists():
+        raise Refusal("VAULT_REQUIRED", f"{vault.root} is not a library")
+    try:
+        with VaultCoordinator(vault):
+            plan, updated = _plan_runtime(vault, executable, python_module=python_module)
+            if plan["fingerprint"] != fingerprint:
+                raise ValueError("the Geo-Grapher plan changed; preview it again")
+            if not plan["handshake"]["ok"]:
+                raise ValueError(plan["handshake"]["reason"])
+            path, _, _ = _runtime_configuration(vault)
+            atomic_write_text(path, json.dumps(updated, indent=2) + "\n")
+    except LeaseHeldError as exc:
+        raise Refusal("VAULT_IN_USE", "stop the serving Core before applying an offline runtime change") from exc
+    return {**plan, "applied": True}
+
+
 class GeoService:
     def __init__(self, vault: Any, *, ready_timeout: float = READY_TIMEOUT):
         self.vault = vault
