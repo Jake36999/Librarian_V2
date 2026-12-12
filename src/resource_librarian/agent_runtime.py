@@ -559,7 +559,7 @@ FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "ru
 # A no-session Lead may turn an explicit request into a durable draft and inspect existing work.
 # Preparation, approval, resumption and reconciliation remain on their separately authorized
 # surfaces; draft creation still passes the normal write/checkpoint policy.
-WORK_INTAKE = ("work_contract", "work_create", "work_get", "work_list")
+WORK_INTAKE = ("work_contract", "work_create", "work_get", "work_list", "work_update", "work_cancel")
 
 BUNDLES = {
     **{name: ToolBundle(name, purpose, tools)

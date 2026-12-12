@@ -6352,8 +6352,74 @@ Result: ${info.result}` : info.does : "";
           proposal_sha256: ticket.proposal?.sha256
         }) }, "Approve and run");
         if (ticket.status === "awaiting_approval") actions.append(approve);
-        if (ticket.status === "blocked" && ticket.approval)
-          actions.append(h("button", { onclick: () => void perform("work_resume", { resolution: "Resolved the displayed blocker" }) }, "Resume"));
+        if (ticket.status === "blocked" && ticket.approval) {
+          const unsettled = (ticket.attempts ?? []).filter((a) => a.status === "reserved" || a.status === "uncertain");
+          if (unsettled.length) {
+            const form = h(
+              "section",
+              {},
+              h("h3", {}, "Reconcile interrupted attempts"),
+              h("p", {}, "Enter a receipt reference or describe how you verified delivery and cost before resuming.")
+            );
+            const rows = unsettled.map((attempt) => {
+              const disposition = h(
+                "select",
+                {},
+                h("option", { value: "" }, "Select disposition"),
+                h("option", { value: "not_sent" }, "Confirmed never sent"),
+                h("option", { value: "settled" }, "Provider cost confirmed")
+              );
+              const cost = h("input", { type: "number", min: "0", step: "any" });
+              const evidence = h("textarea", { maxlength: 4e3 });
+              form.append(h(
+                "fieldset",
+                {},
+                h("legend", {}, `${attempt.id} \xB7 ${attempt.status} \xB7 $ ${attempt.reservation_usd} reserved`),
+                h("label", {}, "Disposition ", disposition),
+                h("label", {}, "Settled cost (USD) ", cost),
+                h("label", {}, "Evidence ", evidence)
+              ));
+              return { attempt, disposition, cost, evidence };
+            });
+            const reconcile = h("button", { onclick: async () => {
+              if (rows.some((r) => !r.disposition.value || !r.evidence.value.trim() || r.disposition.value === "settled" && (!Number.isFinite(r.cost.valueAsNumber) || r.cost.valueAsNumber < 0))) {
+                errorBox.textContent = "Enter a disposition, evidence and any confirmed cost for every attempt.";
+                return;
+              }
+              actions.querySelectorAll("button").forEach((b) => b.disabled = true);
+              try {
+                const reconciliation = [];
+                for (const row of rows) {
+                  const out = await this.api.tool("work_reconciliation_evidence", {
+                    ticket_id: id,
+                    version: ticket.version,
+                    attempt_id: row.attempt.id,
+                    evidence_text: row.evidence.value
+                  });
+                  if (out.error) throw new Error(out.detail || out.error);
+                  if (version !== this.version) return;
+                  reconciliation.push({
+                    attempt_id: row.attempt.id,
+                    disposition: row.disposition.value,
+                    cost_usd: row.disposition.value === "not_sent" ? 0 : row.cost.valueAsNumber,
+                    evidence: out.evidence
+                  });
+                }
+                await perform("work_resume", { resolution: "Reconciled all interrupted attempts", reconciliation });
+              } catch (error) {
+                errorBox.textContent = error.message;
+                if (version === this.version) actions.querySelectorAll("button").forEach((b) => b.disabled = false);
+              }
+            } }, "Reconcile and resume");
+            form.append(reconcile);
+            actions.append(form);
+          } else {
+            actions.append(h("button", { onclick: () => void perform(
+              "work_resume",
+              { resolution: "Resolved the displayed blocker" }
+            ) }, "Resume"));
+          }
+        }
         if (!["completed", "cancelled", "failed"].includes(ticket.status))
           actions.append(h("button", { class: "ghost", onclick: () => void perform("work_cancel", { reason: "Cancelled from Work" }) }, "Cancel"));
         const refreshTicket = h("button", {

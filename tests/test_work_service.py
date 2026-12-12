@@ -1349,3 +1349,37 @@ def test_workflow_recovers_the_same_ticket_after_losing_creation_reply(vault, mo
     assert len(service.list()["tickets"]) == 1
     assert service.get(first["id"])["process_origin"] == {"run": runner.run_id, "step": "draft"}
     assert service.get(first["id"])["status"] == "draft"
+
+def test_person_reconciliation_evidence_binds_attempt_and_version(vault, monkeypatch):
+    service = WorkService(vault)
+    ctx = person(vault)
+    ticket = service.create(ctx, spec(), "create-for-reconcile")
+    attempt = {"id": "attempt-a", "role": "lead", "status": "uncertain",
+               "reservation_usd": 0.125, "cost_usd": None}
+    service._record(ticket["id"], status="blocked", approval={"by": "person"},
+                    attempts=[attempt, {**attempt, "id": "attempt-b"}],
+                    usage={"calls": 2, "spent_usd": 0.0,
+                           "reserved_usd": 0.25, "active_seconds": 0})
+    current = service.get(ticket["id"])
+    ident, version = current["id"], current["version"]
+    first = service.record_reconciliation_evidence(ctx, ident, version, "attempt-a", "Call was never sent.")
+    second = service.record_reconciliation_evidence(ctx, ident, version, "attempt-b", "Provider receipt PR-8.")
+    assert service.artifacts.get(first["evidence"])["attempt_id"] == "attempt-a"
+    with pytest.raises(WorkError, match="refresh"):
+        service.record_reconciliation_evidence(ctx, ident, version - 1, "attempt-a", "stale")
+    agent = Context(tier="curate", vault=vault, extras={"caller_kind": "mcp"})
+    with pytest.raises(WorkError, match="WORK_RECONCILIATION_PERSON"):
+        service.record_reconciliation_evidence(agent, ident, version, "attempt-a", "not a person")
+
+    row = {"attempt_id": "attempt-a", "disposition": "not_sent", "cost_usd": 0, **first}
+    other = {"attempt_id": "attempt-b", "disposition": "settled", "cost_usd": 0.08, **second}
+    with pytest.raises(WorkError, match="different ticket, attempt or version"):
+        service.resume(ctx, ident, version, "wrong artifact", "wrong", [{**row, **second}, other])
+    with pytest.raises(WorkError, match="uncertain spending"):
+        service.resume(ctx, ident, version, "incomplete", "partial", [row])
+    assert service.get(ident)["usage"]["reserved_usd"] == 0.25
+
+    monkeypatch.setattr(service, "_launch", lambda *args, **kwargs: None)
+    result = service.resume(ctx, ident, version, "reconciled", "settlement", [row, other])
+    assert result["usage"]["reserved_usd"] == 0
+    assert result["usage"]["spent_usd"] == pytest.approx(0.08)

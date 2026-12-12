@@ -1193,6 +1193,24 @@ class WorkService:
                 self._record(ticket["id"], status="blocked",
                              reason="Core interrupted; reconcile uncertain attempts or restore its authority continuation")
 
+    def record_reconciliation_evidence(self, ctx: Context, ticket_id: str, version: int,
+                                       attempt_id: str, evidence_text: str) -> dict:
+        if ctx.tier != "curate" or not person(ctx):
+            raise WorkError("WORK_RECONCILIATION_PERSON: only a person may record settlement evidence")
+        ticket = self.get(ticket_id)
+        if ticket["version"] != version or ticket["status"] != "blocked" or not ticket.get("approval"):
+            raise WorkError("refresh the blocked ticket before recording evidence")
+        if not any(row["id"] == attempt_id and row["status"] in {"reserved", "uncertain"}
+                   for row in ticket["attempts"]):
+            raise WorkError("settlement evidence must name an unsettled attempt")
+        text = evidence_text.strip()
+        if not text or len(text) > 4000:
+            raise WorkError("provide a provider receipt or observation in up to 4000 characters")
+        reference = self.artifacts.put({"kind": "person_reconciliation_evidence", "text": text,
+                                        "ticket_id": ticket_id, "attempt_id": attempt_id,
+                                        "ticket_version": version})
+        return {"evidence": reference}
+
     def resume(self, ctx: Context, ticket_id: str, version: int, resolution: str, key: str,
                reconciliation: list[dict] | None = None) -> dict:
         ticket = self.get(ticket_id)
@@ -1208,7 +1226,11 @@ class WorkService:
                     raise WorkError("reconciliation must name an unsettled attempt")
                 if row.get("disposition") not in {"not_sent", "settled"} or not row.get("evidence"):
                     raise WorkError("reconciliation requires a disposition and evidence artifact")
-                self.artifacts.get(row["evidence"])
+                evidence = self.artifacts.get(row["evidence"])
+                if isinstance(evidence, dict) and evidence.get("kind") == "person_reconciliation_evidence":
+                    if (evidence.get("ticket_id"), evidence.get("attempt_id"), evidence.get("ticket_version")) != (
+                            ticket_id, attempt["id"], version):
+                        raise WorkError("the person evidence belongs to a different ticket, attempt or version")
                 cost = row.get("cost_usd")
                 if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
                     raise WorkError("reconciliation cost must be finite and nonnegative")

@@ -77,6 +77,15 @@ def work_reconcile(ctx: Context, reason: str) -> dict:
     return service(ctx).reconcile(ctx, reason)
 
 
+@tool("work_reconciliation_evidence", tier="curate", effect="write", scope="library",
+      card=Card("Record person-supplied evidence for settling a blocked Work attempt",
+                "an unsettled attempt has a provider receipt or known delivery outcome",
+                "Captures evidence only; changes no status and starts no work"))
+def work_reconciliation_evidence(ctx: Context, ticket_id: str, version: int, attempt_id: str,
+                                 evidence_text: str) -> dict:
+    return service(ctx).record_reconciliation_evidence(ctx, ticket_id, version, attempt_id, evidence_text)
+
+
 @tool("work_resume", tier="contribute", effect="write", scope="library",
       card=Card("Resume approved work after resolving its named blocker", "authority and evidence remain valid after a pause"))
 def work_resume(ctx: Context, ticket_id: str, version: int, resolution: str, request_key: str,

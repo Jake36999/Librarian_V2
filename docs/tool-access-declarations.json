@@ -6926,6 +6926,31 @@
       }
     },
     {
+      "tool": "work_reconciliation_evidence",
+      "minimum_tier": "curate",
+      "actors": [
+        "person"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/work.py",
+        "line": 80,
+        "symbol": "work_reconciliation_evidence"
+      },
+      "fingerprint": {
+        "source_sha256": "5c20e6ac9d3752c3fb347f3ccfcfe4be65c22806b6b01135b4efdd40c5e65803",
+        "schema_sha256": "1189891870bdb97b777f26f123a127a45eccc55ff2d565e73c0ff89d8ece979f",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "work_resume",
       "minimum_tier": "contribute",
       "actors": [
