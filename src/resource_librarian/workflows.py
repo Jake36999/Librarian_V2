@@ -517,7 +517,7 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
                     errors.append(f"{where}: {tool} takes no argument {name!r} "
                                   f"(accepted: {sorted(params)})")
                 for name, p in params.items():
-                    if p["required"] and name not in args:
+                    if p["required"] and name not in args and (tool, name) != ("work_create", "request_key"):
                         errors.append(f"{where}: {tool} needs {name!r}")
                     if name in args and not isinstance(args[name], dict) and "enum" in p \
                             and args[name] not in p["enum"]:
@@ -1122,13 +1122,21 @@ class Runner:
             except KeyError as exc:
                 raise RunFailed(key, {"error": "failed", "detail": str(exc)}) from exc
             spec = REGISTRY.get(step["action"]) if step["action"] in REGISTRY else None
+            action_context = self.ctx
+            work_invocation = step["action"] == "work_create" and "request_key" not in args
+            if work_invocation:
+                from dataclasses import replace
+                origin = {"run": self.run_id, "step": key}
+                request = hashlib.sha256(json.dumps(origin, sort_keys=True).encode()).hexdigest()
+                args["request_key"] = "process:" + request
+                action_context = replace(self.ctx, extras={**self.ctx.extras, "work_process_origin": origin})
             if key in self.unknown:
                 choice = self.resolutions.get(key)
                 if choice == "applied":
                     result = {"outcome_unknown": True, "recorded_as": "applied", "by": "person"}
                     self._record(key, step["action"], result)
                     return result
-                safe = spec is not None and (spec.effect == "read" or spec.idempotent)
+                safe = work_invocation or (spec is not None and (spec.effect == "read" or spec.idempotent))
                 if not safe and choice != "retry":
                     raise RunPaused(key, {
                         "reason": "outcome_unknown",
@@ -1143,8 +1151,8 @@ class Runner:
             self.store.append(self.run_id, {
                 "type": "dispatch", "key": key, "action": step["action"],
                 "effect": spec.effect if spec else "",
-                "idempotent": bool(spec.idempotent) if spec else False})
-            result = REGISTRY.call(step["action"], args, self.ctx)
+                "idempotent": work_invocation or bool(spec and spec.idempotent)})
+            result = REGISTRY.call(step["action"], args, action_context)
             why = unaccepted(step.get("acceptance_criteria"), result) if "error" not in result else ""
             if why:
                 # The action ran; its result did not meet the step's criteria. The run records

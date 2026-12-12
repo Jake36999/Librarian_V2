@@ -1323,3 +1323,29 @@ def test_a_source_naming_a_project_reads_the_project_not_the_library(vault):
     by_id = {s["id"]: s for s in result["sources"]}
     assert by_id["p"]["tool"] == "read_project" and by_id["f"]["tool"] == "read_file"
     assert set(result["required_gaps"]) == {"p", "f"} and by_id["p"]["gap"]
+
+def test_workflow_recovers_the_same_ticket_after_losing_creation_reply(vault, monkeypatch):
+    import yaml
+    from resource_librarian import workflows
+
+    source = {"workflow": "draft-work-ticket", "purpose": "Create a reviewable draft",
+              "steps": [{"id": "draft", "action": "work_create", "args": {"spec": spec()}}],
+              "outputs": {"ticket_id": {"from": "steps.draft.id"}}}
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(source), accepted_by_person=True)
+    runner = workflows.Runner(library, person(vault), require_accepted=True)
+
+    def interrupted(*args):
+        raise RuntimeError("reply interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner, "_record", interrupted)
+        with pytest.raises(RuntimeError, match="reply interrupted"):
+            runner.start("draft-work-ticket")
+    service = WorkService(vault)
+    first, = service.list()["tickets"]
+    resumed = workflows.Runner(library, person(vault), require_accepted=True).resume(runner.run_id)
+    assert resumed["outputs"]["ticket_id"] == first["id"]
+    assert len(service.list()["tickets"]) == 1
+    assert service.get(first["id"])["process_origin"] == {"run": runner.run_id, "step": "draft"}
+    assert service.get(first["id"])["status"] == "draft"

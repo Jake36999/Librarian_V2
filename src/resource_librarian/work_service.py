@@ -204,14 +204,19 @@ class WorkService:
 
     def create(self, ctx: Context, spec: dict, request_key: str) -> dict:
         spec = validate_spec(spec)
+        origin = ctx.extras.get("work_process_origin")
         def change(state):
             ticket = {"schema_version": 1, "id": "work_" + secrets.token_hex(12), "version": 1, "spec": spec,
                       "generation": 1,
                       "status": "draft", "outcome": "", "reason": "", "approval": None,
                       "usage": {"spent_usd": 0.0, "reserved_usd": 0.0, "calls": 0},
                       "attempts": [], "updated_at": now_iso(), "cancel_requested": False}
+            if origin:
+                ticket["process_origin"] = origin
             return ticket, [{"type": "ticket", "ticket": ticket}]
-        return self.ledger.transact("create:" + principal(ctx), request_key, spec, change)
+        arguments = spec if not origin else {"spec": spec, "process_origin": origin}
+        scope = "create:process:" + origin["run"] if origin else "create:" + principal(ctx)
+        return self.ledger.transact(scope, request_key, arguments, change)
 
     def create_invocation_budget(self, ctx: Context, *, purpose: str, usd: float,
                                  seconds: float, calls: int, output_tokens: int = 4096) -> str:
