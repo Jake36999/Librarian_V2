@@ -154,3 +154,21 @@ def test_receipt_covers_the_actual_scribe_claim_or_retains_reviewed_original(lib
     assert f"1. {expected}" in path.read_text(encoding="utf-8")
     assert any(rewritten in payload for payload in seen)
     assert receipt["supported"] is True
+
+def test_offering_display_title_preserves_punctuation_and_has_distinct_safe_intent(library):
+    from resource_librarian.tools.sessions import _promote_offering_intent
+
+    model = Model(library)
+    with_oracle(model, reviewer("holds"))
+    to_synthesise(model)
+    first_title = "Vendor Result: 62% \u2014 steady?"
+    second_title = "Vendor Result: 62% \u2014 steady!"
+    first = model.ok("draft_offering", title=first_title, summary=SUMMARY, claims=[CLAIM])
+    second = model.ok("draft_offering", title=second_title, summary=SUMMARY, claims=[CLAIM])
+    assert first["offering"] != second["offering"]
+    assert notes.load(library.root / first["staged"]).frontmatter["title"] == first_title
+    assert notes.load(library.root / second["staged"]).frontmatter["title"] == second_title
+    left = _promote_offering_intent(model.ctx, first).targets[0]
+    right = _promote_offering_intent(model.ctx, second).targets[0]
+    assert left != right
+    assert all(symbol not in Path(left).name for symbol in ":?%\u2014")

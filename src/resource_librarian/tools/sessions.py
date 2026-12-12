@@ -2350,9 +2350,17 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         raise Refusal("REVIEW_CHALLENGED", "; ".join(challenges) + ". Revise the claim, or "
                       "keep it with claims[i].rebuttal - then the person decides",
                       {"runnable": runnable} if runnable else None)
-    slug = notes.safe_name(title)
+    display_title = notes.one_line(title, "offering title")
+    if not display_title or len(display_title) > 250:
+        raise TypeError("an offering title must have 1 to 250 characters")
+    slug = notes.device_safe(notes.safe_name(display_title) or "Offering")
     suffix = f"-{brief.lower()}" if brief else ""
-    offering_id = f"{session.id}-{re.sub(r'[^a-z0-9]+', '-', slug.lower()).strip('-')[:40]}{suffix}"
+    slug_id = re.sub(r"[^a-z0-9]+", "-", slug.lower()).strip("-")[:40]
+    if display_title != slug:
+        title_hash = hashlib.sha256(display_title.encode()).hexdigest()[:10]
+        slug_id += "-" + title_hash
+        slug = f"{slug[:135].rstrip(' .')}-{title_hash}"
+    offering_id = f"{session.id}-{slug_id}{suffix}"
     # D6: Unresolved / incomplete reviews or unavailable Oracle are NEVER staged as offerings.
     held_indices = [n for n, v in enumerate(review, 1) if v["verdict"] in ("unchecked", "queued")]
     if held_indices:
@@ -2373,7 +2381,8 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         held_path = held_dir / f"{offering_id}.json"
         atomic_write_text(held_path, json.dumps({
             "offering": offering_id,
-            "title": slug,
+            "title": display_title,
+            "filename": slug,
             "session": session.id,
             "kind": kind,
             "held_claims": held_indices,
@@ -2382,7 +2391,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
             "review": review,
         }, ensure_ascii=False, indent=2))
         held_rel = held_path.relative_to(ctx.vault.root).as_posix()
-        _event(ctx, {"type": "offering", "id": offering_id, "title": slug, "status": "held",
+        _event(ctx, {"type": "offering", "id": offering_id, "title": display_title, "filename": slug, "status": "held",
                      "path": held_rel, "brief": brief,
                      "claims": len(checked), "held_claims": held_indices})
         rev_info = (review[0].get("reviewer") or {})
@@ -2424,7 +2433,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     } for idx, c in enumerate(checked, 1)]
     session = _session(ctx)  # include any code-placement/redraft gaps recorded above
     brief_gaps = [g["text"] for g in session.research_gaps if g.get("brief") == brief]
-    fm = {"type": "offering", "offering_kind": kind, "status": "draft",
+    fm = {"type": "offering", "offering_kind": kind, "status": "draft", "title": display_title,
           "created": session.opened_at[:10], "sources": [f"[[{s}]]" for s in accepted_sources],
           "project": session.project, "attested_by": "agent", "session": session.id,
           "claim_sources": claim_sources,
@@ -2435,7 +2444,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
              if any(c.get("cite_as") for c in checked) else {})}
     # The prose is the scribe's to write, from these parts alone; the quotes
     # are set by code, verbatim, under their claims.
-    written = scribe.compose(scribe.offering(slug, summary, checked, synthesis),
+    written = scribe.compose(scribe.offering(display_title, summary, checked, synthesis),
                              scribe_endpoint(ctx))
     # The scribe may restate a claim after its first Oracle review. Grounding
     # alone is not semantic equivalence: only an independently supported rewrite
@@ -2482,7 +2491,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         + (f" (cite as `{u['cite_as']}`)" if u.get("cite_as") else "")
         for u in unaccepted_sources
     ]
-    body = notes.compose(slug, [
+    body = notes.compose(display_title, [
         ("Summary", prose.get("summary", summary)), ("Claims", claims_md),
         ("Together", prose.get("together", "")),
         ("Unknowns", prose.get("unknowns", "")),
@@ -2496,7 +2505,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     from ..verification_receipts import issue as issue_review_receipt
     issue_review_receipt(ctx, path, checked, review)
     rel = path.relative_to(ctx.vault.root).as_posix()
-    _event(ctx, {"type": "offering", "id": offering_id, "title": slug, "status": "staged",
+    _event(ctx, {"type": "offering", "id": offering_id, "title": display_title, "filename": slug, "status": "staged",
                  "path": rel, "brief": brief, "claims": len(checked),
                  **({"challenged": kept} if kept else {})})
     return {"staged": rel, "offering": offering_id, "claims_verified": len(checked),
@@ -2637,6 +2646,10 @@ def _cite(source: str) -> str:
     return f"`{source}`" if source.startswith("project:") else f"[[{source}]]"
 
 
+def _offering_filename(record: dict) -> str:
+    return notes.device_safe(notes.safe_name(record.get("filename") or record["title"]) or "Offering")
+
+
 def _promote_offering_intent(ctx: Context, kwargs: dict[str, Any]) -> WriteIntent:
     """A promotion writes the offering into Offerings/, declared before it is
     queued (CORE-05A).  It replaces no note a caller read - the destination
@@ -2650,7 +2663,7 @@ def _promote_offering_intent(ctx: Context, kwargs: dict[str, Any]) -> WriteInten
     if record is None or not record.get("path"):
         return WriteIntent(())                    # the tool refuses it in its own words
     folder = notes.safe_name(session.project or "Insights")
-    return WriteIntent((f"Offerings/{folder}/{record['title']}.md",
+    return WriteIntent((f"Offerings/{folder}/{_offering_filename(record)}.md",
                         ".librarian/verification/offering-receipts.json"))
 
 
@@ -2705,7 +2718,7 @@ def _promote_staged(ctx: Context, session, record: dict) -> dict:
     if not source.is_file():
         raise TypeError(f"{record['path']} is no longer in staging")
     folder = session.project or "Insights"
-    destination = ctx.vault.root / "Offerings" / notes.safe_name(folder) / f"{record['title']}.md"
+    destination = ctx.vault.root / "Offerings" / notes.safe_name(folder) / f"{_offering_filename(record)}.md"
     if destination.exists():
         raise TypeError(f"{destination.relative_to(ctx.vault.root)} already exists")
     from ..verification_receipts import validate as validate_review_receipt, current_person_answer
