@@ -129,3 +129,42 @@ def test_materialize_requires_the_reviewed_plan_revision(vault):
     assert result["revision"] == "tree-123"
     assert result["excerpts"][0]["revision"] == "tree tree-123 (as surveyed)"
     assert result["excerpts"][0]["text"].startswith("def surveyed")
+
+def test_native_extract_uses_pinned_static_groups_and_spans(vault, tmp_path):
+    from resource_librarian.repository_analysis import analyse
+
+    repo = tmp_path / "repo"
+    contents = {
+        "src/feature.py": "from cycle_a import run\nclass Outer:\n    def _method(self):\n        return run()\n",
+        "src/cycle_a.py": "import cycle_b\ndef run():\n    return cycle_b.answer\n",
+        "src/cycle_b.py": "import cycle_a\nanswer = 5\n",
+        "src/unrelated.py": "unused = True\n",
+        "client.ts": "import {client} from './wire.js'\nexport function start() {}\n",
+        "wire.ts": "export const client = {}\n",
+        "About.pdf": "%PDF",
+    }
+    for name, body in contents.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf8")
+    analysis = analyse(repo)
+    indexed = analysis["files"]
+    assert indexed["src/feature.py"]["symbols"][1] == {
+        "name": "Outer._method", "kind": "FunctionDef", "line_start": 3,
+        "line_end": 4, "column_end": 20, "span_kind": "definition"}
+    assert indexed["client.ts"]["imports"] == ["wire.ts"]
+    assert analysis["omitted"]["About.pdf"] == "unsupported_language"
+
+    store = EvidenceStore(vault)
+    url = "https://github.com/example/planner"
+    survey = store.put("survey", url, {"paths": list(contents), "tree_sha": "frozen-tree"})
+    evidence = store.put("repository_analysis", url, {"tree_sha": "frozen-tree", **analysis})
+    add_source(vault.root, "planner", "Native dependency plan.",
+               extra_fm=f"evidence:\n- {survey.id}\n- {evidence.id}\n")
+    plan = extract.plan(vault, "planner", seed="Outer._method", max_files=2, offline=True)
+    assert plan["closure"] == "static-resolved"
+    assert [[item["path"] for item in step] for step in plan["steps"]] == [
+        ["src/cycle_a.py", "src/cycle_b.py"], ["src/feature.py"]]
+    assert all(item["evidence"] == evidence.id for step in plan["steps"] for item in step)
+    narrow = extract.plan(vault, "planner", seed="feature.py", max_files=1, offline=True)
+    assert narrow["steps"] == [] and narrow["oversized_groups"] == [["src/cycle_a.py", "src/cycle_b.py"]]

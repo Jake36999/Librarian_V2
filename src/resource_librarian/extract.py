@@ -65,6 +65,39 @@ def _plan_token(data: dict[str, Any]) -> str:
     return f"extract-plan-v1:{digest}"
 
 
+def _dependency_plan(vault, frontmatter, source, seed, revision, include_tests, max_files, max_chars):
+    from .repository_analysis import dependency_groups, pack_groups
+
+    store = EvidenceStore(vault)
+    records = [record for ident in json.loads(frontmatter).get("evidence", [])
+               if (record := store.get(str(ident))) and record.kind == "repository_analysis"
+               and record.payload.get("tree_sha") == revision and store.intact(record)]
+    if not records:
+        return None
+    evidence = records[0]
+    inventory = evidence.payload["files"]
+    files = {name: row for name, row in inventory.items() if include_tests or not row["test"]}
+    seeds = [name for name, row in files.items()
+             if not seed or seed.casefold() in name.casefold()
+             or any(seed.casefold() == sym["name"].casefold() for sym in row["symbols"])]
+    if seed and not seeds:
+        raise Refusal("PINNED_REVISION_REQUIRED", "seed does not identify a path or symbol in this analysis")
+    groups = dependency_groups(files, seeds)
+    steps, oversized = pack_groups(groups, files, max_files, max_chars)
+    reachable = [name for group in groups for name in group]
+    unresolved = {name: sorted([*files[name]["unresolved"], *set(files[name]["imports"]) - set(files)])
+                  for name in reachable
+                  if files[name]["unresolved"] or set(files[name]["imports"]) - set(files)}
+    planned = [[{"path": name, "revision": revision, "evidence": evidence.id} for name in step]
+               for step in steps]
+    return {"source": source, "seed": seed, "revision": revision,
+            "include_tests": include_tests, "max_files": max_files, "max_chars": max_chars,
+            "files": planned[0] if planned else [], "steps": planned,
+            "estimated_chars": sum(files[name]["chars"] for name in steps[0]) if steps else 0,
+            "unresolved": unresolved, "omitted": evidence.payload.get("omitted", {}),
+            "oversized_groups": oversized, "closure": "static-resolved", "at": now_iso()}
+
+
 def plan(vault: Any, source: str, seed: str = "", include_tests: bool = False,
          max_files: int = 20, max_chars: int = 80_000, *, index_service: Any = None,
          offline: bool = False) -> dict[str, Any]:
@@ -83,6 +116,10 @@ def plan(vault: Any, source: str, seed: str = "", include_tests: bool = False,
     if not revision:
         raise Refusal("PINNED_REVISION_REQUIRED",
                       "the repository has no survey evidence with a pinned tree SHA")
+    dependency_plan = _dependency_plan(vault, collected["frontmatter"], source, seed, revision,
+                                       include_tests, max_files, max_chars)
+    if dependency_plan is not None:
+        return {**dependency_plan, "plan_token": _plan_token(dependency_plan)}
     candidates = []
     for component in components:
         address = str(component.get("address") or "")
@@ -112,7 +149,7 @@ def materialize(vault: Any, source: str, *, seed: str = "", include_tests: bool 
                 max_files: int = 20, max_chars: int = 80_000, fetcher: Any = None,
                 revision: str | None = None, plan_token: str | None = None,
                 index_service: Any = None,
-                offline: bool = False) -> dict[str, Any]:
+                offline: bool = False, step: int = 0) -> dict[str, Any]:
     from . import upkeep
     from .intake import Fetcher
     data = plan(vault, source, seed, include_tests, max_files, max_chars,
@@ -136,11 +173,14 @@ def materialize(vault: Any, source: str, *, seed: str = "", include_tests: bool 
     if plan_token != data["plan_token"]:
         raise Refusal("PINNED_REVISION_REQUIRED",
                       "the reviewed extract plan no longer matches these extraction options")
+    steps = data.get("steps", [data["files"]])
+    if step < 0 or step >= len(steps):
+        raise Refusal("PINNED_REVISION_REQUIRED", "requested step is outside this extract plan")
     used = 0
     excerpts = []
-    for item in data["files"]:
-        remaining = max(0, max_chars - used)
-        if remaining <= 0:
+    for item in steps[step]:
+        remaining = max(0, data["max_chars"] - used)
+        if remaining <= 0 and "steps" not in data:
             break
         # Only copy metadata on the worker. Evidence/cache reads and the
         # actual repository fetch must not occupy the sole SQLite owner.
@@ -151,9 +191,11 @@ def materialize(vault: Any, source: str, *, seed: str = "", include_tests: bool 
                 return dict(row) if row is not None else None
             return _with_index(vault, index_service, lookup, offline=offline)
         file = upkeep.source_file(vault, None, fetcher or Fetcher(), source,
-                                  item["path"], min(20_000, remaining), index_call=index_call,
+                                  item["path"], min(60_000 if "steps" in data else 20_000, remaining), index_call=index_call,
                                   pinned_revision=revision)
         text = str(file.get("text") or "")
+        if "steps" in data and (file.get("truncated") or len(text) > remaining):
+            raise Refusal("PINNED_REVISION_REQUIRED", "pinned source exceeds its reviewed step budget")
         used += len(text)
         excerpts.append({"path": item["path"], "revision": file.get("version", ""),
                          "text": text, "truncated": bool(file.get("truncated"))})
@@ -161,7 +203,7 @@ def materialize(vault: Any, source: str, *, seed: str = "", include_tests: bool 
                                      "files": [x["path"] for x in excerpts]}, sort_keys=True).encode()).hexdigest()[:20]
     target = vault.derived / "extract" / f"{key}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    out = {**data, "materialized": len(excerpts), "chars": used, "excerpts": excerpts,
+    out = {**data, "step": step, "materialized": len(excerpts), "chars": used, "excerpts": excerpts,
            "cache": str(target.relative_to(vault.root)), "at": now_iso()}
     atomic_write_text(target, json.dumps(out, ensure_ascii=False, indent=2) + "\n")
     return out

@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import subprocess
 import os
 import re
 import threading
@@ -264,7 +265,28 @@ def fetch_github(key: str, fetcher: Fetcher, store: EvidenceStore) -> Fetched:
         try:
             with fetcher.checkout(meta.get("full_name", key)) as root:
                 code = structure.survey(root)
-        except FetchError as exc:
+                # The shallow checkout and hosted tree listing can race a branch update.
+                # Record dependency evidence only when the underlying Git tree agrees.
+                if survey.get("tree_sha"):
+                    from . import repository_analysis
+                    try:
+                        checkout_tree = subprocess.run(
+                            ["git", "-C", str(root), "rev-parse", "--verify", "HEAD^{tree}"],
+                            capture_output=True, text=True, timeout=10)
+                    except subprocess.SubprocessError:
+                        checkout_tree = None
+                    if checkout_tree and checkout_tree.returncode == 0 and checkout_tree.stdout.strip() == survey["tree_sha"]:
+                        tracked = subprocess.run(
+                            ["git", "-C", str(root), "ls-files", "-z"],
+                            capture_output=True, timeout=10, check=True).stdout.decode().split("\0")
+                        clean = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "--no-ext-diff", "HEAD", "--"],
+                                               capture_output=True, timeout=10)
+                        if clean.returncode == 0:
+                            analysis = repository_analysis.analyse(root, tracked=set(tracked))
+                            _record(store, fetched, "repository_analysis", fetched.canonical_url,
+                                    {"version": 1, "tree_sha": survey["tree_sha"], **analysis})
+
+        except (FetchError, OSError, subprocess.SubprocessError, UnicodeError) as exc:
             fetched.notes.append(f"not cloned: {exc}")
     if code:
         _record(store, fetched, "code_structure", f"{fetched.canonical_url} (shallow clone)",

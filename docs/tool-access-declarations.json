@@ -1923,8 +1923,8 @@
         "symbol": "extract_materialize"
       },
       "fingerprint": {
-        "source_sha256": "8752738cbc33be8538050319f9241d65278ae93b08bf1f5720b5e7f80d1b794c",
-        "schema_sha256": "f4bb442df2a9569aaa8eb709b52eb3c54d9cdddaea59890e32661e409978b812",
+        "source_sha256": "d35fcb5b1662981dd757f32ddea7b1a02a64a7e45348561a38e216c34c3fa1a9",
+        "schema_sha256": "026a4920e66fe009d39c0f323a0107ac64019c6fb938542b4935ba013232b374",
         "effect": "write",
         "open_world": true,
         "external": false,

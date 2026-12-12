@@ -26,11 +26,11 @@ def extract_plan(ctx: Context, source: str, seed: str = "", include_tests: bool 
                returns=("source", "revision", "plan_token", "excerpts", "cache"))
 def extract_materialize(ctx: Context, source: str, seed: str = "", include_tests: bool = False,
                         max_files: int = 20, max_chars: int = 80_000,
-                        revision: str = "", plan_token: str = "") -> dict:
+                        revision: str = "", plan_token: str = "", step: int = 0) -> dict:
     service = index_service_for(ctx)
     return extract.materialize(ctx.vault, source, seed=seed, include_tests=include_tests,
                                max_files=max_files, max_chars=max_chars,
                                fetcher=ctx.extras.get("fetcher"),
                                revision=revision,
-                               plan_token=plan_token,
+                               plan_token=plan_token, step=step,
                                index_service=service, offline=service is None)

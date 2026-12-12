@@ -1,0 +1,199 @@
+"""Static symbol and dependency evidence for exact repository trees."""
+from __future__ import annotations
+
+import ast
+import posixpath
+import re
+from pathlib import Path, PurePosixPath
+
+from .structure import MAX_FILE_BYTES, TEST_FILE, _files
+
+_JS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+_SUPPORTED = (".py", *_JS_SUFFIXES)
+_JS_IMPORT = re.compile(
+    r"""(?m)^\s*(?:import|export)\s+(?:[^\n'";]+?\sfrom\s+)?['"](?P<module>[^'"]+)['"]"""
+    r"""|\b(?:import|require)\(\s*['"](?P<call>[^'"]+)['"]\s*\)"""
+)
+_JS_DECLARATION = re.compile(
+    r"(?m)^\s*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?"
+    r"(?P<kind>function|class|interface|type|enum|const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)"
+)
+
+
+class _PythonSymbols(ast.NodeVisitor):
+    def __init__(self):
+        self.namespace = []
+        self.symbols = []
+
+    def visit_definition(self, node):
+        self.namespace.append(node.name)
+        decorators = node.decorator_list
+        start = min([node.lineno, *(part.lineno for part in decorators)])
+        self.symbols.append({"name": ".".join(self.namespace), "kind": type(node).__name__,
+                             "line_start": start, "line_end": node.end_lineno,
+                             "column_end": node.end_col_offset, "span_kind": "definition"})
+        self.generic_visit(node)
+        self.namespace.pop()
+
+    visit_ClassDef = visit_FunctionDef = visit_AsyncFunctionDef = visit_definition
+
+
+def _python_modules(paths):
+    modules = {}
+    for rel in sorted(paths):
+        if not rel.endswith(".py"):
+            continue
+        parts = list(PurePosixPath(rel).with_suffix("").parts)
+        if len(parts) > 1 and parts[-1] == "__init__":
+            parts.pop()
+        modules.setdefault(".".join(parts), rel)
+        if len(parts) > 1 and parts[0] == "src":
+            modules.setdefault(".".join(parts[1:]), rel)
+    return modules
+
+
+def _python_refs(tree, rel, modules):
+    module = min((name for name, path in modules.items() if path == rel), key=len, default="")
+    package = module if rel.endswith("/__init__.py") else module.rpartition(".")[0]
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.extend((name.name, ()) for name in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".") if package else []
+                if node.level > len(parts):
+                    found.append(("." * node.level + base, ()))
+                    continue
+                base = ".".join(filter(None, [*parts[:len(parts) - node.level + 1], base]))
+            found.append((base, tuple(name.name for name in node.names)))
+    for base, names in found:
+        candidates = [base, *(f"{base}.{name}" for name in names)]
+        targets = set()
+        for name in candidates:
+            if name in modules:
+                parts = name.split(".")
+                targets.update(modules[".".join(parts[:i])] for i in range(1, len(parts) + 1)
+                               if ".".join(parts[:i]) in modules)
+        yield base, targets
+
+
+def _js_refs(text, rel, paths):
+    for match in _JS_IMPORT.finditer(text):
+        name = match.group("module") or match.group("call")
+        target = None
+        if name.startswith(("./", "../")):
+            base = posixpath.normpath(posixpath.join(posixpath.dirname(rel), name))
+            names = [base, *(base + ext for ext in _JS_SUFFIXES),
+                     *(base + "/index" + ext for ext in _JS_SUFFIXES)]
+            if base.endswith((".js", ".jsx")):
+                names.extend((base.rsplit(".", 1)[0] + ".ts", base.rsplit(".", 1)[0] + ".tsx"))
+            target = next((candidate for candidate in names if candidate in paths), None)
+        yield name, {target} if target else set()
+
+
+def analyse(root: Path, *, tracked: set[str] | None = None) -> dict:
+    """Read supported static sources, preserving unsupported and unreadable coverage."""
+    paths = set(_files(root))
+    if tracked is not None:
+        paths.intersection_update(tracked)
+    modules = _python_modules(paths)
+    files = {}
+    omitted = {}
+    for rel in sorted(paths):
+        suffix = PurePosixPath(rel).suffix.lower()
+        if suffix not in _SUPPORTED:
+            if suffix:
+                omitted[rel] = "unsupported_language"
+            continue
+        path = root / rel
+        try:
+            if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+                omitted[rel] = "linked_source"
+                continue
+            with path.open("rb") as handle:
+                raw = handle.read(MAX_FILE_BYTES + 1)
+            if len(raw) > MAX_FILE_BYTES:
+                omitted[rel] = "file_budget"
+                continue
+            text = raw.decode("utf-8-sig")
+            if suffix == ".py":
+                tree = ast.parse(text)
+                walk = _PythonSymbols()
+                walk.visit(tree)
+                symbols = walk.symbols
+                refs = list(_python_refs(tree, rel, modules))
+            else:
+                symbols = [{"name": match.group("name"), "kind": match.group("kind"),
+                            "line_start": text.count("\n", 0, match.start("kind")) + 1,
+                            "line_end": text.count("\n", 0, match.end("name")) + 1,
+                            "span_kind": "declaration_header"}
+                           for match in _JS_DECLARATION.finditer(text)]
+                refs = list(_js_refs(text, rel, paths))
+        except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as exc:
+            omitted[rel] = type(exc).__name__
+            continue
+        files[rel] = {"symbols": symbols, "imports": sorted(set().union(*(targets for _, targets in refs)) - {rel}),
+                      "unresolved": sorted({name for name, targets in refs if not targets}),
+                      "chars": len(text), "test": bool(TEST_FILE.search(rel))}
+    return {"files": files, "omitted": omitted}
+
+def dependency_groups(files: dict, seeds: list[str]) -> list[list[str]]:
+    """Return reachable SCCs in dependency-first order without recursive calls."""
+    edges = {name: sorted(set(row["imports"]) & files.keys()) for name, row in files.items()}
+    finished = []
+    seen = set()
+    for seed in sorted(set(seeds)):
+        stack = [(seed, False)]
+        while stack:
+            node, done = stack.pop()
+            if done:
+                finished.append(node)
+            elif node not in seen:
+                seen.add(node)
+                stack.append((node, True))
+                stack.extend((child, False) for child in reversed(edges[node]))
+    incoming = {node: [] for node in seen}
+    for node in finished:
+        for dep in edges[node]:
+            incoming[dep].append(node)
+    groups = []
+    assigned = set()
+    for node in reversed(finished):
+        if node in assigned:
+            continue
+        group = []
+        work = [node]
+        assigned.add(node)
+        while work:
+            member = work.pop()
+            group.append(member)
+            for user in incoming[member]:
+                if user not in assigned:
+                    assigned.add(user)
+                    work.append(user)
+        groups.append(sorted(group))
+    return list(reversed(groups))
+
+
+def pack_groups(groups: list[list[str]], files: dict, max_files: int, max_chars: int) -> tuple[list[list[str]], list[list[str]]]:
+    """Keep SCCs whole and stop when a prerequisite cannot fit any step."""
+    steps, oversized = [], []
+    current, chars = [], 0
+    for group in groups:
+        size = sum(files[name]["chars"] for name in group)
+        impossible = (len(group) > max_files or size > max_chars
+                      or any(files[name]["chars"] > 60_000 for name in group))
+        if impossible or len(current) + len(group) > max_files or chars + size > max_chars:
+            if current:
+                steps.append(current)
+                current, chars = [], 0
+        if impossible:
+            oversized = [group]
+            break
+        current.extend(group)
+        chars += size
+    if current:
+        steps.append(current)
+    return steps, oversized
