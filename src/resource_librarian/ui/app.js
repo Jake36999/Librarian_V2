@@ -10120,6 +10120,8 @@ ${fence}
         placeholder: "Ask the librarian. Enter sends, Shift+Enter adds a line."
       });
       this.attachments = [];
+      this.readyToSend = false;
+      // initial state and replay cursor are installed
       this.sending = false;
       // a chat POST is in flight (MF-005)
       this.cancelling = /* @__PURE__ */ new Set();
@@ -10428,6 +10430,7 @@ ${fence}
         })
       }, opts.host === "obsidian" ? "\u2197 Browser" : "\u2197 Obsidian");
       this.sendButton = h("button", { class: "send", onclick: () => this.state.busy ? this.stop() : this.send() }, "Send");
+      this.paintSendButton();
       this.effortInput.oninput = () => {
         const level = this.effortInput.value;
         this.effortValue.textContent = level;
@@ -10669,6 +10672,8 @@ ${fence}
           refreshWhenReconnected = true;
         }
       });
+      this.readyToSend = true;
+      this.paintSendButton();
       this.input.focus();
     }
     async loadPipelineCatalog() {
@@ -11482,7 +11487,7 @@ ${fence}
      *  One request at a time: a second press while one is pending sends
      *  nothing. True when the server accepted it. */
     async sendText(text, endpoint = "/api/chat", retry = false) {
-      if (!text && endpoint === "/api/chat" || this.sending) return false;
+      if (!this.readyToSend || !text && endpoint === "/api/chat" || this.sending) return false;
       this.sending = true;
       this.paintSendButton();
       try {
@@ -11515,7 +11520,7 @@ ${fence}
     }
     paintSendButton() {
       const busy = !!this.state.busy;
-      this.sendButton.disabled = this.sending || this.stopping;
+      this.sendButton.disabled = !this.readyToSend || this.sending || this.stopping;
       this.sendButton.setAttribute("aria-busy", String(this.sending || this.stopping));
       this.sendButton.textContent = this.stopping ? "Stopping\u2026" : busy ? "Stop" : "Send";
       this.sendButton.setAttribute("aria-label", this.stopping ? "Stopping reply" : busy ? "Stop reply" : "Send message");

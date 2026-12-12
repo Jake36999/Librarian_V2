@@ -112,6 +112,7 @@ class App {
     placeholder: "Ask the librarian. Enter sends, Shift+Enter adds a line.",
   }) as HTMLTextAreaElement;
   private attachments: { label: string; raw: string }[] = [];
+  private readyToSend = false;  // initial state and replay cursor are installed
   private sending = false;      // a chat POST is in flight (MF-005)
   private cancelling = new Set<string>();   // workflow runs with a cancel requested (MF-006)
   private savedPaneWidth = 0;                // the person's split preference, px (MF-008)
@@ -294,6 +295,7 @@ class App {
       }),
     }, opts.host === "obsidian" ? "↗ Browser" : "↗ Obsidian");
     this.sendButton = h("button", { class: "send", onclick: () => (this.state.busy ? this.stop() : this.send()) }, "Send") as HTMLButtonElement;
+    this.paintSendButton();
     this.effortInput.oninput = () => {
       const level = this.effortInput.value;
       this.effortValue.textContent = level;
@@ -527,6 +529,8 @@ class App {
         refreshWhenReconnected = true;
       }
     });
+    this.readyToSend = true;
+    this.paintSendButton();
     this.input.focus();
   }
 
@@ -1248,7 +1252,7 @@ class App {
    *  One request at a time: a second press while one is pending sends
    *  nothing. True when the server accepted it. */
   private async sendText(text: string, endpoint = "/api/chat", retry = false): Promise<boolean> {
-    if ((!text && endpoint === "/api/chat") || this.sending) return false;
+    if (!this.readyToSend || (!text && endpoint === "/api/chat") || this.sending) return false;
     this.sending = true;
     this.paintSendButton();
     try {
@@ -1282,7 +1286,7 @@ class App {
 
   private paintSendButton(): void {
     const busy = !!this.state.busy;
-    this.sendButton.disabled = this.sending || this.stopping;
+    this.sendButton.disabled = !this.readyToSend || this.sending || this.stopping;
     this.sendButton.setAttribute("aria-busy", String(this.sending || this.stopping));
     this.sendButton.textContent = this.stopping ? "Stopping…" : busy ? "Stop" : "Send";
     this.sendButton.setAttribute("aria-label", this.stopping ? "Stopping reply" : busy ? "Stop reply" : "Send message");

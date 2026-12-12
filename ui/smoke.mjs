@@ -36,10 +36,28 @@ await page.addInitScript(() => {
 const step = (name) => console.log("✓", name);
 const expect = async (cond, what) => { if (!(await cond)) throw new Error(`expected: ${what}`); };
 
+// Hold initial setup while the rendered composer is already visible. An early
+// Enter must preserve the draft and must not dispatch ahead of the replay cursor.
+let releaseStartup;
+const startupGate = new Promise((resolve) => { releaseStartup = resolve; });
+let earlyChatPosts = 0;
+page.on("request", (request) => {
+  if (request.method() === "POST" && request.url().endsWith("/api/chat")) earlyChatPosts++;
+});
+await page.route("**/api/tools", async (route) => { await startupGate; await route.continue(); });
 const initialState = page.waitForResponse((response) => response.url().endsWith("/api/state"));
 await page.goto(url);
 await page.waitForSelector("header nav");
+await page.fill("#lib-msg", "early draft");
+await page.press("#lib-msg", "Enter");
+await expect(earlyChatPosts === 0, "startup cannot dispatch before event replay is set up");
+await expect(page.isDisabled("button.lib-send"), "send is disabled while startup is pending");
+await expect(page.inputValue("#lib-msg").then((v) => v === "early draft"), "startup keeps the draft");
+releaseStartup();
 await initialState;
+await page.waitForSelector("button.lib-send:not([disabled])");
+await page.unroute("**/api/tools");
+await page.fill("#lib-msg", "");
 
 // MF-005: one send at a time, success clears only what was sent, Enter never
 // stops a reply, and Stop waits for the Core. The accepted send is faked, so
@@ -92,6 +110,7 @@ page.on("request", (r) => {
   await page.unroute("**/api/state");
   await page.reload();
   await page.waitForSelector("header nav");
+  await page.waitForSelector("button.lib-send:not([disabled])");
   chatPosts = 0;
   step("composer: one send at a time; Enter never stops; Stop waits for the outcome");
 }
