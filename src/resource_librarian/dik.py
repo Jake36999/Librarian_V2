@@ -157,8 +157,8 @@ def repository(vault: Vault, source: str, evidence_ids: list[str],
             symbols=[s.get("name", "") for s in spans if isinstance(s, dict)],
             symbol_spans=spans, source_sha256=entry.get("sha256", ""),
             unresolved_imports=entry.get("unresolved", []),
-            dynamic_imports=entry.get("dynamic_imports", []),
-            parse_errors=entry.get("parse_errors", []), is_test=bool(entry.get("test")))
+            dynamic_imports=entry.get("dynamic_imports"),
+            parse_errors=entry.get("parse_errors"), is_test=bool(entry.get("test")))
     # Replace the bounded survey's import guesses for analyzed modules; keep
     # other relationships and label native edges as static, not execution.
     imports = [item for item in imports if item.get("file") not in native_files]

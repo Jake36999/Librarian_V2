@@ -218,6 +218,8 @@ def test_native_repository_evidence_extends_dik_only_for_the_pinned_tree(vault):
     assert module["evidence"] == right and module["source_sha256"] == "a" * 64
     assert module["symbol_spans"][0]["line_end"] == 5
     assert module["dynamic_imports"][0]["line"] == 6
+    assert rows["module:planner/util.py"]["parse_errors"] is None
+    assert rows["module:planner/util.py"]["dynamic_imports"] is None
     assert any(edge["from"] == "module:planner/new.py" and edge["to"] == "module:planner/util.py"
                and edge["evidence"] == right for edge in record["information"])
     assert record["analysis_coverage"]["omitted"]["paper.pdf"] == "unsupported_language"
