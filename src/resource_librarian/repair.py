@@ -850,7 +850,13 @@ def run_ticket_repair(
         if call_budget is not None:
             repair_ctx = replace(repair_ctx, extras={**repair_ctx.extras, "r6_call_budget": call_budget})
         router = workflows.Router(None)
-        runner = workflows.Runner(workflows.Library(ctx.vault), repair_ctx, router, require_accepted=True)
+        # The repair commission is bound to the ticket and note as well as
+        # the nested workflow inputs. Preserve that exact envelope when the
+        # runner independently rechecks authority.
+        envelope = ({"workflow_inputs": workflow_inputs, "ticket_id": str(ticket["id"]),
+                     "note": note_name} if auth["mode"] == "commission" else None)
+        runner = workflows.Runner(workflows.Library(ctx.vault), repair_ctx, router,
+                                  require_accepted=True, commission_envelope=envelope)
         run_result = runner.start(remedy["workflow"], workflow_inputs)
         if role_remedy:
             action_reason = str((run_result.get("outputs") or {}).get("reason") or "")

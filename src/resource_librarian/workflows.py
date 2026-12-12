@@ -963,7 +963,8 @@ def _summary(result: dict[str, Any]) -> dict[str, Any]:
 
 class Runner:
     def __init__(self, library: Library, ctx: Context, router: Router | None = None,
-                 require_accepted: bool = True):
+                 require_accepted: bool = True, *, commission_envelope: dict[str, Any] | None = None):
+        self.commission_envelope = commission_envelope
         self.library = library
         self.ctx = ctx
         self.router = router or Router(None)
@@ -1003,8 +1004,13 @@ class Runner:
         commission = None
         if self.ctx.extras.get("commission_id"):
             from .commissions import CommissionStore, inputs_digest
+            authorized_inputs = inputs or {}
+            if self.commission_envelope is not None:
+                if self.commission_envelope.get("workflow_inputs") != authorized_inputs:
+                    raise Refusal("COMMISSION_INPUTS", "the remedy inputs differ from the approved envelope")
+                authorized_inputs = self.commission_envelope
             commission = CommissionStore(self.ctx.vault).authorize(self.ctx, process=name,
-                inputs_digest=inputs_digest(inputs or {}))
+                inputs_digest=inputs_digest(authorized_inputs))
             missing = set(manifest["rollup"]["distinct_actions"]) - set(commission["allowed_tools"])
             if missing:
                 raise Refusal("COMMISSION_TOOL", f"manifest actions outside the approved process: {sorted(missing)}")
