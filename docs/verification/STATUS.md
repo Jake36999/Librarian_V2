@@ -57,3 +57,5 @@
 | BRANCH-VERDICT-DEVELOPMENT | Bounded research verdict and Development fact checks | Offline: 82 passed; scripted/provider-free | Reviewed source evidence, offered tools, prompts or model invocation paths |
 | BRANCH-GA-03-SCOPE | Bounded process scope review and exact person decision | Offline: 125 passed in focused suite; 2 passed after final checkpoint display edits | Mandate, process planning, accounting, scope broker or resume changes |
 | BRANCH-DOC-GRAPH | doc-graph registered 10 read tools and searched the scratch corpus | Offline: successful read; corpus bytes unchanged | Server commit, launch flags, readOnlyHint, corpus revision, Core offer or grant changes |
+| BRANCH-PROJECT-SCAN | Project scan source-change detection and generation-bound paging | Offline: 29 passed; JS/TS complete spans and GA-08 remain open | Project scan, source hashing, map paging or fixture changes |
+| BRANCH-BUNDLE-CAP | Work intake and library status tool bundle cap | Offline: 180 passed; affected live offer scopes require qualification | Bundle selection, Work intake, tool tier or cap changes |
