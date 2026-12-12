@@ -139,8 +139,10 @@ def test_an_answered_promotion_question_says_to_call_again(library):
     asked = m.ok("promote_offering", offering=offering)
     assert asked["promoted"] is False
     assert f"promote_offering(offering={offering!r}) again" in asked["next"]
-    SessionStore(library).append(m.ctx.session, {"type": "answer", "id": asked["question_id"],
-                                                 "answer": "yes", "by": "person"})
+    # Use the same person-only answer tool as the app: it records the
+    # authoritative curate tier needed by the exact-draft confirmation.
+    REGISTRY.call("answer", {"question_id": asked["question_id"], "answer": "yes"},
+                  Context(tier="curate", vault=library, session=m.ctx.session))
     again = m.ok("promote_offering", offering=offering)
     assert again["promoted"] == "Offerings/Host Watch/Host Watch Starter.md"
 
