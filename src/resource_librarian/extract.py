@@ -94,7 +94,14 @@ def _dependency_plan(vault, frontmatter, source, seed, revision, include_tests, 
             "include_tests": include_tests, "max_files": max_files, "max_chars": max_chars,
             "files": planned[0] if planned else [], "steps": planned,
             "estimated_chars": sum(files[name]["chars"] for name in steps[0]) if steps else 0,
-            "unresolved": unresolved, "omitted": evidence.payload.get("omitted", {}),
+            "unresolved": unresolved,
+            "dynamic_imports": {name: files[name]["dynamic_imports"] for name in reachable
+                                if files[name].get("dynamic_imports")},
+            "dynamic_import_detection": (
+                "Python AST and JavaScript lexical candidates; not exhaustive"
+                if all("dynamic_imports" in files[name] for name in reachable)
+                else "unavailable for this analysis; rescan to detect candidates"),
+            "omitted": evidence.payload.get("omitted", {}),
             "oversized_groups": oversized, "closure": "static-resolved", "at": now_iso()}
 
 

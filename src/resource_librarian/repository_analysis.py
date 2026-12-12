@@ -80,6 +80,36 @@ def _python_refs(tree, rel, modules):
         yield base, targets
 
 
+def _python_dynamic_imports(tree):
+    """Report dynamic-import call sites as candidates, not resolved dependencies."""
+    modules = {"importlib"}
+    functions = {"__import__"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules.update(alias.asname or alias.name for alias in node.names if alias.name == "importlib")
+        elif isinstance(node, ast.ImportFrom) and node.module == "importlib":
+            functions.update(alias.asname or alias.name for alias in node.names if alias.name == "import_module")
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name) and func.id in functions:
+            found.append({"line": node.lineno, "kind": "python_dynamic_import_candidate"})
+        elif (isinstance(func, ast.Attribute) and func.attr == "import_module"
+              and isinstance(func.value, ast.Name) and func.value.id in modules):
+            found.append({"line": node.lineno, "kind": "python_dynamic_import_candidate"})
+    return sorted(found, key=lambda row: row["line"])
+
+
+def _js_dynamic_imports(text):
+    # A lexical candidate inventory, not an AST proof: comments, strings and
+    # shadowed require may be included. Never treat these as resolved edges.
+    calls = re.finditer(r"\b(?:import|require)\s*\(", text)
+    return [{"line": text.count("\n", 0, match.start()) + 1,
+             "kind": "js_dynamic_import_candidate"} for match in calls]
+
+
 def _js_refs(text, rel, paths):
     for match in _JS_IMPORT.finditer(text):
         name = match.group("module") or match.group("call")
@@ -125,6 +155,7 @@ def analyse(root: Path, *, tracked: set[str] | None = None) -> dict:
                 walk.visit(tree)
                 symbols = walk.symbols
                 refs = list(_python_refs(tree, rel, modules))
+                dynamic_imports = _python_dynamic_imports(tree)
             else:
                 symbols = [{"name": match.group("name"), "kind": match.group("kind"),
                             "line_start": text.count("\n", 0, match.start("kind")) + 1,
@@ -132,11 +163,13 @@ def analyse(root: Path, *, tracked: set[str] | None = None) -> dict:
                             "span_kind": "declaration_header"}
                            for match in _JS_DECLARATION.finditer(text)]
                 refs = list(_js_refs(text, rel, paths))
+                dynamic_imports = _js_dynamic_imports(text)
         except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as exc:
             omitted[rel] = type(exc).__name__
             continue
         files[rel] = {"sha256": hashlib.sha256(raw).hexdigest(), "symbols": symbols, "imports": sorted(set().union(*(targets for _, targets in refs)) - {rel}),
                       "unresolved": sorted({name for name, targets in refs if not targets}),
+                      "dynamic_imports": dynamic_imports,
                       "chars": len(text), "test": bool(TEST_FILE.search(rel))}
     return {"files": files, "omitted": omitted}
 

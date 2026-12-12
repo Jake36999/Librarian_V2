@@ -135,7 +135,7 @@ def test_native_extract_uses_pinned_static_groups_and_spans(vault, tmp_path):
 
     repo = tmp_path / "repo"
     contents = {
-        "src/feature.py": "from cycle_a import run\nclass Outer:\n    def _method(self):\n        return run()\n",
+        "src/feature.py": "from cycle_a import run\nclass Outer:\n    def _method(self):\n        return run()\n__import__(name)\n",
         "src/cycle_a.py": "import cycle_b\ndef run():\n    return cycle_b.answer\n",
         "src/cycle_b.py": "import cycle_a\nanswer = 5\n",
         "src/unrelated.py": "unused = True\n",
@@ -163,8 +163,28 @@ def test_native_extract_uses_pinned_static_groups_and_spans(vault, tmp_path):
                extra_fm=f"evidence:\n- {survey.id}\n- {evidence.id}\n")
     plan = extract.plan(vault, "planner", seed="Outer._method", max_files=2, offline=True)
     assert plan["closure"] == "static-resolved"
+    assert plan["dynamic_imports"]["src/feature.py"] == [
+        {"line": 5, "kind": "python_dynamic_import_candidate"}]
+    assert "not exhaustive" in plan["dynamic_import_detection"]
     assert [[item["path"] for item in step] for step in plan["steps"]] == [
         ["src/cycle_a.py", "src/cycle_b.py"], ["src/feature.py"]]
     assert all(item["evidence"] == evidence.id for step in plan["steps"] for item in step)
     narrow = extract.plan(vault, "planner", seed="feature.py", max_files=1, offline=True)
     assert narrow["steps"] == [] and narrow["oversized_groups"] == [["src/cycle_a.py", "src/cycle_b.py"]]
+
+
+def test_dynamic_import_candidates_are_distinct_from_unresolved_static_imports(tmp_path):
+    from resource_librarian.repository_analysis import analyse
+
+    (tmp_path / "main.py").write_text(
+        "import missing_static\nimport importlib as loader\n"
+        "from importlib import import_module as load\n"
+        "loader.import_module(name)\nload(name)\n__import__(name)\n", encoding="utf-8")
+    (tmp_path / "client.ts").write_text(
+        "import {thing} from './absent'\nconst loaded = import(name)\n", encoding="utf-8")
+    files = analyse(tmp_path)["files"]
+    assert "missing_static" in files["main.py"]["unresolved"]
+    assert [row["line"] for row in files["main.py"]["dynamic_imports"]] == [4, 5, 6]
+    assert files["client.ts"]["unresolved"] == ["./absent"]
+    assert files["client.ts"]["dynamic_imports"] == [
+        {"line": 2, "kind": "js_dynamic_import_candidate"}]
