@@ -4,7 +4,7 @@ The Owner adopted the seven-rank documentation hierarchy subject to clause revie
 
 Six sustained successes control V3: REX-07 three times, LH-2 dossier/template/restart once, LH-3 completed two-file ticket once and GA-08 independent re-entry once. This supersedes the broader five per sustained family. Short Development needs five consecutive passes. Keep model selection configurable. Review final verdicts against source conditions; check code facts before delivery.
 
-All work through Checkpoint 3 costs zero. The proposed $1.83 r3 tranche is locked. Each checkpoint ends in Owner review. Checkpoint 1 produces a local commit only.
+The Owner subsequently authorized continuing through the checkpoints on the implementation branch and pushing that branch without merging. Work through the offline gates remains zero-spend. The Owner also authorized the proposed $1.83 r3 acceptance tranche, subject to the plan's offline prerequisites, per-workstream caps, reserve and liability reconciliation. Production signing still requires the Owner's signing credential and the actual final frozen build. Preserve the original checkpoint evidence and record the later authorization as a superseding decision.
 
 ## Earlier Parallax findings
 
