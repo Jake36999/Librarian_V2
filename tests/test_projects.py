@@ -325,3 +325,25 @@ def test_repo_dirty_status_and_scan_include_dirty_tree_state(vault, tmp_path):
     assert scanned["dirty"] is True
     assert scanned["dirty_count"] == 1
     assert scanned["dirty_status"]["dirty_files"] == ["src/main.py"]
+
+
+def test_project_scan_records_complete_python_symbols_and_imports(vault, tmp_path):
+    import json
+
+    repo = tmp_path / "many_modules"
+    repo.mkdir()
+    for number in range(85):
+        (repo / f"module_{number}.py").write_text(
+            "import module_0\n" + "".join(f"def function_{i}():\n    return {i}\n" for i in range(30)),
+            encoding="utf-8")
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(repo), project="Many")
+    result = projects.scan(vault, repo, "Many")
+    data = json.loads((projects.sidecar(vault, repo) / "data/components.json").read_text(encoding="utf-8"))
+    modules = {row["locator"]: row for row in data["data"] if row["kind"] == "module"}
+    assert len(modules) == 85
+    assert len(modules["module_84.py"]["symbols"]) == 30
+    assert modules["module_84.py"]["symbols"][-1]["line_end"] > 30
+    assert modules["module_84.py"]["imports"] == ["module_0.py"]
+    assert len(modules["module_84.py"]["source_sha256"]) == 64
+    assert result["coverage"]["modules_outside_legacy_survey"]

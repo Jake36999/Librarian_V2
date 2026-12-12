@@ -427,20 +427,42 @@ def repo_dirty_status(root: Path) -> dict[str, Any]:
 def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
     """Read the project's structure (never its files' contents into the sidecar) and write its
     Data and Information maps into `librarian-app/`."""
-    from . import dik, structure
+    from . import dik, repository_analysis, structure
     survey = structure.survey(root)
     rev = revision(root)
     dirty_status = repo_dirty_status(root)
     record = dik.from_survey(project, survey, rev, method="static structure (project scan)",
-                             files=structure._files(root)[:2000])
+                             files=structure._files(root))
+    analysis = repository_analysis.analyse(root)
+    if revision(root) != rev or repo_dirty_status(root) != dirty_status:
+        raise ValueError("project changed while its structure was scanned; scan again")
+    components = {row["id"]: row for row in record["data"]}
+    relations = record["information"]
+    for path, evidence in analysis["files"].items():
+        component = components.get(f"module:{path}")
+        if component is None:
+            component = dik._datum(project, "module", path, Path(path).name, revision=rev,
+                                   method="native static analysis")
+            record["data"].append(component)
+        component.update(symbols=evidence["symbols"], source_sha256=evidence["sha256"],
+                         imports=evidence["imports"], unresolved_imports=evidence["unresolved"],
+                         is_test=evidence["test"])
+        for target in evidence["imports"]:
+            relations.append(dik._edge("imports", f"module:{path}", f"module:{target}",
+                                       "static import", status="observed"))
+    record["information"] = dik._dedupe(relations)
+    surveyed_modules = {item["file"] for item in survey.get("modules", [])}
+    coverage = {"analysis": "native static analysis", "omitted": analysis["omitted"],
+                "survey_limited": bool(survey.get("limited")),
+                "modules_outside_legacy_survey": sorted(set(analysis["files"]) - surveyed_modules)}
     app = sidecar(vault, root)
     (app / "data" / "components.json").write_text(json.dumps(
         {"project": project, "revision": rev, "dirty_status": dirty_status,
-         "scanned_at": now_iso(), "data": record["data"]},
+         "scanned_at": now_iso(), "coverage": coverage, "data": record["data"]},
         indent=1, ensure_ascii=False), encoding="utf-8")
     (app / "information" / "map.json").write_text(json.dumps(
         {"project": project, "revision": rev, "dirty_status": dirty_status,
-         "information": record["information"]},
+         "coverage": coverage, "information": record["information"]},
         indent=1, ensure_ascii=False), encoding="utf-8")
     data = state(vault)
     for r in data["roots"]:
@@ -453,7 +475,7 @@ def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
                "components": len(record["data"]), "relations": len(record["information"])}, vault=vault)
     return {"project": project, "revision": rev, "dirty": dirty_status["dirty"],
             "dirty_count": dirty_status["dirty_count"], "dirty_status": dirty_status,
-            "components": len(record["data"]),
+            "components": len(record["data"]), "coverage": coverage,
             "relations": len(record["information"]),
             "written": [str(app / 'data/components.json'), str(app / 'information/map.json')] if app != root / 'librarian-app'
                        else ['librarian-app/data/components.json', 'librarian-app/information/map.json']}

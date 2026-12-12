@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import posixpath
 import re
 from pathlib import Path, PurePosixPath
@@ -134,7 +135,7 @@ def analyse(root: Path, *, tracked: set[str] | None = None) -> dict:
         except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as exc:
             omitted[rel] = type(exc).__name__
             continue
-        files[rel] = {"symbols": symbols, "imports": sorted(set().union(*(targets for _, targets in refs)) - {rel}),
+        files[rel] = {"sha256": hashlib.sha256(raw).hexdigest(), "symbols": symbols, "imports": sorted(set().union(*(targets for _, targets in refs)) - {rel}),
                       "unresolved": sorted({name for name, targets in refs if not targets}),
                       "chars": len(text), "test": bool(TEST_FILE.search(rel))}
     return {"files": files, "omitted": omitted}
