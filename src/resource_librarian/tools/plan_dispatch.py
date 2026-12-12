@@ -176,6 +176,10 @@ def _validate(ctx, plan, notes=None):
         counts = Counter(tasks[k]['tier'] for k in wave)
         if any(n > effort.of(ctx)[CAPS[tier]] for tier,n in counts.items()): raise ValueError('PLAN_TOO_LARGE_FOR_EFFORT')
         waves.append(wave); done.update(wave)
+    if plan["server"] == "native":
+        if "source_verification" in plan:
+            raise ValueError("PLAN_SCOPE: documentary source verification requires its declared graph server")
+        return tasks, waves
     mcp = ctx.extras.get('mcp'); server = plan['server']
     if mcp is None: raise ValueError('PLAN_SERVER_UNAVAILABLE')
     status = mcp.status().get(server, {})
@@ -184,6 +188,40 @@ def _validate(ctx, plan, notes=None):
     required = ('paper_get_section','list_graphs') if 'source_verification' in plan else ('compile_task_packet','list_graphs')
     if any(f'mcp__{server}__{name}' not in names for name in required): raise ValueError('PLAN_SERVER_UNAVAILABLE')
     return tasks, waves
+
+
+def _native_packet(ctx, task, upstream):
+    """Compile file anchors inside a person-connected project through the normal read gate."""
+    anchors = []
+    revision = ""
+    for path in task["anchors"]:
+        if not path or path.startswith(("/", "\\")) or ":" in path or ".." in path.replace("\\", "/").split("/"):
+            raise ValueError("PLAN_SCOPE: native anchors must be relative project file paths")
+        page = REGISTRY.call("read_project", {"project": task["graph_id"], "path": path}, ctx)
+        if page.get("error") or page.get("refused"):
+            raise ValueError("PLAN_SCOPE: " + str(page.get("detail") or page.get("error"))[:360])
+        current = page.get("revision")
+        if not current or page.get("dirty") is not False or (revision and current != revision):
+            raise ValueError("PLAN_SCOPE: native packet needs clean files at one pinned project revision")
+        revision = current
+        if not isinstance(page.get("text"), str) or not page["text"]:
+            raise ValueError("PLAN_SCOPE: native packet source is unavailable or empty")
+        citation = "project-packet:" + content_sha256([task["graph_id"], revision, path, page["sha256"]])
+        anchors.append({"ref": path, "cite_as": citation, "text": page["text"], "sha256": page["sha256"],
+                        "truncated": bool(page.get("truncated")), "next_offset": page.get("next_offset")})
+    if any(item.get("cite", "").startswith("mcp__") for item in upstream):
+        raise ValueError("PLAN_SCOPE: external graph receipts cannot enter native packets")
+    if any(not str(item.get("cite", "")).startswith("project-packet:") for item in upstream):
+        raise ValueError("PLAN_SCOPE: native upstream requires an exact native packet citation")
+    upstream = [{**item, "origin": "native project"} for item in upstream]
+    instruction = task["instruction"]
+    if any(row["truncated"] for row in anchors):
+        instruction += "\nSome anchors are excerpts. Treat any omitted material as unknown."
+    snapshot = content_sha256([task["graph_id"], revision])
+    return {"packet_version": "task-packet-v1", "graph_id": task["graph_id"], "snapshot_id": snapshot,
+            "revision": revision, "instruction": instruction, "profile": PROFILES[task["tier"]],
+            "anchors": anchors, "boundary": [], "upstream": upstream, "provenance": "project",
+            "handles": [row["cite_as"] for row in anchors]}
 
 
 def _cancelled(ctx):
@@ -204,7 +242,7 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
         return {**result, 'normalised': normalised}
     results, packets = {}, {}; server = plan['server']
     # Scope is checked for the entire DAG before compiling any packet or invoking a model.
-    if any(t['tier'] == 3 for t in tasks.values()) and not _cancelled(ctx):
+    if server != 'native' and any(t['tier'] == 3 for t in tasks.values()) and not _cancelled(ctx):
         catalog = _call_external(ctx, server, 'list_graphs', {})
         graphs = {g['graph_id']: g for g in catalog.get('graphs', [])}
         # A graph's label names it as well as its id (Geo-Grapher asks clients to prefer labels);
@@ -241,7 +279,8 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
                     for port in ('inputs','outputs'):
                         rec[port] = [dict(p) for i,p in enumerate(dep['answer'].get(port, [])) if f'{port}[{i}].cite' in dep['verification']['verified']]
                     upstream.append(rec)
-                packet = _call_external(ctx, server, 'compile_task_packet', dict(graph_id=t['graph_id'], anchors=t['anchors'], instruction=t['instruction'], profile=PROFILES[t['tier']], upstream=upstream))
+                packet = _native_packet(ctx, t, upstream) if server == 'native' else \
+                    _call_external(ctx, server, 'compile_task_packet', dict(graph_id=t['graph_id'], anchors=t['anchors'], instruction=t['instruction'], profile=PROFILES[t['tier']], upstream=upstream))
                 if packet.get('packet_version') != 'task-packet-v1' or packet.get('graph_id') != t['graph_id'] or not isinstance(packet.get('snapshot_id'), str): raise ValueError('INVALID_TASK_PACKET')
                 if set(t['anchors']) - {a.get('ref') for a in packet.get('anchors', [])}: raise ValueError('ANCHOR_OMITTED')
                 expected = ctx.extras.get('work_expected_snapshots', {}).get(t['graph_id'])
@@ -279,7 +318,20 @@ def dispatch_plan(ctx: Context, plan: dict, dry_run: bool = False) -> dict:
                         if callable(finished) and not dry_run:
                             finished(tid, result)
     stale = []
-    if any(r['state'] == 'ok' for r in results.values()):
+    if server == "native":
+        for tid, result in sorted(results.items()):
+            if result["state"] != "ok":
+                continue
+            try:
+                if _cancelled(ctx):
+                    raise ValueError("CANCELLED")
+                latest = _native_packet(ctx, tasks[tid], packets[tid]["upstream"])
+            except (ValueError, TypeError, OSError, KeyError):
+                latest = {}
+            if latest != packets[tid]:
+                stale.append(tid)
+                result["scope_error"] = "STALE_SCOPE"
+    elif any(r['state'] == 'ok' for r in results.values()):
         try:
             if _cancelled(ctx): raise ValueError('CANCELLED')
             latest = _call_external(ctx, server, 'list_graphs', {})
@@ -304,9 +356,9 @@ def _plan_schema() -> dict:
         'tier': {'type': 'integer', 'enum': [1, 2, 3],
                  'description': 'integer, not a string: 3 = Clerk code-block contract, '
                                 '2 = synthesis over upstream contracts, 1 = lead-model review'},
-        'graph_id': {**ref, 'description': 'a graph_id from list_graphs on this server'},
+        'graph_id': {**ref, 'description': 'a connected project name for native, otherwise a graph_id from list_graphs'},
         'anchors': {'type': 'array', 'minItems': 1, 'maxItems': 8, 'items': ref,
-                    'description': 'canonical entity references exactly as search returned them'},
+                    'description': 'relative project files for native, otherwise canonical entity references'},
         'instruction': {**ref, 'description': 'what this task should describe; no conversation framing'},
         'depends_on': {'type': 'array', 'uniqueItems': True, 'items': ref,
                        'description': 'task_ids whose results this task receives; [] for none'}}}
@@ -316,7 +368,7 @@ def _plan_schema() -> dict:
         {'task_id': 'synthesis-1', 'tier': 2, 'graph_id': '<graph_id>', 'anchors': ['entity:<id>'],
          'instruction': 'Combine the upstream contracts into one cited account.', 'depends_on': ['contract-1']}]}
     plan = {'type': 'object', 'additionalProperties': False, 'required': list(PLAN_KEYS),
-            'properties': {'plan_id': ref, 'server': {**ref, 'description': 'the connected MCP server name'},
+            'properties': {'plan_id': ref, 'server': {**ref, 'description': 'native for an attached project, otherwise the connected MCP server name'},
                            'tasks': {'type': 'array', 'minItems': 1, 'maxItems': 32, 'items': task}},
             'examples': [example]}
     from ..source_verification import descriptor_schema

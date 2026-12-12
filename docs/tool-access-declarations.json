@@ -1491,8 +1491,8 @@
         "symbol": "dispatch_plan"
       },
       "fingerprint": {
-        "source_sha256": "01c345fb1600ee4e8eec709fffc6df91a01272404d58eaed987865570c29f943",
-        "schema_sha256": "014df559b96d6adaf47447027fb013e5c988b9c0787e1e99f4e9a8685ef333ee",
+        "source_sha256": "21d69fb0e1a1ced535338f86dfa632cf60450e830e7a2bb52e4d47a35cc4ed9a",
+        "schema_sha256": "bfc85be0ae993f37a76478b2edfa57507bc6b66bacccf7d0f08e23cc7a91a27e",
         "effect": "read",
         "open_world": true,
         "external": false,

@@ -410,3 +410,39 @@ def test_an_unknown_graph_names_the_graphs_that_exist(world, monkeypatch):
     with pytest.raises(ValueError, match="graph not available.*toolchain"):
         pd.dispatch_plan(ctx, plan([{**task('t1'), 'graph_id': 'nope'}]))
     assert calls == []
+
+def test_native_dispatch_reads_only_an_attached_clean_project(vault, tmp_path, monkeypatch):
+    import subprocess
+    from resource_librarian import projects
+    from resource_librarian.tools import plan_dispatch as pd
+
+    root = tmp_path / "code"
+    root.mkdir()
+    source = root / "module.py"
+    source.write_text("def produce(): return 42", encoding="utf8")
+    subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(root), "add", "module.py"], check=True)
+    subprocess.run(["git", "-C", str(root), "-c", "user.email=test@example.org",
+                    "-c", "user.name=Test", "commit", "-m", "fixture"],
+                   capture_output=True, check=True)
+    from resource_librarian.registry import REGISTRY
+    ctx = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    created = REGISTRY.call("create_project", {"name": "approved", "stage": "active", "summary": "Fixture",
+                                               "repository": str(root)}, ctx)
+    assert not created.get("error"), created
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(root), project="approved")
+    command = {"plan_id": "native-check", "server": "native",
+               "tasks": [{**task("one"), "graph_id": "approved", "anchors": ["module.py"]}]}
+    monkeypatch.setattr(pd, "_call_external", lambda *args: pytest.fail("unexpected plug-in call"))
+    monkeypatch.setattr(pd, "_run_task", lambda *args: pytest.fail("dry run dispatched"))
+    out = pd.dispatch_plan(ctx, command, dry_run=True)
+    assert out["results"]["one"]["state"] == "planned", out
+    with pytest.raises(ValueError, match="external graph receipts"):
+        pd._native_packet(ctx, command["tasks"][0], [{"cite": "mcp__geo__source"}])
+    source.write_text("def produce(): return 5", encoding="utf8")
+    changed = pd.dispatch_plan(ctx, command, dry_run=True)
+    assert "clean files" in changed["results"]["one"]["error"]
+    command["tasks"][0]["anchors"] = ["../credentials.txt"]
+    escaped = pd.dispatch_plan(ctx, command, dry_run=True)
+    assert "relative project file paths" in escaped["results"]["one"]["error"]
