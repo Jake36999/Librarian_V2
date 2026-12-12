@@ -1108,8 +1108,10 @@ def project_restore(ctx: Context, backup: str, dry_run: bool = False, project: s
 @tool("project_map", tier="consult", effect="read", needs_projects=True,
       returns=("project", "revision", "components", "relations"),
       card=Card("The project's components and relations from its last scan",
-                "working in a project: which module does what, and what depends on what"))
-def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60) -> dict:
+                "working in a project: which module does what, and what depends on what",
+                "Follow the separate component and relation offsets with the returned snapshot to read every page."))
+def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60,
+                component_offset: int = 0, relation_offset: int = 0, snapshot: str = "") -> dict:
     import json as _json
     name = _project_name(ctx, project)
     root = _project_root(ctx, name)
@@ -1118,12 +1120,28 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
     components = app / "data" / "components.json"
     if not components.is_file():
         raise TypeError(f"{name!r} has not been scanned yet: project_scan")
-    data = _json.loads(components.read_text(encoding="utf-8"))
-    info = _json.loads((app / "information" / "map.json").read_text(encoding="utf-8"))
+    raw_components = components.read_bytes()
+    raw_relations = (app / "information" / "map.json").read_bytes()
+    data = _json.loads(raw_components)
+    info = _json.loads(raw_relations)
+    identity = hashlib.sha256(raw_components + b"\0" + raw_relations).hexdigest()
+    if snapshot and snapshot != identity:
+        raise TypeError("the project map changed; restart pagination from offset zero")
+    if data["revision"] != info["revision"] or data.get("coverage") != info.get("coverage"):
+        raise TypeError("the project map contains different scan generations; scan again")
+    if min(component_offset, relation_offset) < 0:
+        raise TypeError("project map offsets must be non-negative")
     rows = [d for d in data["data"] if not kind or d["kind"] == kind]
+    relations = info["information"]
+    component_end = min(len(rows), component_offset + limit)
+    relation_end = min(len(relations), relation_offset + limit)
     return {"project": name, "revision": data["revision"], "scanned_at": data["scanned_at"],
-            "components": rows[:limit], "relations": info["information"][:limit],
-            "total": len(rows)}
+            "snapshot": identity, "coverage": data.get("coverage"),
+            "components": rows[component_offset:component_end],
+            "relations": relations[relation_offset:relation_end], "total": len(rows),
+            "relations_total": len(relations),
+            "next_component_offset": component_end if component_end < len(rows) else None,
+            "next_relation_offset": relation_end if relation_end < len(relations) else None}
 
 
 # -------------------------------------------------------------------- needs

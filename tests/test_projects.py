@@ -347,3 +347,22 @@ def test_project_scan_records_complete_python_symbols_and_imports(vault, tmp_pat
     assert modules["module_84.py"]["imports"] == ["module_0.py"]
     assert len(modules["module_84.py"]["source_sha256"]) == 64
     assert result["coverage"]["modules_outside_legacy_survey"]
+
+
+def test_project_map_pages_components_and_relations_and_rejects_rescan(vault, codebase):
+    c = session(vault, codebase)
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(codebase), project="HostWatch")
+    REGISTRY.call("project_scan", {}, c)
+    first = REGISTRY.call("project_map", {"limit": 1}, c)
+    assert first["next_component_offset"] == 1
+    assert first["next_relation_offset"] == 1
+    second = REGISTRY.call("project_map", {"limit": 1, "snapshot": first["snapshot"],
+        "component_offset": first["next_component_offset"],
+        "relation_offset": first["next_relation_offset"]}, c)
+    assert first["components"] != second["components"]
+    assert first["relations"] != second["relations"]
+    (codebase / "hostwatch" / "new.py").write_text("VALUE = 2\n", encoding="utf-8")
+    REGISTRY.call("project_scan", {}, c)
+    stale = REGISTRY.call("project_map", {"snapshot": first["snapshot"]}, c)
+    assert "changed" in stale["detail"]
