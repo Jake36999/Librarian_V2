@@ -188,7 +188,7 @@ def test_conflict_propagation_resurvey_retirement_and_prune_legacy_noise(tmp_pat
         "kind": "folder",
         "status": "staged",
         "name": "Secrets",
-        "path": "Secrets",
+        "path": "Secrets", "ambiguous": True,
         "source_root": str(source.resolve()),
         "folder_fingerprint": "fp-kept-sensitive",
         "description": {"state": "drafted", "text": "Held for review."},
@@ -203,7 +203,7 @@ def test_conflict_propagation_resurvey_retirement_and_prune_legacy_noise(tmp_pat
     dry = review.prune_legacy_noise()                  # dry run by default: nothing moves
     assert dry["dry_run"] is True and dry["candidates"] == 2 and dry["removed"] == 0
     assert len(list(store.items("folder"))) == 5
-    pruned = review.prune_legacy_noise(dry_run=False)
+    pruned = review.prune_legacy_noise(dry_run=False, fingerprint=dry["fingerprint"])
     assert pruned["removed"] == 2
     assert pruned["preserved"] == 3
     ids_after_prune = {c["id"] for c in store.items("folder")}
@@ -249,13 +249,13 @@ def test_prune_matches_real_prepared_cards_and_quarantines_them(tmp_path) -> Non
     cards = [
         _prepared_noise("noise-a"),
         _prepared_noise("noise-b", inherited=False, suggested_purpose="exclude"),
-        _prepared_noise("held-review", sensitivity="review_required"),
-        _prepared_noise("held-unknown", sensitivity="something new"),
+        _prepared_noise("held-review", sensitivity="review_required", ambiguous=True),
+        _prepared_noise("held-unknown", sensitivity="something new", ambiguous=True),
         _prepared_noise("held-history", history=[{"event": "moved"}]),
-        _prepared_noise("held-drafted", description={"state": "drafted", "text": "Mine."}),
-        _prepared_noise("held-deferred", status="deferred"),
+        _prepared_noise("held-drafted", description={"state": "drafted", "text": "Mine."}, ambiguous=True),
+        _prepared_noise("held-deferred", status="deferred", ambiguous=True),
         _prepared_noise("held-previous", previous_decision={"purpose": "research-docs"}),
-        _prepared_noise("not-noise", inherited=False, suggested_purpose="own-current",
+        _prepared_noise("not-noise", inherited=False, suggested_purpose="own-current", ambiguous=True,
                         partition={"key": "k", "subtrees": ["k"]}),
     ]
     for card in cards:
@@ -267,7 +267,7 @@ def test_prune_matches_real_prepared_cards_and_quarantines_them(tmp_path) -> Non
     assert dry["dry_run"] is True and sorted(dry["candidate_ids"]) == ["noise-a", "noise-b"]
     assert {p.name: p.read_bytes() for p in folder.glob("*.json")} == before
 
-    real = review.prune_legacy_noise(dry_run=False)
+    real = review.prune_legacy_noise(dry_run=False, fingerprint=dry["fingerprint"])
     assert real["removed"] == 2 and real["remaining"] == len(cards) - 2
     quarantine = vault.root / real["quarantine"]
     manifest = json.loads((quarantine / "manifest.json").read_text(encoding="utf-8"))
@@ -291,7 +291,7 @@ def test_folder_prune_journal_recovers_a_partial_move(tmp_path, monkeypatch, cap
     store.add(_prepared_noise("a"))
     store.add(_prepared_noise("b"))
     store.add(_prepared_noise("decided", history=[{"event": "reviewed"}]))
-    store.add(_prepared_noise("held", sensitivity="review_required"))
+    store.add(_prepared_noise("held", sensitivity="review_required", ambiguous=True))
     folder = store.folder("folder")
     (folder / "bad.json").write_text("{", encoding="utf8")
     original = {item.name: item.read_bytes() for item in folder.glob("*.json")}

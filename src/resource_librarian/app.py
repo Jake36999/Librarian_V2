@@ -4923,6 +4923,59 @@ class App:
         return {"ok": near > far, "dimension": int(vectors.shape[1]),
                 "read": f"close pair {near:.2f}, far pair {far:.2f}", "model": spec}
 
+    def attached_content_roots(self) -> dict[str, Any]:
+        from . import content_roots
+        data = content_roots.load(self.vault.root) or {}
+        return {"roots": [{"path": str(row.get("path") or ""),
+                           "purpose": str(row.get("purpose") or "")}
+                          for row in data.get("roots", [])
+                          if row.get("attached") is True and row.get("access") == "read_only"]}
+
+    def preview_content_detach(self, root: str) -> dict[str, Any]:
+        from . import content_roots
+        try:
+            return content_roots.plan_detach(self.vault, root)
+        except (OSError, ValueError, Refusal) as exc:
+            raise ApiError(400, str(exc)) from exc
+
+    def apply_content_detach(self, root: str, fingerprint: str) -> dict[str, Any]:
+        from . import content_roots
+        try:
+            plan = self._serialized("content-root-detach", lambda:
+                content_roots._apply_detach_owned(self.vault, root, fingerprint))
+        except (OSError, ValueError, Refusal) as exc:
+            raise ApiError(409, str(exc)) from exc
+        # The manifest revokes this attachment immediately; rebuild the
+        # disposable index so search also reflects the narrowed scope.
+        try:
+            self.index_service.refresh()
+            index_state = "refreshed"
+        except Exception as exc:
+            index_state = "refresh_required: " + type(exc).__name__
+        return {**plan, "applied": True, "index_state": index_state}
+
+    def preview_folder_prune(self) -> dict[str, Any]:
+        with self._folder_operation:
+            return self._folder_service()._review().prune_legacy_noise()
+
+    def apply_folder_prune(self, fingerprint: str) -> dict[str, Any]:
+        if not fingerprint:
+            raise ApiError(400, "Preview the folder cleanup first.")
+        try:
+            with self._folder_operation:
+                return self._serialized("folder-prune", lambda:
+                    self._folder_service()._review().prune_legacy_noise(dry_run=False, fingerprint=fingerprint))
+        except (OSError, ValueError, TypeError) as exc:
+            raise ApiError(409, str(exc)) from exc
+
+    def restore_folder_prune(self, journal: str) -> dict[str, Any]:
+        try:
+            with self._folder_operation:
+                return self._serialized("folder-prune-restore", lambda:
+                    self._folder_service()._review().restore_legacy_noise(journal))
+        except (OSError, ValueError, TypeError) as exc:
+            raise ApiError(409, str(exc)) from exc
+
     # -- project access (Research Pipeline §6): a person's controls, never the model's --
     def folders(self) -> dict[str, Any]:
         return self._folder_tool("folder_overview", {})
@@ -5529,6 +5582,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, app.services())
                 if url.path == "/api/media/models":
                     return self._json(200, app.media_models((query.get("service") or [""])[0]))
+                if url.path == "/api/content-roots":
+                    return self._json(200, app.attached_content_roots())
                 if url.path == "/api/projects":
                     return self._json(200, app.projects())
                 if url.path == "/api/project/files":
@@ -6072,6 +6127,16 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     raise ApiError(409, "the Core has no address yet; try again in a moment")
                 app.geo.start(url)
                 return app.geo_status()
+            if path == "/api/content-roots/detach/preview":
+                return app.preview_content_detach(str(body.get("root") or ""))
+            if path == "/api/content-roots/detach/apply":
+                return app.apply_content_detach(str(body.get("root") or ""), str(body.get("fingerprint") or ""))
+            if path == "/api/folders/prune/preview":
+                return app.preview_folder_prune()
+            if path == "/api/folders/prune/apply":
+                return app.apply_folder_prune(str(body.get("fingerprint") or ""))
+            if path == "/api/folders/prune/restore":
+                return app.restore_folder_prune(str(body.get("journal") or ""))
             if path == "/api/projects/enable":
                 return app.set_projects_enabled(bool(body.get("enabled")))
             if path == "/api/folders/check":

@@ -239,6 +239,16 @@ def plan_detach(vault: Vault, root: str) -> dict[str, Any]:
     return plan
 
 
+def _apply_detach_owned(vault: Vault, root: str, fingerprint: str) -> dict[str, Any]:
+    """Apply an exact preview while the caller owns the vault writer/lease."""
+    plan, data, index = _detach_plan(vault, root)
+    if not fingerprint or plan["manifest_fingerprint"] != fingerprint:
+        raise Refusal("DETACH_PLAN_STALE", "content roots changed; preview detachment again")
+    del data["roots"][index]
+    _write_json(manifest_path(vault.root), data)
+    return plan
+
+
 def apply_detach(vault: Vault, root: str, fingerprint: str) -> dict[str, Any]:
     """Remove one attachment under the same lease used by the serving Core."""
     from .coordination import LeaseHeldError, VaultCoordinator
@@ -247,11 +257,7 @@ def apply_detach(vault: Vault, root: str, fingerprint: str) -> dict[str, Any]:
         raise Refusal("VAULT_REQUIRED", f"{vault.root} is not a library")
     try:
         with VaultCoordinator(vault):
-            plan, data, index = _detach_plan(vault, root)
-            if plan["manifest_fingerprint"] != fingerprint:
-                raise Refusal("DETACH_PLAN_STALE", "content roots changed; preview detachment again")
-            del data["roots"][index]
-            _write_json(manifest_path(vault.root), data)
+            plan = _apply_detach_owned(vault, root, fingerprint)
     except LeaseHeldError as exc:
         raise Refusal("VAULT_IN_USE", "stop the serving Core before applying an offline detach") from exc
     return {**plan, "applied": True}

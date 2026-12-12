@@ -794,6 +794,8 @@ class FolderReview:
                                            'active_genuine_review', 'malformed')}
         candidate_rows = []
         reviewed = []
+        reasons = {}
+        unqualified = []
         preserved = 0
         for path in sorted(folder.glob("*.json")):
             try:
@@ -806,6 +808,7 @@ class FolderReview:
                 self.store.validate_item(card, path.stem, 'folder')
             except (ValueError, TypeError, OSError):
                 populations['malformed'].append(path.name)
+                reasons[path.name] = 'invalid or unreadable card'
                 reviewed.append([path.name, 'malformed'])
                 continue
             keep = _is_preserved_card(card)
@@ -820,6 +823,16 @@ class FolderReview:
             else:
                 bucket = 'active_genuine_review'
             populations[bucket].append(path.stem)
+            if bucket == 'candidates':
+                reasons[path.stem] = ('inherited legacy card' if card.get('inherited') is True
+                                      else 'auto-excluded legacy card')
+            elif bucket == 'preserved_by_decision_or_history':
+                reasons[path.stem] = 'person decision, recorded history, split or completed status'
+            elif card.get('conflict') is True or card.get('ambiguous') is True:
+                reasons[path.stem] = 'recorded structural conflict or ambiguity'
+            else:
+                reasons[path.stem] = 'retained; structural ambiguity not established by the card'
+                unqualified.append(path.stem)
             reviewed.append([path.name, bucket, digest])
 
         plan_hash = hashlib.sha256(json.dumps(reviewed, separators=(',', ':')).encode()).hexdigest()
@@ -827,11 +840,17 @@ class FolderReview:
         out: dict = {'dry_run': dry_run, 'candidates': len(candidate_rows), 'removed': 0,
                      'preserved': preserved, 'remaining': len(reviewed), 'total': len(reviewed),
                      'candidate_ids': populations['candidates'], 'buckets': counts,
-                     'card_ids_by_bucket': populations, 'fingerprint': plan_hash}
+                     'card_ids_by_bucket': populations, 'reason_by_id': reasons,
+                     'unqualified_ids': unqualified, 'qualification_complete': not unqualified,
+                     'fingerprint': plan_hash}
+        if not dry_run and not fingerprint:
+            raise ValueError('FOLDER_PRUNE_PLAN_REQUIRED: preview this exact cleanup first')
         if fingerprint and fingerprint != plan_hash:
             raise ValueError('FOLDER_PRUNE_PLAN_STALE')
         if dry_run or not candidate_rows:
             return out
+        if unqualified:
+            raise ValueError('FOLDER_PRUNE_UNQUALIFIED: some retained cards require a fresh structural review')
         quarantine = self.vault.librarian / 'quarantine' / f'folder-prune-{uuid4().hex}'
         quarantine.mkdir(parents=True, exist_ok=False)
         atomic_write_text(quarantine / 'manifest.json', json.dumps(

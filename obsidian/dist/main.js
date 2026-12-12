@@ -5830,6 +5830,53 @@ var Settings = class {
       )
     );
   }
+  contentRoots() {
+    const host = h("div", {}, h("p", { class: "dim" }, "Loading attached content roots\u2026"));
+    const paint = async () => {
+      try {
+        const data = await this.api.get("/api/content-roots");
+        const status = h("p", { role: "status" }, "");
+        const rows = data.roots ?? [];
+        clear(
+          host,
+          h("label", { class: "f" }, "Attached read-only content roots"),
+          rows.length ? rows.map((row) => {
+            const root = String(row.path);
+            const apply = h("button", { class: "ghost", disabled: true }, "Detach this root");
+            let fingerprint = "";
+            const preview = h("button", { class: "ghost", onclick: async () => {
+              apply.disabled = true;
+              try {
+                const plan = await this.api.post("/api/content-roots/detach/preview", { root });
+                fingerprint = plan.manifest_fingerprint;
+                apply.disabled = false;
+                status.textContent = `Ready to detach ${root}. Files at the target remain in place.`;
+              } catch (e) {
+                status.textContent = e.message;
+              }
+            } }, "Preview detach");
+            apply.onclick = async () => {
+              apply.disabled = true;
+              try {
+                const result = await this.api.post("/api/content-roots/detach/apply", { root, fingerprint });
+                await paint();
+                const message = host.querySelector('[role="status"]');
+                if (message) message.textContent = result.index_state === "refreshed" ? "Detached. Target files and any separate project permissions remain in place." : "Detached. Index refresh is still required.";
+              } catch (e) {
+                status.textContent = e.message;
+              }
+            };
+            return h("div", { class: "srv" }, h("code", {}, root), preview, apply);
+          }) : h("p", { class: "dim" }, "No attached read-only content roots."),
+          status
+        );
+      } catch (e) {
+        clear(host, h("p", { class: "error" }, e.message));
+      }
+    };
+    void paint();
+    return host;
+  }
   // -- page 4 --------------------------------------------------------------
   library(health) {
     const host = h("div", {}, h("p", { class: "dim" }, "Loading\u2026"));
@@ -5948,6 +5995,7 @@ var Settings = class {
         clear(
           host,
           access,
+          this.contentRoots(),
           h("label", { class: "f", for: this.fieldId("lib-promo") }, "Promotion"),
           h("div", { class: "row2 tight" }, promo, status),
           h("label", { class: "f" }, "Review"),
@@ -7790,6 +7838,50 @@ async function folderReview(api, container, notice = "", onDecided = () => {
       scan.disabled = false;
     }
   } }, "Survey folders");
+  const cleanupStatus = h("p", { role: "status" }, "");
+  const restoreId = h("input", { type: "text", "aria-label": "Cleanup journal", placeholder: "folder-prune journal name" });
+  const applyCleanup = h("button", { type: "button", class: "ghost", disabled: true }, "Move previewed legacy cards");
+  let cleanupFingerprint = "";
+  const previewCleanup = h("button", { type: "button", class: "ghost", onclick: async () => {
+    applyCleanup.disabled = true;
+    cleanupFingerprint = "";
+    try {
+      const plan = await api.post("/api/folders/prune/preview", {});
+      const unresolved = (plan.unqualified_ids ?? []).length;
+      const malformed = Number(plan.buckets?.malformed ?? 0);
+      cleanupStatus.textContent = `${plan.candidates} cards can move; ${unresolved} retained cards need structural review; ${malformed} cards are malformed.`;
+      if (plan.qualification_complete && plan.candidates > 0) {
+        cleanupFingerprint = plan.fingerprint;
+        applyCleanup.disabled = false;
+      }
+    } catch (e) {
+      cleanupStatus.textContent = formatFolderError(e);
+    }
+  } }, "Preview legacy cleanup");
+  applyCleanup.onclick = async () => {
+    applyCleanup.disabled = true;
+    try {
+      const result = await api.post("/api/folders/prune/apply", { fingerprint: cleanupFingerprint });
+      restoreId.value = String(result.quarantine ?? "").split("/").pop() ?? "";
+      cleanupStatus.textContent = `Moved ${result.removed} cards to reversible quarantine. Keep the journal name to restore them.`;
+      cleanupFingerprint = "";
+    } catch (e) {
+      cleanupStatus.textContent = formatFolderError(e);
+    }
+  };
+  const restoreCleanup = h("button", { type: "button", class: "ghost", onclick: async () => {
+    if (!restoreId.value.trim()) {
+      cleanupStatus.textContent = "Enter the cleanup journal name.";
+      return;
+    }
+    try {
+      const result = await api.post("/api/folders/prune/restore", { journal: restoreId.value.trim() });
+      cleanupStatus.textContent = `Restored ${result.restored} cards.`;
+      onDecided();
+    } catch (e) {
+      cleanupStatus.textContent = formatFolderError(e);
+    }
+  } }, "Restore cleanup");
   const refused = out.credential_refusals ?? { count: 0, paths: [] };
   const all = out.cards ?? [];
   const waitingCount = all.filter((c) => c.status !== "accepted").length;
@@ -7842,6 +7934,17 @@ async function folderReview(api, container, notice = "", onDecided = () => {
     h("p", { class: "note" }, "Review suggested purpose and access before accepting. Attached sources remain read-only."),
     out.geo_enabled === false ? h("p", { class: "note" }, "Native folder review is available. Graph building requires a configured Geo-Grapher runtime.") : null,
     h("div", { class: "view-head" }, source, scan, approveBatch, acceptPolicy),
+    h(
+      "details",
+      {},
+      h("summary", {}, "Legacy card cleanup"),
+      h("p", { class: "note" }, "Preview first. Cards are kept if their structural classification is not established."),
+      previewCleanup,
+      applyCleanup,
+      restoreId,
+      restoreCleanup,
+      cleanupStatus
+    ),
     h("div", { class: "folder-toolbar" }, filter, status),
     refused.count > 0 ? h(
       "details",

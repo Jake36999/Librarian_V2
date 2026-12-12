@@ -40,6 +40,38 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
     catch (e) { status.textContent = formatFolderError(e); }
     finally { (scan as HTMLButtonElement).disabled = false; }
   }}, 'Survey folders');
+  const cleanupStatus = h('p', {role:'status'}, '');
+  const restoreId = h('input', {type:'text', 'aria-label':'Cleanup journal', placeholder:'folder-prune journal name'}) as HTMLInputElement;
+  const applyCleanup = h('button', {type:'button', class:'ghost', disabled:true}, 'Move previewed legacy cards') as HTMLButtonElement;
+  let cleanupFingerprint = '';
+  const previewCleanup = h('button', {type:'button', class:'ghost', onclick:async () => {
+    applyCleanup.disabled = true; cleanupFingerprint = '';
+    try {
+      const plan = await api.post('/api/folders/prune/preview', {});
+      const unresolved = (plan.unqualified_ids ?? []).length;
+      const malformed = Number(plan.buckets?.malformed ?? 0);
+      cleanupStatus.textContent = `${plan.candidates} cards can move; ${unresolved} retained cards need structural review; ${malformed} cards are malformed.`;
+      if (plan.qualification_complete && plan.candidates > 0) {
+        cleanupFingerprint = plan.fingerprint; applyCleanup.disabled = false;
+      }
+    } catch (e) { cleanupStatus.textContent = formatFolderError(e); }
+  }}, 'Preview legacy cleanup');
+  applyCleanup.onclick = async () => {
+    applyCleanup.disabled = true;
+    try {
+      const result = await api.post('/api/folders/prune/apply', {fingerprint:cleanupFingerprint});
+      restoreId.value = String(result.quarantine ?? '').split('/').pop() ?? '';
+      cleanupStatus.textContent = `Moved ${result.removed} cards to reversible quarantine. Keep the journal name to restore them.`;
+      cleanupFingerprint = '';
+    } catch (e) { cleanupStatus.textContent = formatFolderError(e); }
+  };
+  const restoreCleanup = h('button', {type:'button', class:'ghost', onclick:async () => {
+    if (!restoreId.value.trim()) { cleanupStatus.textContent = 'Enter the cleanup journal name.'; return; }
+    try {
+      const result = await api.post('/api/folders/prune/restore', {journal:restoreId.value.trim()});
+      cleanupStatus.textContent = `Restored ${result.restored} cards.`; onDecided();
+    } catch (e) { cleanupStatus.textContent = formatFolderError(e); }
+  }}, 'Restore cleanup');
   const refused = out.credential_refusals ?? {count:0, paths:[]};
   const all = (out.cards ?? []) as any[];
   const waitingCount = all.filter(c => c.status !== 'accepted').length;
@@ -75,6 +107,9 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
     h('p', {class:'note'}, 'Review suggested purpose and access before accepting. Attached sources remain read-only.'),
     out.geo_enabled === false ? h('p', {class:'note'}, 'Native folder review is available. Graph building requires a configured Geo-Grapher runtime.') : null,
     h('div', {class:'view-head'}, source, scan, approveBatch, acceptPolicy),
+    h('details', {}, h('summary', {}, 'Legacy card cleanup'),
+      h('p', {class:'note'}, 'Preview first. Cards are kept if their structural classification is not established.'),
+      previewCleanup, applyCleanup, restoreId, restoreCleanup, cleanupStatus),
     h('div', {class:'folder-toolbar'}, filter, status),
     refused.count > 0
       ? h('details', {}, h('summary', {}, `${refused.count} credential-like paths refused — names only`),

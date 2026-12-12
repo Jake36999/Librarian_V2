@@ -1519,6 +1519,44 @@ export class Settings {
         "the librarian itself is an MCP server: ", h("code", {}, "resource-librarian mcp"), " (see the Cowork plugin)."));
   }
 
+  private contentRoots(): HTMLElement {
+    const host = h("div", {}, h("p", {class:"dim"}, "Loading attached content roots…"));
+    const paint = async () => {
+      try {
+        const data = await this.api.get("/api/content-roots");
+        const status = h("p", {role:"status"}, "");
+        const rows = (data.roots ?? []) as any[];
+        clear(host, h("label", {class:"f"}, "Attached read-only content roots"),
+          rows.length ? rows.map((row: any) => {
+            const root = String(row.path);
+            const apply = h("button", {class:"ghost", disabled:true}, "Detach this root") as HTMLButtonElement;
+            let fingerprint = "";
+            const preview = h("button", {class:"ghost", onclick:async () => {
+              apply.disabled = true;
+              try {
+                const plan = await this.api.post("/api/content-roots/detach/preview", {root});
+                fingerprint = plan.manifest_fingerprint; apply.disabled = false;
+                status.textContent = `Ready to detach ${root}. Files at the target remain in place.`;
+              } catch (e) { status.textContent = (e as Error).message; }
+            }}, "Preview detach");
+            apply.onclick = async () => {
+              apply.disabled = true;
+              try {
+                const result = await this.api.post("/api/content-roots/detach/apply", {root, fingerprint});
+                await paint();
+                const message = host.querySelector('[role="status"]');
+                if (message) message.textContent = result.index_state === 'refreshed' ?
+                  'Detached. Target files and any separate project permissions remain in place.' : 'Detached. Index refresh is still required.';
+              } catch (e) { status.textContent = (e as Error).message; }
+            };
+            return h("div", {class:"srv"}, h("code", {}, root), preview, apply);
+          }) : h("p", {class:"dim"}, "No attached read-only content roots."), status);
+      } catch (e) { clear(host, h("p", {class:"error"}, (e as Error).message)); }
+    };
+    void paint();
+    return host;
+  }
+
   // -- page 4 --------------------------------------------------------------
   private library(health: boolean): HTMLElement {
     const host = h("div", {}, h("p", { class: "dim" }, "Loading…"));
@@ -1613,7 +1651,7 @@ export class Settings {
               ". Each tool uses its Allow, Ask or Deny rule." : "External tool access could not be verified."),
             h("button",{class:"ghost",onclick:()=>this.open("mcp")},"Manage external tools"));
         });
-        clear(host, access,
+        clear(host, access, this.contentRoots(),
         h("label", { class: "f", for: this.fieldId("lib-promo") }, "Promotion"), h("div", { class: "row2 tight" }, promo, status),
         h("label", { class: "f" }, "Review"),
         reviewBox("review_replies", "Check replies",

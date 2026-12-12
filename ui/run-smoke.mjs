@@ -41,7 +41,8 @@ const url = await new Promise((resolve, reject) => {
   core.on("exit", (code) => reject(new Error(`the demo core exited (${code})`)));
 });
 const test = process.argv.includes("--work") ? "work-smoke.mjs"
-  : process.argv.includes("--geo") ? "geo-state-smoke.mjs" : "smoke.mjs";
+  : process.argv.includes("--geo") ? "geo-state-smoke.mjs"
+  : process.argv.includes("--lifecycle") ? "lifecycle-smoke.mjs" : "smoke.mjs";
 const smoke = spawn(process.execPath, [join(here, test), url, browser], { env, windowsHide: true, stdio: "inherit" });
 const code = await new Promise((resolve) => smoke.on("exit", resolve));
 if (process.platform === "win32" && core.exitCode === null && core.pid) {
