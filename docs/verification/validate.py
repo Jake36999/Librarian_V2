@@ -14,7 +14,10 @@ def main():
     from jsonschema import Draft202012Validator
     validator = Draft202012Validator(schema)
     seen = set()
-    lines = ["# Verification status", "", "| ID | Obligation or result | State | Invalidate on |", "|---|---|---|---|"]
+    lines = ["# Verification status", "",
+             "GA-01 through GA-25 describe the frozen baseline investigation; later branch receipts "
+             "record subsequent work. A receipt does not by itself close the whole obligation.", "",
+             "| ID | Obligation or result | State | Invalidate on |", "|---|---|---|---|"]
     for raw in (ROOT / "events.jsonl").read_text(encoding="utf8").splitlines():
         row = json.loads(raw)
         validator.validate(row)

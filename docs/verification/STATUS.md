@@ -1,5 +1,7 @@
 # Verification status
 
+GA-01 through GA-25 describe the frozen baseline investigation; later branch receipts record subsequent work. A receipt does not by itself close the whole obligation.
+
 | ID | Obligation or result | State | Invalidate on |
 |---|---|---|---|
 | GA-01 | Dependency-closed extraction remains survey-bounded | CONFIRMED_STATIC | Owning implementation, entry point, contract or driver changes |
