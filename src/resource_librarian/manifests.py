@@ -150,6 +150,8 @@ def compile_process(name: str, library: Any) -> dict[str, Any]:
             "undeclared": sorted({a["action"] for a in ordered if not a.get("declared")}),
         },
     }
+    if "scope_adjudication" in d.data:
+        manifest["scope_adjudication"] = d.data["scope_adjudication"]
     manifest["digest"] = digest_of(manifest)
     return manifest
 

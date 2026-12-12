@@ -38,8 +38,11 @@ def request_envelope(ctx: Context, process: str = "", tools: list[str] | None = 
         from .. import manifests
         from .workflows import _library
         manifest = manifests.compile_process(process, _library(ctx))
+        scope = manifest.get("scope_adjudication")
+        predicted = set(scope["predicted"]) if scope is not None else None
         wanted.update({a["action"]: a["effect"] for a in manifest["actions"]
-                       if a.get("declared") and a["effect"] != "read"})
+                       if a.get("declared") and a["effect"] != "read"
+                       and (predicted is None or a["action"] in predicted)})
         preview.update(process=process, manifest_digest=manifest["digest"],
                        changes=manifest["rollup"]["changes"],
                        open_world=manifest["rollup"]["open_world"])
@@ -65,7 +68,7 @@ def request_envelope(ctx: Context, process: str = "", tools: list[str] | None = 
             "excluded": out["excluded"], "outcome": out["outcome"],
             **({"manifest_digest": preview["manifest_digest"]} if "manifest_digest" in preview else {})})
     return {**out, "next": "run the process: its granted writes are not asked again in this session; "
-                           "a call outside the envelope is asked as before"}
+                           "a call outside the prediction follows the pinned process scope gate"}
 
 
 @tool("grant_commission", tier="curate", effect="vault_write", scope="library",

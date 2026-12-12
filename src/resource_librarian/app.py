@@ -3728,7 +3728,12 @@ class App:
         action.status = "running"
         self.hub.publish({"type": "action_progress", **action.public()})
         picked = {str(k): str(v) for k, v in (choices or {}).items()}
-        self._run_action(action, lambda runner: runner.resume(action.run, picked or None))
+        def resume(runner):
+            from dataclasses import replace
+            runner.ctx = replace(runner.ctx, extras={**runner.ctx.extras, "_person_scope_resume": True})
+            return runner.resume(action.run, picked or None)
+
+        self._run_action(action, resume)
         return action.public()
 
     def actions_view(self) -> list[dict[str, Any]]:

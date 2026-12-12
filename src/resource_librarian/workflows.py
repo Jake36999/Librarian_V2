@@ -326,10 +326,12 @@ def granted_actions(d: Definition, library: Library) -> frozenset[str]:
     Only the standard set carries this. A definition a vault holds (written by a person, a
     sync or an agent, and accepted once as text) is not reviewed code: its writes still follow
     the library's permission mode, even when a standard pipeline routes to it. Stress F-03."""
-    return frozenset(str(step["action"]) for node in closure(d, library).values()
-                     if node.origin == "standard"
-                     for step in node.data.get("steps") or []
-                     if isinstance(step, dict) and "action" in step)
+    actions = frozenset(str(step["action"]) for node in closure(d, library).values()
+                        if node.origin == "standard"
+                        for step in node.data.get("steps") or []
+                        if isinstance(step, dict) and "action" in step)
+    policy = d.data.get("scope_adjudication")
+    return actions & set(policy["predicted"]) if isinstance(policy, dict) else actions
 
 
 def closure(d: Definition, library: Library) -> dict[str, Definition]:
@@ -448,7 +450,7 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
     errors: list[str] = []
     warnings: list[str] = []
     data = d.data
-    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro", "mandate"}
+    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro", "mandate", "scope_adjudication"}
     for key in set(data) - allowed_top:
         errors.append(f"unknown key {key!r} (allowed: {sorted(allowed_top)})")
     if "macro" in data:
@@ -644,6 +646,19 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
             from . import manifests
             draft_library = Pinned(library.vault, {**library.all(), d.name: d})
             errors.extend(manifests.check(manifests.compile_process(d.name, draft_library), mandate))
+    if "scope_adjudication" in data:
+        config = data["scope_adjudication"]
+        if "mandate" not in data:
+            errors.append("scope_adjudication requires an explicit parent mandate")
+        if not isinstance(config, dict) or set(config) != {"predicted", "max_calls"}:
+            errors.append("scope_adjudication needs predicted action names and max_calls")
+        else:
+            maximum = config["max_calls"]
+            predicted = config["predicted"]
+            if type(maximum) is not int or not 0 <= maximum <= 8:
+                errors.append("scope_adjudication.max_calls must be an integer in 0..8")
+            if not isinstance(predicted, list) or any(not isinstance(name, str) or name not in REGISTRY for name in predicted):
+                errors.append("scope_adjudication.predicted must be a list of registered action names")
     highest = max(effects.values(), key=SIDE_EFFECTS.index) if effects else "none"
     return {"name": d.name, "kind": d.kind, "valid": not errors, "errors": errors,
             "warnings": warnings, "tier": declared or tier,
@@ -960,6 +975,8 @@ class Runner:
         # decision about each (retry | applied).
         self.unknown: dict[str, dict[str, Any]] = {}
         self.resolutions: dict[str, str] = {}
+        self.scope_policy: dict | None = None
+        self.scope_choice: tuple[str, str, str] | None = None
 
     # -- entry points --------------------------------------------------------
     def start(self, name: str, inputs: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -980,9 +997,11 @@ class Runner:
                                           f"is at {self.ctx.tier!r}")
         from .manifests import compile_process
         manifest = compile_process(name, Pinned(self.ctx.vault, members))
+        commission = None
         if self.ctx.extras.get("commission_id"):
-            from .commissions import CommissionStore
-            commission = CommissionStore(self.ctx.vault).authorize(self.ctx, process=name)
+            from .commissions import CommissionStore, inputs_digest
+            commission = CommissionStore(self.ctx.vault).authorize(self.ctx, process=name,
+                inputs_digest=inputs_digest(inputs or {}))
             missing = set(manifest["rollup"]["distinct_actions"]) - set(commission["allowed_tools"])
             if missing:
                 raise Refusal("COMMISSION_TOOL", f"manifest actions outside the approved process: {sorted(missing)}")
@@ -997,8 +1016,11 @@ class Runner:
                                         "digest": d.digest, "inputs": values,
                                         "closure": Pinned.record(members),
                                         "manifest_digest": manifest["digest"],
+                                        **({"scope_commission": commission["commission_ref"]}
+                                           if commission and d.data.get("scope_adjudication") else {}),
                                         "session": self.ctx.session or ""})
         self.definitions = Pinned(self.ctx.vault, members)
+        self.scope_policy = d.data.get("scope_adjudication")
         return self._execute(d, values)
 
     def resume(self, run_id: str, choices: dict[str, str] | None = None) -> dict[str, Any]:
@@ -1041,6 +1063,7 @@ class Runner:
             if compile_process(d.name, pinned)["digest"] != start["manifest_digest"]:
                 raise DefinitionError("the registered action contract changed; start a new run")
         self.definitions = pinned
+        self.scope_policy = d.data.get("scope_adjudication")
         self.run_id = run_id
         dispatched: dict[str, dict[str, Any]] = {}
         for e in events:
@@ -1054,6 +1077,15 @@ class Runner:
                 self.resolutions[e["key"]] = e["option"]
         self.unknown = {k: e for k, e in dispatched.items() if k not in self.memo}
         for key, option in (choices or {}).items():
+            pause = events[-1]
+            if pause.get("reason") == "scope_person" and key == pause.get("step"):
+                from .access import person
+                if not person(self.ctx) and not self.ctx.extras.get("_person_scope_resume"):
+                    raise Refusal("PERSON_CONFIRMS", "only a person can resolve a scope checkpoint")
+                if option not in ("approve_once", "decline"):
+                    raise DefinitionError("a scope checkpoint expects approve_once or decline")
+                self.scope_choice = (key, pause["scope_sha256"], option)
+                continue
             if key in self.unknown:
                 if option not in UNKNOWN_CHOICES:
                     raise DefinitionError(f"{key} was sent but its result was never recorded: "
@@ -1113,8 +1145,10 @@ class Runner:
                                 "a person decides whether to run each, newest first"}
                        if undo else {})}
         outputs = resolve(d.data.get("outputs") or {}, scope)
-        self.store.append(self.run_id, {"type": "finished", "outputs": outputs})
-        return {"run": self.run_id, "status": "finished", "outputs": outputs,
+        report = {} if self.scope_policy is None else {"scope_decisions": [
+            event for event in self.store.events(self.run_id) if event["type"] == "scope_decision"]}
+        self.store.append(self.run_id, {"type": "finished", "outputs": outputs, **report})
+        return {"run": self.run_id, "status": "finished", "outputs": outputs, **report,
                 "steps": {k: v for k, v in scope["steps"].items()}}
 
     def _steps(self, d: Definition, inputs: dict[str, Any], prefix: str) -> dict[str, Any]:
@@ -1198,6 +1232,8 @@ class Runner:
                         "next": f"a person checks, then run_resume(choices={{{key!r}: 'retry'}}) "
                                 f"to send it again or {{{key!r}: 'applied'}} to record it as done"})
                 self.unknown.pop(key)
+            if self.scope_policy is not None and step["action"] not in self.scope_policy["predicted"]:
+                action_context = self._scope_gate(key, step["action"], args, action_context)
             # Durable before the effect, so a stop part way is never mistaken
             # for a step that did not start.
             self.store.append(self.run_id, {
@@ -1224,6 +1260,68 @@ class Runner:
         if "workflow" in step:
             return self._workflow(step["workflow"], step.get("args") or {}, scope, key)
         return self._route(step["route"], scope, key)
+
+    def _scope_gate(self, key: str, action: str, args: dict, ctx: Context) -> Context:
+        from dataclasses import replace
+        from .broker import ALWAYS_ASK
+        from .manifests import action_facts, check, LAYER
+        from .tickets import lock_for
+        from .work_context import redact
+        from . import process_scope
+
+        events = self.store.events(self.run_id)
+        start = events[0]
+        root = self.definitions.get(start["name"])
+        facts = action_facts(action)
+        if check({"actions": [{"at": key, **facts}], "kind": root.kind, "layer": LAYER[root.kind]}, root.data["mandate"]):
+            raise RunFailed(key, {"error": "outside_mandate", "detail": "An Oracle cannot expand the parent mandate."})
+        if action in ALWAYS_ASK or facts.get("tier") == "curate":
+            return ctx  # The ordinary person-only or always-ask action guard remains in force.
+        spec = REGISTRY.get(action)
+        broker = ctx.extras.get("broker")
+        if broker is not None and (broker.mode == "plan" or broker.settings.get(action) == "deny"):
+            raise RunFailed(key, {"error": "permission_denied", "detail": "The active permission control refused this step."})
+        proposal = {"step": key, "action": action, "arguments": args, "purpose": root.data["purpose"],
+                    "mandate": root.data["mandate"], "manifest_digest": start["manifest_digest"],
+                    "effect": spec.effect}
+        fingerprint = hashlib.sha256(json.dumps(proposal, sort_keys=True, default=str).encode()).hexdigest()
+        identity = {"key": key, "action": action, "scope_sha256": fingerprint}
+        if self.scope_choice and self.scope_choice[:2] == (key, fingerprint):
+            choice = self.scope_choice[2]
+            self.scope_choice = None
+            outcome = {"decision": "allow" if choice == "approve_once" else "decline", "model": "person"}
+            self.store.append(self.run_id, {"type": "scope_decision", **identity, **outcome})
+            if choice == "decline":
+                raise RunFailed(key, {"error": "scope_declined", "detail": "The person declined the exact action."})
+        else:
+            with lock_for(self.store.path(self.run_id)):
+                attempts = [event for event in self.store.events(self.run_id) if event["type"] == "scope_dispatched"]
+                if any(row.get("scope_sha256") == fingerprint for row in attempts):
+                    outcome = {"decision": "person", "reason": "A previous adjudication for this action cannot be reused."}
+                elif len(attempts) >= self.scope_policy["max_calls"]:
+                    outcome = {"decision": "person", "reason": "The run's dynamic adjudication cap is exhausted."}
+                else:
+                    outcome = None
+                    self.store.append(self.run_id, {"type": "scope_dispatched", **identity})
+            if outcome is None:
+                try:
+                    outcome = process_scope.judge(ctx, root.name, self.run_id,
+                        f"{self.run_id}:scope:{fingerprint}", proposal,
+                        expected_commission=start.get("scope_commission", ""))
+                except Exception as exc:
+                    outcome = {"decision": "person", "reason": f"Metered Oracle unavailable ({type(exc).__name__})."}
+                self.store.append(self.run_id, {"type": "scope_decision", **identity, **outcome})
+        if outcome["decision"] != "allow":
+            detail = outcome.get("reason", "The action needs the person's decision.")
+            preview = redact(json.dumps(args, ensure_ascii=False, default=str))[:1000]
+            raise RunPaused(key, {"reason": "scope_person", "scope_sha256": fingerprint,
+                                  "action": action, "effect": spec.effect, "argument_preview": preview,
+                                  "detail": detail,
+                                  "question": f"Approve {action} ({spec.effect}) with {preview}? {detail}",
+                                  "options": ["approve_once", "decline"],
+                                  "next": "A person can approve or decline this exact step."})
+        return replace(ctx, extras={**ctx.extras,
+                       "workflow_grant": {"label": "exact process scope decision", "tools": [action]}})
 
     def _compensations(self, d: Definition, inputs: dict[str, Any]) -> list[dict[str, Any]]:
         """The declared undo of each top-level step that finished, newest first, resolved

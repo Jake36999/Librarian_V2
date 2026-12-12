@@ -4584,7 +4584,7 @@
         "symbol": "request_envelope"
       },
       "fingerprint": {
-        "source_sha256": "1087400a15c9c25d13107c7c9e2f77a0e0973ff9c1b0461179c482d8a3f7c623",
+        "source_sha256": "516cdcbdd47125f60340ba62d7ff879f368094b4656c0d1919ebf306176aff2e",
         "schema_sha256": "54e1fb6fd6d6ea2ae1854a0165c0cef91e42cff1e5a1be46805a3213d0574dd0",
         "effect": "read",
         "open_world": false,
