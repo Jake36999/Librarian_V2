@@ -234,3 +234,21 @@ def test_native_repository_evidence_is_not_used_when_survey_trees_conflict(vault
     result = dik.repository(vault, "acme - planner", ids)
     assert "analysis_coverage" not in result
     assert all(row["id"] != "module:claimed.py" for row in result["data"])
+
+
+def test_native_repository_dik_keeps_modules_and_symbols_beyond_legacy_survey(vault, tmp_path):
+    from resource_librarian.repository_analysis import analyse
+    repo = tmp_path / "large_repo"
+    repo.mkdir()
+    for number in range(85):
+        (repo / f"module_{number}.py").write_text(
+            "".join(f"def function_{i}():\n    return {i}\n" for i in range(30)),
+            encoding="utf-8")
+    store = EvidenceStore(vault)
+    source = "https://github.com/acme/large"
+    survey = store.put("survey", source, {"paths": [], "tree_sha": "tree-large"})
+    native = store.put("repository_analysis", source, {"tree_sha": "tree-large", **analyse(repo)})
+    record = dik.repository(vault, "large", [survey.id, native.id])
+    modules = {row["locator"]: row for row in record["data"] if row["kind"] == "module"}
+    assert len(modules) == 85
+    assert len(modules["module_84.py"]["symbol_spans"]) == 30
