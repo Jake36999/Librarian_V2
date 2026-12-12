@@ -358,7 +358,7 @@ def _geo_manifest(**over):
 
 
 @pytest.mark.parametrize("manifest,status,state,offered", [
-    (_geo_manifest(), 200, "healthy", True),
+    (_geo_manifest(core_version_range=">=2.9.0,<4.0.0"), 200, "healthy", True),
     (_geo_manifest(core_version_range=">=9.0.0,<10.0.0"), 200, "incompatible", False),
     (_geo_manifest(), 404, "unverified", True),
 ])

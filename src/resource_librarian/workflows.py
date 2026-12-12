@@ -398,7 +398,7 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
     errors: list[str] = []
     warnings: list[str] = []
     data = d.data
-    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro"}
+    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro", "mandate"}
     for key in set(data) - allowed_top:
         errors.append(f"unknown key {key!r} (allowed: {sorted(allowed_top)})")
     if "macro" in data:
@@ -587,11 +587,41 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
     if phases is not None and not phases:
         warnings.append("its writes are unlocked in different session phases, so inside a "
                         "session it can only run in parts; outside a session it runs whole")
+    if "mandate" in data:
+        mandate = data["mandate"]
+        errors.extend(_mandate_problems(mandate))
+        if not errors:
+            from . import manifests
+            draft_library = Pinned(library.vault, {**library.all(), d.name: d})
+            errors.extend(manifests.check(manifests.compile_process(d.name, draft_library), mandate))
     highest = max(effects.values(), key=SIDE_EFFECTS.index) if effects else "none"
     return {"name": d.name, "kind": d.kind, "valid": not errors, "errors": errors,
             "warnings": warnings, "tier": declared or tier,
             "session_phases": sorted(phases) if phases else [],
             "side_effects": effects, "side_effects_max": highest}
+
+
+def _mandate_problems(mandate: Any) -> list[str]:
+    from .manifests import STATE_CLASSES
+
+    if not isinstance(mandate, dict):
+        return ["mandate is a mapping"]
+    if set(mandate) - {"max_tier", "effects", "changes", "open_world", "deny"}:
+        return ["mandate has unrecognized fields"]
+    errors = []
+    if "max_tier" in mandate and mandate["max_tier"] not in TIERS:
+        errors.append("mandate.max_tier is a registered authority tier")
+    if "open_world" in mandate and type(mandate["open_world"]) is not bool:
+        errors.append("mandate.open_world is a boolean")
+    for key, choices in (("effects", ("read", "write", "vault_write")), ("changes", STATE_CLASSES),
+                         ("deny", REGISTRY)):
+        if key not in mandate:
+            continue
+        entries = mandate[key]
+        if not isinstance(entries, list) or any(not isinstance(entry, str) or entry not in choices
+                                               for entry in entries):
+            errors.append(f"mandate.{key} is a list of supported values")
+    return errors
 
 
 def _compensation_problems(undo: Any, where: str, in_each: bool, check_ref: Callable) -> list[str]:
@@ -897,12 +927,25 @@ class Runner:
         if TIERS.index(report["tier"]) > TIERS.index(self.ctx.tier):
             raise Refusal("TIER_REFUSED", f"{name!r} needs {report['tier']!r}; this caller "
                                           f"is at {self.ctx.tier!r}")
+        from .manifests import compile_process
+        manifest = compile_process(name, Pinned(self.ctx.vault, members))
+        if self.ctx.extras.get("commission_id"):
+            from .commissions import CommissionStore
+            commission = CommissionStore(self.ctx.vault).authorize(self.ctx, process=name)
+            missing = set(manifest["rollup"]["distinct_actions"]) - set(commission["allowed_tools"])
+            if missing:
+                raise Refusal("COMMISSION_TOOL", f"manifest actions outside the approved process: {sorted(missing)}")
+            budget = int(commission["step_budget"]) - int(commission["steps_used"])
+            if manifest["rollup"]["max_invocations"] > budget:
+                raise Refusal("COMMISSION_STEP_BUDGET",
+                              "the process manifest can exceed the commission's remaining steps")
         values = self._inputs(d, inputs or {})
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
         self.run_id = f"{stamp}-{name}-{secrets.token_hex(2)}"
         self.store.append(self.run_id, {"type": "started", "name": name, "kind": d.kind,
                                         "digest": d.digest, "inputs": values,
                                         "closure": Pinned.record(members),
+                                        "manifest_digest": manifest["digest"],
                                         "session": self.ctx.session or ""})
         self.definitions = Pinned(self.ctx.vault, members)
         return self._execute(d, values)
@@ -938,6 +981,13 @@ class Runner:
         if report["errors"]:
             raise DefinitionError("this run's definitions are no longer valid: " +
                                   "; ".join(report["errors"]))
+        if TIERS.index(report["tier"]) > TIERS.index(self.ctx.tier):
+            raise Refusal("TIER_REFUSED", f"{d.name!r} needs {report['tier']!r}; this caller "
+                                          f"is at {self.ctx.tier!r}")
+        if start.get("manifest_digest"):
+            from .manifests import compile_process
+            if compile_process(d.name, pinned)["digest"] != start["manifest_digest"]:
+                raise DefinitionError("the registered action contract changed; start a new run")
         self.definitions = pinned
         self.run_id = run_id
         dispatched: dict[str, dict[str, Any]] = {}

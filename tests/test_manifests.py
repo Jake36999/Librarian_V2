@@ -83,3 +83,34 @@ def test_process_manifest_tool_answers_from_the_manifest(vault):
     out = REGISTRY.call("process_manifest", {"name": "clear-enrichment-backlog",
                                              "mandate": {"effects": ["read"], "open_world": False}}, ctx)
     assert out["valid"] is True and out["suitable"] is False and out["unsuitable"]
+
+def test_sprint_mandate_checks_nested_iteration_before_saving(vault):
+    library = workflows.Library(vault)
+    library.save(
+        """pipeline: repeating-child
+purpose: Check each group
+inputs:
+  groups: {type: list}
+steps:
+  - id: check
+    each: {from: inputs.groups}
+    action: rules
+""", accepted_by_person=True)
+    sprint = """sprint: review-groups
+purpose: Review a bounded batch
+mandate: {effects: [read]}
+inputs:
+  groups: {type: list}
+steps:
+  - id: check-all
+    workflow: repeating-child
+    args: {groups: {from: inputs.groups}}
+"""
+    library.save(sprint, accepted_by_person=True)
+    manifest = manifests.compile_process("review-groups", library)
+    assert manifest["rollup"]["max_invocations"] == workflows.MAX_EACH
+    jsonschema.validate(manifest, SCHEMA)
+    with pytest.raises(workflows.DefinitionError, match="deny list"):
+        library.save(sprint.replace("effects: [read]", "effects: [read], deny: [rules]"),
+                     accepted_by_person=True)
+    assert library.get("review-groups").text == sprint

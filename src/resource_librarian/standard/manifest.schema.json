@@ -23,6 +23,7 @@
       "required": ["actions", "distinct_actions", "effects", "changes", "open_world", "undeclared"],
       "properties": {
         "actions": {"type": "integer", "minimum": 0},
+        "max_invocations": {"type": "integer", "minimum": 0},
         "distinct_actions": {"type": "array", "items": {"type": "string"}},
         "highest_tier": {"enum": ["consult", "contribute", "curate", null]},
         "effects": {"type": "array", "items": {"enum": ["read", "write", "vault_write"]}},
@@ -39,7 +40,7 @@
       "type": "object",
       "required": ["kind"],
       "properties": {
-        "kind": {"enum": ["action", "workflow", "pipeline", "route", "end"]},
+        "kind": {"enum": ["action", "workflow", "pipeline", "sprint", "route", "end"]},
         "components": {"type": "array", "items": {"$ref": "#/$defs/component"}},
         "options": {"type": "array", "items": {"$ref": "#/$defs/component"}}
       }

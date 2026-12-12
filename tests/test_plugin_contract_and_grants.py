@@ -59,7 +59,7 @@ def test_handshake_states_and_zero_standard_library_leakage(vault: Vault):
         "plugin_version": "1.2.0",
         "kind": "library_mode",
         "contract_version": PLUGIN_CONTRACT_VERSION,
-        "core_version_range": ">=3.0.0,<3.1.0",
+        "core_version_range": ">=2.9.0,<3.1.0",
         "library_types": ["studio"],
     }
 

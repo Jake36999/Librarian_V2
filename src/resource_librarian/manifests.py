@@ -1,6 +1,6 @@
 """Process manifests and mandates (implementation plan M1b; W1b items 1-3; policy composition.md).
 
-A process (workflow or pipeline, later a sprint) is compiled into a manifest from its YAML and the
+A process (workflow, pipeline or sprint) is compiled into a manifest from its YAML and the
 registry, never written by hand:
 - the component tree: which processes it is made of, at which layer;
 - every action it can take, in order, with each action's declared properties, the kinds of state it
@@ -100,15 +100,18 @@ def compile_process(name: str, library: Any) -> dict[str, Any]:
             if not isinstance(step, dict):
                 continue
             here = f"{path}/{step.get('id', '?')}"
+            repeat = workflows.MAX_EACH if step.get("each") is not None else 1
             if "action" in step:
                 ordered.append({"order": len(ordered) + 1, "at": here, "branch": branch,
                                 "each": bool(step.get("each")), **action_facts(str(step["action"]))})
-                tree.append({"step": step.get("id"), "kind": "action", "name": step["action"], "layer": 0})
+                tree.append({"step": step.get("id"), "kind": "action", "name": step["action"], "layer": 0, "max_invocations": repeat})
             elif "workflow" in step:
                 child = library.get(str(step["workflow"]))
+                components = walk(child, here, branch)
                 tree.append({"step": step.get("id"), "kind": child.kind, "name": child.name,
                              "layer": LAYER[child.kind], "digest": child.digest,
-                             "components": walk(child, here, branch)})
+                             "max_invocations": repeat * sum(item["max_invocations"] for item in components),
+                             "components": components})
             elif "route" in step:
                 options = []
                 for option, spec in (step["route"].get("options") or {}).items():
@@ -120,8 +123,12 @@ def compile_process(name: str, library: Any) -> dict[str, Any]:
                                                            f"{branch}{step.get('id')}={option};")})
                     else:
                         options.append({"option": option, "kind": "end"})
+                route_repeat = workflows.MAX_EACH if step["route"].get("each") is not None else 1
+                branch_bound = max((sum(item["max_invocations"] for item in option.get("components", []))
+                                    for option in options), default=0)
                 tree.append({"step": step.get("id"), "kind": "route",
-                             "decided_by": step["route"].get("decide"), "options": options})
+                             "decided_by": step["route"].get("decide"), "options": options,
+                             "max_invocations": repeat * route_repeat * branch_bound})
         return tree
 
     tree = walk(d, d.name, "")
@@ -133,7 +140,8 @@ def compile_process(name: str, library: Any) -> dict[str, Any]:
         "inputs": d.data.get("inputs") or {}, "outputs": sorted((d.data.get("outputs") or {}).keys()),
         "components": tree, "actions": ordered,
         "rollup": {
-            "actions": len(ordered), "distinct_actions": sorted({a["action"] for a in ordered}),
+            "actions": len(ordered), "max_invocations": sum(node["max_invocations"] for node in tree),
+            "distinct_actions": sorted({a["action"] for a in ordered}),
             "highest_tier": max((a["tier"] for a in declared), key=lambda t: rank[t], default=None),
             "effects": sorted({a["effect"] for a in declared}),
             "changes": sorted({c for a in declared for c in a["changes"]}),
@@ -161,6 +169,8 @@ def digest_of(manifest: dict[str, Any]) -> str:
                 child_digests(option.get("components") or [])
 
     child_digests(manifest["components"])
+    if "max_invocations" in manifest["rollup"]:
+        parts.append(f"max_invocations:{manifest['rollup']['max_invocations']}")
     parts += [f"{a['action']}:{a.get('fingerprint', 'undeclared')}" for a in manifest["actions"]]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
 
