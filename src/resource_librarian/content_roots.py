@@ -207,6 +207,56 @@ def apply_attach(vault: Vault, folder: Path | str, fingerprint: str) -> dict[str
 
 
 
+def _detach_plan(vault: Vault, root: str) -> tuple[dict[str, Any], dict[str, Any], int]:
+    """Select an exact manifest attachment without traversing its filesystem path."""
+    from hashlib import sha256
+
+    if not vault.exists():
+        raise Refusal("VAULT_REQUIRED", f"{vault.root} is not a library")
+    path = manifest_path(vault.root)
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise Refusal("ATTACHMENT_NOT_FOUND", "the library has no content-root manifest") from None
+    data = json.loads(raw)
+    if data.get("version") != MANIFEST_VERSION:
+        raise Refusal("VAULT_REQUIRED", "unsupported content-root manifest version")
+    matches = [i for i, row in enumerate(data.get("roots", []))
+               if row.get("attached") is True and row.get("access") == "read_only"
+               and row.get("path") == root]
+    if len(matches) != 1:
+        raise Refusal("ATTACHMENT_NOT_FOUND",
+                      "provide the exact path of a unique read-only attachment in the manifest")
+    index = matches[0]
+    digest = sha256(raw + b"\0detach\0" + root.encode("utf-8")).hexdigest()
+    return {"mode": "detach", "root": root, "manifest_fingerprint": digest,
+            "remaining_roots": len(data["roots"]) - 1}, data, index
+
+
+def plan_detach(vault: Vault, root: str) -> dict[str, Any]:
+    """Preview detaching a library's recorded read-only content root."""
+    plan, _, _ = _detach_plan(vault, root)
+    return plan
+
+
+def apply_detach(vault: Vault, root: str, fingerprint: str) -> dict[str, Any]:
+    """Remove one attachment under the same lease used by the serving Core."""
+    from .coordination import LeaseHeldError, VaultCoordinator
+
+    if not vault.exists():
+        raise Refusal("VAULT_REQUIRED", f"{vault.root} is not a library")
+    try:
+        with VaultCoordinator(vault):
+            plan, data, index = _detach_plan(vault, root)
+            if plan["manifest_fingerprint"] != fingerprint:
+                raise Refusal("DETACH_PLAN_STALE", "content roots changed; preview detachment again")
+            del data["roots"][index]
+            _write_json(manifest_path(vault.root), data)
+    except LeaseHeldError as exc:
+        raise Refusal("VAULT_IN_USE", "stop the serving Core before applying an offline detach") from exc
+    return {**plan, "applied": True}
+
+
 # ------------------------------------------------- documents in the roots (DEPLOY-03)
 
 WORKSPACE_DOCUMENT = "workspace_document"

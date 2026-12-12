@@ -269,6 +269,12 @@ _RULES = [
          "A folder is adopted or attached only when its survey allows it: an unrelated "
          ".librarian, a folder overlapping the library, or another survey stop halts it. "
          "Nothing was written."),
+    Rule("ATTACHMENT_NOT_FOUND", "boundaries",
+         "Detach selects an existing unique read-only attachment by its recorded path."),
+    Rule("DETACH_PLAN_STALE", "boundaries",
+         "A changed content-root manifest requires a new detachment preview."),
+    Rule("VAULT_IN_USE", "boundaries",
+         "An offline vault mutation requires the same exclusive lease used by Core."),
     Rule("ADOPTION_PLAN_STALE", "boundaries",
          "An adoption or attachment applies only to the folder its plan surveyed. The "
          "survey fingerprint changed, so nothing was written: survey it again."),

@@ -136,6 +136,53 @@ def test_a_stale_attach_plan_is_refused(docs, tmp_path):
     assert content_roots.load(vault.root) is None
 
 
+def test_detach_symlink_preserves_files_and_rejects_stale_manifest(tmp_path, capsys):
+    from resource_librarian.coordination import VaultCoordinator
+
+    init(tmp_path / "Lib", name="Lib")
+    vault = Vault(tmp_path / "Lib")
+    original = tmp_path / "original"
+    original.mkdir()
+    note = original / "source.md"
+    note.write_bytes(b"pinned source")
+    link = tmp_path / "attachment"
+    try:
+        link.symlink_to(original, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlinks unavailable: {exc}")
+    sibling = tmp_path / "sibling"
+    sibling.mkdir()
+    rows = [{"path": ".", "access": "read_write"},
+            {"path": str(link), "attached": True, "access": "read_only"},
+            {"path": str(sibling), "attached": True, "access": "read_only"}]
+    data = {"version": 1, "mode": "create", "roots": rows, "excludes": []}
+    manifest = content_roots.manifest_path(vault.root)
+    manifest.write_text(json.dumps(data), encoding="utf8")
+    args = ["--vault", str(vault.root), "detach", str(link)]
+    assert content_roots.resolve_read_path(vault, note) == note.resolve()
+    assert main(args) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert len(content_roots.load(vault.root)["roots"]) == 3
+
+    with VaultCoordinator(vault):
+        assert main(args + ["--fingerprint", preview["manifest_fingerprint"]]) == 2
+    assert json.loads(capsys.readouterr().out)["refused"] == "VAULT_IN_USE"
+
+    data["excludes"] = ["restricted"]
+    manifest.write_text(json.dumps(data), encoding="utf8")
+    assert main(args + ["--fingerprint", preview["manifest_fingerprint"]]) == 2
+    assert json.loads(capsys.readouterr().out)["refused"] == "DETACH_PLAN_STALE"
+
+    plan = content_roots.plan_detach(vault, str(link))
+    assert main(args + ["--fingerprint", plan["manifest_fingerprint"]]) == 0
+    assert json.loads(capsys.readouterr().out)["applied"]
+    assert content_roots.load(vault.root)["roots"] == [rows[0], rows[2]]
+    assert link.is_symlink() and note.read_bytes() == b"pinned source"
+    with pytest.raises(TypeError, match="outside the library"):
+        content_roots.resolve_read_path(vault, note)
+    assert content_roots.resolve_read_path(vault, sibling) == sibling.resolve()
+
+
 # --- the scoped watcher --------------------------------------------------------------
 
 def adopted(docs):
