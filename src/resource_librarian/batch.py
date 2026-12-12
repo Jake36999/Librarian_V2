@@ -611,7 +611,8 @@ def _metadata(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
         if len(topics) > 1 and known.get("primary_topic") in (None, "", UNFILED):
             asks.append(("primary_topic", clerk.topic(listing, topics)))
     results = clerk.run([t for _, t in asks], clerk_endpoint(ctx), ctx.vault.work("queue") / "clerk",
-                        state_write=lambda fn, path: _commit(ctx, fn, targets=(path,))) if asks else []
+                        state_write=lambda fn, path: _commit(ctx, fn, targets=(path,)),
+                        cancel=ctx.extras.get("cancel")) if asks else []
     answered: dict[str, Any] = {}
     evidence: dict[str, dict[str, Any]] = {}
     for (name, _task), result in zip(asks, results):

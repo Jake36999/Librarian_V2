@@ -1710,7 +1710,8 @@ def run_one(task: Task, endpoint: Endpoint, *, max_repairs: int = REPAIR_ATTEMPT
 
 def run(tasks: Sequence[Task], endpoint: Endpoint | None,
         queue_dir: Path | None = None, *,
-        state_write: Callable[[Callable[[], Any], Path], Any] | None = None) -> list[Result]:
+        state_write: Callable[[Callable[[], Any], Path], Any] | None = None,
+        cancel: Any = None) -> list[Result]:
     """Every task, in order of the input. A task a clerk agent has already
     answered uses that answer; the rest go to the endpoint. With no endpoint (or
     one that is unreachable) they are queued, never handed to another model."""
@@ -1726,7 +1727,7 @@ def run(tasks: Sequence[Task], endpoint: Endpoint | None,
         else:
             rest.append(i)
     for i, result in zip(rest, _run(tasks=[tasks[i] for i in rest], endpoint=endpoint,
-                                    queue_dir=queue_dir, state_write=state_write)):
+                                    queue_dir=queue_dir, state_write=state_write, cancel=cancel)):
         results[i] = result
         if queue_dir is not None and result.status not in ("queued", "error"):
             # Answered now by the model: a copy queued earlier, when no model could take it, is
@@ -1741,7 +1742,8 @@ def run(tasks: Sequence[Task], endpoint: Endpoint | None,
 
 def _run(tasks: Sequence[Task], endpoint: Endpoint | None,
          queue_dir: Path | None,
-         state_write: Callable[[Callable[[], Any], Path], Any] | None = None) -> list[Result]:
+         state_write: Callable[[Callable[[], Any], Path], Any] | None = None,
+         cancel: Any = None) -> list[Result]:
     if not tasks:
         return []
     if endpoint is None:
@@ -1755,19 +1757,43 @@ def _run(tasks: Sequence[Task], endpoint: Endpoint | None,
             groups.setdefault(id(target), (target, []))[1].append(i)
         out: dict[int, Result] = {}
         for target, indexes in groups.values():
-            for i, result in zip(indexes, _run([tasks[i] for i in indexes], target, queue_dir, state_write)):
+            for i, result in zip(indexes, _run([tasks[i] for i in indexes], target, queue_dir, state_write, cancel)):
                 out[i] = result
         return [out[i] for i in range(len(tasks))]
     def complete_one(task):
+        if cancel is not None and cancel.is_set():
+            return _queue(task, queue_dir, "cancelled before dispatch", state_write)
         try:
             return run_one(task, endpoint)
         except ClerkUnavailable as exc:
             return _queue(task, queue_dir, str(exc), state_write)
 
-    if endpoint.concurrency <= 1 or len(tasks) <= 1:
-        return [complete_one(t) for t in tasks]
-    with ThreadPoolExecutor(max_workers=endpoint.concurrency) as pool:
-        return list(pool.map(complete_one, tasks))
+    def batch(group, limit):
+        if limit <= 1 or len(group) <= 1:
+            return [complete_one(t) for t in group]
+        with ThreadPoolExecutor(max_workers=limit) as pool:
+            return list(pool.map(complete_one, group))
+
+    # A profiled Router otherwise inherits Endpoint.concurrency == 1 and
+    # serializes every task. Group by the actual route as Router does, while
+    # keeping this one wrapper's shared profile budget and reservation lock.
+    from .agent_runtime import ProfiledEndpoint
+    if isinstance(endpoint, ProfiledEndpoint) and isinstance(endpoint.endpoint, Router):
+        groups: dict[int, tuple[Endpoint | None, list[int]]] = {}
+        for i, task in enumerate(tasks):
+            target = endpoint.endpoint.for_task(task.kind.name)
+            groups.setdefault(id(target), (target, []))[1].append(i)
+        out: dict[int, Result] = {}
+        for target, indexes in groups.values():
+            limit = max(1, int(getattr(target, "concurrency", 1) or 1))
+            ceiling = max(0, int(getattr(target, "concurrency_ceiling", 0) or 0))
+            if ceiling:
+                limit = min(limit, ceiling)
+            limit = min(limit, endpoint.profile.concurrency_limit)
+            for i, result in zip(indexes, batch([tasks[i] for i in indexes], limit)):
+                out[i] = result
+        return [out[i] for i in range(len(tasks))]
+    return batch(tasks, endpoint.concurrency)
 
 
 

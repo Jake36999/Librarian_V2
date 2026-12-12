@@ -197,3 +197,81 @@ def test_profile_store_versions_each_vault_scoped_edit(vault):
     assert second["revision"] == first["revision"] + 1
     history = store.history("field-research")
     assert [row["profile"]["output_budget"] for row in history] == [200, 100]
+
+
+def test_profiled_router_batches_by_route_with_shared_profile_budget():
+    import threading
+    from resource_librarian import clerk
+
+    lock = threading.Lock()
+    parallel_barrier = threading.Barrier(2, timeout=3)
+    entered = {"parallel": 0, "serial": 0}
+    active = {"parallel": 0, "serial": 0}
+    peak = {"parallel": 0, "serial": 0}
+    def responder(route):
+        def run(payload):
+            with lock:
+                active[route] += 1
+                entered[route] += 1
+                entry = entered[route]
+                peak[route] = max(peak[route], active[route])
+            try:
+                if route == "parallel" and entry <= 2:
+                    parallel_barrier.wait()
+                return {"terms": []} if route == "serial" else {"bullets": []}
+            finally:
+                with lock:
+                    active[route] -= 1
+        return run
+    parallel = clerk.Scripted(responder("parallel"), concurrency=4)
+    parallel.concurrency_ceiling = 2
+    serial = clerk.Scripted(responder("serial"), concurrency=1)
+    router = clerk.Router(parallel, {"terms": serial})
+    profile = AgentProfile("batch-clerk", "clerk", output_budget=100,
+                           token_budget=10000, concurrency_limit=3)
+    wrapped = ProfiledEndpoint(router, profile, gate=ProfileRunGate())
+    tasks = [clerk.uses(f"source {i}") for i in range(6)] + [clerk.terms("example text") for _ in range(3)]
+    results = clerk.run(tasks, wrapped)
+    assert [r.task_id for r in results] == [task.id for task in tasks]
+    assert peak == {"parallel": 2, "serial": 1}
+    assert all(r.status == "ok" for r in results)
+    assert wrapped._reserved_tokens > 0
+
+
+def test_profiled_router_queues_before_dispatch_when_budget_is_exhausted(tmp_path):
+    from resource_librarian import clerk
+    seen = []
+    target = clerk.Scripted(lambda payload: seen.append(payload) or {"bullets": []}, concurrency=4)
+    wrapped = ProfiledEndpoint(clerk.Router(target, {}), AgentProfile(
+        "tight-router", "clerk", output_budget=50, token_budget=1, concurrency_limit=4))
+    tasks = [clerk.uses(f"source {i}") for i in range(4)]
+    results = clerk.run(tasks, wrapped, tmp_path / "queue")
+    assert all(result.status == "queued" for result in results)
+    assert seen == []
+
+
+def test_profiled_router_cancellation_queues_not_started_tasks(tmp_path):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from resource_librarian import clerk
+    started = threading.Barrier(3, timeout=5)
+    release = threading.Event()
+    cancel = threading.Event()
+    seen = []
+    def respond(payload):
+        seen.append(payload["user"])
+        started.wait()
+        assert release.wait(5)
+        return {"bullets": []}
+    target = clerk.Scripted(respond, concurrency=2)
+    wrapped = ProfiledEndpoint(clerk.Router(target, {}), AgentProfile(
+        "cancellable", "clerk", output_budget=100, concurrency_limit=2))
+    tasks = [clerk.uses(f"source {i}") for i in range(6)]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(clerk.run, tasks, wrapped, tmp_path / "queue", cancel=cancel)
+        started.wait()
+        cancel.set()
+        release.set()
+        results = future.result(timeout=10)
+    assert len(seen) == 2
+    assert [row.status for row in results] == ["ok", "ok", "queued", "queued", "queued", "queued"]
