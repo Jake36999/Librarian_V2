@@ -153,3 +153,5 @@ def test_detach_refresh_failure_invalidates_recent_index(served, tmp_path, monke
         "root": str(root), "fingerprint": preview["manifest_fingerprint"]})
     assert status == 200 and done["index_state"] == "refresh_required: OSError"
     assert not _refreshed_recently(ctx, app.index_service._index)
+    status, result = client.post("/api/tool/search", {"arguments": {"query": "external"}})
+    assert status != 200 or result.get("error"), result
