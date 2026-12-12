@@ -26,7 +26,8 @@ from .vault import now_iso
 # Geo-Grapher tools (2026-11-20); 22 once request_budget joined the tail tools, the same day;
 # 56 after Round 1-3 added FOLDER_INTAKE + vault-status tail tools (contribute no-session fast path
 # reaches 50 permitted tools; 40 silently clipped tickets/agenda/staging_list off the tail).
-MAX_BUNDLE_TOOLS = 56
+# Include all ordinary Work intake and library-status tools without clipping.
+MAX_BUNDLE_TOOLS = 57
 SMALL_WINDOW_TOKENS = 32768
 SMALL_WINDOW_CAP = 18
 SMALL_WINDOW_PRIORITY = (

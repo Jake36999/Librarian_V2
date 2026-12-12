@@ -5,6 +5,7 @@ from resource_librarian.agent_runtime import (
     BUNDLE_TAIL,
     FOLDER_INTAKE,
     MAX_BUNDLE_TOOLS,
+    WORK_INTAKE,
     bundle_selection,
 )
 from resource_librarian.loop import narrowed
@@ -63,6 +64,7 @@ def test_no_bundle_truncation():
         if not phase_id:
             expected.extend(BUNDLES["read"].names)
             expected.extend(FOLDER_INTAKE)
+            expected.extend(WORK_INTAKE)
         elif purpose in ("add_project", "start_pursuit"):
             expected.extend(FOLDER_INTAKE)
         expected.extend(BUNDLE_TAIL)
