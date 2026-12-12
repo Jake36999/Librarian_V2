@@ -234,8 +234,11 @@ KINDS: dict[str, Kind] = {k.name: k for k in (
           "properties": {
               "bottom_line": {"type": "string", "maxLength": 220},
               "what_it_solves": {"type": "string", "maxLength": 600},
+              "bottom_line_quote": {"type": "string", "maxLength": 300},
+              "what_it_solves_quote": {"type": "string", "maxLength": 300},
               "confident": {"type": "boolean"}}},
-         temperature=0.2, max_tokens=600, bullet_fields=("bottom_line", "what_it_solves")),
+         temperature=0.2, max_tokens=850, bullet_fields=("bottom_line", "what_it_solves"),
+         quote_fields=("bottom_line_quote", "what_it_solves_quote")),
     Kind("points", "say what a passage of a text itself claims, argues or explains",
          _bullets(max_items=5, chars=READING_CHARS), temperature=0.15, max_tokens=800,
          chunk_chars=6000, bullet_fields=("bullets",), rules=QUANTITATIVE_RULES),
@@ -617,9 +620,11 @@ def bottom_line(evidence: str) -> Task:
     """Unframed: the sentence a reader acts on, drafted from evidence alone."""
     return Task(KINDS["bottom_line"], evidence, (
         "Below is evidence about a source. From it alone:\n"
-        "- `bottom_line`: one sentence saying what this specifically is and does.\n"
-        "- `what_it_solves`: two or three sentences on the problem it addresses, "
-        "stated so someone in an unrelated field could follow.\n"
+        "- `bottom_line`: one sentence, at most 220 characters, saying what it is and does.\n"
+        "- `what_it_solves`: at most 600 characters, explaining the problem and key conditions "
+        "in plain language.\n"
+        "- Include `bottom_line_quote` and `what_it_solves_quote`: one exact supporting excerpt "
+        "(at most 300 characters) for each field. Preserve limits and conditions.\n"
         "Use only what the evidence states. Set `confident` to false if the evidence is "
         "too thin to say."))
 
@@ -1088,7 +1093,13 @@ def verify(task: Task, value: dict[str, Any]) -> tuple[str, dict[str, Any], list
     dropped: list[str] = []
     value = dict(value)
     if value.get("confident") is False:
+        if task.kind.name == "bottom_line":
+            for name in task.kind.quote_fields:
+                excerpt = value.get(name)
+                if isinstance(excerpt, str) and excerpt and not quoted(excerpt, chunk):
+                    value[name] = ""
         return "not_confident", value, dropped
+    anchored_paraphrase = False
     for name in task.kind.bullet_fields:
         item = value.get(name)
         if isinstance(item, list):
@@ -1096,8 +1107,13 @@ def verify(task: Task, value: dict[str, Any]) -> tuple[str, dict[str, Any], list
             dropped += [f"{name}: {b}" for b in item if b not in kept]
             value[name] = kept
         elif isinstance(item, str) and item and not grounded(item, chunk):
-            dropped.append(f"{name}: {item}")
-            value[name] = ""
+            excerpt = value.get(f"{name}_quote", "")
+            if (task.kind.name == "bottom_line" and isinstance(excerpt, str)
+                    and len(excerpt.split()) >= 5 and quoted(excerpt, chunk)):
+                anchored_paraphrase = True
+            else:
+                dropped.append(f"{name}: {item}")
+                value[name] = ""
     for name in task.kind.quote_fields:
         item = value.get(name)
         if isinstance(item, list):
@@ -1128,7 +1144,7 @@ def verify(task: Task, value: dict[str, Any]) -> tuple[str, dict[str, Any], list
                 value["failing_input"] = failing_input(fi)
             except TypeError as exc:
                 dropped.append(f"failing_input: {exc}")
-    if task.kind.name == "bottom_line" and not value.get("bottom_line"):
+    if task.kind.name == "bottom_line" and (anchored_paraphrase or not value.get("bottom_line")):
         return "not_confident", value, dropped
     if task.kind.name == "terms":
         kept_terms = [t for t in value.get("terms", []) if isinstance(t, dict)
@@ -1680,6 +1696,9 @@ def run_one(task: Task, endpoint: Endpoint) -> Result:
             problems = "; ".join(_check(value, task.kind.schema))
         if not problems:
             status, value, dropped = verify(task, value)
+            if task.kind.name == "bottom_line" and reductions and status == "ok":
+                # Shortening can remove qualifiers. Keep the preview for person review.
+                status = "not_confident"
             return Result(task.kind.name, task.id, status, value, dropped + reductions, model=model,
                           attempts=attempt + 1)
     return Result(task.kind.name, task.id, "refused", problems=problems, model=model,

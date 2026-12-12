@@ -9077,10 +9077,17 @@ var Staging = class {
           h("label", { class: "f", for: "lib-bl" }, interrupted ? "Bottom Line (previously approved; review it)" : draft.bottom_line ? `Bottom Line (drafted by ${draft.model || "the clerk"}; edit it)` : "Bottom Line"),
           // ACCEPT-02, 2026-11-19: a draft the clerk was not confident in is kept, not hidden; a
           // person confirms or rewrites it before it is accepted.
-          draft.status === "not_confident" && draft.bottom_line ? h("p", { class: "warn" }, "The clerk drafted this but was not confident in it. Check it against the evidence before accepting.") : null,
+          draft.status === "not_confident" && draft.bottom_line ? h("p", { class: "warn" }, "Check this draft and its conditions against the evidence before accepting.") : null,
           bottom,
           h("label", { class: "f", for: "lib-solves" }, "What it solves"),
           solves,
+          draft.bottom_line_quote || draft.what_it_solves_quote ? h(
+            "details",
+            { class: "review-evidence", open: draft.status === "not_confident" },
+            h("summary", {}, "Excerpts used by the Clerk"),
+            draft.bottom_line_quote ? h("blockquote", {}, draft.bottom_line_quote) : null,
+            draft.what_it_solves_quote && draft.what_it_solves_quote !== draft.bottom_line_quote ? h("blockquote", {}, draft.what_it_solves_quote) : null
+          ) : null,
           isModel ? h(
             "div",
             {},
@@ -9089,7 +9096,7 @@ var Staging = class {
             h("label", { class: "f" }, "Suggested tier (a first guess)"),
             h("div", { class: "seg", role: "group", "aria-label": "Suggested tier" }, tierButtons)
           ) : null,
-          (draft.dropped ?? []).length ? h("p", { class: "note" }, `Dropped from the draft as ungrounded: ${draft.dropped.join("; ")}`) : null,
+          (draft.dropped ?? []).length ? h("p", { class: "note" }, `Draft checks: ${draft.dropped.join("; ")}`) : null,
           reason,
           h(
             "div",

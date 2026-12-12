@@ -278,3 +278,29 @@ def test_a_task_answered_by_the_model_leaves_no_queued_copy(tmp_path):
     assert queued.status == "queued" and list(tmp_path.glob("*.json"))
     clerk.run([task], clerk.Scripted(lambda p: {"bullets": []}), tmp_path)
     assert not list(tmp_path.glob("*.json"))
+
+
+def test_bottom_line_keeps_source_anchored_paraphrase_for_review():
+    evidence = "A local scheduler queues pending deliveries during connection failures."
+    proposed = {"bottom_line": "An offline dispatcher holds messages until access returns.",
+                "what_it_solves": "Prevents lost messages when a link drops.", "confident": True}
+    task = clerk.bottom_line(evidence)
+    anchored = clerk.run_one(task, scripted({**proposed, "bottom_line_quote": evidence,
+                                             "what_it_solves_quote": evidence}))
+    assert anchored.status == "not_confident"
+    assert anchored.value["bottom_line"] == proposed["bottom_line"]
+    assert anchored.value["what_it_solves_quote"] == evidence
+
+    unsupported = clerk.run_one(task, scripted({**proposed, "bottom_line_quote": "A made up quote."}))
+    assert unsupported.status == "not_confident"
+    assert unsupported.value["bottom_line"] == ""
+    assert unsupported.value["bottom_line_quote"] == ""
+
+
+def test_reduced_bottom_line_cannot_be_accepted_as_an_already_verified_draft():
+    sentence = "A local scheduler queues pending deliveries during connection failures."
+    result = clerk.run_one(clerk.bottom_line(sentence), scripted({
+        "bottom_line": (sentence + " ") * 5, "what_it_solves": sentence, "confident": True}))
+    assert result.status == "not_confident"
+    assert 0 < len(result.value["bottom_line"]) <= 220
+    assert result.dropped
