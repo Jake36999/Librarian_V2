@@ -82,15 +82,20 @@ def test_coordinated_core_applies_detach_and_cleanup_with_its_writer(vault, tmp_
     manifest = content_roots.manifest_path(vault.root)
     manifest.write_text(json.dumps({"version": 1, "mode": "create", "roots": [
         {"path": ".", "access": "read_write"},
-        {"path": str(root), "attached": True, "access": "read_only"}], "excludes": []}), encoding="utf8")
+        {"path": str(root), "attached": True, "access": "read_only",
+         "authorship": "owner_created", "purpose": "own-docs"}], "excludes": []}), encoding="utf8")
     store = StagingStore(vault)
     store.add(_prepared_noise("candidate"))
     app = App(vault, coordinate=True, keys=KeyStore(use_keyring=False))
     try:
         watcher_before = app.watcher.health()["scope"]["roots"]
+        app.index_service.refresh()
+        note_key = (root / "source.md").resolve().as_posix()
+        assert app.index_service.run(lambda idx: note_key in idx._indexed_metadata())
         plan = app.preview_content_detach(str(root))
         done = app.apply_content_detach(str(root), plan["manifest_fingerprint"])
         assert done["applied"] and done["index_state"] == "refreshed"
+        assert not app.index_service.run(lambda idx: note_key in idx._indexed_metadata())
         assert app.watcher.health()["scope"]["roots"] == watcher_before
         assert (root / "source.md").read_text(encoding="utf8") == "keep"
         preview = app.preview_folder_prune()
