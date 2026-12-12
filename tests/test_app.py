@@ -213,14 +213,15 @@ def test_verified_release_lead_first_run_requires_a_visible_l1_checkpoint_then_s
         "expires_at": "2027-01-01T00:00:00+00:00",
         "qualification_artifacts": [{"id": "ci://golden/openai", "sha256": "b" * 64}],
     }
+    from resource_librarian import __version__
     manifest = {
-        "schema_version": 2, "release_status": "stable", "release_version": "3.0.0",
+        "schema_version": 2, "release_status": "stable", "release_version": __version__,
         "signing": {"status": "signed", "verification": {
             "id": "ci-signature", "verified_at": "2026-10-01T01:00:00+00:00"}},
         "contract": {"protocol_version": route["protocol_version"],
                      "tool_contract_version": RELEASE_TOOL_CONTRACT_VERSION,
                      "prompt_contract_version": RELEASE_PROMPT_CONTRACT_VERSION,
-                     "core_version_range": ">=3.0.0,<3.1.0"}, "leads": [lead],
+                     "core_version_range": f"=={__version__}"}, "leads": [lead],
     }
     manifest["integrity"] = digest(manifest)
     from resource_librarian.hosts import release_leads
@@ -436,6 +437,7 @@ def test_route_readiness_uses_the_selected_profiles_runtime_role_for_evidence(se
     app.profile_save({"id": "field-lead", "role": "lead", "permission_ceiling": "contribute",
                       "allowed_bundles": ["session", "research"]})
     observed_roles = []
+    app.settings.data["tiers"] = [{"provider": "preset-openai", "model": "fixture-model"}]
     original = app._qualification_fingerprints
 
     def capture(host_id, model, role):
