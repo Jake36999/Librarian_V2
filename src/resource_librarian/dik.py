@@ -136,10 +136,49 @@ def repository(vault: Vault, source: str, evidence_ids: list[str],
                         source, "setting", str(env.get("file", "")), str(env.get("name")),
                         revision=rev, method=method, evidence=record.id,
                         credential=bool(env.get("credential")))
+    # Native evidence is usable only when it is intact and unambiguously tied
+    # to the same hosted tree as the survey. Never promote a timestamp or a
+    # different shallow checkout into source evidence.
+    trees = {str(r.payload["tree_sha"]) for r in records
+             if r.kind == "survey" and r.payload.get("tree_sha")}
+    analyses = [r for r in records if r.kind == "repository_analysis" and len(trees) == 1
+                and str(r.payload.get("tree_sha") or "") in trees and store.intact(r)]
+    native = analyses[-1] if analyses else None
+    native_files = native.payload.get("files", {}) if native else {}
+    if not isinstance(native_files, dict):
+        native_files = {}
+    for path, entry in native_files.items():
+        if not isinstance(entry, dict):
+            continue
+        spans = entry.get("symbols") or []
+        data[f"module:{path}"] = _datum(
+            source, "module", path, posixpath.basename(path), revision=str(revision),
+            method="native static analysis", evidence=native.id,
+            symbols=[s.get("name", "") for s in spans if isinstance(s, dict)],
+            symbol_spans=spans, source_sha256=entry.get("sha256", ""),
+            unresolved_imports=entry.get("unresolved", []),
+            dynamic_imports=entry.get("dynamic_imports", []),
+            parse_errors=entry.get("parse_errors", []), is_test=bool(entry.get("test")))
+    # Replace the bounded survey's import guesses for analyzed modules; keep
+    # other relationships and label native edges as static, not execution.
+    imports = [item for item in imports if item.get("file") not in native_files]
     edges = _relations(source, data, imports, files, revision)
-    return {"source": source, "kind": "repository", "revision": revision, "built_at": now_iso(),
-            "coverage": "partial (a bounded survey)" if len(files) >= 200 else "surveyed",
-            "data": list(data.values()), "information": _dedupe(edges)}
+    for path, entry in native_files.items():
+        if not isinstance(entry, dict):
+            continue
+        for target in entry.get("imports") or []:
+            if target in native_files:
+                edges.append(_edge("imports", f"module:{path}", f"module:{target}",
+                                   "native static import", evidence=native.id))
+    result = {"source": source, "kind": "repository", "revision": revision, "built_at": now_iso(),
+              "coverage": "partial (a bounded survey)" if len(files) >= 200 else "surveyed",
+              "data": list(data.values()), "information": _dedupe(edges)}
+    if native:
+        result["coverage"] = "native static analysis with explicit omissions"
+        result["analysis_coverage"] = {"evidence": native.id,
+                                       "omitted": native.payload.get("omitted", {}),
+                                       "unresolved_is_not_runtime_proof": True}
+    return result
 
 
 

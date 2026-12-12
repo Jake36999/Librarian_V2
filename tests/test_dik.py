@@ -195,3 +195,42 @@ def test_an_accepted_document_is_rebuilt_from_its_file(vault):
     record = dik.load(vault, "plans")
     assert [d["name"] for d in record["data"]] == ["Chapter 1: Anchoring", "Chapter 2: Remedies"]
     assert all(d["coverage"] == "not opened" for d in record["data"])   # never deep-read
+
+
+def test_native_repository_evidence_extends_dik_only_for_the_pinned_tree(vault):
+    store = EvidenceStore(vault)
+    ids = repo_evidence(vault)
+    def evidence(tree, path):
+        return store.put("repository_analysis", "https://github.com/acme/planner", {
+            "tree_sha": tree, "files": {path: {"sha256": "a" * 64,
+                "symbols": [{"name": "Deep.method", "line_start": 2, "line_end": 5}],
+                "imports": ["planner/util.py"], "unresolved": ["external"],
+                "dynamic_imports": [{"line": 6, "kind": "python_dynamic_import_candidate"}],
+                "parse_errors": [], "test": False},
+                "planner/util.py": {"sha256": "b" * 64, "symbols": [], "imports": [],
+                                    "unresolved": [], "test": False}}, "omitted": {"paper.pdf": "unsupported_language"}}).id
+    wrong = evidence("different-tree", "wrong.py")
+    right = evidence("abc123", "planner/new.py")
+    record = dik.repository(vault, "acme - planner", ids + [wrong, right])
+    rows = {row["id"]: row for row in record["data"]}
+    assert "module:wrong.py" not in rows
+    module = rows["module:planner/new.py"]
+    assert module["evidence"] == right and module["source_sha256"] == "a" * 64
+    assert module["symbol_spans"][0]["line_end"] == 5
+    assert module["dynamic_imports"][0]["line"] == 6
+    assert any(edge["from"] == "module:planner/new.py" and edge["to"] == "module:planner/util.py"
+               and edge["evidence"] == right for edge in record["information"])
+    assert record["analysis_coverage"]["omitted"]["paper.pdf"] == "unsupported_language"
+
+
+def test_native_repository_evidence_is_not_used_when_survey_trees_conflict(vault):
+    store = EvidenceStore(vault)
+    ids = repo_evidence(vault)
+    ids.append(store.put("survey", "https://github.com/acme/planner", {
+        "paths": ["other.py"], "tree_sha": "different"}).id)
+    ids.append(store.put("repository_analysis", "https://github.com/acme/planner", {
+        "tree_sha": "abc123", "files": {"claimed.py": {"sha256": "a" * 64,
+        "symbols": [], "imports": [], "unresolved": [], "test": False}}, "omitted": {}}).id)
+    result = dik.repository(vault, "acme - planner", ids)
+    assert "analysis_coverage" not in result
+    assert all(row["id"] != "module:claimed.py" for row in result["data"])
