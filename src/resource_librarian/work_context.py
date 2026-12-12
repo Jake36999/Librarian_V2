@@ -14,13 +14,14 @@ from typing import Any
 
 from .coordination import atomic_write_text
 from .registry import REGISTRY
+from .rules import Refusal
 from .work_ledger import WorkError, canonical, digest
 
 SOURCE_TOOLS = {"read_file", "get_note", "read_project", "read_source_file", "read_source_section"}
 # A source longer than this is delivered as parts behind durable references, never cut.
 PART_CHARS = 100_000
 HARD_LIMIT_CHARS = 20_000_000
-SETTINGS = {"assembler_version": "librarian-native-2", "part_chars": PART_CHARS,
+SETTINGS = {"assembler_version": "librarian-native-3", "part_chars": PART_CHARS,
             "redaction": "secret-values-v1"}
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".csv", ".toml", ".yaml", ".yml", ".ini", ".cfg"}
 SCRIPT_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
@@ -177,6 +178,40 @@ def _default_tool(source: dict) -> str:
     return "read_project" if isinstance(args, dict) and args.get("project") else "read_file"
 
 
+def _page_identity(result: dict) -> tuple:
+    return tuple(result.get(field) for field in
+                 ("path", "version", "revision", "sha256", "original_sha256", "total_chars", "dirty"))
+
+
+def _paged_source(child: Any, tool: str, args: dict, result: dict) -> tuple[str, dict]:
+    identity = _page_identity(result)
+    parts: list[str] = []
+    offset = int(result.get("offset") or 0)
+    total = 0
+    while True:
+        text = result.get("text")
+        if (result.get("error") or result.get("error_detail") or result.get("is_error")
+                or not isinstance(text, str)):
+            raise WorkError("source page could not be read")
+        if result.get("offset", 0) != offset or _page_identity(result) != identity:
+            raise WorkError("source revision or page coverage changed while context was assembled; prepare again")
+        total += len(text)
+        if total > HARD_LIMIT_CHARS:
+            raise WorkError("source exceeds the hard assembly bound; select sections")
+        parts.append(text)
+        next_offset = result.get("next_offset")
+        if not result.get("truncated"):
+            end = offset + len(text)
+            available = result.get("total_chars")
+            if next_offset is not None or (type(available) is int and end != available):
+                raise WorkError("source page ended before its stated coverage")
+            return "".join(parts), result
+        if not text or type(next_offset) is not int or next_offset != offset + len(text):
+            raise WorkError("source paging stopped without delivering a complete part")
+        offset = next_offset
+        result = REGISTRY.call(tool, {**args, "offset": offset}, child)
+
+
 def assemble(ctx: Any, sources: list[dict]) -> dict:
     """Every acquisition goes through Registry: artifacts never grant read authority."""
     if not isinstance(sources, list) or not 1 <= len(sources) <= 100:
@@ -218,19 +253,16 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
             if (not isinstance(result, dict) or result.get("error") or result.get("is_error")
                     or result.get("structured_result_withheld")):
                 raise WorkError("source read refused or unavailable")
-            pages = []
-            # read_project pages the same way (A2.5); it used to cut a long file at 20,000
-            # characters, and the cut text was assembled as if it were the whole file.
-            if tool in ("read_file", "read_project", "read_source_file") and not result.get("error"):
-                while result.get("truncated") and result.get("next_offset") is not None:
-                    pages.append(result.get("text", ""))
-                    if sum(map(len, pages)) > HARD_LIMIT_CHARS:
-                        raise WorkError("source exceeds the hard assembly bound; select sections")
-                    following = REGISTRY.call(tool, {**args, "offset": result["next_offset"]}, child)
-                    if following.get("error") or following.get("offset", 0) <= result.get("offset", -1):
-                        raise WorkError("source paging failed")
-                    result = following
-            content = "".join(pages) + _content(result)
+            if tool in {"read_file", "read_project", "read_source_file"} and isinstance(result.get("text"), str):
+                first_offset = int(result.get("offset") or 0)
+                content, result = _paged_source(child, tool, args, result)
+                entry["source_view"] = {"kind": "suffix" if first_offset else "full",
+                                        "start_char": first_offset,
+                                        "end_char": first_offset + len(content)}
+            else:
+                if result.get("error_detail") or result.get("truncated"):
+                    raise WorkError("source did not supply complete bounded evidence")
+                content = _content(result)
             if source.get("start_line") is not None or source.get("end_line") is not None:
                 start, end = source.get("start_line", 1), source.get("end_line", len(content.splitlines()))
                 if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(content.splitlines()):
@@ -251,8 +283,9 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
                          parse_status="text_available; structure_not_requested")
             if result.get("revision"):
                 entry["revision"] = result["revision"]
-            if isinstance(result.get("sha256"), str):
-                entry["original_sha256"] = result["sha256"]
+            original = result.get("original_sha256", result.get("sha256"))
+            if isinstance(original, str):
+                entry["original_sha256"] = original
             if "dirty" in result:
                 entry["dirty"] = result["dirty"]
             if tool == "read_project":

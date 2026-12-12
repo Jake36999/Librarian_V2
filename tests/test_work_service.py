@@ -1432,3 +1432,35 @@ def test_commission_can_choose_only_pinned_work_route_and_dispatches_it(vault):
     assert updated["readiness"]["models"]["lead"] == "lead-alternate"
     assert workers["lead"].calls == 0
     assert workers["alternate_lead"].calls == 1
+
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_project_context_pins_the_revision_across_later_pages(vault, monkeypatch, drift):
+    seen = []
+
+    def call(tool, args, ctx):
+        assert tool == "read_project"
+        offset = args.get("offset", 0)
+        seen.append(offset)
+        return {"text": "first " if offset == 0 else "later evidence",
+                "path": "component.py", "offset": offset,
+                "truncated": offset == 0, "next_offset": 6 if offset == 0 else None,
+                "total_chars": 20, "dirty": False,
+                "revision": "bbb" if drift and offset else "aaa", "sha256": "a" * 64}
+
+    monkeypatch.setattr(REGISTRY, "call", call)
+    out = assemble(person(vault), [{"id": "component", "reason": "Read the implementation",
+        "arguments": {"path": "component.py", "project": "Fixture"}}])
+    assert seen == [0, 6]
+    row = out["sources"][0]
+    if drift:
+        assert out["required_gaps"] == ["component"]
+        assert "source revision" in row["gap"]
+        assert "text" not in row
+    else:
+        assert out["complete"]
+        assert row["text"] == "first later evidence"
+        assert row["source_view"] == {"kind": "full", "start_char": 0, "end_char": 20}
+        extracts = {"extracts": [{"source_id": row["id"], "quote": "later evidence", "locator": "line 1"}]}
+        assert check_extracts(out, extracts) == []
+        assert extracts["extracts"][0]["locator"]["start_char"] == 6
