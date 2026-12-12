@@ -1144,8 +1144,11 @@ def verify(task: Task, value: dict[str, Any]) -> tuple[str, dict[str, Any], list
                 value["failing_input"] = failing_input(fi)
             except TypeError as exc:
                 dropped.append(f"failing_input: {exc}")
-    if task.kind.name == "bottom_line" and (anchored_paraphrase or not value.get("bottom_line")):
-        return "not_confident", value, dropped
+    if task.kind.name == "bottom_line":
+        if anchored_paraphrase and value.get("bottom_line"):
+            return "needs_review", value, dropped
+        if not value.get("bottom_line"):
+            return "not_confident", value, dropped
     if task.kind.name == "terms":
         kept_terms = [t for t in value.get("terms", []) if isinstance(t, dict)
                       and quoted(t.get("sentence", ""), chunk)
@@ -1698,7 +1701,7 @@ def run_one(task: Task, endpoint: Endpoint) -> Result:
             status, value, dropped = verify(task, value)
             if task.kind.name == "bottom_line" and reductions and status == "ok":
                 # Shortening can remove qualifiers. Keep the preview for person review.
-                status = "not_confident"
+                status = "needs_review"
             return Result(task.kind.name, task.id, status, value, dropped + reductions, model=model,
                           attempts=attempt + 1)
     return Result(task.kind.name, task.id, "refused", problems=problems, model=model,

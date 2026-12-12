@@ -430,6 +430,9 @@ def _review(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
             return {"status": "partial", "draft": "not_confident",
                     "reason": "the clerk answered, but its Bottom Line did not rest on the source's "
                               "own words; a person writes it, or a fuller reading gives it more to go on"}
+    if draft == "needs_review":
+        return {"status": "partial", "draft": draft,
+                "reason": "check the draft and its source excerpts in Staging"}
     if draft in ("refused", "error"):
         return {"status": "failed", "draft": draft,
                 "reason": f"the clerk's Bottom Line draft {'was refused' if draft == 'refused' else 'failed'}"}

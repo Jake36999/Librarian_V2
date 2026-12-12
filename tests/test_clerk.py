@@ -287,7 +287,7 @@ def test_bottom_line_keeps_source_anchored_paraphrase_for_review():
     task = clerk.bottom_line(evidence)
     anchored = clerk.run_one(task, scripted({**proposed, "bottom_line_quote": evidence,
                                              "what_it_solves_quote": evidence}))
-    assert anchored.status == "not_confident"
+    assert anchored.status == "needs_review"
     assert anchored.value["bottom_line"] == proposed["bottom_line"]
     assert anchored.value["what_it_solves_quote"] == evidence
 
@@ -301,6 +301,6 @@ def test_reduced_bottom_line_cannot_be_accepted_as_an_already_verified_draft():
     sentence = "A local scheduler queues pending deliveries during connection failures."
     result = clerk.run_one(clerk.bottom_line(sentence), scripted({
         "bottom_line": (sentence + " ") * 5, "what_it_solves": sentence, "confident": True}))
-    assert result.status == "not_confident"
+    assert result.status == "needs_review"
     assert 0 < len(result.value["bottom_line"]) <= 220
     assert result.dropped

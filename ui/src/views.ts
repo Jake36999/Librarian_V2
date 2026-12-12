@@ -766,6 +766,7 @@ export class Staging {
     if (item.kind === "import") return this.showImport(item);
     if (item.ref && (item.status === "queued" || item.status === "failed")) return this.showQueued(item);
     const draft = item.review?.draft ?? {};
+    const draftNeedsReview = ["not_confident", "needs_review"].includes(draft.status);
     const bottom = h("textarea", { class: "f", id: "lib-bl", placeholder: "One or two sentences: what this is, from the evidence." }) as HTMLTextAreaElement;
     bottom.value = draft.bottom_line ?? "";
     const solves = h("textarea", { class: "f short", id: "lib-solves", placeholder: "What problem it solves, for whom." }) as HTMLTextAreaElement;
@@ -979,13 +980,13 @@ export class Staging {
             : draft.bottom_line ? `Bottom Line (drafted by ${draft.model || "the clerk"}; edit it)` : "Bottom Line"),
           // ACCEPT-02, 2026-11-19: a draft the clerk was not confident in is kept, not hidden; a
           // person confirms or rewrites it before it is accepted.
-          draft.status === "not_confident" && draft.bottom_line
+          draftNeedsReview && draft.bottom_line
             ? h("p", { class: "warn" }, "Check this draft and its conditions against the evidence before accepting.")
             : null,
           bottom,
           h("label", { class: "f", for: "lib-solves" }, "What it solves"), solves,
           draft.bottom_line_quote || draft.what_it_solves_quote
-            ? h("details", {class:"review-evidence", open:draft.status === "not_confident"},
+            ? h("details", {class:"review-evidence", open:draftNeedsReview},
                 h("summary", {}, "Excerpts used by the Clerk"),
                 draft.bottom_line_quote ? h("blockquote", {}, draft.bottom_line_quote) : null,
                 draft.what_it_solves_quote && draft.what_it_solves_quote !== draft.bottom_line_quote

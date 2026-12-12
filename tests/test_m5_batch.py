@@ -186,3 +186,19 @@ def test_a_library_without_geo_grapher_reads_a_pdf_as_enriched_not_partial(vault
     monkeypatch.setattr(batch.reading, "progress", lambda item: {"chunks": 1, "read": 1})
     out = batch._publish(Context(tier="curate", vault=vault, extras={}), {"id": "p", "name": "P", "file": "Inbox/p.pdf"})
     assert out["status"] == "not_applicable" and "not enabled" in out["reason"]
+
+
+def test_person_review_draft_is_not_regenerated_in_batch(monkeypatch):
+    from resource_librarian import batch
+
+    calls = []
+
+    def review(name, args, ctx):
+        calls.append((name, args))
+        return {"draft": {"status": "needs_review"}}
+
+    monkeypatch.setattr(batch.REGISTRY, "call", review)
+    result = batch._review(None, {"id": "paper"})
+    assert calls == [("staging_review", {"item_id": "paper"})]
+    assert result["status"] == "partial"
+    assert result["draft"] == "needs_review"
