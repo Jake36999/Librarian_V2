@@ -110,6 +110,8 @@ def accept_workflow(ctx: Context, name: str) -> dict:
 def _run(ctx: Context, name: str, inputs: dict | None, kind: str) -> dict:
     library = _library(ctx)
     d = library.get(name)
+    if d.kind == "sprint":
+        raise TypeError(f"{name!r} is a sprint; start it from the installed app’s Actions surface")
     if d.kind != kind:
         raise TypeError(f"{name!r} is a {d.kind}; use run_{d.kind}")
     commission_id = str(ctx.extras.get("commission_id") or "")

@@ -165,6 +165,32 @@ def test_the_composition_rules_direct_uses_validate_and_run(vault):
     assert "error" in out and "run itself" in out["detail"], out
 
 
+def test_sprint_pins_its_nested_pipeline_and_refuses_reverse_rank(vault):
+    from resource_librarian import manifests
+
+    library = workflows.Library(vault)
+    child = "pipeline: delivery-pipeline\npurpose: assemble result\nsteps:\n  - id: list\n    action: rules\n"
+    sprint = ("sprint: delivery-sprint\npurpose: complete objective\nsteps:\n"
+              "  - id: produce\n    workflow: delivery-pipeline\n")
+    library.save(child, accepted_by_person=True)
+    assert library.save(sprint, accepted_by_person=True)["kind"] == "sprint"
+    manifest = manifests.compile_process("delivery-sprint", library)
+    assert manifest["kind"] == "sprint"
+    runner = workflows.Runner(library, person(vault), require_accepted=True)
+    result = runner.start("delivery-sprint")
+    assert result["status"] == "finished"
+    started = runner.store.events(result["run"])[0]
+    assert started["kind"] == "sprint"
+    assert set(started["closure"]) == {"delivery-sprint", "delivery-pipeline"}
+
+    invalid = child.replace("action: rules", "workflow: delivery-sprint")
+    with pytest.raises(workflows.DefinitionError, match="later kind"):
+        library.save(invalid, accepted_by_person=True)
+    with pytest.raises(workflows.DefinitionError, match="run itself"):
+        library.save(sprint.replace("workflow: delivery-pipeline", "workflow: delivery-sprint"),
+                     accepted_by_person=True)
+
+
 def test_inputs_are_checked(vault):
     REGISTRY.call("save_workflow", {"yaml_text": GOOD}, person(vault))
     out = REGISTRY.call("run_workflow", {"name": "find-and-review", "inputs": {}}, person(vault))

@@ -1,4 +1,4 @@
-"""Actions, workflows and pipelines: automated work declared in YAML.
+"""Actions, workflows, pipelines and sprints: automated work declared in YAML.
 
 - An **action** is a registered tool, and the only thing that does anything.
 - A **workflow** is a named, composite, standard set of actions: steps in
@@ -121,7 +121,7 @@ INPUT_TYPES = {"string": str, "integer": int, "boolean": bool, "list": list, "ob
 
 
 class DefinitionError(TypeError):
-    """An invalid workflow or pipeline. A `TypeError`, so the registry reports
+    """An invalid process definition. A `TypeError`, so the registry reports
     it as invalid arguments with every problem listed."""
 
 
@@ -129,7 +129,7 @@ class DefinitionError(TypeError):
 
 @dataclass
 class Definition:
-    kind: str                     # workflow | pipeline
+    kind: str                     # workflow | pipeline | sprint
     name: str
     data: dict[str, Any]
     origin: str                   # standard | vault
@@ -140,16 +140,19 @@ class Definition:
         return hashlib.sha256(self.text.encode("utf-8")).hexdigest()[:16]
 
 
+PROCESS_KINDS = ("workflow", "pipeline", "sprint")
+
+
 def parse(text: str) -> Definition:
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise DefinitionError(f"not valid YAML: {exc}") from exc
     if not isinstance(data, dict):
-        raise DefinitionError("a definition is a mapping with `workflow:` or `pipeline:`")
-    kinds = [k for k in ("workflow", "pipeline") if k in data]
+        raise DefinitionError("a definition is a mapping with workflow, pipeline or sprint")
+    kinds = [k for k in PROCESS_KINDS if k in data]
     if len(kinds) != 1:
-        raise DefinitionError("a definition names exactly one of `workflow:` or `pipeline:`")
+        raise DefinitionError("a definition names exactly one of workflow, pipeline or sprint")
     name = str(data[kinds[0]] or "")
     if not re.fullmatch(r"[a-z0-9][a-z0-9\-]{1,60}", name):
         raise DefinitionError(f"name {name!r}: lower-case letters, digits and hyphens")
@@ -165,8 +168,8 @@ class Library:
     def _standard(self) -> list[Definition]:
         out = []
         root = resources.files("resource_librarian") / "standard"
-        for folder in ("workflows", "pipelines"):
-            node = root / folder
+        for kind in PROCESS_KINDS:
+            node = root / f"{kind}s"
             if not node.is_dir():
                 continue
             for child in sorted(node.iterdir(), key=lambda c: c.name):
@@ -184,7 +187,7 @@ class Library:
         if self.vault is None:
             return []
         out = []
-        for kind in ("workflow", "pipeline"):
+        for kind in PROCESS_KINDS:
             folder = self.folder(kind)
             for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else []:
                 try:
@@ -204,7 +207,7 @@ class Library:
     def get(self, name: str) -> Definition:
         found = self.all().get(name)
         if found is None:
-            raise DefinitionError(f"no workflow or pipeline named {name!r}")
+            raise DefinitionError(f"no workflow or pipeline named {name!r} and no sprint with that name")
         return found
 
     # -- acceptance: a person's sign-off, tied to the exact text ---------------
@@ -562,9 +565,9 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
             returns[sid] = ("results", "outputs", "status")
         else:
             if d.kind == "workflow":
-                errors.append(f"{where}: routes belong in pipelines")
+                errors.append(f"{where}: routes belong in pipelines or sprints")
             _check_route(step["route"], where, library, errors, tiers, _seen + (d.name,),
-                         check_ref, check_when)
+                         check_ref, check_when, d.kind)
             returns[sid] = ("chosen", "results")
         if each is not None and sid:
             returns[sid] = ("results", "count", "attempted", "failed", "errors", "considered", "truncated")
@@ -627,8 +630,8 @@ def _check_workflow_ref(name: str, args: Any, where: str, library: Library, erro
     except DefinitionError:
         errors.append(f"{where}: no workflow named {name!r}")
         return
-    if target.kind == "pipeline" and parent_kind == "workflow":
-        errors.append(f"{where}: {name!r} is a pipeline; a workflow is never built from a later "
+    if PROCESS_KINDS.index(target.kind) > PROCESS_KINDS.index(parent_kind):
+        errors.append(f"{where}: {name!r} is a {target.kind}; a {parent_kind} is never built from a later "
                       f"kind (composition rule 1)")
         return
     inner = validate(target, library, seen)
@@ -645,7 +648,7 @@ def _check_workflow_ref(name: str, args: Any, where: str, library: Library, erro
 
 
 def _check_route(route: Any, where: str, library: Library, errors: list[str], tiers: list[str],
-                 seen: tuple[str, ...], check_ref: Callable, check_when: Callable) -> None:
+                 seen: tuple[str, ...], check_ref: Callable, check_when: Callable, parent_kind: str) -> None:
     if not isinstance(route, dict):
         errors.append(f"{where}: `route` is a mapping")
         return
@@ -672,7 +675,7 @@ def _check_route(route: Any, where: str, library: Library, errors: list[str], ti
             pass
         elif "workflow" in spec:
             _check_workflow_ref(str(spec["workflow"]), spec.get("args") or {}, at, library,
-                                errors, tiers, seen)
+                                errors, tiers, seen, parent_kind=parent_kind)
             check_ref(spec.get("args") or {}, f"{at}.args", has_item)
         else:
             errors.append(f"{at}: names a `workflow` or `end: true`")
