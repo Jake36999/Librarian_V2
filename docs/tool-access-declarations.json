@@ -6752,8 +6752,8 @@
         "symbol": "work_contract"
       },
       "fingerprint": {
-        "source_sha256": "97c384ed4478f02a7a3dc87b181389b3df5ca2d029de385d05f7d4e7d6b2de0b",
-        "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
+        "source_sha256": "d459aa7f55a71064b289616728972e18abc33018e9ace0fd32d081a075983370",
+        "schema_sha256": "9d6301c30da7eb77351d2d7a3c3a30d4e9bccbddeb13af65bbc53b5c0bc0fcd3",
         "effect": "read",
         "open_world": false,
         "external": false,

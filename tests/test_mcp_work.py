@@ -152,7 +152,17 @@ def test_research_ticket_runs_through_stdio_with_commission_and_reconnect(vault,
     service = app._work_service()
 
     def prepare(call):
-        assert call("work_contract")["schema_version"] == 1
+        full = call("work_contract")
+        assert full["schema_version"] == 1
+        text = ""
+        offset = 0
+        while offset is not None:
+            page = call("work_contract", offset=offset, max_chars=900)
+            assert page["offset"] == offset
+            assert page["text"]
+            text += page["text"]
+            offset = page["next_offset"]
+        assert json.loads(text) == {key: value for key, value in full.items() if key != "access"}
         created = call("work_create", spec=request, request_key="create")
         ticket = call("work_get", ticket_id=created["id"])
         refused = call("work_approve", ticket_id=ticket["id"], version=ticket["version"],

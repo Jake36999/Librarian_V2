@@ -6440,6 +6440,13 @@ var _WorkBoard = class _WorkBoard {
       this.detailRefresh = refreshTicket;
       const plan = h("pre", { class: "work-evidence" });
       const result = h("div", {});
+      const readinessProblems = ticket.readiness?.problems ?? [];
+      const roleReadiness = readinessProblems.length ? h(
+        "section",
+        {},
+        h("h3", {}, "Recorded role readiness"),
+        h("ul", {}, readinessProblems.map((problem) => h("li", {}, problem)))
+      ) : null;
       clear(this.body, h(
         "div",
         { class: "pad" },
@@ -6459,6 +6466,7 @@ var _WorkBoard = class _WorkBoard {
           ticket.candidate ? h("span", { class: "dim" }, ` commit ${String(ticket.candidate).slice(0, 12)}`) : null
         ),
         ticket.reason ? h("p", { role: "status" }, _WorkBoard.workReason(ticket)) : null,
+        roleReadiness,
         h("p", { class: "dim" }, _WorkBoard.workNext(ticket)),
         h("h3", {}, "Acceptance"),
         h("ul", {}, ticket.spec.acceptance.map((s) => h("li", {}, s))),

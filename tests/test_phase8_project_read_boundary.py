@@ -67,3 +67,13 @@ def test_project_result_keeps_the_route_character_cap(project_read):
     result = bound_raw_result(REGISTRY.get('read_project'), {'text': 'x' * 100000}, ctx, {})
     assert result['truncated']
     assert len(json.dumps(result)) <= external_result_limit(262144)
+
+
+def test_project_route_that_cannot_fit_text_returns_no_cursor(project_read, monkeypatch):
+    ctx, _ = project_read
+    monkeypatch.setattr("resource_librarian.tool_result_limits.external_result_limit", lambda _: 2048)
+    result = bound_raw_result(REGISTRY.get("read_project"),
+                              {"text": "next part", "offset": 77, "next_offset": None}, ctx, {})
+    assert result["error"] == "read_allocation_exhausted"
+    assert result["offset"] == 77
+    assert "next_offset" not in result

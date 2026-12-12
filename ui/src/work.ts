@@ -217,6 +217,11 @@ export class WorkBoard {
       this.detailRefresh = refreshTicket;
       const plan = h("pre", {class:"work-evidence"});
       const result = h("div", {});
+      const readinessProblems = ticket.readiness?.problems ?? [];
+      const roleReadiness = readinessProblems.length
+        ? h("section", {}, h("h3", {}, "Recorded role readiness"),
+          h("ul", {}, readinessProblems.map((problem:string)=>h("li", {}, problem))))
+        : null;
       clear(this.body, h("div", {class:"pad"},
         h("div", {class:"work-toolbar"},
           h("button", {class:"ghost", onclick:()=>void this.load()}, "← All work"),
@@ -226,6 +231,7 @@ export class WorkBoard {
         h("p", {}, h("span", {class:"work-label"}, WorkBoard.workDelivery({...ticket, completion_target:ticket.spec.completion_target})),
           ticket.candidate ? h("span", {class:"dim"}, ` commit ${String(ticket.candidate).slice(0,12)}`) : null),
         ticket.reason ? h("p", {role:"status"}, WorkBoard.workReason(ticket)) : null,
+        roleReadiness,
         h("p", {class:"dim"}, WorkBoard.workNext(ticket)),
         h("h3", {}, "Acceptance"), h("ul", {}, ticket.spec.acceptance.map((s:string)=>h("li", {}, s))),
         h("p", {}, `Budget $${ticket.spec.budget.usd}; recorded spend $${Number(ticket.usage.spent_usd).toFixed(4)}; `+

@@ -5,12 +5,25 @@ from ..work_ledger import WorkError
 
 
 @tool("work_contract", tier="consult", effect="read", needs_vault=False,
-      card=Card("Read the versioned work specification and supported execution profiles", "constructing a development or research assignment"))
-def work_contract(ctx: Context) -> dict:
+      card=Card("Read the versioned work specification and supported execution profiles",
+                "constructing a development or research assignment",
+                "Pass max_chars and follow next_offset to assemble the complete JSON contract in parts"))
+def work_contract(ctx: Context, offset: int = 0, max_chars: int = 0) -> dict:
     from ..work_service import specification_schema, PROFILES
-    return {"schema_version": 1, "spec_schema": specification_schema(), "profiles": PROFILES,
+    contract = {"schema_version": 1, "spec_schema": specification_schema(), "profiles": PROFILES,
             "commission_process": "work-ticket", "commission_inputs": ["ticket_id", "spec_sha256"],
             "idempotency": "principal and operation for create; ticket and operation thereafter; never a session"}
+    if not offset and not max_chars:
+        return contract
+    import json
+    from ..work_context import page_fields
+    if offset < 0 or not 1 <= max_chars <= 16000:
+        raise TypeError("To page the contract, supply a non-negative offset and max_chars in 1..16000")
+    text = json.dumps(contract, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    part = page_fields(text, offset, max_chars, what="work contract", remedy_tool="work_contract")
+    if "omission" in part and part["truncated"]:
+        part["omission"]["remedy"] = "Call work_contract with offset=next_offset and the same max_chars"
+    return {"schema_version": 1, **part}
 
 
 def service(ctx: Context) -> WorkService:

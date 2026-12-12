@@ -369,6 +369,11 @@ def bound_raw_result(spec, result, ctx, arguments):
             if key == 'text' and (field is not out or 'next_offset' in field):
                 base = field.get('offset') if type(field.get('offset')) is int else \
                     max(0, int(arguments.get('offset', 0)))
+                if not low:
+                    return {'error': 'read_allocation_exhausted',
+                            'detail': 'The active route cannot fit any text in this page. '
+                                      'Select a route with more output room and retry at the same offset.',
+                            'offset': base}
                 field['next_offset'] = base + low
                 field['truncated'] = True
                 if isinstance(field.get('omission'), dict):
