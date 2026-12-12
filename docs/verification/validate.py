@@ -11,12 +11,14 @@ def main():
     parser.add_argument("--render", action="store_true")
     args = parser.parse_args()
     schema = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
-    fields = set(schema["required"])
+    from jsonschema import Draft202012Validator
+    validator = Draft202012Validator(schema)
     seen = set()
     lines = ["# Verification status", "", "| ID | Obligation or result | State | Invalidate on |", "|---|---|---|---|"]
     for raw in (ROOT / "events.jsonl").read_text(encoding="utf8").splitlines():
         row = json.loads(raw)
-        if set(row) != fields or any(not isinstance(v, str) or not v.strip() for v in row.values()):
+        validator.validate(row)
+        if any(not value.strip() for value in row.values()):
             raise ValueError("Incomplete event")
         if row["id"] in seen or not re.fullmatch(schema["properties"]["sha256"]["pattern"], row["sha256"]):
             raise ValueError(f"Duplicate ID or invalid digest: {row['id']}")

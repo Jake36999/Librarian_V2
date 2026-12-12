@@ -46,3 +46,14 @@
 | OWNER-CP1 | Owner decisions and controlling denominators | recorded | Explicit Owner amendment |
 | POLICY-CP1 | Six-file reconciliation for Owner review | recorded | Rule, conflicting source or Owner clarification |
 | PORT-CP1 | Retained ref and capability comparison | recorded | New ref, dirty bytes, caller or evidence |
+| BRANCH-WORK-PAGING | Work contract paging, role readiness, advancing read_project cursor | Offline: 85 passed | Work schema, Work client or registry read-allocation changes |
+| BRANCH-F-B4-10 | Code-graph candidates and application evidence | Offline: 36 passed | Geo handles, repository locators, session scoping or application provenance changes |
+| BRANCH-F-B4-45 | Clerk excerpts, overlength handling and single draft review | Offline: 53 passed | Clerk schema, review policy, staging behavior or batch retries |
+| BRANCH-A07 | Geo receipt boundary with installed 0.3.1 graph and PDF publication | Offline: 92 passed; complete graph; partial paper preserved | Geo receipt schema, publication bridge, fixture or installed runtime changes |
+| BRANCH-A04 | Commissioned ticket route selection and exact dispatch | Offline: 182 passed | Work spec, route qualification, commission grants or invocation changes |
+| BRANCH-GA-18-UI | Owner runtime selection and five visible plugin states | Offline: 46 passed; browser states 320/1831/2366/1840/1857 ms | Runtime picker, handshake, UI polling, vault admission or generated bundle changes |
+| BRANCH-EXACT-APPROVAL | Offering confirmation and provenance-gated edit approvals | Offline: 82 passed, including separate M6 repair gates | Offerings, broker or publication provenance changes |
+| BRANCH-CONTEXT-PAGES | Work assembly requires contiguous pages of one source revision | Offline: 99 passed | Source pagination, revision metadata or Work context contract changes |
+| BRANCH-VERDICT-DEVELOPMENT | Bounded research verdict and Development fact checks | Offline: 82 passed; scripted/provider-free | Reviewed source evidence, offered tools, prompts or model invocation paths |
+| BRANCH-GA-03-SCOPE | Bounded process scope review and exact person decision | Offline: 125 passed in focused suite; 2 passed after final checkpoint display edits | Mandate, process planning, accounting, scope broker or resume changes |
+| BRANCH-DOC-GRAPH | doc-graph registered 10 read tools and searched the scratch corpus | Offline: successful read; corpus bytes unchanged | Server commit, launch flags, readOnlyHint, corpus revision, Core offer or grant changes |
