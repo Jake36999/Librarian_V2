@@ -1,7 +1,7 @@
 {
   "name": "librarian-ui",
   "private": true,
-  "version": "3.0.0",
+  "version": "2.9.1",
   "description": "The Librarian V2 interface: one bundle, mounted by the website and the Obsidian plugin",
   "scripts": {
     "check": "tsc --noEmit",

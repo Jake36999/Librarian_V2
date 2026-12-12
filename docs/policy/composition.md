@@ -1,6 +1,6 @@
 # Composition: how processes are built and kept
 
-**Status:** normative (owner, 21 November 2026). The words are defined in [../terminology.md](../terminology.md#composition). The design and its reasoning are in the diagram-workflows proposal ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](../ARCHIVED.md)), section 11. What is built so far is in the plan (rank 6).
+**Status:** normative (owner, 21 November 2026). The words are defined in [../terminology.md](../terminology.md#composition). The design and its reasoning are in the diagram-workflows proposal ([archived: `docs/archive/v2-history/proposals/diagram-workflows.md`](../ARCHIVED.md)), section 11. Implementation evidence is indexed in [verification status](../verification/STATUS.md).
 
 ## The order
 
@@ -8,10 +8,16 @@ Every unit of work is a **process**, of one of four kinds, in this order:
 
 **action → workflow → pipeline → sprint**
 
-1. **A process is built only from processes earlier in the order**, or of its own kind without a cycle. It is never built from a later one: a pipeline is never a component of an action. This keeps composition free of loops.
+1. **All process graphs are acyclic. Process construction and orchestration follow the layer order.** This includes analytical and platform processes, and agent orchestration where a task lead coordinates lower-tier work: Tier 0 may coordinate Tier 1–3 agents, while the in-app Tier 1 Lead coordinates lower tiers. Actions compose into workflows; pipelines may combine workflows and individual actions; sprints plan pipelines. A later kind never becomes a component of an earlier kind.
 2. **A process may use any earlier kind directly.** An action may sit in a pipeline or a sprint, not only inside a workflow.
 3. **Granularity is chosen by which process is invoked.** The same `review` workflow can run as one step, or its actions can run one by one where more granularity is wanted. Neither copy is a different process.
-4. **New work is composed from what exists.** A new action, or a new use of existing actions, becomes a workflow. Workflows, in new orders and mixed with single actions, become pipelines. Sprints are named for planning room; none needs to exist yet.
+4. **New work is composed from what exists.** A new action, or a new use of existing actions, becomes a workflow. Workflows, in new orders and mixed with single actions, become pipelines. A particular sprint instance is created when planning requires it.
+
+## Owner clarification and V3.0.0 gate (11 December 2026)
+
+- **Platform service decomposition:** ingestion, ticketing and internal review may use acyclic workflow composition where their function requires it. This does not change the four process definitions or the order used to construct a process. The service manifest must map the service back to its original actions and workflows so it can be inspected and decomposed later.
+- **Agent orchestration:** the same hierarchy applies when a Tier 0 outside agent or a Tier 1 in-app Lead coordinates lower-tier work. Do not treat agent tiers as process layers; record the agent tiers and process layers separately in the manifest.
+- **Complete composition runtime:** before the V3.0.0 tag, action → workflow → pipeline → sprint must be executable, compilable and pinned end-to-end, with plan-forward preflight. This supersedes the November statement that a sprint executor need not exist.
 
 ## What a process may contain
 
@@ -40,16 +46,3 @@ Every unit of work is a **process**, of one of four kinds, in this order:
 ## What a model decides
 
 14. **Code checks what code can check.** A threshold, a schema, a reference or a count is checked as code first. A model is given a closed choice between named options, never an open-ended check.
-
-## Not yet enforced
-
-Enforced today by `workflows.py`: rule 1, more strictly than written (a workflow holds only actions, a pipeline only workflows and routes, and `closure()` refuses a cycle), and rules 5–8.
-
-Planned:
-- rule 2's direct uses: an action in a pipeline, and a workflow inside a workflow;
-- sprints;
-- manifests and the mandate check (rules 9–10);
-- the repertoire and promotion (rules 11–12);
-- the permission envelope and the oracle's scope judgments (rules 15–17). Today only a person-started workflow or source batch is granted as a whole, for exactly the tools it names (`workflow_grant`). A session's Lead asks tool by tool.
-
-Until each is built, an agent follows the rule by hand and says so, and never claims the Core enforces it.

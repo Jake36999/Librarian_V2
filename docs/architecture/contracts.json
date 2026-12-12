@@ -1,0 +1,201 @@
+{
+  "contracts": [
+    {
+      "contract": "Build identity",
+      "source": "docs/architecture-contracts.md",
+      "line": 10
+    },
+    {
+      "contract": "Capability offer trace",
+      "source": "docs/architecture-contracts.md",
+      "line": 11
+    },
+    {
+      "contract": "Invocation receipt",
+      "source": "docs/architecture-contracts.md",
+      "line": 12
+    },
+    {
+      "contract": "Source-read context manifest",
+      "source": "docs/architecture-contracts.md",
+      "line": 13
+    },
+    {
+      "contract": "Plugin handshake",
+      "source": "docs/architecture-contracts.md",
+      "line": 14
+    }
+  ],
+  "areas": [
+    {
+      "id": "ARCHMAP-01",
+      "subject": "Model/provider harness and adapter boundary",
+      "source_locators_under_audit": [
+        "docs/model-invocation-architecture.md#11-43",
+        "docs/model-invocation-architecture.md#72-107",
+        "docs/model-invocation-architecture.md#391-440",
+        "docs/model-adapter-requirements.md#1-50"
+      ]
+    },
+    {
+      "id": "ARCHMAP-02",
+      "subject": "Updating for the open-model landscape",
+      "source_locators_under_audit": [
+        "docs/model-expectations-registry.md#8-70",
+        "docs/model-expectations-registry.md#165-207",
+        "docs/model-invocation-architecture.md#731-779",
+        "docs/model-adapter-cohort-2026-10-23.md#116-127"
+      ]
+    },
+    {
+      "id": "ARCHMAP-03",
+      "subject": "Task-specific model assignment and qualification",
+      "source_locators_under_audit": [
+        "docs/model-invocation-architecture.md#206-230",
+        "docs/model-invocation-architecture.md#353-389",
+        "docs/qualification.md",
+        "docs/role-routing.md"
+      ]
+    },
+    {
+      "id": "ARCHMAP-04",
+      "subject": "Direct user and Tier 0 caller paths",
+      "source_locators_under_audit": [
+        "docs/policy/agent-roles-and-authority.md#21-38",
+        "docs/policy/agent-roles-and-authority.md#55-75",
+        "docs/role-routing.md",
+        "docs/Development transcripts/# Review Librarian V2 - antgrav transcript.txt#482-515",
+        "docs/Development transcripts/# Review Librarian V2 - antgrav transcript.txt#649-663",
+        "docs/Development transcripts/chatgpt librarian v3 preparation transcript.txt#21-28"
+      ]
+    },
+    {
+      "id": "ARCHMAP-05",
+      "subject": "Service slots vs. agent roles",
+      "source_locators_under_audit": [
+        "docs/role-routing.md#36-55",
+        "docs/model-adapter-cohort-2026-10-23.md#72-114",
+        "docs/model-invocation-architecture.md#521-529"
+      ]
+    },
+    {
+      "id": "ARCHMAP-06",
+      "subject": "Core database/index ownership",
+      "source_locators_under_audit": [
+        "docs/product-contract.md#12-41",
+        "docs/index-ownership.md#1-62",
+        "docs/index-ownership.md#110-115"
+      ]
+    },
+    {
+      "id": "ARCHMAP-07",
+      "subject": "Database/graph generation receipts",
+      "source_locators_under_audit": [
+        "docs/proposals/implementation-plan-2026-11.md#402",
+        "docs/proposals/policy/11-proposals-open-limitations-and-register-reconciliation.md#1567",
+        "docs/proposals/policy/policy-catalog.all.json#PROP-025"
+      ]
+    },
+    {
+      "id": "ARCHMAP-08",
+      "subject": "Ingestion and derived-data lifecycle",
+      "source_locators_under_audit": [
+        "docs/access-model.md#77-157",
+        "docs/staging-write-safety.md#51-69",
+        "docs/staging-write-safety.md#221-290"
+      ]
+    },
+    {
+      "id": "ARCHMAP-09",
+      "subject": "Internal, external, and generated content",
+      "source_locators_under_audit": [
+        "docs/access-model.md#5-37",
+        "docs/access-model.md#60-75",
+        "docs/audited-engagement-harness.md#1053-1099"
+      ]
+    },
+    {
+      "id": "ARCHMAP-10",
+      "subject": "Evidence, provenance, and citation",
+      "source_locators_under_audit": [
+        "docs/proposals/policy/04-evidence-provenance-and-research.md",
+        "docs/proposals/policy/05-context-memory-and-session-continuity.md",
+        "docs/access-model.md#95-130"
+      ]
+    },
+    {
+      "id": "ARCHMAP-11",
+      "subject": "Staging, approval, and durable writes",
+      "source_locators_under_audit": [
+        "docs/staging-write-safety.md#8-47",
+        "docs/staging-write-safety.md#51-69",
+        "docs/staging-write-safety.md#221-290"
+      ]
+    },
+    {
+      "id": "ARCHMAP-12",
+      "subject": "Tool registry, broker, MCP, and plugins",
+      "source_locators_under_audit": [
+        "docs/proposals/policy/08-tools-security-and-integrations.md",
+        "docs/tool-access-declarations.json",
+        "docs/model-invocation-architecture.md#391-440",
+        "docs/model-invocation-architecture.md#501-530"
+      ]
+    },
+    {
+      "id": "ARCHMAP-13",
+      "subject": "Development delegation work package",
+      "source_locators_under_audit": [
+        "docs/delegation-work-package.md#7-45",
+        "docs/delegation-work-package.md#115-259",
+        "docs/schemas/delegation-work-package.schema.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-14",
+      "subject": "Durable session, context, recovery, cancellation",
+      "source_locators_under_audit": [
+        "docs/model-invocation-architecture.md#483-530",
+        "docs/proposals/policy/05-context-memory-and-session-continuity.md",
+        "docs/audited-engagement-harness.md#310-325",
+        "docs/audited-engagement-harness.md#607-674"
+      ]
+    },
+    {
+      "id": "ARCHMAP-15",
+      "subject": "Verification, Oracle/Doctor, and closure",
+      "source_locators_under_audit": [
+        "docs/audited-engagement-harness.md#607-674",
+        "docs/audited-engagement-harness.md#864-920",
+        "docs/policy/agent-roles-and-authority.md#76-90"
+      ]
+    },
+    {
+      "id": "ARCHMAP-16",
+      "subject": "Human-edit concurrency and filesystem safety",
+      "source_locators_under_audit": [
+        "docs/product-contract.md#12-29",
+        "docs/adapter-contract.md#1-29",
+        "docs/index-ownership.md#78-108"
+      ]
+    },
+    {
+      "id": "ARCHMAP-17",
+      "subject": "Standalone applications and client compatibility",
+      "source_locators_under_audit": [
+        "docs/policy/system-architecture-and-release.md#5-29",
+        "docs/product-contract.md#43-83",
+        "docs/adapter-contract.md"
+      ]
+    },
+    {
+      "id": "ARCHMAP-18",
+      "subject": "Budget, performance, migration, and release evidence",
+      "source_locators_under_audit": [
+        "docs/proposals/policy/09-budget-performance-and-operations.md",
+        "docs/proposals/policy/10-library-classification-migration-release-and-architecture.md",
+        "docs/policy/system-architecture-and-release.md#17-29"
+      ]
+    }
+  ]
+}

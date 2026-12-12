@@ -32,4 +32,10 @@ When two documents disagree, the higher one wins. Raise the conflict; do not res
 |---|---|
 | [agent-roles-and-authority.md](agent-roles-and-authority.md) | Outside agents (tier 0) and the in-app roles (tiers 1–3): who decides, who finishes the work, what each may assume about the others; review kept apart from the work (worker, oracle, doctor); high risk when no tier 0 oversees; connected folders; attestation names who accepted |
 | [composition.md](composition.md) | How processes are built and kept: the order action → workflow → pipeline → sprint, mandates and manifests, the repertoire and promotion |
+| [folder-classification.md](folder-classification.md) | When folder review cards are created, homogeneous roll-up and exclusions, and the separate stored-card quarantine status |
+| [system-architecture-and-release.md](system-architecture-and-release.md) | Standalone boundaries for Core, Geo-Grapher and Digital Studio; V1/V2 retirement and V3.0.0 release gates |
 | [../terminology.md](../terminology.md) | The vocabulary, including **assign, not bind**, and the terms of composition, use cases, and review |
+
+## Architecture and verification
+
+Consult [architecture coverage](../architecture/README.md) for the owning contracts and [verification status](../verification/STATUS.md) before opening work or repeating an acceptance run.

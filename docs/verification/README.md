@@ -1,0 +1,3 @@
+# Verification ledger
+
+Start with [status](STATUS.md), [Owner decisions](owner-decisions.md), [policy reconciliation](policy-review.md) and the [selective-port inventory](selective-port.md). Append a uniquely identified event with source digest and locator. Validate the cited original, commit, wheel, driver, fixture and invalidation dependencies before carrying a proof forward. Preserve historical failures and supersede by an additional event. Unknown historical fields remain unrecorded; an index cannot confer acceptance. Run python docs/verification/validate.py --render after appending and python docs/verification/validate.py to verify the projection.

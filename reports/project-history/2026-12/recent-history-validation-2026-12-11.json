@@ -1,0 +1,22 @@
+{
+  "validation_date": "2026-12-11",
+  "scope": "Targeted validation of the new December transcript/history extension; not a rerun of the earlier full corpus or Canvas validation.",
+  "transcript_manifest": {
+    "rows": 28,
+    "sha256_mismatches": 0,
+    "all_sources_exist": true
+  },
+  "entity_index": {
+    "links": 11,
+    "missing_heading_targets": 0
+  },
+  "new_report": {
+    "wikilinks": 18,
+    "unresolved_internal_anchors": 0,
+    "closeout_source_documents_exist": true,
+    "chronology_target_exists": true
+  },
+  "full_history_markdown_link_scan": "not rerun",
+  "canvas_validation": "not rerun",
+  "older_snapshot_validation": "unchanged; describes the 2026-12-03 snapshot"
+}

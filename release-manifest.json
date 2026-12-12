@@ -3,7 +3,7 @@
   "release_status": "development_template",
   "product": "Librarian",
   "package": "resource-librarian",
-  "version": "3.0.0",
+  "version": "2.9.1",
   "core_protocol_version": "2",
   "compatible_adapter_range": ">=2,<3",
   "supported_python": ["3.11", "3.12", "3.13"],

@@ -18,6 +18,13 @@ Two more words sound like tiers and are not (21 November 2026):
 
 ### Agent tiers
 
+**Lead is contextual, not a fixed tier.** A task's lead is the agent coordinating it on the
+user's behalf. That may be the outside Tier 0 Overseer or the in-app Tier 1 Lead, depending on
+who received the task. In this document, **Tier 1 Lead** means the in-app role; **Tier 0
+outside lead** means the external agent coordinating work through Librarian. The person remains
+the Owner and keeps reserved decisions. When a diagram, process manifest or handoff depends on
+the distinction, name the tier explicitly.
+
 | Agent tier | Who | Reaches the library through | Registry tier |
 |---|---|---|---|
 | **0** | The **Overseer**: an outside agent working for the owner in Codex, Claude, Antigravity or another harness, including using Librarian to support another project | MCP, the CLI, the Core API; may delegate work through Librarian | The current MCP cap is `contribute`; delegated authority must be granted explicitly and does not include the person's reserved decisions |
@@ -115,12 +122,7 @@ records remains an Owner decision.
 A model is **assigned** to a role (Lead, Scribe, Clerk, research helper, OCR…). An assignment is
 always revisable.
 
-The owner's current assignment for **both the doctor and the oracle is GLM-5.3** (21 November
-2026), selected through the existing adapter and role-assignment mechanism. They remain separate
-roles and contexts even when they use the same model. This is a current choice, not a hard-coded
-model restriction or evidence that the general roles are implemented. If the worker also uses
-that route, the independent-review requirement must be reconciled through a suitable qualified
-assignment before its output is treated as independently reviewed.
+Read effective assignments from the qualified role routes. Dynamic scope adjudication requires an Oracle independent of the executing Lead or Worker.
 
 - **Passing qualification is evidence for that route at that time, not a commitment.** A model
   that passed can be replaced the moment a cheaper, better or more available one exists, or its

@@ -1,0 +1,48 @@
+# Verification status
+
+| ID | Obligation or result | State | Invalidate on |
+|---|---|---|---|
+| GA-01 | Dependency-closed extraction remains survey-bounded | CONFIRMED_STATIC | Owning implementation, entry point, contract or driver changes |
+| GA-02 | Universal composition/parent-mandate enforcement is partial | PARTIAL_IMPLEMENTATION | Owning implementation, entry point, contract or driver changes |
+| GA-03 | General plan-forward approval bounds are incomplete | PARTIAL_IMPLEMENTATION | Owning implementation, entry point, contract or driver changes |
+| GA-04 | Sprint execution is not represented by the parser | REQUIREMENT_IMPLEMENTATION_MISMATCH | Owning implementation, entry point, contract or driver changes |
+| GA-05 | Recording/decomposition-to-template lifecycle is not qualified | END_TO_END_EVIDENCE_MISSING | Owning implementation, entry point, contract or driver changes |
+| GA-06 | Native semantic context is not a complete composed-process handoff | PARTIAL_IMPLEMENTATION | Owning implementation, entry point, contract or driver changes |
+| GA-07 | Granular repository-to-purpose/impact/pattern ladder is incomplete | PARTIAL_OR_UNQUALIFIED | Owning implementation, entry point, contract or driver changes |
+| GA-08 | Project-targeted offering and independent source re-entry path is unqualified | END_TO_END_EVIDENCE_MISSING | Owning implementation, entry point, contract or driver changes |
+| GA-09 | Stored folder-card backlog remains unresolved | REPORTED_OPEN_WITH_STATIC_SUPPORT | Owning implementation, entry point, contract or driver changes |
+| GA-10 | Folder-prune method has no production app caller | CONFIRMED_STATIC_AND_REPORTED | Owning implementation, entry point, contract or driver changes |
+| GA-11 | Standard person-folder classification path depends on optional planner configuration | CONFIRMED_PATH_BOUNDARY | Owning implementation, entry point, contract or driver changes |
+| GA-12 | Development answer-correctness acceptance bar is unmet | RECORDED_ACCEPTANCE_FAILURE | Owning implementation, entry point, contract or driver changes |
+| GA-13 | Conditional verdict and independent review reliability remain open | RECORDED_ACCEPTANCE_FAILURE | Owning implementation, entry point, contract or driver changes |
+| GA-14 | Long-horizon provenance/wording acceptance is unmet | RECORDED_ACCEPTANCE_FAILURE | Owning implementation, entry point, contract or driver changes |
+| GA-15 | Uncertain-attempt completion is inaccessible through the Work UI | CONFIRMED_STATIC_AND_REPORTED | Owning implementation, entry point, contract or driver changes |
+| GA-16 | Outside-tool research leg is not qualified | RECORDED_OPEN | Owning implementation, entry point, contract or driver changes |
+| GA-17 | Repeated approval friction lacks a complete scope-by-scope disposition | REPORTED_SCOPE_NOT_DIAGNOSED | Owning implementation, entry point, contract or driver changes |
+| GA-18 | Per-library plugin runtime selection has no app control at the baseline | CONFIRMED_STATIC_AND_REPORTED | Owning implementation, entry point, contract or driver changes |
+| GA-19 | Attached content-root lifecycle cannot detach a stale root | CONFIRMED_STATIC_AND_REPORTED | Owning implementation, entry point, contract or driver changes |
+| GA-20 | Version identity does not match the milestone label | KNOWN_METADATA_MISMATCH | Owning implementation, entry point, contract or driver changes |
+| GA-21 | Closeout status documents do not reflect the final C disposition consistently | CONFIRMED_DOCUMENT_STATE | Owning implementation, entry point, contract or driver changes |
+| GA-22 | Local checkout/ref identity can send implementation work to older code | CONFIRMED_ENVIRONMENT_STATE | Owning implementation, entry point, contract or driver changes |
+| GA-23 | Cancellation timing does not qualify the approved active-work target | VERIFICATION_COVERAGE_GAP | Owning implementation, entry point, contract or driver changes |
+| GA-24 | Stable release verification is intentionally not yet satisfied | EXPECTED_RELEASE_GATE_OPEN | Owning implementation, entry point, contract or driver changes |
+| GA-25 | Complete developed-feature accounting and canonical V3 explanation are not established | COVERAGE_NOT_ESTABLISHED | Owning implementation, entry point, contract or driver changes |
+| librarian-document-lineage-2026-12-11 | librarian-document-lineage-2026-12-11 | derived_under_audit | Source digest changes |
+| librarian-policy-cross-audit-2026-12-11 | librarian-policy-cross-audit-2026-12-11 | derived_under_audit | Source digest changes |
+| A2 | Five contract integrations; preserve 95 scoped review tests | historical | Contract producers, consumers or selected tests |
+| SUITE | 3768 passed, 6 skipped at 5480258 | historical | Touched test selectors and dependent production code |
+| CI | 48747221234: eight green jobs at 2ff29ed | historical | Commit, platform or packaging |
+| WHEEL | b41 and frozen Core wheel identities | historical | Package bytes or imported build identity |
+| CHAT | 5/5 b36 | historical | Chat route, shared prompt, ordinary offers or history |
+| RESEARCH | 5/5 b41; outside-tool leg outstanding | historical | Route, offer, provenance, driver or fixture |
+| INGEST | 5/5 b41 | historical | Capture, staging, Clerk, promotion or returned wording |
+| DEV | 6/11 b22; require five consecutive | historical | Code reader, code-fact checks or route |
+| REX07 | 2/5 historical; require three strict final passes | historical | Verdict review, synthesis, route or source conditions |
+| LH2 | 0/4; require dossier/template/restart journey | historical | Dossier, source attribution, mounted processes or resume |
+| LH3 | b35 kill; reservation held, no duplicate dispatch; completion outstanding | historical | Dispatch, reservation, retry, settlement or recovery classification |
+| B6 | Synthetic search and staging; interpreter recorded, imported build unstamped | historical | Index, staging, volume, cache state or build identity |
+| B9 | 14 bundles and 99/99 configured rules | historical | Imports, owning paths or final freeze |
+| C | Historical archive and held live actions | historical | Changed library or worktree state |
+| OWNER-CP1 | Owner decisions and controlling denominators | recorded | Explicit Owner amendment |
+| POLICY-CP1 | Six-file reconciliation for Owner review | recorded | Rule, conflicting source or Owner clarification |
+| PORT-CP1 | Retained ref and capability comparison | recorded | New ref, dirty bytes, caller or evidence |

@@ -1,7 +1,7 @@
 {
   "name": "librarian-obsidian",
   "private": true,
-  "version": "3.0.0",
+  "version": "2.9.1",
   "description": "Librarian V2 in Obsidian: starts the local core and mounts the interface in a view",
   "scripts": {
     "check": "tsc --noEmit",

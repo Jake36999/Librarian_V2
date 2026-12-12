@@ -10,10 +10,11 @@ delivery-status authority.
 | --- | --- | --- |
 | Core | The single mutable authority for one vault: coordinator, writer, index service, leases, session append path, and policy boundary. | A browser, Obsidian adapter, Cowork/MCP process, or CLI client. |
 | Registry tier | `consult`, `contribute`, or `curate`: the maximum tool authority of a caller. | A model-picker position, model quality level, or work budget. |
-| Role slot | A semantic assignment: `lead`, `scribe`, `clerk`, `research_helper`, `ocr`, `tts`, `stt`, or `embeddings`. | A legacy positional tier. |
+| Role slot | Semantic assignment for a coordinating or executing agent. The Lead slot is Tier 1. Doctor uses the persisted key `repair`. | A non-chat service assignment such as OCR, TTS, STT or embeddings. |
 | Legacy position | The existing three-picker compatibility projection: Lead, Scribe, Clerk. | The canonical vault-scoped role-to-route assignment. |
 | Assign (a model to a role) | Choose the route a role uses. Always revisable; qualification is evidence for that route at that time. **Say "assign", never "bind"** in prose, UI and agent instructions (owner, 2026-11-20): "bind" was read as permanent. The stored record is still `RoleRouteBinding` in code. | A permanent commitment, or a rule for later sessions. |
 | Agent tier | 0 = Overseer, an outside agent (Codex, Claude, Antigravity…) working on the owner's behalf, including using Librarian for another project; 1 = Lead; 2 = Scribe (with the research helpers); 3 = Clerk. The names imply the hierarchy: Scribes write notes and prose, proofread, synthesise, review and direct Clerks; Clerks perform many small bounded tasks (drafts, checks, reading parts). See [policy/agent-roles-and-authority.md](policy/agent-roles-and-authority.md). | A registry tier (`consult`/`contribute`/`curate`), trust tier (`gold`/`silver`/`bronze`), or legacy numeric configuration field. |
+| Task lead | The agent responsible for coordinating a particular task on the user's behalf. Depending on the boundary, this may be the outside Tier 0 Overseer or the in-app Tier 1 Lead. The Owner remains the person and retains reserved decisions. | A fixed agent tier: “lead” is contextual; use “Tier 0 outside lead” or “Tier 1 in-app Lead” when the distinction matters. |
 | Route | One host plus exact provider model, protocol adapter, expectation record, and qualification evidence. | A provider family or catalogue tile. |
 
 ## Model evidence and controls
@@ -52,7 +53,7 @@ Adopted by the owner, 21 November 2026, from the diagram-workflows proposal ([ar
 | Action | The smallest defined step an agent follows to complete a task, carried out by one registered tool (possibly one bounded model call). | A step, which is one use of an action inside a process. |
 | Workflow | A named sequence of actions (and workflows, without a cycle), invoked as one step. | A session, or a pipeline. |
 | Pipeline | A sequence of workflows and actions, with routing, concurrency and spend gates. | A sprint, or a batch run. |
-| Sprint | A sequence of pipelines toward one Owner objective, with its own success guarantee and budget. Named, not yet built. | A session's phase, or a calendar period. |
+| Sprint | A sequence of pipelines toward one Owner objective, with its own success guarantee and budget. | A session's phase, or a calendar period. |
 | Order | action → workflow → pipeline → sprint. A process is built only from processes earlier in the order, or of its own kind without a cycle; never from a later one. | Any kind of tier. |
 | Layer | A process's position in the order: L0 action, L1 workflow, L2 pipeline, L3 sprint. | An agent tier, registry tier, trust tier, or a Tier A/B audit. |
 | Component | A process used inside another process. | A step, which is one use of a component at one place. |
