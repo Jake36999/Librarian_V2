@@ -1335,7 +1335,7 @@ def test_workflow_recovers_the_same_ticket_after_losing_creation_reply(vault, mo
     library.save(yaml.safe_dump(source), accepted_by_person=True)
     runner = workflows.Runner(library, person(vault), require_accepted=True)
 
-    def interrupted(*args):
+    def interrupted(*args, **kwargs):
         raise RuntimeError("reply interrupted")
 
     with monkeypatch.context() as patch:
