@@ -46,11 +46,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 96,
+        "line": 111,
         "symbol": "accept_workflow"
       },
       "fingerprint": {
-        "source_sha256": "ff6163886c0c156df0004dc240794f98cd0a20d1e5f09338744fb13af209d27b",
+        "source_sha256": "ea1512ea3042c8c811938defed9fad490387022f29971ce7ef550a0736d07661",
         "schema_sha256": "c70d2daf71667bd20bdb983d31b4f01657a3308970b3c3d0d7f3bcf3b5d9bf20",
         "effect": "write",
         "open_world": false,
@@ -2940,11 +2940,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 36,
+        "line": 40,
         "symbol": "list_workflows"
       },
       "fingerprint": {
-        "source_sha256": "f20674e5e78de9b6eec6b6658b07bb6a992ef0a8f433e93a04cbf14fa3f8f6a1",
+        "source_sha256": "f4ca6e12366f692748e1d3e9f5476641de751815496198a39e57efde528b604d",
         "schema_sha256": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f",
         "effect": "read",
         "open_world": false,
@@ -3443,11 +3443,11 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 51,
+        "line": 59,
         "symbol": "process_manifest"
       },
       "fingerprint": {
-        "source_sha256": "ecf133357e6a76b36f4e678a59caa9be29ab22ed772d21253522fcfc58e1de9e",
+        "source_sha256": "ee7515a523e5dae38e41f84291e26ad13cdb0f2b8cab63cc62b0dee97ecf3b15",
         "schema_sha256": "dcc6fe33abe647cce6e2cba074186460c00c2c8d40800244c9f955f29d77a081",
         "effect": "read",
         "open_world": false,
@@ -5199,11 +5199,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 87,
+        "line": 100,
         "symbol": "save_workflow"
       },
       "fingerprint": {
-        "source_sha256": "26bd397dc3982498b71627b305184283dd74c850e73b2d52795caf4cabde976a",
+        "source_sha256": "4ce1bf1f7166db35c81eb5e6335fbdd69876720f80dfe405fa0a42277b0a51c8",
         "schema_sha256": "8de11bb61b47148735ba8dbc3bb8a8523361109fe137fbf5073231f70bd6ffde",
         "effect": "write",
         "open_world": false,
@@ -5549,11 +5549,11 @@
       ],
       "evidence": {
         "path": "src/resource_librarian/tools/workflows.py",
-        "line": 71,
+        "line": 82,
         "symbol": "show_workflow"
       },
       "fingerprint": {
-        "source_sha256": "745c464c4f4d3ebc49bc9b7b18ba0d9cfdb3d7230a63f1574f8303563b803c35",
+        "source_sha256": "1f4a3a5e1e4f24f1c956c67f46c6d8ed8e11e0f35933f536ebae0165e2d663c0",
         "schema_sha256": "c70d2daf71667bd20bdb983d31b4f01657a3308970b3c3d0d7f3bcf3b5d9bf20",
         "effect": "read",
         "open_world": false,

@@ -43,13 +43,17 @@ def _router(ctx: Context) -> workflows.Router:
 def list_workflows(ctx: Context) -> dict:
     library = _library(ctx)
     out = []
-    for d in library.all().values():
+    ordered = sorted(library.all().values(), key=lambda definition: (
+        workflows.PROCESS_KINDS.index(definition.kind), definition.name))
+    for d in ordered:
+        if not library.can_discover(ctx, d):
+            continue
         report = workflows.validate(d, library)
         out.append({"name": d.name, "kind": d.kind, "origin": d.origin,
                     "purpose": d.data.get("purpose", ""), "tier": report["tier"],
                     "valid": report["valid"], "accepted": library.is_accepted(d),
                     "inputs": d.data.get("inputs") or {}})
-    return {"definitions": sorted(out, key=lambda r: (r["kind"], r["name"]))}
+    return {"definitions": out}
 
 
 @tool("process_manifest", tier="consult", effect="read",
@@ -63,7 +67,10 @@ def list_workflows(ctx: Context) -> dict:
                 "is {max_tier, effects, changes, open_world, deny, parent_layer}"))
 def process_manifest(ctx: Context, name: str, mandate: dict | None = None) -> dict:
     from .. import manifests
-    manifest = manifests.compile_process(name, _library(ctx))
+    library = _library(ctx)
+    if not library.can_discover(ctx, library.get(name)):
+        raise Refusal("PERSON_CONFIRMS", "the process is outside the accepted repertoire mount")
+    manifest = manifests.compile_process(name, library)
     problems = manifests.problems_in(manifest)
     out = {"manifest": manifest, "valid": not problems, "problems": problems}
     if mandate is not None:
@@ -77,6 +84,8 @@ def process_manifest(ctx: Context, name: str, mandate: dict | None = None) -> di
 def show_workflow(ctx: Context, name: str) -> dict:
     library = _library(ctx)
     d = library.get(name)
+    if not library.can_discover(ctx, d):
+        raise Refusal("PERSON_CONFIRMS", "the process is outside the accepted repertoire mount")
     return {"name": d.name, "kind": d.kind, "origin": d.origin, "yaml": d.text,
             "accepted": library.is_accepted(d), **workflows.validate(d, library)}
 
@@ -94,7 +103,9 @@ def validate_workflow(ctx: Context, yaml_text: str) -> dict:
                 "Refused unless valid. Saved by an agent it waits for a person's acceptance "
                 "before anything but a person may run it"))
 def save_workflow(ctx: Context, yaml_text: str) -> dict:
-    return _library(ctx).save(yaml_text, accepted_by_person=ctx.tier == "curate")
+    can_accept = (ctx.tier == "curate" and ctx.extras.get("caller_kind") in {None, "person"}
+                  and not ctx.extras.get("actor"))
+    return _library(ctx).save(yaml_text, accepted_by_person=can_accept, ctx=ctx)
 
 
 @tool("accept_workflow", tier="curate", effect="write", scope="library",
@@ -104,6 +115,8 @@ def save_workflow(ctx: Context, yaml_text: str) -> dict:
                 "only a person who has read it may accept it. Tied to its exact text; an edit "
                 "revokes it"))
 def accept_workflow(ctx: Context, name: str) -> dict:
+    if ctx.extras.get("caller_kind") not in {None, "person"} or ctx.extras.get("actor"):
+        raise Refusal("PERSON_CONFIRMS", "only the person may accept a process")
     return _library(ctx).accept(name)
 
 

@@ -227,6 +227,9 @@ class Library:
         d = self.get(name)
         if d.origin == "standard":
             return {"name": name, "accepted": True, "note": "the standard set is accepted"}
+        report = validate(d, self)
+        if report["errors"]:
+            raise DefinitionError("not accepted: " + "; ".join(report["errors"]))
         accepted = self.accepted()
         accepted[name] = d.digest
         path = self._accepted_path()
@@ -234,11 +237,58 @@ class Library:
         atomic_write_text(path, json.dumps(accepted, indent=1))
         return {"name": name, "accepted": True, "digest": d.digest}
 
-    def save(self, text: str, accepted_by_person: bool) -> dict[str, Any]:
+    def mounted_names(self, ctx: Context) -> set[str] | None:
+        """Read an Owner-configured repertoire mount using Core-set caller context."""
+        if self.vault is None or (ctx.extras.get("caller_kind") == "person" and not ctx.extras.get("actor")):
+            return None
+        mounts = self.vault.config().get("process_mounts")
+        if mounts is None:
+            return None                  # pre-mount libraries retain existing accepted workflows
+        if ctx.extras.get("caller_kind") in {"mcp", "agent-api"} or ctx.extras.get("actor"):
+            role = "tier0"
+        else:
+            role = f"tier{ctx.extras.get('agent_tier', 1)}"
+        names = mounts.get(role, []) if isinstance(mounts, dict) else []
+        return {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
+
+    def check_mount(self, ctx: Context, definitions) -> None:
+        mounted = self.mounted_names(ctx)
+        if mounted is not None:
+            missing = {d.name for d in definitions} - mounted
+            if missing:
+                raise Refusal("PERSON_CONFIRMS",
+                              f"processes outside the caller's repertoire mount: {sorted(missing)}")
+
+    def can_discover(self, ctx: Context, definition: Definition) -> bool:
+        mounted = self.mounted_names(ctx)
+        if mounted is None:
+            return True
+        if definition.name not in mounted or not self.is_accepted(definition):
+            return False
+        try:
+            members = closure(definition, self).values()
+        except DefinitionError:
+            return False
+        return all(member.name in mounted and self.is_accepted(member) for member in members)
+
+    def save(self, text: str, accepted_by_person: bool, *, ctx: Context | None = None) -> dict[str, Any]:
         d = parse(text)
         existing = self.all().get(d.name)
         if existing is not None and existing.origin == "standard":
             raise DefinitionError(f"{d.name!r} is a standard {existing.kind}; choose another name")
+        if existing is not None and existing.kind != d.kind:
+            raise DefinitionError(f"{d.name!r} already names a {existing.kind}")
+        if ctx is not None and self.mounted_names(ctx) is not None:
+            for child in _children(d):
+                if not self.can_discover(ctx, self.get(child)):
+                    raise Refusal("PERSON_CONFIRMS", "a referenced component is outside the accepted repertoire mount")
+        if self.vault is not None and self.vault.config().get("process_mounts") is not None:
+            candidate = {key: value for key, value in d.data.items() if key != d.kind}
+            for earlier in self.all().values():
+                if (earlier.name != d.name and earlier.kind == d.kind and self.is_accepted(earlier)
+                        and (ctx is None or self.can_discover(ctx, earlier))):
+                    if candidate == {key: value for key, value in earlier.data.items() if key != earlier.kind}:
+                        return {"reused": earlier.name, "kind": earlier.kind, "accepted": True}
         report = validate(d, self)
         if report["errors"]:
             raise DefinitionError("not saved: " + "; ".join(report["errors"]))
@@ -918,6 +968,7 @@ class Runner:
         if report["errors"]:
             raise DefinitionError("invalid: " + "; ".join(report["errors"]))
         members = closure(d, self.library)
+        self.library.check_mount(self.ctx, members.values())
         unaccepted = [m.name for m in members.values() if not self.library.is_accepted(m)]
         if self.require_accepted and unaccepted:
             which = (f"{name!r} has" if unaccepted == [name] else
@@ -974,6 +1025,7 @@ class Runner:
             raise DefinitionError(f"{', '.join(repr(n) for n in drifted)} changed or went "
                                   f"after this run started; start a new run")
         d = pinned.get(start["name"])
+        self.library.check_mount(self.ctx, pinned.definitions.values())
         if d.digest != start["digest"]:
             raise DefinitionError(f"{start['name']!r} was edited after this run started; "
                                   f"start a new run")

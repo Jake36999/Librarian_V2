@@ -114,3 +114,24 @@ Vault data is not an installer payload.  Do not use an update process that
 replaces or deletes vault Markdown, evidence, sessions, staging, or migration
 manifests.
 
+
+
+## Library controls and process repertoire
+
+Use the installed CLI to preview changes to the selected library. Apply the exact preview after stopping its serving Core so the CLI can acquire the same vault lease.
+
+- `librarian --vault <vault> detach <recorded-root>` previews removal of a read-only content-root attachment. Pass its `manifest_fingerprint` as `--fingerprint` to apply it. The files, links and other attachments remain in place.
+- `librarian --vault <vault> folder-prune` reports the candidate, preserved, active-review and malformed populations. Pass its `fingerprint` as `--fingerprint` to quarantine that preview. Pass `--restore <journal-directory-name>` to recover the original bytes after a completed or interrupted quarantine.
+- `librarian --vault <vault> geo-runtime <installed-executable>` probes the Geo contract without starting its graph service. Add `--python-module` when choosing an installed environment’s Python. Apply a compatible preview with `--fingerprint`. The runtime pin changes in that library only and retains its catalog setting.
+
+An Owner can mount accepted definitions for each agent tier in the library configuration. Every transitive component of a mounted process must also be mounted. The person's Actions surface can start a saved sprint after validation. Process steps name child workflows, pipelines or sprints with the existing `workflow` reference key, subject to rank and cycle checks.
+
+~~~toml
+[process_mounts]
+tier0 = ["delivery-sprint", "review-pipeline", "review-item"]
+tier1 = ["review-item"]
+tier2 = []
+tier3 = []
+~~~
+
+Opening a mount configuration scopes both discovery and execution. Leave previously published definitions available to the person while adopting mounts. With mounts configured, saving an exact accepted duplicate returns the existing definition name in `reused`.

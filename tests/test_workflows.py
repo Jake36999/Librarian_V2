@@ -682,3 +682,24 @@ def test_an_interrupted_read_is_simply_run_again(vault, monkeypatch):
 
     assert done["status"] == "finished", done
     assert len(calls) == 2                                       # a read: safe to repeat
+
+def test_mounted_repertoire_applies_to_children_discovery_and_resume(vault):
+    library = workflows.Library(vault)
+    child = "workflow: mounted-child\npurpose: list rules\nsteps:\n  - id: look\n    action: rules\n"
+    parent = "pipeline: mounted-parent\npurpose: reuse review\nsteps:\n  - id: go\n    workflow: mounted-child\n"
+    library.save(child, accepted_by_person=True)
+    library.save(parent, accepted_by_person=True)
+    agent_ctx = Context(tier="contribute", vault=vault, extras={"caller_kind": "mcp"})
+    config = vault.librarian / "config.toml"
+    baseline = config.read_text(encoding="utf8")
+    config.write_text(baseline + '\n[process_mounts]\ntier0 = ["mounted-parent"]\n', encoding="utf8")
+    assert REGISTRY.call("list_workflows", {}, agent_ctx)["definitions"] == []
+    result = REGISTRY.call("process_manifest", {"name": "mounted-parent"}, agent_ctx)
+    assert result.get("refused") == "PERSON_CONFIRMS"
+    assert REGISTRY.call("run_pipeline", {"name": "mounted-parent"}, agent_ctx).get("refused") == "PERSON_CONFIRMS"
+    config.write_text(baseline + '\n[process_mounts]\ntier0 = ["mounted-parent", "mounted-child"]\n', encoding="utf8")
+    clone = library.save(child.replace("mounted-child", "duplicate-child"), accepted_by_person=True)
+    assert clone["reused"] == "mounted-child"
+    assert [row["name"] for row in REGISTRY.call("list_workflows", {}, agent_ctx)["definitions"]] == [
+        "mounted-child", "mounted-parent"]
+    assert REGISTRY.call("run_pipeline", {"name": "mounted-parent"}, agent_ctx)["status"] == "finished"
