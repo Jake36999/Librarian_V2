@@ -1127,7 +1127,8 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
     identity = hashlib.sha256(raw_components + b"\0" + raw_relations).hexdigest()
     if snapshot and snapshot != identity:
         raise TypeError("the project map changed; restart pagination from offset zero")
-    if data["revision"] != info["revision"] or data.get("coverage") != info.get("coverage"):
+    if (data["revision"] != info["revision"] or data.get("coverage") != info.get("coverage")
+            or data.get("scan_id") != info.get("scan_id")):
         raise TypeError("the project map contains different scan generations; scan again")
     if min(component_offset, relation_offset) < 0:
         raise TypeError("project map offsets must be non-negative")

@@ -366,3 +366,16 @@ def test_project_map_pages_components_and_relations_and_rejects_rescan(vault, co
     REGISTRY.call("project_scan", {}, c)
     stale = REGISTRY.call("project_map", {"snapshot": first["snapshot"]}, c)
     assert "changed" in stale["detail"]
+
+
+def test_project_map_refuses_mixed_scan_generations(vault, codebase):
+    c = session(vault, codebase)
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(codebase), project="HostWatch")
+    REGISTRY.call("project_scan", {}, c)
+    info = projects.sidecar(vault, codebase) / "information" / "map.json"
+    saved = json.loads(info.read_text(encoding="utf-8"))
+    saved["scan_id"] = "different-generation"
+    info.write_text(json.dumps(saved), encoding="utf-8")
+    result = REGISTRY.call("project_map", {}, c)
+    assert "different scan generations" in result["detail"]

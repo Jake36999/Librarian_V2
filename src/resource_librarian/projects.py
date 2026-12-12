@@ -456,15 +456,17 @@ def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
     coverage = {"analysis": "native static analysis", "omitted": analysis["omitted"],
                 "survey_limited": bool(survey.get("limited")),
                 "modules_outside_legacy_survey": sorted(set(analysis["files"]) - surveyed_modules)}
+    import secrets
+    scan_id = secrets.token_hex(16)
     app = sidecar(vault, root)
-    (app / "data" / "components.json").write_text(json.dumps(
-        {"project": project, "revision": rev, "dirty_status": dirty_status,
+    atomic_write_text(app / "data" / "components.json", json.dumps(
+        {"project": project, "revision": rev, "scan_id": scan_id, "dirty_status": dirty_status,
          "scanned_at": now_iso(), "coverage": coverage, "data": record["data"]},
-        indent=1, ensure_ascii=False), encoding="utf-8")
-    (app / "information" / "map.json").write_text(json.dumps(
-        {"project": project, "revision": rev, "dirty_status": dirty_status,
+        indent=1, ensure_ascii=False))
+    atomic_write_text(app / "information" / "map.json", json.dumps(
+        {"project": project, "revision": rev, "scan_id": scan_id, "dirty_status": dirty_status,
          "coverage": coverage, "information": record["information"]},
-        indent=1, ensure_ascii=False), encoding="utf-8")
+        indent=1, ensure_ascii=False))
     data = state(vault)
     for r in data["roots"]:
         if r["path"] == str(root):
