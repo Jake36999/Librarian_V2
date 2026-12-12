@@ -153,3 +153,38 @@ def test_claim_review_stays_always_on_even_when_config_opt_in_is_off(library):
     out = m("draft_offering", title="Host Watch Starter", summary=SUMMARY, claims=[CLAIM])
     assert out["refused"] == "REVIEW_CHALLENGED"
     assert [p for p in endpoint.payloads if p["task"] == "review"]
+
+
+def test_oracle_reviews_offering_summary_and_final_verdict_against_original_excerpts(library):
+    from resource_librarian import research_verdict
+
+    reviewing(library)
+    library.set_setting("clerk", "review_final_verdicts", True)
+    model = Model(library)
+    verdict_requests = []
+
+    def checker(payload):
+        if payload["task"] == "review":
+            return {"verdict": "holds", "reason": "The original passage supports this claim."}
+        if payload["task"] == "research_verdict":
+            verdict_requests.append(payload["user"])
+            assert OSQUERY_LINE in payload["user"]
+            assert "workload" in payload["user"] and "original_excerpt" in payload["user"]
+            if "applies to every possible workload" in payload["user"]:
+                return {"verdict": "revise", "reason": "The source does not establish this for all workloads."}
+            return {"verdict": "holds", "reason": "The conclusion preserves the source conditions."}
+        return {}
+
+    with_oracle(model, clerk.Scripted(checker))
+    to_synthesise(model)
+    denied = model("draft_offering", title="Unsupported scope",
+                   summary="The result applies to every possible workload.", claims=[CLAIM])
+    assert denied.get("refused") == "RESEARCH_VERDICT_HELD", denied
+    assert len(verdict_requests) == 1
+    staged = model.ok("draft_offering", title="Supported scope", summary=SUMMARY, claims=[CLAIM])
+    note = notes.load(library.root / staged["staged"])
+    assert note.frontmatter["summary_review"]["verdict"] == "holds"
+    verifiable = research_verdict.final_reply(model.ctx, "SQL can query operating system state.")
+    assert verifiable["verdict"] == "holds"
+    bad = research_verdict.final_reply(model.ctx, "The result applies to every possible workload.")
+    assert bad["verdict"] == "revise" and len(verdict_requests) == 4

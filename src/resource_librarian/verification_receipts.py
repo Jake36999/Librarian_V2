@@ -104,7 +104,8 @@ def issue(ctx, path, claims: list[dict], review: list[dict]) -> dict:
             raise Refusal("REVIEW_RECEIPT_STALE", "source evidence or reviewer route changed during review")
         bound.append({"text": c["text"], "source": c["source"], "quote": c["quote"],
                       "source_locator": c.get("source_locator", c.get("found_in", "")),
-                      "snapshot": snapshot})
+                      "snapshot": snapshot,
+                      "verdict_excerpt": c.get("_reviewed_window", "")})
     record = {"receipt_id": "rv_" + secrets.token_hex(24), "session": str(ctx.session),
               "path": relative, "draft_digest": _digest(read_bytes(target)), "claims": bound,
               "review": review, "reviewer_route": route,
@@ -199,3 +200,29 @@ def current_person_answer(ctx, path, answer: dict | None, *, draft_bytes: bytes 
         if not expected or not target.is_file():
             return False
         return expected == _digest(read_bytes(target) if draft_bytes is None else draft_bytes)
+
+
+def verdict_evidence(ctx, offering: dict) -> list[dict]:
+    """Resolve a claim receipt even after its offering entered the catalogue."""
+    offer_id = str(offering["id"])
+    staged = ctx.vault.work("staging") / "offerings" / f"{offer_id}.md"
+    _, relative = _path(ctx, staged)
+    ledger = _ledger(ctx)
+    with lock_for(ledger):
+        data = _load(ledger)
+        reference = data["active"].get(_digest([str(ctx.session), relative]))
+        record = data["records"].get(reference)
+    if not record or record.get("session") != str(ctx.session) or record.get("path") != relative:
+        raise Refusal("REVIEW_RECEIPT_REQUIRED", "The offering has no receipt for this session.")
+    if record.get("reviewer_route") != _route(ctx):
+        raise Refusal("REVIEW_RECEIPT_STALE", "The qualifications or Oracle assignment changed.")
+    if offering.get("status") == "staged" and _digest(read_bytes(staged)) != record.get("draft_digest"):
+        raise Refusal("REVIEW_RECEIPT_STALE", "The reviewed staged offering changed.")
+    excerpts = []
+    for claim in record["claims"]:
+        if _source_snapshot(ctx, claim) != claim["snapshot"]:
+            raise Refusal("REVIEW_RECEIPT_STALE", "The original source has changed.")
+        excerpts.append({"source": claim["source"], "locator": claim["source_locator"],
+                         "claim": claim["text"], "quote": claim["quote"],
+                         "original_excerpt": claim.get("verdict_excerpt", "")})
+    return excerpts

@@ -49,12 +49,14 @@ def mapping(value):return value if isinstance(value,dict) else {}
 
 
 class RecoveryEpisode:
-    def __init__(self,question,*,self_check=False):
+    def __init__(self,question,*,self_check=False,fact_review=False):
         if not isinstance(question,str) or not question.strip():raise ValueError('A code-research question is required')
         self.question=question[:10000];self.self_check=self_check;self.episode_id=uuid.uuid4().hex
         self.records={};self.steps={};self.model_steps=set();self.extra_steps=0;self.extra_model_calls=0
         self.candidates=[];self.opened={};self.pending=[];self.handles=set();self.ids=set();self.ranges=[]
         self.tool_counts=Counter();self.errors=Counter();self.revision_done=False;self.revision_rejected=''
+        self.fact_review = fact_review
+        self.native_witnesses = {}
         self.first_attempt={};self.mode='defer';self.adjacencies=[]
 
     @property
@@ -104,6 +106,8 @@ class RecoveryEpisode:
                 raise ValueError('External recovery exceeded the shared three-step budget')
 
     def observe(self,name,arguments,result):
+        if self.fact_review and name in {"read_project", "read_source_file"}:
+            self._native_witness(result)
         self.tool_counts[name.rsplit('__',1)[-1]]+=1
         body=body_of(result);self.external(name,body)
         error=body.get('error')
@@ -144,6 +148,36 @@ class RecoveryEpisode:
             for chunk in rows(data.get('chunks'),16):
                 if isinstance(chunk,dict) and chunk.get('enclosing_function') and focus.get('kind')=='constant':
                     self.adjacencies.append((chunk['enclosing_function'],focus.get('qualified_name','')))
+
+    def _native_witness(self, result):
+        if not isinstance(result, dict) or result.get("error") or result.get("offset", 0) != 0:
+            return
+        path, text = result.get("path"), result.get("text")
+        version = result.get("revision")
+        digest = result.get("original_sha256") or result.get("sha256")
+        if not all(isinstance(part, str) and part for part in (path, text, version, digest)):
+            return
+        if not re.search(r"\.(py|js|jsx|ts|tsx|mjs|cjs)$", path, re.I):
+            return
+        bounded = text[:8000]
+        if bounded != text:
+            bounded = bounded[:bounded.rfind("\n") + 1]
+        if not bounded:
+            return
+        lines = len(bounded.splitlines())
+        self.ranges.append((path, 1, lines))
+        if len(self.native_witnesses) < 6 or path in self.native_witnesses:
+            self.native_witnesses[path] = {"path": path, "revision": version, "source_sha256": digest,
+                                           "start_line": 1, "end_line": lines,
+                                           "partial": bounded != text or bool(result.get("truncated"))}
+
+    def has_fact_citation(self, answer):
+        if any(self.cited(answer, node) for node in self.opened.values()):
+            return True
+        for path, line in re.findall(r"([\w./-]+\.(?:py|jsx?|tsx?|[mc]js)):(\d+)", answer):
+            if any(path == rel and start <= int(line) <= end for rel, start, end in self.ranges):
+                return True
+        return False
 
     def overlap(self,node):
         summary=mapping(node.get('summary'))
@@ -188,7 +222,7 @@ class RecoveryEpisode:
         if re.search(r'[\w.-]+/entity:(?:entity:)?[A-Za-z0-9_-]+',remainder):return False
         for eid in sorted(self.ids,key=len,reverse=True):remainder=remainder.replace(eid,'')
         if re.search(r'entity:[A-Za-z0-9_-]+',remainder):return False
-        for path,line in re.findall(r'((?:[\w.-]+[/\\])*[\w.-]+\.(?:py|js|ts|tsx|jsx|md|sql|yaml|yml)):(\d+)',answer):
+        for path,line in re.findall(r'((?:[\w.-]+[/\\])*[\w.-]+\.(?:py|js|ts|tsx|jsx|mjs|cjs|md|sql|yaml|yml)):(\d+)',answer):
             if not any((path==p or p.endswith('/'+path)) and a<=int(line)<=b for p,a,b in self.ranges):return False
         return True
 

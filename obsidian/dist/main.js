@@ -5961,6 +5961,11 @@ var Settings = class {
             "Check drafted offerings",
             "each claim is checked before the draft is staged; a challenged claim kept by the librarian needs you to promote it"
           ),
+          reviewBox(
+            "review_final_verdicts",
+            "Check research conclusions",
+            "an independent Oracle checks offering summaries and final replies against the original source conditions"
+          ),
           h("p", { class: "note" }, "Run by the small-tasks model (tier 3), or ", h("code", {}, "route_review"), " under [clerk]. A high effort setting also turns these on for its turns. ", reviewStatus),
           h("label", { class: "f" }, "Distribution posture"),
           h("p", {}, String(lib.usage?.distribution_posture ?? "private"), h("span", { class: "dim" }, " \xB7 set in the vault's config")),

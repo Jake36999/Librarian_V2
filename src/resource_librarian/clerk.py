@@ -1644,11 +1644,11 @@ def _escape_invalid_json_backslashes(raw: str) -> str:
     return ''.join(out)
 
 
-def run_one(task: Task, endpoint: Endpoint) -> Result:
+def run_one(task: Task, endpoint: Endpoint, *, max_repairs: int = REPAIR_ATTEMPTS) -> Result:
     payload = task.payload()
     problems = ""
     model = ""
-    for attempt in range(REPAIR_ATTEMPTS + 1):
+    for attempt in range(max_repairs + 1):
         try:
             raw, model = endpoint.complete(payload, problems)
         except ClerkUnavailable:
@@ -1705,7 +1705,7 @@ def run_one(task: Task, endpoint: Endpoint) -> Result:
             return Result(task.kind.name, task.id, status, value, dropped + reductions, model=model,
                           attempts=attempt + 1)
     return Result(task.kind.name, task.id, "refused", problems=problems, model=model,
-                  attempts=REPAIR_ATTEMPTS + 1)
+                  attempts=max_repairs + 1)
 
 
 def run(tasks: Sequence[Task], endpoint: Endpoint | None,

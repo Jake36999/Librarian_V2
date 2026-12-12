@@ -5074,7 +5074,7 @@ class App:
             if promotion_mode not in ("person", "agent"):
                 raise ApiError(400, "promotion mode is 'person' or 'agent'")
         for key, on in (review or {}).items():
-            if key not in ("review_replies", "review_offerings"):
+            if key not in ("review_replies", "review_offerings", "review_final_verdicts"):
                 raise ApiError(400, f"no review setting {key!r}")
         return self._serialized("library-settings", apply)
 

@@ -1588,7 +1588,7 @@
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "edb050e2c5f75bce1ea8abc3db948e35b6cba948b31c1f5f3976b113ef026449",
+        "source_sha256": "6dab4a859683ec28a684da72058baa4c7b1b33aabac67660b3e69059a99375e1",
         "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,

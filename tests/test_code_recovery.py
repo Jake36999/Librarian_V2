@@ -292,3 +292,30 @@ def test_step_limit_xml_request_is_not_reported_as_a_completed_answer(vault,exte
     assert '<tool_call>' not in turn.reply and not turn.completed_at_step_limit
     assert len(provider.calls)==2 and turn.recovery_model_calls==1
     assert any(r['pattern']=='FP9' for r in turn.recoveries)
+
+
+@pytest.mark.parametrize("citation, accepted", [("src/limits.py:2", True), ("src/limits.py:900", False)])
+def test_bounded_code_fact_review_checks_delivered_native_lines(vault, monkeypatch, citation, accepted):
+    actual_call = REGISTRY.call
+
+    def call(name, arguments, ctx):
+        if name == "read_project":
+            return {"path": "src/limits.py", "text": "# Limit\nFALLBACK_VALUE = 3\n",
+                    "revision": "fixture-revision", "sha256": "a" * 64, "offset": 0}
+        return actual_call(name, arguments, ctx)
+
+    monkeypatch.setattr(REGISTRY, "call", call)
+    replies = iter([Reply(tool_calls=[ToolCall("p", "read_project", {"project": "Fixture", "path": "src/limits.py"})]),
+                    Reply(text="The fallback value is 7."),
+                    Reply(text=f"The fallback value is 3 (`{citation}`).")])
+    provider = Scripted(lambda *_: next(replies))
+    loop = configured(vault, provider)
+    values = DEFAULT_PROFILES["code-research"].public()
+    values["route_policy"] = {**values["route_policy"], "code_fact_review": True}
+    loop.configure_profile(AgentProfile(**values).validate())
+    loop.only = frozenset({"read_project"})
+    turn = loop.send("What value does the fallback use?")
+    assert len(provider.calls) == 3 and provider.calls[-1]["tools"] == []
+    assert turn.recovery_model_calls == 1
+    expected = "fallback value is 3" if accepted else "could not verify"
+    assert expected in turn.reply

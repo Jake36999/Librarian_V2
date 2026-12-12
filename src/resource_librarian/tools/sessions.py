@@ -2489,6 +2489,20 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         _event(ctx, {"type": "review", "of": "offering_scribe_rewrites", "verdicts": [
             {"claim": c["text"][:200], **v} for (_, c), v in zip(rewritten, rewritten_verdicts)]})
     prose = written["sections"]
+    from .. import research_verdict
+    if research_verdict.enabled(ctx.vault):
+        parts = {"summary": prose.get("summary", summary), "together": prose.get("together", ""),
+                 "unknowns": prose.get("unknowns", "")}
+        excerpts = [{"source": claim["source"], "locator": claim["source_locator"],
+                     "claim": claim["text"], "quote": claim["quote"],
+                     "original_excerpt": claim.get("_reviewed_window", "")}
+                    for claim in checked]
+        verdict_read = research_verdict.review(ctx, parts, excerpts)
+        _event(ctx, {"type": "review", "of": "offering_summary_verdict",
+                     "brief": brief, "result": verdict_read})
+        if verdict_read["verdict"] != "holds":
+            raise Refusal("RESEARCH_VERDICT_HELD", verdict_read["reason"], {"review": verdict_read})
+        fm["summary_review"] = verdict_read
     claims_md = "\n\n".join(
         f"{i}. {text}\n   > {c['quote']}\n   - {_format_claim_source(c)}"
         + (f"; cite as `{c['cite_as']}`" if c.get("cite_as") else "")
@@ -2574,9 +2588,9 @@ def _review_claims(ctx: Context, gateway: IndexGateway, checked: list[dict]) -> 
         c["_reviewed_route"] = bound_route
         at = clerk.locate(c["quote"], text)
         start = max(0, at - REVIEW_WINDOW) if at >= 0 else 0
-        tasks.append(clerk.review(c["text"], c["quote"],
-                                  text[start:(at if at >= 0 else 0) + len(c["quote"])
-                                       + REVIEW_WINDOW]))
+        excerpt = text[start:(at if at >= 0 else 0) + len(c["quote"]) + REVIEW_WINDOW]
+        c["_reviewed_window"] = text[max(0, at - 400):max(0, at) + len(c["quote"]) + 400]
+        tasks.append(clerk.review(c["text"], c["quote"], excerpt))
     out = []
     for r in clerk.run(tasks, endpoint, ctx.vault.work("queue") / "oracle"):
         verdict = r.value.get("verdict", "unchecked") if r.ok else (
