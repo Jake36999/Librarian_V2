@@ -223,3 +223,14 @@ def test_typescript_imports_ignore_comments_and_strings(tmp_path):
     assert result["imports"] == ["real.ts"]
     assert not result["unresolved"]
     assert result["dynamic_imports"] == [{"line": 4, "kind": "js_dynamic_import_candidate"}]
+
+
+def test_jsx_spans_and_escaped_import_omissions(tmp_path):
+    from resource_librarian.repository_analysis import analyse
+    (tmp_path / "View.tsx").write_text(
+        "import widget from './wid\\u0067et';\n"
+        "export function View() {\n return <div>{widget}</div>;\n}\n", encoding="utf-8")
+    row = analyse(tmp_path)["files"]["View.tsx"]
+    assert row["symbols"][0]["name"] == "View"
+    assert row["symbols"][0]["line_end"] == 4
+    assert row["unresolved"] == ["<unsupported import literal at line 1>"]

@@ -68,6 +68,8 @@ def _js_symbols(raw: bytes, suffix: str):
             if len(fragments) == 1 and fragments[0].type == "string_fragment":
                 fragment = fragments[0]
                 import_names.append(raw[fragment.start_byte:fragment.end_byte].decode("utf-8"))
+            else:
+                import_names.append(f"<unsupported import literal at line {source.start_point.row + 1}>")
         if node.type in kinds:
             name = node.child_by_field_name("name")
             if name is not None and name.type in {"identifier", "type_identifier", "property_identifier"}:
