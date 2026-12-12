@@ -501,7 +501,7 @@ class FolderReview:
 
     def list(self, *, include_provenance=True):
         folder = self.store.folder('folder')
-        rows = [self.store.load(path.stem) for path in sorted(folder.glob('*.json'))] if folder.is_dir() else []
+        rows = [self.store.load_kind('folder', path.stem) for path in sorted(folder.glob('*.json'))] if folder.is_dir() else []
         if not include_provenance:
             return rows
         from .access import PURPOSE_AUTHORSHIP

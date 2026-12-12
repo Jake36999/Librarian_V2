@@ -167,8 +167,16 @@ class StagingStore:
 
     def load(self, item_id: str) -> dict[str, Any]:
         path = self.path(item_id)
+        return self._load_path(path, item_id, path.parent.name)
+
+    def load_kind(self, kind: str, item_id: str) -> dict[str, Any]:
+        """Read a known kind directly, preserving identity checks and file exclusion."""
+        item_id = self._item_id(item_id)
+        return self._load_path(self.folder(kind) / f"{item_id}.json", item_id, kind)
+
+    def _load_path(self, path: Path, item_id: str, kind: str) -> dict[str, Any]:
         item = json.loads(read_text(path, encoding="utf-8"))
-        self.validate_item(item, item_id, path.parent.name)
+        self.validate_item(item, item_id, kind)
         return item
 
     @staticmethod

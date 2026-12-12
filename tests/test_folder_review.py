@@ -747,3 +747,18 @@ def test_a_runtime_reporting_another_version_than_the_pin_is_still_refused(libra
                   log_dir=str(vault.root / 'logs'))
     with pytest.raises(ValueError, match='GEOGRAPHER_VERSION_MISMATCH'):
         cli(config, ['facts'], {})
+
+
+def test_folder_overview_reads_its_own_kind_and_checks_card_identity(library):
+    from resource_librarian.folder_review import FolderReview
+    from resource_librarian.staging import StagingStore
+    vault, _ = library
+    store = StagingStore(vault)
+    store.add({'id': 'same-id', 'kind': 'source', 'name': 'different item'})
+    store.add({'id': 'same-id', 'kind': 'folder', 'path': 'real folder'})
+    rows = FolderReview(vault).list(include_provenance=False)
+    assert [(row['kind'], row['path']) for row in rows] == [('folder', 'real folder')]
+    path = store.folder('folder') / 'same-id.json'
+    path.write_text(json.dumps({'id': 'other-id', 'kind': 'folder'}), encoding='utf8')
+    with pytest.raises(TypeError, match='identity'):
+        FolderReview(vault).list(include_provenance=False)
