@@ -4940,9 +4940,16 @@ class App:
 
     def apply_content_detach(self, root: str, fingerprint: str) -> dict[str, Any]:
         from . import content_roots
+        def detach():
+            # Invalidate before changing scope so a recently refreshed index
+            # cannot be reused if rebuilding after the detach fails.
+            self.index_service.invalidate_refresh()
+            try:
+                return content_roots._apply_detach_owned(self.vault, root, fingerprint)
+            finally:
+                self.index_service.invalidate_refresh()
         try:
-            plan = self._serialized("content-root-detach", lambda:
-                content_roots._apply_detach_owned(self.vault, root, fingerprint))
+            plan = self._serialized("content-root-detach", detach)
         except (OSError, ValueError, Refusal) as exc:
             raise ApiError(409, str(exc)) from exc
         # The manifest revokes this attachment immediately; rebuild the
@@ -4951,6 +4958,7 @@ class App:
             self.index_service.refresh()
             index_state = "refreshed"
         except Exception as exc:
+            self.index_service.invalidate_refresh()
             index_state = "refresh_required: " + type(exc).__name__
         return {**plan, "applied": True, "index_state": index_state}
 

@@ -127,3 +127,29 @@ def test_detach_does_not_silently_remove_independent_project_access(served, tmp_
     assert status == 200 and done["applied"]
     assert content_roots.resolve_read_path(app.vault, note) == note.resolve()
     assert projects.state(app.vault)["roots"][0]["path"] == str(root)
+
+
+def test_detach_refresh_failure_invalidates_recent_index(served, tmp_path, monkeypatch):
+    from resource_librarian.registry import Context
+    from resource_librarian.tools.library import _refreshed_recently
+    from resource_librarian.vault import render_config
+    import time
+    app, client, _ = served
+    root = tmp_path / "external"
+    root.mkdir()
+    content_roots.manifest_path(app.vault.root).write_text(json.dumps({
+        "version": 1, "mode": "create", "roots": [
+            {"path": ".", "access": "read_write"},
+            {"path": str(root), "attached": True, "access": "read_only"}], "excludes": []}), encoding="utf8")
+    config = app.vault.config()
+    config.setdefault("search", {})["refresh_seconds"] = 3600
+    app.vault.config_path.write_text(render_config(config), encoding="utf8")
+    app.index_service.run(lambda idx: setattr(idx, "_refreshed_at", time.monotonic()))
+    ctx = Context(vault=app.vault)
+    assert _refreshed_recently(ctx, app.index_service._index)
+    preview = client.post("/api/content-roots/detach/preview", {"root": str(root)})[1]
+    monkeypatch.setattr(app.index_service, "refresh", lambda: (_ for _ in ()).throw(OSError("fixture")))
+    status, done = client.post("/api/content-roots/detach/apply", {
+        "root": str(root), "fingerprint": preview["manifest_fingerprint"]})
+    assert status == 200 and done["index_state"] == "refresh_required: OSError"
+    assert not _refreshed_recently(ctx, app.index_service._index)

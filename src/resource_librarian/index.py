@@ -954,6 +954,10 @@ class IndexService:
             raise value
         return value
 
+    def invalidate_refresh(self) -> None:
+        """Force the next retrieval to refresh after an access-scope change."""
+        self.run(lambda index: setattr(index, "_refreshed_at", None))
+
     def refresh(self, rebuild: bool = False) -> RefreshReport:
         def do(index: Index) -> RefreshReport:
             report = index.rebuild() if rebuild else index.refresh()
