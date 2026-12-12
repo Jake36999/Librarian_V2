@@ -444,7 +444,8 @@ def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
             component = dik._datum(project, "module", path, Path(path).name, revision=rev,
                                    method="native static analysis")
             record["data"].append(component)
-        component.update(symbols=evidence["symbols"], source_sha256=evidence["sha256"],
+        component.update(symbols=[symbol["name"] for symbol in evidence["symbols"]],
+                         symbol_spans=evidence["symbols"], source_sha256=evidence["sha256"],
                          imports=evidence["imports"], unresolved_imports=evidence["unresolved"],
                          is_test=evidence["test"])
         for target in evidence["imports"]:

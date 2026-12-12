@@ -343,7 +343,7 @@ def test_project_scan_records_complete_python_symbols_and_imports(vault, tmp_pat
     modules = {row["locator"]: row for row in data["data"] if row["kind"] == "module"}
     assert len(modules) == 85
     assert len(modules["module_84.py"]["symbols"]) == 30
-    assert modules["module_84.py"]["symbols"][-1]["line_end"] > 30
+    assert modules["module_84.py"]["symbol_spans"][-1]["line_end"] > 30
     assert modules["module_84.py"]["imports"] == ["module_0.py"]
     assert len(modules["module_84.py"]["source_sha256"]) == 64
     assert result["coverage"]["modules_outside_legacy_survey"]
