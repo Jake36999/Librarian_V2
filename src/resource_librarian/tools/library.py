@@ -180,7 +180,10 @@ def _refreshed_recently(ctx: Context, index: Index) -> bool:
     except (TypeError, ValueError):
         window = 0.0
     last = getattr(index, "_refreshed_at", None)
-    return window > 0 and last is not None and time.monotonic() - last < window
+    if not (window > 0 and last is not None and time.monotonic() - last < window):
+        return False
+    from ..index import refresh_scope_token
+    return getattr(index, "_refreshed_scope", None) == refresh_scope_token(ctx.vault)
 
 
 def _prepared_engine(ctx: Context, index: Index, refresh: bool, *, include_vectors: bool = True) -> Engine:
@@ -189,7 +192,10 @@ def _prepared_engine(ctx: Context, index: Index, refresh: bool, *, include_vecto
     if refresh and _refreshed_recently(ctx, index):
         refresh = False
     if refresh:
+        from ..index import refresh_scope_token
+        scope_before = refresh_scope_token(ctx.vault)
         report = index.refresh()
+        index._refreshed_scope = scope_before
         index._refreshed_at = time.monotonic()
         documents = text.sync_documents(index)
         if report.upserted or report.removed or report.rebuilt or documents["indexed"]:

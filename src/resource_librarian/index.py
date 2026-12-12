@@ -881,6 +881,12 @@ class Index:
             "SELECT DISTINCT src FROM link WHERE dst = ? ORDER BY src", (name.lower(),))]
 
 
+def refresh_scope_token(vault: Vault) -> str:
+    """Identity of the attachment policy observed when a refresh began."""
+    from .content_roots import manifest_bytes
+    return hashlib.sha256(manifest_bytes(vault.root)).hexdigest()
+
+
 class IndexService:
     """The Core-owned gateway to a vault's disposable SQLite index.
 
@@ -959,6 +965,7 @@ class IndexService:
         self.run(lambda index: setattr(index, "_refreshed_at", None))
 
     def refresh(self, rebuild: bool = False) -> RefreshReport:
+        scope_before = refresh_scope_token(self.vault)
         def do(index: Index) -> RefreshReport:
             report = index.rebuild() if rebuild else index.refresh()
             index.truncate_wal()
@@ -968,6 +975,7 @@ class IndexService:
                 or getattr(type(self._index), "refresh", None)
                 is not getattr(Index, "refresh", None)):
             report = self.run(do)
+            self._index._refreshed_scope = scope_before
             self._index._refreshed_at = time.monotonic()
             return report
 
@@ -982,6 +990,7 @@ class IndexService:
             ))
             if stale or has_orphans:
                 report = self.run(do)
+                self._index._refreshed_scope = scope_before
                 self._index._refreshed_at = time.monotonic()
                 return report
 
@@ -1085,6 +1094,7 @@ class IndexService:
                     return report
 
                 report = self.run(finish_added)
+            self._index._refreshed_scope = scope_before
             self._index._refreshed_at = time.monotonic()
             return report
 

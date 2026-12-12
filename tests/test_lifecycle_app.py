@@ -144,7 +144,11 @@ def test_detach_refresh_failure_invalidates_recent_index(served, tmp_path, monke
     config = app.vault.config()
     config.setdefault("search", {})["refresh_seconds"] = 3600
     app.vault.config_path.write_text(render_config(config), encoding="utf8")
-    app.index_service.run(lambda idx: setattr(idx, "_refreshed_at", time.monotonic()))
+    from resource_librarian.index import refresh_scope_token
+    def mark_recent(idx):
+        idx._refreshed_at = time.monotonic()
+        idx._refreshed_scope = refresh_scope_token(app.vault)
+    app.index_service.run(mark_recent)
     ctx = Context(vault=app.vault)
     assert _refreshed_recently(ctx, app.index_service._index)
     preview = client.post("/api/content-roots/detach/preview", {"root": str(root)})[1]
@@ -155,3 +159,25 @@ def test_detach_refresh_failure_invalidates_recent_index(served, tmp_path, monke
     assert not _refreshed_recently(ctx, app.index_service._index)
     status, result = client.post("/api/tool/search", {"arguments": {"query": "external"}})
     assert status != 200 or result.get("error"), result
+
+
+def test_recent_index_is_not_reused_after_external_manifest_change(vault, tmp_path):
+    from resource_librarian.index import Index, refresh_scope_token
+    from resource_librarian.registry import Context
+    from resource_librarian.tools.library import _refreshed_recently
+    from resource_librarian.vault import render_config
+    import time
+    config = vault.config()
+    config.setdefault("search", {})["refresh_seconds"] = 3600
+    vault.config_path.write_text(render_config(config), encoding="utf8")
+    index = Index(vault)
+    try:
+        index._refreshed_at = time.monotonic()
+        index._refreshed_scope = refresh_scope_token(vault)
+        assert _refreshed_recently(Context(vault=vault), index)
+        content_roots.manifest_path(vault.root).write_text(json.dumps({
+            "version": 1, "mode": "create", "roots": [{"path": ".", "access": "read_write"}],
+            "excludes": []}), encoding="utf8")
+        assert not _refreshed_recently(Context(vault=vault), index)
+    finally:
+        index.close()
