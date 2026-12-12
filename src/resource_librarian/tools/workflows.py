@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .. import clerk, workflows
-from ..registry import Card, Context, tool
+from ..registry import REGISTRY, Card, Context, tool
 from ..rules import Refusal
 
 
@@ -106,6 +106,78 @@ def save_workflow(ctx: Context, yaml_text: str) -> dict:
     can_accept = (ctx.tier == "curate" and ctx.extras.get("caller_kind") in {None, "person"}
                   and not ctx.extras.get("actor"))
     return _library(ctx).save(yaml_text, accepted_by_person=can_accept, ctx=ctx)
+
+
+@tool("draft_workflow_from_trace", tier="contribute", effect="write", scope="library",
+      card=Card("Draft a reusable workflow from successful reads in this session",
+                "reusing a source-review or co-work procedure",
+                "Select chronological call numbers from the session trace. Values become named workflow inputs. "
+                "The resulting definition still needs the person's acceptance."))
+def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_numbers: list[int]) -> dict:
+    from ..session import SessionStore, verify_chain
+    from ..vault import jsonl_lines
+    from ..work_context import Artifacts, sha
+    import json
+    import yaml
+
+    if not ctx.session:
+        raise Refusal("SESSION_REQUIRED", "open a session with the source trace first")
+    if (not 1 <= len(call_numbers) <= 8 or call_numbers != sorted(set(call_numbers))
+            or call_numbers[0] < 1):
+        raise TypeError("choose one to eight distinct chronological call numbers")
+    path = SessionStore(ctx.vault).path(ctx.session)
+    raw = path.read_text(encoding="utf-8")
+    lines = jsonl_lines(raw)
+    problem = verify_chain(lines)
+    if problem:
+        raise TypeError(f"cannot propose from a broken session trace: {problem}")
+    calls = [event for line in lines if line.strip() for event in (json.loads(line),)
+             if event.get("type") == "call"]
+    if call_numbers[-1] > len(calls):
+        raise TypeError("a selected call is outside this session trace")
+    allowed = {"get_note", "read_file", "read_project", "read_source_file", "search", "check_quote"}
+    input_types = {"string": "string", "integer": "integer", "boolean": "boolean",
+                   "number": "number", "array": "list", "object": "object"}
+    inputs, steps, receipts = {}, [], []
+    for index, number in enumerate(call_numbers, 1):
+        event = calls[number - 1]
+        action = event.get("tool")
+        if not event.get("ok") or action not in allowed or action not in REGISTRY:
+            raise TypeError(f"call {number} is not a supported successful source read")
+        spec = REGISTRY.get(action)
+        if spec.effect != "read":
+            raise TypeError(f"call {number} can no longer run as a read")
+        schema = spec.json_schema()
+        names = set(event.get("args", {})) | set(schema.get("required", ()))
+        args = {}
+        for key in sorted(names):
+            kind = schema["properties"].get(key, {}).get("type")
+            if not isinstance(kind, str) or kind not in input_types:
+                raise TypeError(f"call {number} argument {key!r} cannot become a typed input")
+            parameter = f"step{index}_{key}"
+            inputs[parameter] = {"type": input_types[kind]}
+            args[key] = {"from": f"inputs.{parameter}"}
+        steps.append({"id": f"step{index}", "action": action, "args": args})
+        receipts.append({"call": number, "action": action, "event_hash": event.get("h", "")})
+    definition = {"workflow": name, "purpose": purpose, "inputs": inputs, "steps": steps,
+                  "mandate": {"effects": ["read"], "max_tier": "contribute"},
+                  "handoff": True, "outputs": {"result": {"from": f"steps.step{len(steps)}"}}}
+    library = _library(ctx)
+    if name in library.all():
+        raise TypeError("choose a new name for this trace proposal")
+    text = yaml.safe_dump(definition, sort_keys=False, allow_unicode=True)
+    accepted = next((row for row in library.all().values()
+                     if row.kind == "workflow" and library.is_accepted(row) and library.can_discover(ctx, row)
+                     and all(row.data.get(key) == definition[key]
+                             for key in ("inputs", "steps", "mandate", "handoff", "outputs"))), None)
+    saved = {"reused": accepted.name, "kind": accepted.kind, "accepted": True} if accepted else (
+        library.save(text, accepted_by_person=False, ctx=ctx))
+    reference = Artifacts(ctx.vault).put({"kind": "process_trace_proposal", "schema_version": 1,
+        "source_session": ctx.session, "trace_sha256": sha(raw.encode("utf-8")),
+        "selected_calls": receipts, "proposal_digest": workflows.parse(text).digest,
+        "process": saved.get("reused", name)})
+    next_step = "Use the accepted workflow." if saved.get("reused") else "Review the typed inputs and accept the saved workflow."
+    return {**saved, "source_trace": reference, "next": next_step}
 
 
 @tool("accept_workflow", tier="curate", effect="write", scope="library",

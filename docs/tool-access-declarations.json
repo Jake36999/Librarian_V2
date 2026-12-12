@@ -1598,6 +1598,33 @@
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
     },
     {
+      "tool": "draft_workflow_from_trace",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/workflows.py",
+        "line": 111,
+        "symbol": "draft_workflow_from_trace"
+      },
+      "fingerprint": {
+        "source_sha256": "a787a7386730efa2e8733cf8e5f7e2f244ee4269df00300b3a10d6b0bcca2f02",
+        "schema_sha256": "8fe0bba3a92f0da26a88d70c3fedf59178e1376c8e6ec5542fb07b6984183d28",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      }
+    },
+    {
       "tool": "duplicate_report",
       "minimum_tier": "consult",
       "actors": [

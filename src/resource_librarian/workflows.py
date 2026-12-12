@@ -450,7 +450,7 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
     errors: list[str] = []
     warnings: list[str] = []
     data = d.data
-    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro", "mandate", "scope_adjudication"}
+    allowed_top = {d.kind, "purpose", "inputs", "steps", "outputs", "tier", "macro", "mandate", "scope_adjudication", "handoff"}
     for key in set(data) - allowed_top:
         errors.append(f"unknown key {key!r} (allowed: {sorted(allowed_top)})")
     if "macro" in data:
@@ -646,6 +646,8 @@ def validate(d: Definition, library: Library, _seen: tuple[str, ...] = ()) -> di
             from . import manifests
             draft_library = Pinned(library.vault, {**library.all(), d.name: d})
             errors.extend(manifests.check(manifests.compile_process(d.name, draft_library), mandate))
+    if "handoff" in data and type(data["handoff"]) is not bool:
+        errors.append("handoff is a boolean")
     if "scope_adjudication" in data:
         config = data["scope_adjudication"]
         if "mandate" not in data:
@@ -976,6 +978,7 @@ class Runner:
         self.unknown: dict[str, dict[str, Any]] = {}
         self.resolutions: dict[str, str] = {}
         self.scope_policy: dict | None = None
+        self.source_witnesses: dict[str, dict] = {}
         self.scope_choice: tuple[str, str, str] | None = None
 
     # -- entry points --------------------------------------------------------
@@ -1068,7 +1071,9 @@ class Runner:
         dispatched: dict[str, dict[str, Any]] = {}
         for e in events:
             if e["type"] == "done":
-                self.memo[e["key"]] = e["result"]
+                self.memo[e["key"]] = self._restore_source_result(e) if e.get("source_reentry") else e["result"]
+                if e.get("source_witness"):
+                    self.source_witnesses[e["key"]] = e["source_witness"]
             if e["type"] == "routed":
                 self.memo[f"route:{e['key']}"] = e["option"]
             if e["type"] == "dispatch":
@@ -1147,9 +1152,43 @@ class Runner:
         outputs = resolve(d.data.get("outputs") or {}, scope)
         report = {} if self.scope_policy is None else {"scope_decisions": [
             event for event in self.store.events(self.run_id) if event["type"] == "scope_decision"]}
+        if d.data.get("handoff"):
+            report["handoff"] = self._handoff(d, outputs, scope["steps"])
         self.store.append(self.run_id, {"type": "finished", "outputs": outputs, **report})
         return {"run": self.run_id, "status": "finished", "outputs": outputs, **report,
                 "steps": {k: v for k, v in scope["steps"].items()}}
+
+    def _handoff(self, definition: Definition, outputs: dict, steps: dict,
+                 invocation: str = "") -> str:
+        """Persist a bounded output manifest. Sources remain in their original stores."""
+        from .manifests import compile_process
+        from .work_context import Artifacts, canonical, sha
+
+        manifest = compile_process(definition.name, self.definitions)
+        references = set()
+        witnesses = [value for key, value in sorted(self.source_witnesses.items())
+                     if not invocation or key.startswith(invocation + "/")][:30]
+
+        def capture(value, depth=0):
+            if depth > 6:
+                return
+            if isinstance(value, str):
+                if re.fullmatch(r"work:[0-9a-f]{64}|ref:[0-9a-f]{32}|work_[0-9a-f]{24}", value):
+                    references.add(value)
+            elif isinstance(value, dict):
+                for child in value.values():
+                    capture(child, depth + 1)
+            elif isinstance(value, list):
+                for child in value:
+                    capture(child, depth + 1)
+
+        capture(steps)
+        capture(outputs)
+        return Artifacts(self.ctx.vault).put({"kind": "process_handoff", "schema_version": 1,
+            "run": self.run_id, "process": definition.name, "invocation": invocation,
+            "manifest_digest": manifest["digest"], "definition_digest": definition.digest,
+            "outputs_sha256": sha(canonical(outputs).encode("utf-8")), "outputs": sorted(outputs),
+            "references": sorted(references), "revisioned_witnesses": witnesses})
 
     def _steps(self, d: Definition, inputs: dict[str, Any], prefix: str) -> dict[str, Any]:
         scope: dict[str, Any] = {"inputs": inputs, "steps": {}}
@@ -1255,7 +1294,7 @@ class Runner:
                 self.store.append(self.run_id, {"type": "step", "key": key,
                                                 "action": step["action"], "ok": False})
                 raise RunFailed(key, result)
-            self._record(key, step["action"], result)
+            self._record(key, step["action"], result, args=args)
             return result
         if "workflow" in step:
             return self._workflow(step["workflow"], step.get("args") or {}, scope, key)
@@ -1349,6 +1388,8 @@ class Runner:
         inner = self._steps(target, values, prefix=f"{key}/")
         result = {"status": "finished", "results": inner["steps"],
                   "outputs": resolve(target.data.get("outputs") or {}, inner)}
+        if target.data.get("handoff"):
+            result["handoff"] = self._handoff(target, result["outputs"], inner["steps"], key)
         self._record(key, f"workflow:{name}", result)
         return result
 
@@ -1402,8 +1443,38 @@ class Runner:
         self.memo[f"route:{key}"] = chosen
         return chosen
 
-    def _record(self, key: str, action: str, result: dict[str, Any]) -> None:
+    def _restore_source_result(self, event: dict) -> dict:
+        from .result_handles import durable_text
+        from dataclasses import replace
+
+        name = event["action"]
+        if name not in {"read_file", "read_project", "read_source_file", "get_note"}:
+            raise DefinitionError("unsupported process source re-entry")
+        context = replace(self.ctx, extras={**self.ctx.extras, "reference_rehydration": name})
+        result = REGISTRY.call(name, event["source_reentry"]["args"], context)
+        digest = hashlib.sha256(durable_text(result).encode("utf-8")).hexdigest()
+        if "error" in result or digest != event["source_reentry"]["sha256"]:
+            raise DefinitionError(f"the source delivered at {event['key']} has changed or cannot be re-entered now")
+        return result
+
+    def _record(self, key: str, action: str, result: dict[str, Any], *, args: dict | None = None) -> None:
         summary = _summary(result)
-        self.memo[key] = summary
-        self.store.append(self.run_id, {"type": "done", "key": key, "action": action,
-                                        "result": summary})
+        self.memo[key] = result
+        record = {"type": "done", "key": key, "action": action, "result": summary}
+        if (summary is not result and args is not None and "error" not in result
+                and action in {"read_file", "read_project", "read_source_file", "get_note"}):
+            from .result_handles import durable_text
+
+            record["source_reentry"] = {"args": args,
+                "sha256": hashlib.sha256(durable_text(result).encode("utf-8")).hexdigest()}
+        if action in {"read_project", "read_source_file"} and "error" not in result:
+            locator = result.get("path")
+            revision = result.get("revision")
+            digest = result.get("original_sha256") or result.get("sha256")
+            if (all(isinstance(value, str) and value for value in (locator, revision, digest))
+                    and re.fullmatch(r"[a-f0-9]{64}", digest)):
+                witness = {"step": key, "action": action, "locator": locator,
+                           "revision": revision, "source_sha256": digest}
+                self.source_witnesses[key] = witness
+                record["source_witness"] = witness
+        self.store.append(self.run_id, record)

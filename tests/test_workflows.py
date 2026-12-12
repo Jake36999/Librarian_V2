@@ -703,3 +703,76 @@ def test_mounted_repertoire_applies_to_children_discovery_and_resume(vault):
     assert [row["name"] for row in REGISTRY.call("list_workflows", {}, agent_ctx)["definitions"]] == [
         "mounted-child", "mounted-parent"]
     assert REGISTRY.call("run_pipeline", {"name": "mounted-parent"}, agent_ctx)["status"] == "finished"
+
+
+def test_nonrepository_trace_proposal_requires_acceptance_then_reuses_repertoire(vault):
+    from resource_librarian.session import SessionStore
+    from resource_librarian.work_context import Artifacts
+    from test_sessions import Model
+
+    model = Model(vault)
+    model.ok("open_session", purpose="apply", question="read the scheduler dossier")
+    (vault.root / "dossier.txt").write_text("A local scheduler retains pending messages.", encoding="utf-8")
+    model.ok("read_file", path="dossier.txt")
+    calls = [row for row in SessionStore(vault).events(model.ctx.session) if row["type"] == "call"]
+    selection = [next(index for index, call in enumerate(calls, 1) if call["tool"] == "read_file")]
+    proposal = model.ok("draft_workflow_from_trace", name="dossier-read",
+                        purpose="Read the picked dossier", call_numbers=selection)
+    assert not proposal["accepted"]
+    receipt = Artifacts(vault).get(proposal["source_trace"])
+    assert receipt["source_session"] == model.ctx.session
+    assert len(receipt["selected_calls"][0]["event_hash"]) == 24
+    assert "dossier.txt" not in (vault.root / proposal["saved"]).read_text(encoding="utf-8")
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    refused = REGISTRY.call("run_workflow", {"name": "dossier-read",
+                            "inputs": {"step1_path": "dossier.txt"}}, model.ctx)
+    assert refused.get("refused") == "PERSON_CONFIRMS", refused
+    assert REGISTRY.call("accept_workflow", {"name": "dossier-read"}, person)["accepted"]
+    done = REGISTRY.call("run_workflow", {"name": "dossier-read",
+                         "inputs": {"step1_path": "dossier.txt"}}, model.ctx)
+    assert done["status"] == "finished"
+    assert "pending messages" in done["outputs"]["result"]["text"]
+    handoff = Artifacts(vault).get(done["handoff"])
+    assert handoff["process"] == "dossier-read"
+    assert handoff["definition_digest"] == receipt["proposal_digest"]
+    reused = model.ok("draft_workflow_from_trace", name="dossier-review",
+                      purpose="Read the same input", call_numbers=selection)
+    assert reused["reused"] == "dossier-read"
+
+
+def test_process_recovers_large_source_bytes_without_hiding_staleness(vault, monkeypatch):
+    from resource_librarian import workflows
+    import yaml
+
+    root = vault.root / "large-dossier.txt"
+    original = "Document passage. " * 1600
+    root.write_text(original, encoding="utf-8")
+    definition = {"workflow": "large-dossier", "purpose": "Read a long dossier", "handoff": True,
+                  "steps": [{"id": "dossier", "action": "read_file",
+                             "args": {"path": root.name, "max_chars": 40000}},
+                            {"id": "next", "action": "list_files", "args": {}}],
+                  "outputs": {"dossier": {"from": "steps.dossier.text"}}}
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(definition), accepted_by_person=True)
+    caller = Context(vault=vault, tier="contribute")
+
+    def interrupted():
+        runner = workflows.Runner(library, caller)
+        actual = runner._one
+
+        def pause(step, scope, key):
+            if key == "next":
+                raise workflows.RunPaused(key, {"reason": "fixture interruption"})
+            return actual(step, scope, key)
+
+        monkeypatch.setattr(runner, "_one", pause)
+        return runner.start("large-dossier"), runner.memo["dossier"]["text"]
+
+    result, delivered = interrupted()
+    assert result["status"] == "paused" and len(delivered) > 20000
+    assert workflows.Runner(library, caller).resume(result["run"])["outputs"]["dossier"] == delivered
+
+    result, _ = interrupted()
+    root.write_text("changed " + original, encoding="utf-8")
+    with pytest.raises(workflows.DefinitionError, match="has changed or cannot be re-entered"):
+        workflows.Runner(library, caller).resume(result["run"])
