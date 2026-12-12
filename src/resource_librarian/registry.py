@@ -842,7 +842,11 @@ class Registry:
             result = {**result, "outcome": outcome}
         if name in self._tools:
             from .access import finalize_result
-            result = finalize_result(self._tools[name], kwargs or arguments or {}, result, ctx)
+            active_spec = self._tools[name]
+            result = finalize_result(active_spec, kwargs or arguments or {}, result, ctx)
+            if active_spec.external and active_spec.effect == "read":
+                from .graph_evidence import observe_code_sources
+                observe_code_sources(ctx, name, result)
         if hooks and name in self._tools and ctx.session:
             try:
                 result = hooks[1](name, arguments or {}, result, ctx, self._tools[name].effect,

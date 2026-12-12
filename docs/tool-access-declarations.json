@@ -112,8 +112,8 @@
         "symbol": "add_candidate"
       },
       "fingerprint": {
-        "source_sha256": "51604b357e202fa9dc41dd236f4cc3e0dc31ec84c08a6b7a9930e7fd91250228",
-        "schema_sha256": "7ed6fbc2fd45ad3f8d844bf67cbf32995ec491d78eed485d1bd4988d17c5d184",
+        "source_sha256": "27560d105cd8a2adaa7dda8eba44437e0faaf7e077e6aa6836f3ac30f3a2c112",
+        "schema_sha256": "507d4e49b3fe27e2a01cbb278b61530097d9ec49230425edc67b5ccda30967a5",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -4214,8 +4214,8 @@
         "symbol": "record_application"
       },
       "fingerprint": {
-        "source_sha256": "b7fb3687801c8dab015b700e6c002a5befea150b7ce059ec1f42f394a7972038",
-        "schema_sha256": "4d730928cd9c4efa971b40cc10327d219d5f68673a7df4642e2ff6c0de5f1f55",
+        "source_sha256": "13af911e63f49a133a66d9885a37acc567deb1f107e53432520d98ed1bf31912",
+        "schema_sha256": "23ade1003ced47ee05c8b344ff92352438853106cde5a88e1e3d710ac4febc93",
         "effect": "vault_write",
         "open_world": false,
         "external": false,

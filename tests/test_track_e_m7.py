@@ -563,3 +563,62 @@ def test_requested_project_comparison_waits_for_g6_and_is_ticketed(library):
     assert any(g["category"] == "federated_comparison" for g in state["research_gaps"])
     assert any(t.get("scope", "").endswith("federated_comparison")
                for t in TicketStore(library).all(open_only=True))
+
+
+def test_graph_candidate_and_application_require_current_same_session_evidence(library, monkeypatch):
+    from test_handoff import to_check_out
+
+    label = "Project-Code"
+    entity = "entity:" + "a" * 64
+    citation = f"{label}/entity:{entity}"
+    quote = "verified source text for this placement"
+    source = {"repo_id": "repo-1", "revision": "abc123", "rel_path": "src/pkg.py",
+              "start_line": 4, "end_line": 5}
+
+    def payload():
+        return {"format": "agent-canonical-v1", "result": {"data": {
+            "nodes": [{"entity_id": entity, "cite_as": citation, "source": dict(source),
+                       "qualified_name": "pkg.answer", "kind": "function"}],
+            "chunks": [{"text": f"value = '{quote}'", "source": dict(source)}],
+        }}}
+
+    tool_name = graph_evidence.GET_ENTITY_CONTENT
+    REGISTRY.register(ToolSpec(name=tool_name,
+        fn=lambda ctx, graph_id, entity_id: {"content": json.dumps(payload())},
+        tier="consult", effect="read", card=Card("Read code entity", "test"),
+        needs_vault=False, external=True, schema={"type": "object", "properties": {}}))
+    monkeypatch.setattr(graph_evidence, "graph_labels", lambda vault: [label])
+    try:
+        researcher = Model(library)
+        _walk_to_need(researcher, question="what does the project say")
+        researcher.ok("open_brief", need="find the implementation", disqualifiers=["unversioned code"])
+        researcher.ok("advance")
+        args = {"source": citation, "quote": quote, "brief": "B1"}
+        out = researcher("add_candidate", **args)
+        assert out.get("refused") == "CODE_ENTITY_NOT_OBSERVED", out
+        result = {"content": json.dumps(payload())}
+        graph_evidence.observe_code_sources(researcher.ctx, "mcp__other__search_entities", result)
+        out = researcher("add_candidate", **args)
+        assert out.get("refused") == "CODE_ENTITY_NOT_OBSERVED", out
+        graph_evidence.observe_code_sources(researcher.ctx, graph_evidence.SEARCH_ENTITIES, result)
+        source["revision"] = "def456"
+        assert researcher("add_candidate", **args)["refused"] == "CODE_ENTITY_STALE"
+        graph_evidence.observe_code_sources(researcher.ctx, tool_name, {"content": json.dumps(payload())})
+        candidate = researcher.ok("add_candidate", **args)
+        assert candidate["code_placement"]["revision"] == "def456"
+        assert researcher.ok("session_status")["candidates"][0]["acceptance_state"] == "verified_code_entity"
+
+        applier = Model(library, tier="consult")
+        to_check_out(applier)
+        applier.ctx.extras["_observed_code_sources"] = researcher.ctx.extras["_observed_code_sources"]
+        application = {"title": "Graph application", "stage": "prototype", "outcome": "worked",
+                       "sources_used": [], "needed": "n", "found_and_taken": "f", "replaced": "r",
+                       "should_learn": "s", "graph_sources": [{"handle": citation, "quote": quote}]}
+        assert applier("record_application", **application)["refused"] == "CODE_ENTITY_NOT_OBSERVED"
+        graph_evidence.observe_code_sources(applier.ctx, tool_name, {"content": json.dumps(payload())})
+        applied = applier.ok("record_application", **application)
+        saved = notes.load(library.root / applied["recorded"])
+        assert saved.frontmatter["source_refs"] == []
+        assert saved.frontmatter["graph_source_refs"][0]["revision"] == "def456"
+    finally:
+        REGISTRY.unregister(tool_name)

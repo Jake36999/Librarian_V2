@@ -1705,24 +1705,32 @@ CODE_ENTITY_ID = re.compile(r"(?:entity:)+[0-9a-f]{64}")
 
 @tool("add_candidate", tier="contribute", effect="write", phases=("search", "judge"),
       resolve={"source": "note", "brief": "brief"},
-      card=Card("Put a catalogued source forward as a candidate by hand: a note name, or a "
-                "paper graph's cite_as ('<graph-label>/doc:N', copied exactly from a paper "
-                "search or document result)",
-                "you know of a source a round did not surface, such as a paper you read in "
-                "the graph"))
-def add_candidate(ctx: Context, source: str, brief: str = "") -> dict:
-    from ..graph_evidence import is_code_handle, is_handle, resolve
-    if is_code_handle(source) or CODE_ENTITY_ID.fullmatch(source.strip()):
-        # F-B4-10 (Gate 2, 2026-12-10): the Lead tried three spellings of a code-entity
-        # handle and got "no note named ..." each time, then a paper-graph refusal.
-        raise TypeError(
-            "a code entity is not a catalogued source, so it cannot be a candidate: cite it "
-            "by its handle in your answer and in claims (record_application checks a quote "
-            "against the entity), and close the brief with what the graph showed")
+      card=Card("Put a catalogued note or an exact paper/code graph citation forward",
+                "you know evidence a round did not surface",
+                "For code, copy cite_as from a Geo read in this session and supply a source quote"))
+def add_candidate(ctx: Context, source: str, brief: str = "", quote: str = "") -> dict:
+    from ..graph_evidence import is_code_handle, is_handle, resolve, verify_observed_code_source
+    source = source.strip()
     session = _session(ctx)
     target_brief = (session.briefs.get(brief) if brief
                     else (next(iter(session.briefs.values())) if len(session.briefs) == 1 else None))
     corpus_spec = dict(target_brief.corpus) if target_brief is not None and target_brief.corpus else {}
+    if CODE_ENTITY_ID.fullmatch(source):
+        raise Refusal("CODE_ENTITY_NOT_OBSERVED", "Copy the full cite_as returned by the graph, including its label")
+    if is_code_handle(source):
+        if target_brief is None:
+            raise Refusal("BRIEF_REQUIRED", "Name the brief to which this code evidence belongs")
+        if corpus_spec and not _in_corpus(ctx.vault, None, corpus_spec, handle=source):
+            raise Refusal("CORPUS_SCOPE", f"{source!r} is outside brief {target_brief.id}'s corpus")
+        existing = session.candidates.get(source)
+        if existing is not None and existing.brief != target_brief.id:
+            raise Refusal("CANDIDATE_OTHER_BRIEF", "This citation is already a candidate for another brief")
+        evidence = verify_observed_code_source(ctx, source, quote)
+        _event(ctx, {"type": "candidate", "source": source, "brief": target_brief.id,
+                     "title": evidence["qualified_name"], "acceptance_state": "verified_code_entity",
+                     "classification": {"source_kind": "repository_code"},
+                     "source_locator": evidence["source_locator"], "code_placement": evidence})
+        return {"candidate": source, "acceptance_state": "verified_code_entity", "code_placement": evidence}
     gateway = IndexGateway(ctx)
     if is_handle(source):
         # owner, 2026-11-20: a paper read in the graph is evidence; its Source note (same
@@ -2859,7 +2867,8 @@ def decide_offering(ctx: Context, offering: str, decision: str) -> dict:
       resolve={"sources_used": "note"},
       card=Card("Record what was applied, where, what it replaced, and what the library "
                 "should learn", "checking out of an apply session",
-                "`sources_used` are catalogued notes only. Anything used or wanted that the "
+                "Use sources_used for catalogued notes and graph_sources for same-session code citations "
+                "with exact handle and quote. Anything used or wanted that the "
                 "library does not hold goes in `unresolved_sources` (a URL, owner/repo, DOI "
                 "or arXiv id is queued for intake; a bare name is recorded as a gap)"))
 def record_application(ctx: Context, title: str, stage: str, outcome: str,
@@ -2867,15 +2876,27 @@ def record_application(ctx: Context, title: str, stage: str, outcome: str,
                        replaced: str, should_learn: str,
                        unresolved_sources: list[str] | None = None,
                        project_files: list[str] | None = None,
-                       changes: list[dict] | None = None) -> dict:
+                       changes: list[dict] | None = None,
+                       graph_sources: list[dict] | None = None) -> dict:
     session = _session(ctx)
+    if len(graph_sources or []) > 20:
+        raise TypeError("An application accepts at most 20 graph citations")
+    graph_refs = []
+    for citation in graph_sources or []:
+        if not isinstance(citation, dict):
+            raise TypeError("Each graph source must be an object with handle and quote")
+        handle = citation.get("handle")
+        quote = citation.get("quote")
+        if not isinstance(handle, str) or not isinstance(quote, str) or len(quote) > 4000:
+            raise TypeError("Each graph source needs a handle and a quote of at most 4000 characters")
+        graph_refs.append(graph_evidence.verify_observed_code_source(ctx, handle, quote))
     unresolved = [str(u).strip() for u in unresolved_sources or [] if str(u).strip()]
     unknown = IndexGateway(ctx).run(lambda engine: [s for s in sources_used if engine.index.note_row(s) is None])
     if unknown:
         raise Refusal("APPLICATION_SOURCE_UNKNOWN",
                       f"not catalogued notes: {unknown}; a source the library does not hold goes in "
                       f"unresolved_sources, never in sources_used")
-    if not sources_used:
+    if not sources_used and not graph_refs:
         # A named refusal, not a TypeError (as-is W-EXT-01): the external project is told what to do.
         raise Refusal("APPLICATION_SOURCES_REQUIRED",
                       "if the library held nothing used, update_plan(no_application=reason) and "
@@ -2895,6 +2916,7 @@ def record_application(ctx: Context, title: str, stage: str, outcome: str,
     fm = {**application_provenance(ctx), "type": "application", "project": session.project or session.question,
           "stage": stage, "outcome": outcome, "sources_used": [f"[[{s}]]" for s in sources_used],
           "source_refs": source_refs,
+          **({"graph_source_refs": graph_refs} if graph_refs else {}),
           "attested_by": "agent", "session": session.id,
           **({"unresolved_sources": unresolved} if unresolved else {})}
     # Research Pipeline §10: an uncatalogued lead is recorded as one, never as a source,
@@ -2914,6 +2936,9 @@ def record_application(ctx: Context, title: str, stage: str, outcome: str,
     if leads:
         sections.append(("Not Yet In The Library", "\n".join(
             f"- {lead['ref']} ({lead['status']})" for lead in leads)))
+    if graph_refs:
+        sections.append(("Repository Evidence", "\n".join(
+            f"- `{ref['handle']}` at `{ref['source_locator']}`" for ref in graph_refs)))
     # Research Pipeline §6.3: project work kept apart - files inspected or changed, and
     # changes proposed versus applied, each with its outcome
     files = [str(f).strip() for f in project_files or [] if str(f).strip()]

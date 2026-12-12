@@ -475,9 +475,8 @@ def test_a_stop_after_an_empty_library_round_keeps_the_named_targets_open(librar
     assert "library rounds only" in reply["note"] and "outside graph" in reply["note"]
 
 
-def test_a_code_entity_handle_is_refused_as_a_candidate_with_what_to_do_instead(library):
-    """F-B4-10: the Lead tried three spellings of a code-entity handle and got 'no note
-    named ...' each time; every spelling now gets one refusal that says what to do."""
+def test_unobserved_code_entity_handles_are_refused_as_candidates(library):
+    """F-B4-10: a copied citation is required, with a remedy for each unsupported spelling."""
     m = Model(library)
     m.ok("open_session", purpose="explore", question="where is the manifest doctor?")
     m.ok("advance")
@@ -488,7 +487,8 @@ def test_a_code_entity_handle_is_refused_as_a_candidate_with_what_to_do_instead(
     eid = "cb5b118cda4c0c82641e8c6a62e26f2f61b9967afb611070d716ee1c7dc715ae"
     for spelling in (f"aletheia_toolchain/entity:entity:{eid}", f"entity:entity:{eid}", f"entity:{eid}"):
         out = m("add_candidate", source=spelling, brief="B1")
-        assert "error" in out and "cannot be a candidate" in json.dumps(out), out
+        assert out.get("refused") == "CODE_ENTITY_NOT_OBSERVED", out
+        assert "session" in out["detail"] or "full cite_as" in out["detail"]
         assert "no note named" not in json.dumps(out)
 
 

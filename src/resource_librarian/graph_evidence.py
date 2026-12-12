@@ -60,6 +60,55 @@ def _tool_payload(out: Any) -> dict[str, Any]:
     return {}
 
 
+CODE_CITATION = re.compile(r"(?P<graph>[^/]{1,120})/entity:(?P<entity>entity:[0-9a-f]{64})")
+SEARCH_ENTITIES = "mcp__geo-grapher__search_entities"
+
+
+def observe_code_sources(ctx: Any, tool_name: str, result: Any) -> None:
+    """Remember revisioned citations from successful local Geo reads in this session."""
+    if tool_name not in (SEARCH_ENTITIES, GET_ENTITY_CONTENT) or not ctx.session:
+        return
+    if not isinstance(result, dict) or result.get("error") or result.get("is_error") or result.get("truncated"):
+        return
+    payload = _tool_payload(result)
+    if payload.get("format") != "agent-canonical-v1":
+        return
+    inner = payload.get("result")
+    data = inner.get("data") if isinstance(inner, dict) else None
+    if not isinstance(data, dict):
+        return
+    nodes = data.get("nodes")
+    if not isinstance(nodes, list):
+        return
+    for row in nodes:
+        if not isinstance(row, dict) or not isinstance(row.get("cite_as"), str):
+            continue
+        citation = CODE_CITATION.fullmatch(row["cite_as"])
+        source = row.get("source")
+        if not citation or row.get("entity_id") != citation["entity"] or not isinstance(source, dict):
+            continue
+        identity = tuple(source.get(k) for k in ("repo_id", "revision", "rel_path"))
+        if all(isinstance(value, str) and value for value in identity):
+            observed = ctx.extras.setdefault("_observed_code_sources", {})
+            observed[(str(ctx.vault.root), ctx.session, row["cite_as"])] = identity
+
+
+def verify_observed_code_source(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
+    """Verify a returned citation and bind its quote to the same source revision."""
+    identity = (ctx.extras.get("_observed_code_sources") or {}).get(
+        (str(ctx.vault.root), ctx.session, handle))
+    if not identity:
+        raise Refusal("CODE_ENTITY_NOT_OBSERVED", "Read the exact graph citation in this session first")
+    if len(quote) > 4000 or len(quote.split()) < 5:
+        raise Refusal("CODE_ENTITY_QUOTE_REQUIRED",
+                      "Provide a source quote of at least five words and at most 4000 characters")
+    placement = resolve_code_entity(ctx, handle, quote)
+    if tuple(placement[k] for k in ("repo_id", "revision", "rel_path")) != identity:
+        raise Refusal("CODE_ENTITY_STALE", "The graph source changed since it was read; read it again")
+    return {"source_kind": "repository_code", "quote": quote,
+            **{key: value for key, value in placement.items() if key != "text"}}
+
+
 def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
     """Verify a code placement against original source returned for a known graph entity.
 
@@ -74,7 +123,8 @@ def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
                   if value.startswith(name + "/entity:")), "")
     if not label:
         raise Refusal("CODE_GRAPH_UNAVAILABLE", "the code entity does not name a graph in this library")
-    entity_id = value[len(label) + 1:]
+    canonical = CODE_CITATION.fullmatch(value)
+    entity_id = canonical["entity"] if canonical else value[len(label) + 1:]
     if not entity_id.startswith("entity:") or len(entity_id) <= len("entity:"):
         raise TypeError("a code entity handle must include the entity ID returned by search_entities")
     if GET_ENTITY_CONTENT not in REGISTRY:
@@ -121,12 +171,17 @@ def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
         raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} has no repository source path")
     full = "\n".join(str(c["text"]) for c in source_chunks)
     needle = " ".join(str(quote or "").casefold().split())
-    normalized = " ".join(full.casefold().split())
-    if not needle or needle not in normalized:
+    matching_chunks = [chunk for chunk in source_chunks
+                       if needle and needle in " ".join(chunk["text"].casefold().split())]
+    if not matching_chunks:
         raise Refusal("CODE_ENTITY_UNVERIFIED", f"the quoted passage is not present in {value}'s source")
     sources = [c["source"] for c in source_chunks]
-    first = min(int(s.get("start_line") or 1) for s in sources)
-    last = max(int(s.get("end_line") or first) for s in sources)
+    locators = [chunk["source"] for chunk in matching_chunks]
+    try:
+        first = min(int(s.get("start_line") or 0) for s in locators)
+        last = max(int(s.get("end_line") or 0) for s in locators)
+    except (TypeError, ValueError):
+        raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} has invalid source lines") from None
     source = sources[0]
     repo = str(source.get("repo_id") or "")
     revision = str(source.get("revision") or "")

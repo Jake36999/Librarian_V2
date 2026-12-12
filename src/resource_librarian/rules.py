@@ -99,6 +99,14 @@ _RULES = [
     Rule("CODE_ENTITY_UNVERIFIED", "truth",
          "A repository-code placement must name the exact returned entity and quote its "
          "source chunk at a revisioned file and line locator; otherwise state a gap."),
+    Rule("CODE_ENTITY_NOT_OBSERVED", "truth",
+         "A code citation must be returned by Geo-Grapher in this library and session."),
+    Rule("CODE_ENTITY_QUOTE_REQUIRED", "truth",
+         "A code citation needs a bounded quote from its repository source."),
+    Rule("CODE_ENTITY_STALE", "truth",
+         "Re-read a code citation before using it if its repository revision or file has changed."),
+    Rule("CANDIDATE_OTHER_BRIEF", "search",
+         "A candidate decision is made in the brief that owns that candidate."),
     Rule("RESEARCH_GAP_ONLY", "truth",
          "When no claim remains verifiable, keep the stated research gap and ticket; do not "
          "stage an unsupported offering."),
