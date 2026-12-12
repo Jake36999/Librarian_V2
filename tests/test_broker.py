@@ -345,3 +345,21 @@ def test_an_mcp_wait_ends_before_the_client_gives_up_and_does_not_park(library):
         broker.check(REGISTRY.get("run_workflow"), {"name": "sync-vault"}, c)
     assert refused.value.code == "PERMISSION_UNANSWERED" and "ask again" in str(refused.value)
     assert time.monotonic() - started < 5
+
+
+def test_publication_review_cannot_grant_future_edits(library):
+    broker = Broker("ask", timeout=3)
+    context = ctx(library, broker, "session")
+    spec = REGISTRY.get("edit_note")
+    outcome = []
+    for text in ("first", "different"):
+        context.extras["_publication_review"] = ["unverified-source"]
+        thread = threading.Thread(target=lambda: outcome.append(broker.check(spec, {"text": text}, context)))
+        thread.start()
+        request = wait_for_pending(broker)[0]
+        assert request["always_ask"]
+        assert request["arguments"]["text"] == text
+        broker.answer(request["id"], "allow_session")
+        thread.join(3)
+        assert not thread.is_alive()
+    assert all("allow_once" in decision for decision in outcome)

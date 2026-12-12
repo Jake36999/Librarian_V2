@@ -2705,14 +2705,16 @@ def promote_offering(ctx: Context, offering: str) -> dict:
     if record.get("challenged"):
         mode = "person"
     if mode != "agent":
+        from ..verification_receipts import current_person_answer
         confirmed = session.answered("confirm", offering)
-        if confirmed is None:
+        staged_path = ctx.vault.root / record["path"]
+        approved = confirmed is not None and str(confirmed["answer"]).strip().lower() in ("yes", "y", "promote")
+        if confirmed is None or (approved and not current_person_answer(ctx, staged_path, confirmed)):
             if any(q["kind"] == "confirm" and q.get("ref") == offering
                    for q in session.open_questions()):
                 return {"promoted": False, "waiting_for": "the person's answer"}
             from ..verification_receipts import remember_person_question, _digest as review_digest
             from ..file_access import read_bytes as read_staged_bytes
-            staged_path = ctx.vault.root / record["path"]
             shown_digest = review_digest(read_staged_bytes(staged_path))
             question_id = f"q{len(session.questions) + 1}"
             remember_person_question(ctx, staged_path, question_id, shown_digest)
@@ -2729,11 +2731,11 @@ def promote_offering(ctx: Context, offering: str) -> dict:
         if str(confirmed["answer"]).strip().lower() not in ("yes", "y", "promote"):
             _event(ctx, {"type": "offering", "id": offering, "status": "declined"})
             return {"promoted": False, "declined_by_person": True}
-    return {**_promote_staged(ctx, session, record),
+    return {**_promote_staged(ctx, session, record, require_person_answer=mode != "agent"),
             "by": "agent setting" if mode == "agent" else "person"}
 
 
-def _promote_staged(ctx: Context, session, record: dict) -> dict:
+def _promote_staged(ctx: Context, session, record: dict, *, require_person_answer: bool = False) -> dict:
     """The staged draft moved into Offerings/, indexed, and checked findable (R13)."""
     offering = record["id"]
     source = ctx.vault.root / record["path"]
@@ -2745,8 +2747,12 @@ def _promote_staged(ctx: Context, session, record: dict) -> dict:
         raise TypeError(f"{destination.relative_to(ctx.vault.root)} already exists")
     from ..verification_receipts import validate as validate_review_receipt, current_person_answer
     from ..access import person as is_person
+    from ..file_access import read_bytes
+    staged_bytes = read_bytes(source)
     answer = session.answered("confirm", offering)
-    explicit_person = is_person(ctx) or current_person_answer(ctx, source, answer)
+    explicit_person = is_person(ctx) or current_person_answer(ctx, source, answer, draft_bytes=staged_bytes)
+    if require_person_answer and not explicit_person:
+        raise Refusal("PERSON_CONFIRMS", "The staged offering changed after the person's confirmation.")
     verified = None
     try:
         verified = validate_review_receipt(ctx, source, require_supported=not explicit_person)
@@ -2756,14 +2762,14 @@ def _promote_staged(ctx: Context, session, record: dict) -> dict:
         if refusal.code != "REVIEW_RECEIPT_REQUIRED" or not explicit_person:
             raise
     if verified is not None:
-        from ..file_access import read_text as read_staged_text
         captured = verified["verified_draft_text"]
-        if read_staged_text(source, encoding="utf-8") != captured:
+        if staged_bytes.decode("utf-8") != captured or read_bytes(source) != staged_bytes:
             raise Refusal("REVIEW_RECEIPT_STALE", "the staged offering changed after receipt validation")
         frontmatter, body, error = notes.parse(captured)
         note = notes.Note(source.stem, source, frontmatter, body, error)
     else:
-        note = notes.load(source)
+        frontmatter, body, error = notes.parse(staged_bytes.decode("utf-8"))
+        note = notes.Note(source.stem, source, frontmatter, body, error)
     note.frontmatter["status"] = "active"
     IndexGateway(ctx).run(lambda engine: None)
     destination.parent.mkdir(parents=True, exist_ok=True)

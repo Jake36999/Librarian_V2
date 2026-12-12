@@ -172,3 +172,31 @@ def test_offering_display_title_preserves_punctuation_and_has_distinct_safe_inte
     right = _promote_offering_intent(model.ctx, second).targets[0]
     assert left != right
     assert all(symbol not in Path(left).name for symbol in ":?%\u2014")
+
+
+def test_person_offering_gate_saves_one_exact_confirmation_without_broker_prompt(library):
+    from resource_librarian.broker import Broker
+
+    model, staged, path = drafted(library)
+    broker = Broker("ask", timeout=0.1)
+    broker_events = []
+    broker.subscribe(broker_events.append)
+    model.ctx.extras["broker"] = broker
+    args = {"offering": staged["offering"]}
+    first = model.ok("promote_offering", **args)
+    assert first["needs_person"] and path.is_file()
+    model.person(first["question_id"], "yes")
+    promoted = model.ok("promote_offering", **args)
+    assert promoted["promoted"] and not path.exists()
+    assert not [event for event in broker_events if event["type"] == "permission_request"]
+
+
+def test_modified_offering_cannot_reuse_the_previous_person_answer(library):
+    model, staged, path = drafted(library)
+    args = {"offering": staged["offering"]}
+    first = model.ok("promote_offering", **args)
+    model.person(first["question_id"], "yes")
+    path.write_text(path.read_text(encoding="utf-8") + "\nchanged", encoding="utf-8")
+    second = model.ok("promote_offering", **args)
+    assert second["needs_person"] and second["question_id"] != first["question_id"]
+    assert path.is_file()

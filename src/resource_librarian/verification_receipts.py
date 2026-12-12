@@ -164,6 +164,21 @@ def verified_offering(ctx, arguments: dict) -> bool:
         return False
 
 
+def offering_uses_person_gate(ctx, arguments: dict) -> bool:
+    """The exact staged offering has its own mandatory confirmation path."""
+    if not ctx.session or ctx.vault is None:
+        return False
+    from .session import SessionStore
+
+    session = SessionStore(ctx.vault).load(ctx.session)
+    offering = arguments.get("offering")
+    record = next((row for row in session.offerings
+                   if row["id"] == offering and row.get("status") == "staged"), None)
+    if not record:
+        return False
+    return bool(record.get("challenged") or ctx.vault.setting("promotion", "mode") != "agent")
+
+
 def remember_person_question(ctx, path, question_id: str, draft_digest: str) -> None:
     """Pin the bytes shown by a legacy/challenged offering confirmation."""
     _target, relative = _path(ctx, path)
@@ -174,11 +189,13 @@ def remember_person_question(ctx, path, question_id: str, draft_digest: str) -> 
         atomic_write_text(ledger, json.dumps(data, ensure_ascii=False, sort_keys=True))
 
 
-def current_person_answer(ctx, path, answer: dict | None) -> bool:
+def current_person_answer(ctx, path, answer: dict | None, *, draft_bytes: bytes | None = None) -> bool:
     if not answer or answer.get("answered_by") != "curate" or str(answer.get("answer", "")).lower() not in {"yes", "y", "promote"}:
         return False
     target, relative = _path(ctx, path)
     with lock_for(_ledger(ctx)):
         data = _load(_ledger(ctx))
         expected = data.get("person_questions", {}).get(_digest([str(ctx.session), relative, answer.get("id")]))
-        return bool(expected and target.is_file() and expected == _digest(read_bytes(target)))
+        if not expected or not target.is_file():
+            return False
+        return expected == _digest(read_bytes(target) if draft_bytes is None else draft_bytes)

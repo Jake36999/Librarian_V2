@@ -664,6 +664,10 @@ class Registry:
             from .access import publication_guard
             from .read_access import guard as read_guard
             commissioned_publication = _commission_allows_publication(commission, spec, kwargs, ctx)
+            exact_offering_gate = False
+            if broker is not None and spec.name == "promote_offering":
+                from .verification_receipts import offering_uses_person_gate
+                exact_offering_gate = offering_uses_person_gate(ctx, kwargs)
             read_guard(spec, kwargs, ctx)
             review_sources = publication_guard(spec, kwargs, ctx)
             if review_sources:
@@ -682,8 +686,10 @@ class Registry:
                 # SQLite-owning implementation code uses the Core's
                 # IndexService explicitly for its short transaction instead.
                 current_sources = publication_guard(spec, kwargs, ctx)
+                if exact_offering_gate and not offering_uses_person_gate(ctx, kwargs):
+                    raise Refusal("PERSON_CONFIRMS", "The staged offering or its promotion policy changed. Start its review again.")
                 if current_sources and not ctx.extras.get('_publication_review_accepted') \
-                        and not commissioned_publication:
+                        and not commissioned_publication and not exact_offering_gate:
                     raise Refusal('COMPOSITION_REFUSED', 'A fresh person review is required; use staging',
                                   {'taint_sources': current_sources})
                 if current_sources and current_sources != review_sources:
@@ -732,6 +738,8 @@ class Registry:
                 broker_options = {"preview": preview}
                 if commissioned_publication:
                     broker_options["commissioned_publication"] = True
+                if exact_offering_gate:
+                    broker_options["exact_offering_gate"] = True
                 permission = broker.check(spec, kwargs, ctx, **broker_options) or "allowed"
                 if preview is not None and permission.startswith("asked") and \
                         isinstance(preview, dict) and "diff" in preview:
@@ -742,7 +750,7 @@ class Registry:
                     if not isinstance(fresh, dict) or fresh.get("diff") != preview.get("diff"):
                         raise TypeError("the target changed while this was waiting for approval, "
                                         "so the approved change was not applied: preview it again")
-                if review_sources and not commissioned_publication:
+                if review_sources and not commissioned_publication and not exact_offering_gate:
                     if not permission.startswith('asked:'):
                         raise Refusal('COMPOSITION_REFUSED', 'Canonical publication requires an explicit person review')
                     ctx = replace(ctx, extras={**ctx.extras, '_publication_review_accepted': True})

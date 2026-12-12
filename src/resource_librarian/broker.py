@@ -75,7 +75,7 @@ class Request:
                 **({"action_label": label} if label else {}),
                 **({"preview": self.preview} if self.preview else {}),
                 **({"grants": list(self.grants)} if self.grants else {}),
-                **({"always_ask": True} if self.tool in ALWAYS_ASK else {})}
+                **({"always_ask": True} if self.tool in ALWAYS_ASK or self.publication_sources else {})}
 
 
 # Tools a person is asked about before every applied call, in any mode and whatever was
@@ -200,7 +200,7 @@ class Broker:
 
     def check(self, spec: ToolSpec, arguments: dict[str, Any], ctx: Any,
               preview: dict[str, Any] | None = None, *,
-              commissioned_publication: bool = False) -> str:
+              commissioned_publication: bool = False, exact_offering_gate: bool = False) -> str:
         """Allow, refuse, or wait for a person. Called by `Registry.call`; returns how it
         was allowed (the trace records it, Requirements Addendum R3)."""
         session = str(getattr(ctx, "session", "") or "")
@@ -240,6 +240,9 @@ class Broker:
             grant = {"label": f"commission {record['commission_ref']}"}
         verdict = self._policy(spec.name, effect, spec.open_world, session, granted=in_grant,
                                commissioned=commissioned, dry_run=bool(dry_run_read))
+        if verdict != "deny" and exact_offering_gate and spec.name == "promote_offering":
+            # Core owns this confirmation and the exact-draft check within the offering action.
+            return "allowed (exact offering confirmation required)"
         review_sources = tuple(ctx.extras.get('_publication_review', []))
         if review_sources and verdict != 'deny' and not commissioned_publication:
             verdict = 'ask'
@@ -357,9 +360,11 @@ class Broker:
             # With no session open (an MCP client calling directly) the session is "", and `_policy` looks
             # the grant up under that same key: it holds until this Core stops. Before, the answer was
             # accepted and then forgotten, so every call asked again (2026-12-03).
-            if answer == "allow_session" and not request.publication_sources and \
-                    request.tool not in ALWAYS_ASK:
-                self._session_grants.add((request.session, request.tool))
+            if answer == "allow_session":
+                if request.publication_sources or request.tool in ALWAYS_ASK:
+                    answer = "allow_once"
+                else:
+                    self._session_grants.add((request.session, request.tool))
             if answer != "deny" and request.grants and request.session:
                 # An envelope's one answer grants each of its tools for the session (M2).
                 self._session_grants.update((request.session, t) for t in request.grants
