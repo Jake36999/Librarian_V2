@@ -188,3 +188,38 @@ def test_dynamic_import_candidates_are_distinct_from_unresolved_static_imports(t
     assert files["client.ts"]["unresolved"] == ["./absent"]
     assert files["client.ts"]["dynamic_imports"] == [
         {"line": 2, "kind": "js_dynamic_import_candidate"}]
+
+
+def test_typescript_definition_spans_cover_bodies_and_nested_methods(tmp_path):
+    from resource_librarian.repository_analysis import analyse
+    (tmp_path / "client.ts").write_text(
+        "export class Client {\n  run() {\n    return 42;\n  }\n}\n"
+        "export function start() {\n  return new Client();\n}\n", encoding="utf-8")
+    result = analyse(tmp_path)["files"]["client.ts"]
+    spans = {s["name"]: s for s in result["symbols"]}
+    assert (spans["Client"]["line_start"], spans["Client"]["line_end"]) == (1, 5)
+    assert (spans["Client.run"]["line_start"], spans["Client.run"]["line_end"]) == (2, 4)
+    assert (spans["start"]["line_start"], spans["start"]["line_end"]) == (6, 8)
+    assert all(s["span_kind"] == "definition" for s in spans.values())
+
+
+def test_typescript_parse_errors_are_reported_without_dropping_valid_symbols(tmp_path):
+    from resource_librarian.repository_analysis import analyse
+    (tmp_path / "broken.ts").write_text(
+        "export function ok() { return 1; }\nconst x = ;\n", encoding="utf-8")
+    result = analyse(tmp_path)
+    assert "broken.ts" not in result["omitted"]
+    assert any(row["name"] == "ok" for row in result["files"]["broken.ts"]["symbols"])
+    assert result["files"]["broken.ts"]["parse_errors"]
+
+
+def test_typescript_imports_ignore_comments_and_strings(tmp_path):
+    from resource_librarian.repository_analysis import analyse
+    (tmp_path / "client.ts").write_text(
+        "// import './fake'\nconst text = \"require('./nope')\";\n"
+        "export {item} from './real';\nconst result = import(name);\n", encoding="utf-8")
+    (tmp_path / "real.ts").write_text("export const item = 1;\n", encoding="utf-8")
+    result = analyse(tmp_path)["files"]["client.ts"]
+    assert result["imports"] == ["real.ts"]
+    assert not result["unresolved"]
+    assert result["dynamic_imports"] == [{"line": 4, "kind": "js_dynamic_import_candidate"}]

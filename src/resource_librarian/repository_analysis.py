@@ -4,21 +4,12 @@ from __future__ import annotations
 import ast
 import hashlib
 import posixpath
-import re
 from pathlib import Path, PurePosixPath
 
 from .structure import MAX_FILE_BYTES, TEST_FILE, _files
 
 _JS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 _SUPPORTED = (".py", *_JS_SUFFIXES)
-_JS_IMPORT = re.compile(
-    r"""(?m)^\s*(?:import|export)\s+(?:[^\n'";]+?\sfrom\s+)?['"](?P<module>[^'"]+)['"]"""
-    r"""|\b(?:import|require)\(\s*['"](?P<call>[^'"]+)['"]\s*\)"""
-)
-_JS_DECLARATION = re.compile(
-    r"(?m)^\s*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?"
-    r"(?P<kind>function|class|interface|type|enum|const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)"
-)
 
 
 class _PythonSymbols(ast.NodeVisitor):
@@ -37,6 +28,60 @@ class _PythonSymbols(ast.NodeVisitor):
         self.namespace.pop()
 
     visit_ClassDef = visit_FunctionDef = visit_AsyncFunctionDef = visit_definition
+
+
+def _js_symbols(raw: bytes, suffix: str):
+    """Parse JS/TS declarations with a bundled grammar, without running source."""
+    from tree_sitter import Language, Parser
+    import tree_sitter_javascript
+    import tree_sitter_typescript
+
+    grammar = (tree_sitter_typescript.language_tsx() if suffix == ".tsx"
+               else tree_sitter_typescript.language_typescript() if suffix == ".ts"
+               else tree_sitter_javascript.language())
+    root = Parser(Language(grammar)).parse(raw).root_node
+    errors = []
+    import_names = []
+    dynamic = []
+    kinds = {"function_declaration", "generator_function_declaration", "class_declaration",
+             "interface_declaration", "type_alias_declaration", "enum_declaration",
+             "variable_declarator", "method_definition"}
+    symbols = []
+    stack = [(root, ())]
+    while stack:
+        node, namespace = stack.pop()
+        if node.type == "ERROR" or node.is_missing:
+            errors.append({"line_start": node.start_point.row + 1,
+                           "line_end": node.end_point.row + (1 if node.end_point.column else 0)})
+        next_namespace = namespace
+        source = node.child_by_field_name("source") if node.type in {"import_statement", "export_statement"} else None
+        if node.type == "call_expression":
+            function = node.child_by_field_name("function")
+            if function is not None and (function.type == "import" or
+                    (function.type == "identifier" and raw[function.start_byte:function.end_byte] == b"require")):
+                dynamic.append({"line": node.start_point.row + 1, "kind": "js_dynamic_import_candidate"})
+                arguments = node.child_by_field_name("arguments")
+                children = arguments.named_children if arguments is not None else []
+                source = children[0] if len(children) == 1 else None
+        if source is not None and source.type == "string":
+            fragments = source.named_children
+            if len(fragments) == 1 and fragments[0].type == "string_fragment":
+                fragment = fragments[0]
+                import_names.append(raw[fragment.start_byte:fragment.end_byte].decode("utf-8"))
+        if node.type in kinds:
+            name = node.child_by_field_name("name")
+            if name is not None and name.type in {"identifier", "type_identifier", "property_identifier"}:
+                local = raw[name.start_byte:name.end_byte].decode("utf-8")
+                full_name = ".".join((*namespace, local))
+                symbols.append({"name": full_name, "kind": node.type,
+                                "line_start": node.start_point.row + 1,
+                                "line_end": node.end_point.row + (1 if node.end_point.column else 0),
+                                "column_end": node.end_point.column, "span_kind": "definition"})
+                if node.type in {"class_declaration", "interface_declaration", "function_declaration",
+                                 "generator_function_declaration", "method_definition"}:
+                    next_namespace = (*namespace, local)
+        stack.extend((child, next_namespace) for child in reversed(node.named_children))
+    return symbols, errors, import_names, dynamic
 
 
 def _python_modules(paths):
@@ -102,17 +147,8 @@ def _python_dynamic_imports(tree):
     return sorted(found, key=lambda row: row["line"])
 
 
-def _js_dynamic_imports(text):
-    # A lexical candidate inventory, not an AST proof: comments, strings and
-    # shadowed require may be included. Never treat these as resolved edges.
-    calls = re.finditer(r"\b(?:import|require)\s*\(", text)
-    return [{"line": text.count("\n", 0, match.start()) + 1,
-             "kind": "js_dynamic_import_candidate"} for match in calls]
-
-
-def _js_refs(text, rel, paths):
-    for match in _JS_IMPORT.finditer(text):
-        name = match.group("module") or match.group("call")
+def _js_refs(names, rel, paths):
+    for name in names:
         target = None
         if name.startswith(("./", "../")):
             base = posixpath.normpath(posixpath.join(posixpath.dirname(rel), name))
@@ -154,22 +190,18 @@ def analyse(root: Path, *, tracked: set[str] | None = None) -> dict:
                 walk = _PythonSymbols()
                 walk.visit(tree)
                 symbols = walk.symbols
+                parse_errors = []
                 refs = list(_python_refs(tree, rel, modules))
                 dynamic_imports = _python_dynamic_imports(tree)
             else:
-                symbols = [{"name": match.group("name"), "kind": match.group("kind"),
-                            "line_start": text.count("\n", 0, match.start("kind")) + 1,
-                            "line_end": text.count("\n", 0, match.end("name")) + 1,
-                            "span_kind": "declaration_header"}
-                           for match in _JS_DECLARATION.finditer(text)]
-                refs = list(_js_refs(text, rel, paths))
-                dynamic_imports = _js_dynamic_imports(text)
+                symbols, parse_errors, import_names, dynamic_imports = _js_symbols(raw, suffix)
+                refs = list(_js_refs(import_names, rel, paths))
         except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as exc:
             omitted[rel] = type(exc).__name__
             continue
         files[rel] = {"sha256": hashlib.sha256(raw).hexdigest(), "symbols": symbols, "imports": sorted(set().union(*(targets for _, targets in refs)) - {rel}),
                       "unresolved": sorted({name for name, targets in refs if not targets}),
-                      "dynamic_imports": dynamic_imports,
+                      "dynamic_imports": dynamic_imports, "parse_errors": parse_errors,
                       "chars": len(text), "test": bool(TEST_FILE.search(rel))}
     return {"files": files, "omitted": omitted}
 

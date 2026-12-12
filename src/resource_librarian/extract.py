@@ -97,8 +97,10 @@ def _dependency_plan(vault, frontmatter, source, seed, revision, include_tests, 
             "unresolved": unresolved,
             "dynamic_imports": {name: files[name]["dynamic_imports"] for name in reachable
                                 if files[name].get("dynamic_imports")},
+            "parse_errors": {name: files[name]["parse_errors"] for name in reachable
+                             if files[name].get("parse_errors")},
             "dynamic_import_detection": (
-                "Python AST and JavaScript lexical candidates; not exhaustive"
+                "Python and JavaScript AST candidates; not exhaustive"
                 if all("dynamic_imports" in files[name] for name in reachable)
                 else "unavailable for this analysis; rescan to detect candidates"),
             "omitted": evidence.payload.get("omitted", {}),

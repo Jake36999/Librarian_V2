@@ -460,7 +460,8 @@ def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
         component.update(symbols=[symbol["name"] for symbol in evidence["symbols"]],
                          symbol_spans=evidence["symbols"], source_sha256=evidence["sha256"],
                          imports=evidence["imports"], unresolved_imports=evidence["unresolved"],
-                         dynamic_imports=evidence["dynamic_imports"], is_test=evidence["test"])
+                         dynamic_imports=evidence["dynamic_imports"], parse_errors=evidence["parse_errors"],
+                         is_test=evidence["test"])
         for target in evidence["imports"]:
             relations.append(dik._edge("imports", f"module:{path}", f"module:{target}",
                                        "static import", status="observed"))
