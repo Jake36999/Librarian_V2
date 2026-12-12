@@ -3543,7 +3543,7 @@
         "symbol": "project_map"
       },
       "fingerprint": {
-        "source_sha256": "137b0bb761e47d93856625880e1d019ce1f33a4fc9b0a4a02552d3c9971f7fb2",
+        "source_sha256": "1e05be5170ae3b352ebe2eae0954f3fb0acd97e83d1c1e44a9f47a951435562f",
         "schema_sha256": "191ccba7440865045c3cb00a8255024760b8475fb3390df33904ee6a03849bc5",
         "effect": "read",
         "open_world": false,

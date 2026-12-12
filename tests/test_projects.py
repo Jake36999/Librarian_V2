@@ -402,3 +402,15 @@ def test_scan_refuses_changed_source_even_if_git_status_is_unchanged(vault, tmp_
     with pytest.raises(ValueError, match="project changed"):
         projects.scan(vault, repo, "Changing")
     assert not (projects.sidecar(vault, repo) / "data/components.json").exists()
+
+
+def test_project_map_refuses_changed_source_without_new_scan(vault, codebase):
+    c = session(vault, codebase)
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(codebase), project="HostWatch")
+    REGISTRY.call("project_scan", {}, c)
+    first = REGISTRY.call("project_map", {"limit": 1}, c)
+    assert first["source_freshness"]["state"] == "current"
+    (codebase / "hostwatch" / "util.py").write_text("def hosts():\n    return ['changed']\n", encoding="utf-8")
+    stale = REGISTRY.call("project_map", {"snapshot": first["snapshot"]}, c)
+    assert "stale" in stale["detail"]

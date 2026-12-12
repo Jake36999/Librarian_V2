@@ -1132,12 +1132,15 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
         raise TypeError("the project map contains different scan generations; scan again")
     if min(component_offset, relation_offset) < 0:
         raise TypeError("project map offsets must be non-negative")
+    freshness = projects.map_source_freshness(root, data)
+    if freshness["state"] == "stale":
+        raise TypeError("the project map is stale; scan again: " + freshness["reason"])
     rows = [d for d in data["data"] if not kind or d["kind"] == kind]
     relations = info["information"]
     component_end = min(len(rows), component_offset + limit)
     relation_end = min(len(relations), relation_offset + limit)
     return {"project": name, "revision": data["revision"], "scanned_at": data["scanned_at"],
-            "snapshot": identity, "coverage": data.get("coverage"),
+            "snapshot": identity, "coverage": data.get("coverage"), "source_freshness": freshness,
             "components": rows[component_offset:component_end],
             "relations": relations[relation_offset:relation_end], "total": len(rows),
             "relations_total": len(relations),

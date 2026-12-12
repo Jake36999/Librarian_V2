@@ -378,6 +378,43 @@ def revision(root: Path) -> str:
         return "listing-" + hashlib.sha256("\n".join(listing).encode()).hexdigest()[:16]
 
 
+def map_source_freshness(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Check analyzed code bytes and inventory without treating omitted code as proven."""
+    from . import repository_analysis, structure
+    coverage = data.get("coverage")
+    if not isinstance(coverage, dict):
+        return {"state": "unknown", "reason": "legacy scan lacks source coverage"}
+    if revision(root) != data.get("revision"):
+        return {"state": "stale", "reason": "project revision changed"}
+    recorded = {row.get("locator"): row for row in data.get("data", [])
+                if row.get("kind") == "module" and row.get("source_sha256")}
+    omitted = coverage.get("omitted") or {}
+    supported = {name for name in structure._files(root)
+                 if Path(name).suffix.lower() in repository_analysis._SUPPORTED}
+    known = set(recorded) | {name for name in omitted if Path(name).suffix.lower() in repository_analysis._SUPPORTED}
+    if supported != known:
+        return {"state": "stale", "reason": "code source inventory changed"}
+    for relative, row in recorded.items():
+        source = root / relative
+        try:
+            if source.is_symlink() or not source.resolve().is_relative_to(root.resolve()):
+                raise OSError("source link changed")
+            if source.stat().st_size > structure.MAX_FILE_BYTES:
+                raise OSError("source exceeds scan budget")
+            with source.open("rb") as handle:
+                current = hashlib.file_digest(handle, "sha256").hexdigest()
+        except OSError:
+            return {"state": "stale", "reason": "analyzed source is no longer readable"}
+        if current != row["source_sha256"]:
+            return {"state": "stale", "reason": "analyzed source bytes changed"}
+    if any("parse_errors" not in row for row in recorded.values()):
+        return {"state": "unknown", "reason": "legacy scan lacks parser coverage; scan again"}
+    partial = bool(set(omitted) & supported) or any(row.get("parse_errors") for row in recorded.values())
+    return {"state": "partial" if partial else "current",
+            "reason": "code bytes checked; omitted or partially parsed files remain" if partial
+                      else "analyzed code bytes and inventory match"}
+
+
 def file_dirty(root: Path, relative: str) -> bool | None:
     """Whether a project file differs from Git's recorded working tree state.
 
