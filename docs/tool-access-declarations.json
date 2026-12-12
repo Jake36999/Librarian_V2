@@ -6891,8 +6891,8 @@
         "symbol": "work_prepare"
       },
       "fingerprint": {
-        "source_sha256": "8d524262ef481ab8a8ecc6beac04b996f2ae3b4e67ada8e5d60cc77a23968439",
-        "schema_sha256": "2388d1bbefd957815db1366f7da28f559aa90bd84c80392a741a0101f7bf3817",
+        "source_sha256": "5f0d5e1020450cac77938e96969f18b988ac85344557d37375d1b560d9570a67",
+        "schema_sha256": "18fdf11f327537cde5ebacaa7ee874d38abd0e5ad31a0f4087b3a19de9db1b2d",
         "effect": "write",
         "open_world": false,
         "external": false,

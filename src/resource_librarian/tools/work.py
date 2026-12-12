@@ -45,10 +45,13 @@ def work_update(ctx: Context, ticket_id: str, version: int, changes: dict, reque
 
 
 @tool("work_prepare", tier="contribute", effect="write", scope="library",
-      card=Card("Assemble source-bound context and obtain a bounded Lead proposal", "a draft has a planning mandate and budget"))
+      card=Card("Assemble source-bound context and obtain a bounded Lead proposal",
+                "a draft has a planning mandate and budget",
+                "An optional primary_routes selection uses qualified routes the pinned ticket already lists. "
+                "An agent needs an explicit select_work_route decision in its Work commission."))
 def work_prepare(ctx: Context, ticket_id: str, version: int, request_key: str,
-                 commission_id: str = "") -> dict:
-    return service(ctx).prepare(ctx, ticket_id, version, request_key)
+                 commission_id: str = "", primary_routes: dict | None = None) -> dict:
+    return service(ctx).prepare(ctx, ticket_id, version, request_key, primary_routes)
 
 
 @tool("work_approve", tier="contribute", effect="write", scope="library",

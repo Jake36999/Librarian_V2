@@ -1383,3 +1383,52 @@ def test_person_reconciliation_evidence_binds_attempt_and_version(vault, monkeyp
     result = service.resume(ctx, ident, version, "reconciled", "settlement", [row, other])
     assert result["usage"]["reserved_usd"] == 0
     assert result["usage"]["spent_usd"] == pytest.approx(0.08)
+
+
+def test_commission_can_choose_only_pinned_work_route_and_dispatches_it(vault):
+    from datetime import datetime, timedelta, timezone
+
+    service, ctx, workers = configured(vault)
+    workers["alternate_lead"] = Worker("lead-alternate", ["Review each source and check the excerpts."])
+    configured_route = ctx.extras["work_route"]
+
+    def route(role, context, choice=None):
+        out = configured_route(role, context)
+        if choice is not None:
+            out["provider"] = workers["alternate_lead"]
+        return out
+
+    ctx.extras["work_route"] = route
+    choice = {"host_id": "qualified-host", "model": "lead-alternate"}
+    request = {**spec(), "fallback_routes": {"lead": [choice]}}
+    ticket = service.create(ctx, request, "route-choice-ticket")
+    args = {"ticket_id": ticket["id"], "version": ticket["version"],
+            "request_key": "pick-route", "primary_routes": {"lead": choice}}
+
+    def tier_zero(decisions):
+        grant = REGISTRY.call("grant_commission", {
+            "process": "work-ticket", "inputs": {"ticket_id": ticket["id"],
+                                                  "spec_sha256": digest(ticket["spec"])},
+            "permitted_decisions": decisions,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            "step_budget": 10, "spend_ceiling_usd": 1,
+        }, ctx)
+        assert "error" not in grant, grant
+        return Context(tier="consult", vault=vault,
+                       extras={**ctx.extras, "caller_kind": "mcp", "commission_id": grant["commission_id"]})
+
+    denied = REGISTRY.call("work_prepare", args, tier_zero([]))
+    assert denied["refused"] == "COMMISSION_DECISION"
+    allowed = tier_zero(["select_work_route"])
+    invalid = REGISTRY.call("work_prepare", {**args,
+        "primary_routes": {"lead": {**choice, "model": "never-approved"}}}, allowed)
+    assert "WORK_ROUTE_OUT_OF_SCOPE" in invalid["detail"]
+    assert workers["lead"].calls == workers["alternate_lead"].calls == 0
+    prepared = REGISTRY.call("work_prepare", args, allowed)
+    assert "error" not in prepared, prepared
+    updated = wait(service, ticket["id"])
+    assert updated["status"] == "awaiting_approval", updated
+    assert updated["selected_routes"] == {"lead": choice}
+    assert updated["readiness"]["models"]["lead"] == "lead-alternate"
+    assert workers["lead"].calls == 0
+    assert workers["alternate_lead"].calls == 1

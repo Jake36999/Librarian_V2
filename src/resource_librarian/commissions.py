@@ -19,7 +19,7 @@ from .tickets import lock_for
 from .vault import now_iso
 
 DECISIONS = frozenset({"folder_decision", "approve_folder_drafts", "approve_staged_sources",
-                       "start_batch", "accept_sources", "repair_ticket"})
+                       "start_batch", "accept_sources", "repair_ticket", "select_work_route"})
 RESERVED_DECISIONS = frozenset({"sensitivity_review", "promotion_mode", "lead_override",
                                 "project_edit", "project_restore", "sandbox_output"})
 
@@ -131,6 +131,8 @@ class CommissionStore:
         unknown = set(decisions) - DECISIONS
         if unknown:
             raise ValueError(f"unsupported commissioned decision(s): {', '.join(sorted(unknown))}")
+        if "select_work_route" in decisions and process != "work-ticket":
+            raise Refusal("COMMISSION_PROCESS", "Work route selection needs an exact ticket commission")
         from .broker import ALWAYS_ASK
         from .registry import REGISTRY
         for name in tools:

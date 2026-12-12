@@ -353,13 +353,15 @@ class WorkService:
             status="planning", approval=None, proposal=None, context=None, result=None,
             candidate=None, outcome="", landing_intent=None, intent_key=None,
             recover_response=False, worker_response=None, research_round=0, upstream=None,
-            pending_spec=None, cancel_requested=False, reason="specification changed; prepare a new proposal")
+            pending_spec=None, selected_routes={}, cancel_requested=False,
+            reason="specification changed; prepare a new proposal")
 
-    def _can_manage(self, ctx: Context, ticket: dict, tool: str = "work_approve") -> None:
+    def _can_manage(self, ctx: Context, ticket: dict, tool: str = "work_approve",
+                    decision: str = "") -> None:
         if ctx.tier == "curate" and person(ctx):
             return
         child = replace(ctx, extras={**ctx.extras, "work_ticket_id": ticket["id"]})
-        grant = CommissionStore(self.vault).authorize(child, tool=tool, process="work-ticket",
+        grant = CommissionStore(self.vault).authorize(child, tool=tool, process="work-ticket", decision=decision,
             inputs_digest=inputs_digest({"ticket_id": ticket["id"], "spec_sha256": digest(ticket["spec"])}))
         if ticket["spec"]["budget"]["usd"] > grant["spend_ceiling_usd"]:
             raise WorkError("WORK_COMMISSION_BUDGET: ticket budget exceeds the execution grant")
@@ -380,17 +382,33 @@ class WorkService:
         return replace(ctx, tier=value["tier"], session=value["session"] or None,
                        extras={**ctx.extras, **value["extras"], "work_ticket_id": ticket_id})
 
-    def prepare(self, ctx: Context, ticket_id: str, version: int, key: str) -> dict:
+    def prepare(self, ctx: Context, ticket_id: str, version: int, key: str,
+                primary_routes: dict | None = None) -> dict:
         ticket = self.get(ticket_id)
-        self._can_manage(ctx, ticket, "work_prepare")
+        self._can_manage(ctx, ticket, "work_prepare",
+                         "select_work_route" if primary_routes is not None else "")
+        if primary_routes is not None:
+            allowed = ticket["spec"].get("fallback_routes") or {}
+            for role, choice in primary_routes.items():
+                if choice not in allowed.get(role, []):
+                    raise WorkError(f"WORK_ROUTE_OUT_OF_SCOPE: {role} route is outside the pinned work specification")
+                self._fallback_route(ctx, ticket, role, choice)
+
         def update(t):
             if t["status"] not in {"draft", "planning", "blocked", "awaiting_approval"}:
                 raise WorkError("ticket cannot be prepared in its current state")
             if any(a["status"] == "reserved" for a in t["attempts"]):
                 raise WorkError("unresolved reservations require reconciliation")
+            if primary_routes is not None:
+                if t["status"] == "planning" and t.get("intent_key"):
+                    raise WorkError("WORK_ROUTE_PLANNING: finish the current planning attempt before changing its route")
+                t["selected_routes"] = copy.deepcopy(primary_routes)
             t.update(status="planning", reason="", approval=None, cancel_requested=False,
                      intent_key="prepare:" + key)
-        result = self._change(ticket_id, key, {"operation": "prepare", "version": version}, update, version)
+        arguments = {"operation": "prepare", "version": version}
+        if primary_routes is not None:
+            arguments["primary_routes"] = primary_routes
+        result = self._change(ticket_id, key, arguments, update, version)
         self._save_context(ctx, ticket_id)
         self._launch(ticket_id, ctx, planning=True, intent_key="prepare:" + key)
         return self.summary(result)
@@ -469,7 +487,13 @@ class WorkService:
                     for s in context.get("sources", []) if s.get("status") == "supplied"])
         return self.artifacts.put(value, sources)
 
-    def _route(self, ctx: Context, role: str) -> dict:
+    def _route(self, ctx: Context, role: str, ticket: dict | None = None) -> dict:
+        ticket_id = str(ctx.extras.get("work_ticket_id") or "")
+        if ticket is None and ticket_id:
+            ticket = self.get(ticket_id)
+        choice = ((ticket or {}).get("selected_routes") or {}).get(role)
+        if choice is not None:
+            return self._fallback_route(ctx, ticket, role, choice)
         factory = ctx.extras.get("work_route")
         if not callable(factory):
             raise WorkError("WORK_CORE_REQUIRED: no qualified Core invocation route")
@@ -484,7 +508,7 @@ class WorkService:
         required = ("lead", worker, "oracle", "repair", "clerk") if ticket["spec"]["execution_path"] == "dag" else ("lead", worker, "oracle", "repair")
         for role in dict.fromkeys(required):
             try:
-                route = self._route(ctx, role)
+                route = self._route(ctx, role, ticket)
                 models[role] = route["provider"].model
             except Exception as exc:
                 problems.append(role + ": " + redact(str(exc))[:300])
@@ -544,7 +568,7 @@ class WorkService:
         internal_call = bool(internal_authorized and initial.get("internal_kind") == "r6_invocation_budget")
         if (internal_authorized and not internal_call) or (route_override is not None and not internal_call):
             raise WorkError("WORK_INTERNAL_AUTHORITY: route overrides are reserved for Core-created R6 accounts")
-        route = route_override or self._route(ctx, role)
+        route = route_override or self._route(ctx, role, initial)
         runtime = ctx.extras.get("invocation_runtime")
         if runtime is None:
             raise WorkError("Core invocation runtime unavailable")
@@ -552,7 +576,9 @@ class WorkService:
         approved_model = (t.get("approval") or {}).get("models", {}).get(role)
         if not planning and approved_model and approved_model != route["provider"].model:
             raise WorkError("WORK_ROUTE_CHANGED: the assignment differs from the approved plan")
-        fallbacks = list((t["spec"].get("fallback_routes") or {}).get(role, []))
+        primary = (t.get("selected_routes") or {}).get(role)
+        fallbacks = [choice for choice in (t["spec"].get("fallback_routes") or {}).get(role, [])
+                     if choice != primary]
         prompt_sha256 = digest({"system": system, "messages": messages if messages is not None else prompt,
                                 "tools": [{"name": v.name, "schema": v.parameters} for v in (tools or [])]})
         if t.get("recover_response"):
@@ -624,7 +650,7 @@ class WorkService:
             json_reply = reply_format.json_reply if json_reply_override is None else bool(json_reply_override)
             for transport_attempt in range(3):
                 t = self._boundary(ticket_id, ctx, planning, internal_authorized=internal_call)
-                refreshed = self._route(ctx, role) if not route_index and not internal_call else route
+                refreshed = self._route(ctx, role, self.get(ticket_id)) if not route_index and not internal_call else route
                 if not route_index and not internal_call and refreshed["provider"].model != route["provider"].model:
                     raise WorkError("WORK_ROUTE_CHANGED: review the new assignment before resuming")
                 attempt_id = "attempt_" + secrets.token_hex(12)

@@ -549,6 +549,8 @@ class Registry:
                     decision = "repair_ticket"
                 elif name == "commission_answer":
                     decision = "accept_sources"
+                elif name == "work_prepare" and raw_arguments.get("primary_routes") is not None:
+                    decision = "select_work_route"
                 process_name = str(raw_arguments.get("name") or "") if name in {
                     "run_pipeline", "run_workflow"} else ""
                 exact_inputs = raw_arguments.get("inputs") if isinstance(
