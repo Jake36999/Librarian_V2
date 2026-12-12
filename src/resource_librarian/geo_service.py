@@ -61,6 +61,8 @@ def _plan_runtime(vault, executable: str, *, python_module: bool) -> tuple[dict,
     if not path.is_absolute() or not path.is_file():
         raise ValueError("choose the absolute path of an installed Geo-Grapher executable")
     command = [str(path.resolve()), "-m", "geographer"] if python_module else [str(path.resolve())]
+    from .conversions import file_sha256
+    executable_sha = file_sha256(Path(command[0]))
     try:
         probe = subprocess.run([*command, "contract"], capture_output=True, timeout=10, check=True,
                                cwd=path.parent, stdin=subprocess.DEVNULL,
@@ -74,11 +76,15 @@ def _plan_runtime(vault, executable: str, *, python_module: bool) -> tuple[dict,
     version = manifest.get("plugin_version")
     if not version_matches_range(version, GEOGRAPHER_WHEEL_RANGE):
         raise ValueError(f"the installed wheel must satisfy {GEOGRAPHER_WHEEL_RANGE}")
-    handshake = evaluate_handshake(manifest, library_type=library_mode(vault)["library_type"])
+    library_type = library_mode(vault)["library_type"]
+    handshake = evaluate_handshake(manifest, library_type=library_type)
     _, data, current = _runtime_configuration(vault)
     updated = {**data, "enabled": True, "command": command, "wheel_version": version}
+    if file_sha256(Path(command[0])) != executable_sha:
+        raise ValueError("the Geo-Grapher launcher changed during the contract probe")
     return ({"command": command, "wheel_version": version, "handshake": handshake,
-             "fingerprint": digest([current, updated, manifest])}, updated)
+             "config_sha256": current, "launcher_sha256": executable_sha, "library_type": library_type,
+             "fingerprint": digest([current, updated, manifest, executable_sha, library_type])}, updated)
 
 
 def plan_runtime(vault, executable: str, *, python_module: bool = False) -> dict[str, Any]:
@@ -86,9 +92,25 @@ def plan_runtime(vault, executable: str, *, python_module: bool = False) -> dict
     return plan
 
 
+def _write_runtime(vault, plan: dict, updated: dict, fingerprint: str) -> dict[str, Any]:
+    from .coordination import atomic_write_text
+    from .conversions import file_sha256
+    from .plugin_contract import library_mode
+
+    path, _, current = _runtime_configuration(vault)
+    if (plan["fingerprint"] != fingerprint or plan["config_sha256"] != current
+            or library_mode(vault)["library_type"] != plan["library_type"]
+            or file_sha256(Path(plan["command"][0])) != plan["launcher_sha256"]):
+        raise ValueError("the Geo-Grapher plan changed; preview it again")
+    if not plan["handshake"]["ok"]:
+        raise ValueError(plan["handshake"]["reason"])
+    atomic_write_text(path, json.dumps(updated, indent=2) + "\n")
+    return {**plan, "applied": True}
+
+
 def apply_runtime(vault, executable: str, fingerprint: str, *, python_module: bool = False) -> dict[str, Any]:
     """Persist the reviewed runtime for this library with the usual offline Core lease."""
-    from .coordination import LeaseHeldError, VaultCoordinator, atomic_write_text
+    from .coordination import LeaseHeldError, VaultCoordinator
     from .rules import Refusal
 
     if not vault.exists():
@@ -96,15 +118,9 @@ def apply_runtime(vault, executable: str, fingerprint: str, *, python_module: bo
     try:
         with VaultCoordinator(vault):
             plan, updated = _plan_runtime(vault, executable, python_module=python_module)
-            if plan["fingerprint"] != fingerprint:
-                raise ValueError("the Geo-Grapher plan changed; preview it again")
-            if not plan["handshake"]["ok"]:
-                raise ValueError(plan["handshake"]["reason"])
-            path, _, _ = _runtime_configuration(vault)
-            atomic_write_text(path, json.dumps(updated, indent=2) + "\n")
+            return _write_runtime(vault, plan, updated, fingerprint)
     except LeaseHeldError as exc:
         raise Refusal("VAULT_IN_USE", "stop the serving Core before applying an offline runtime change") from exc
-    return {**plan, "applied": True}
 
 
 class GeoService:
@@ -153,12 +169,25 @@ class GeoService:
                 out.append(str(path))
         return out
 
+    def configure_runtime(self, plan: dict, commit) -> dict[str, Any]:
+        """Apply the server-held preview through the serving Core's writer."""
+        def write():
+            with self._lock:
+                if self._state in {"starting", "running"} or self._proc is not None:
+                    raise ValueError("stop this library's Geo-Grapher service prior to changing its runtime")
+                _, current, _ = _runtime_configuration(self.vault)
+                updated = {**current, "enabled": True, "command": plan["command"],
+                           "wheel_version": plan["wheel_version"]}
+                return _write_runtime(self.vault, plan, updated, plan["fingerprint"])
+
+        return commit(write)
+
     # -- lifecycle --------------------------------------------------------
     def start(self, librarian_url: str) -> None:
         """Start this library's service in the background; idempotent while it runs."""
-        config = configuration(self.vault)
-        command = config.get("command")
         with self._lock:
+            config = configuration(self.vault)
+            command = config.get("command")
             if self._state in {"starting", "running"}:
                 return
             if not config.get("enabled"):

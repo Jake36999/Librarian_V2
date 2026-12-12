@@ -606,6 +606,56 @@ class App:
         if (vault.librarian / "work" / "events.jsonl").exists():
             self._work_service()
 
+    def geo_status(self) -> dict[str, Any]:
+        from .folder_review import configuration
+        from .plugin_contract import normalize_geo_status
+
+        raw = self.geo.status()
+        try:
+            configured = bool(configuration(self.vault).get("enabled"))
+        except (OSError, TypeError, ValueError):
+            configured = True
+            raw = {**raw, "state": "failed", "error": "The Geo-Grapher runtime configuration could not be read."}
+        unified = normalize_geo_status({**raw, "configured": configured})
+        return {**raw, "configured": configured, "plugin_state": unified["state"],
+                "contract_reason": unified["contract_reason"],
+                "open_url": self.geo.open_url() if unified["state"] == "healthy" else None}
+
+    def preview_geo_runtime(self) -> dict[str, Any]:
+        """Select a local runtime through a native dialog, then check its contract."""
+        from .folder_picker import pick_folder
+        from .geo_service import plan_runtime
+
+        selection = pick_folder("Choose a folder containing the installed Geo-Grapher launcher")
+        if "path" not in selection:
+            return selection
+        folder = Path(selection["path"])
+        names = ("geographer.exe", "geographer") if os.name == "nt" else ("geographer",)
+        launchers = [folder / name for name in names] + [
+            folder / subdir / name for subdir in ("Scripts", "bin") for name in names]
+        launcher = next((candidate for candidate in launchers if candidate.is_file()), None)
+        if launcher is None:
+            raise ApiError(400, "The selected folder has no Geo-Grapher launcher.")
+        try:
+            plan = plan_runtime(self.vault, str(launcher))
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from exc
+        with self._lock:
+            self._pending_geo_runtime = (time.monotonic() + 300, plan)
+        return plan
+
+    def apply_geo_runtime(self, fingerprint: str) -> dict[str, Any]:
+        with self._lock:
+            pending = getattr(self, "_pending_geo_runtime", None)
+            if pending is None or pending[0] < time.monotonic() or pending[1]["fingerprint"] != fingerprint:
+                raise ApiError(409, "Preview the locally selected Geo-Grapher runtime again.")
+            self._pending_geo_runtime = None
+        try:
+            return self.geo.configure_runtime(pending[1],
+                lambda write: self._serialized("geo-runtime", write))
+        except (OSError, ValueError) as exc:
+            raise ApiError(409, str(exc)) from exc
+
     def _geo_for_agents(self, definition: dict[str, Any] | None) -> None:
         """This library's agents reach its own running Geo-Grapher (owner, 2026-11-18:
         "Built-in service"), not a separately launched stdio copy: the Core registers the
@@ -1309,7 +1359,7 @@ class App:
             "library_type": mode_info["library_type"],
             "library_skin": mode_info["skin"],
             "plugin_contract": core_contract(),
-            "plugins": {"geo-grapher": normalize_geo_status({**self.geo.status(), "open_url": self.geo.open_url()})},
+            "plugins": {"geo-grapher": normalize_geo_status(self.geo_status())},
             "enabled_features": ["vault_coordinator", "vault_writer", "document_leases",
                                  "host_registry", "qualification", "agent_profiles",
                                  "tool_bundles", "audited_macros", "checkpoints",
@@ -3759,14 +3809,13 @@ class App:
             # The library's own service, shown as what it is: its endpoint, never its token,
             # and the mcp.json entry it stands in for is not what runs.
             owned = getattr(mcp, "builtin", lambda _n: None)(name) or {}
-            from .folder_review import configuration
-            geo = self.geo.status() if name == GEO_SERVER else {}
+            geo = self.geo_status() if name == GEO_SERVER else {}
             out[name] = {**status[name], "url": owned.get("url", ""),
                          "headers": sorted((owned.get("headers") or {}).keys()),
                          "shadows_mcp_json": name in servers, "tool_names": mcp.tool_names(name),
                          # Why it is not connected, when it is not: the service's own state.
-                         "service": {"state": geo.get("state", ""), "error": geo.get("error", ""),
-                                     "configured": bool(configuration(self.vault).get("enabled"))}
+                         "service": {key: geo[key] for key in
+                                     ("state", "error", "configured", "plugin_state", "contract_reason")}
                          if name == GEO_SERVER else None}
         return {"servers": out,
                 "config_dir": str(mcp.config_dir),
@@ -5211,7 +5260,7 @@ class App:
                 "library_type": mode_info["library_type"],
                 "library_skin": mode_info["skin"],
                 "plugin_contract": core_contract(),
-                "plugins": {"geo-grapher": normalize_geo_status({**self.geo.status(), "open_url": self.geo.open_url()})},
+                "plugins": {"geo-grapher": normalize_geo_status(self.geo_status())},
                 "mode": self.broker.mode, "pending": self.broker.pending(),
                 "tool_settings": dict(self.broker.settings),
                 "busy": self.busy, "tiers": data.get("tiers") or [],
@@ -5417,7 +5466,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if url.path == "/api/geographer":
                     # Person UI only (the Core token is required for /api/*): status plus
                     # the one-time browser entry into this library's Geo-Grapher.
-                    return self._json(200, {**app.geo.status(), "open_url": app.geo.open_url()})
+                    return self._json(200, app.geo_status())
                 if url.path == "/api/state":
                     return self._json(200, app.state())
                 if url.path == "/api/actions":
@@ -5556,7 +5605,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json(200, {
                         **core_contract(),
                         **mode_info,
-                        "plugins": {"geo-grapher": normalize_geo_status({**app.geo.status(), "open_url": app.geo.open_url()})},
+                        "plugins": {"geo-grapher": normalize_geo_status(app.geo_status())},
                     })
                 if url.path == "/api/grants":
                     from .library_grants import LibraryGrantStore
@@ -6004,16 +6053,20 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                        str(body.get("model") or ""), str(body.get("host_id") or ""))
             if path == "/api/services/test":
                 return app.test_service(str(body.get("slot") or ""), str(body.get("file") or ""), body.get("page", 1))
+            if path == "/api/geographer/runtime/preview":
+                return app.preview_geo_runtime()
+            if path == "/api/geographer/runtime/apply":
+                return app.apply_geo_runtime(str(body.get("fingerprint") or ""))
             if path == "/api/geographer/stop":
                 # Close this library's Geo-Grapher; the Core and its work carry on.
                 app.geo.stop()
-                return {**app.geo.status(), "open_url": None}
+                return app.geo_status()
             if path == "/api/geographer/start":
                 url = getattr(getattr(self.server, "board", None), "url", "")
                 if not url:
                     raise ApiError(409, "the Core has no address yet; try again in a moment")
                 app.geo.start(url)
-                return {**app.geo.status(), "open_url": app.geo.open_url()}
+                return app.geo_status()
             if path == "/api/projects/enable":
                 return app.set_projects_enabled(bool(body.get("enabled")))
             if path == "/api/folders/check":

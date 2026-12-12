@@ -186,7 +186,7 @@ def normalize_geo_status(raw: dict[str, Any] | None) -> dict[str, Any]:
         unified = "incompatible"          # observed by the Core's probe (contract 5)
     elif raw_state == "running":
         unified = "healthy"
-    elif raw_state == "disabled":
+    elif raw_state == "disabled" or (raw_state == "stopped" and raw.get("configured") is False):
         unified = "absent"
     elif "GEOGRAPHER_INCOMPATIBLE" in upper or "GEOGRAPHER_TOO_OLD" in upper:
         unified = "incompatible"

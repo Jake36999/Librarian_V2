@@ -430,3 +430,56 @@ def test_geo_runtime_cli_binds_contract_and_preserves_other_library_settings(vau
         "command": [str(executable.resolve())], "wheel_version": manifest["plugin_version"]}
     assert main(args + ["--fingerprint", plan["fingerprint"]]) == 2
     assert "plan changed" in json.loads(capsys.readouterr().out)["detail"]
+
+
+def test_owner_runtime_controls_use_native_selection_and_reject_stale_previews(vault, tmp_path, monkeypatch):
+    import threading
+    from subprocess import CompletedProcess
+
+    from resource_librarian import __version__, folder_picker, geo_service
+    from resource_librarian.app import App, build
+    from resource_librarian.keys import KeyStore
+    from test_app import Client
+
+    executable = tmp_path / "geographer.exe"
+    executable.write_bytes(b"launcher")
+    monkeypatch.setattr(folder_picker, "pick_folder", lambda title: {"path": str(tmp_path)})
+    calls = []
+
+    def probe(argv, **kwargs):
+        calls.append(argv)
+        manifest = _geo_manifest(core_version_range=f"=={__version__}")
+        return CompletedProcess(argv, 0, json.dumps(manifest).encode(), b"")
+
+    monkeypatch.setattr(geo_service.subprocess, "run", probe)
+    config = vault.librarian / "geographer.json"
+    config.write_text(json.dumps({"enabled": False, "catalog_path": "existing/catalog.sqlite"}), encoding="utf-8")
+    app = App(vault, token="test-token", keys=KeyStore(use_keyring=False))
+    server = build(app)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        client = Client(server, "test-token")
+        route = "/api/geographer/runtime"
+        assert client.post(route + "/preview", token=False)[0] == 403
+        assert client.post(route + "/apply", {"fingerprint": "forged"})[0] == 409
+        assert not calls
+        code, plan = client.post(route + "/preview", {"executable": "ignores-request-path.exe"})
+        assert code == 200, plan
+        assert plan["handshake"]["ok"]
+        executable.write_bytes(b"different launcher")
+        assert client.post(route + "/apply", {"fingerprint": plan["fingerprint"]})[0] == 409
+        assert not json.loads(config.read_bytes())["enabled"]
+        assert len(calls) == 1
+
+        code, plan = client.post(route + "/preview")
+        assert code == 200
+        code, applied = client.post(route + "/apply", {"fingerprint": plan["fingerprint"]})
+        assert code == 200, applied
+        actual = json.loads(config.read_bytes())
+        assert actual["enabled"] and actual["catalog_path"] == "existing/catalog.sqlite"
+        assert actual["command"] == [str(executable.resolve())]
+        assert len(calls) == 2
+        assert client.post(route + "/apply", {"fingerprint": plan["fingerprint"]})[0] == 409
+    finally:
+        server.shutdown()
+        server.server_close()

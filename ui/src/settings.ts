@@ -1417,13 +1417,33 @@ export class Settings {
     // installs, pauses or removes, so it shows what the service is doing instead.
     const ownedRow = (name: string, s: any) => {
       const svc = s.service ?? {};
-      const state: string = s.connected ? "running" : (svc.state || "not running");
-      const why = s.connected ? "" :
-        svc.state === "starting" ? "Starting; its tools appear when it is ready." :
+      const state: string = svc.plugin_state || (s.connected ? "running" : (svc.state || "not running"));
+      const why = state === "incompatible" ? svc.contract_reason || svc.error :
+        s.connected ? "" : svc.state === "starting" ? "Starting; its tools appear when it is ready." :
         svc.state === "failed" ? (svc.error || "It could not start; see .librarian/logs/geographer.log.") :
-        svc.configured === false ? "Not set up for this library: it has no Geo-Grapher runtime in .librarian/geographer.json, so these tools are not offered here." :
+        svc.configured === false ? "Choose an installed Geo-Grapher runtime to enable it for this library." :
         "Not running. Start it here, or open the Geo-Grapher button at the top.";
       const canStart = !s.connected && svc.configured !== false && svc.state !== "starting";
+      const runtimePreview = h("div", {role:"status"});
+      const previewRuntime = async () => {
+        clear(runtimePreview, "Choose the installed Geo-Grapher folder in the system dialog.");
+        try {
+          const plan = await this.api.post("/api/geographer/runtime/preview");
+          if (plan.cancelled || plan.unavailable) {
+            clear(runtimePreview, plan.cancelled ? "" : plan.unavailable);
+            return;
+          }
+          clear(runtimePreview,
+            h("p", {}, `Geo-Grapher ${plan.wheel_version} · ${plan.command[0]}`),
+            !plan.handshake.ok ? h("p", {class:"warn"}, plan.handshake.reason)
+              : h("button", {class:"primary", onclick:async () => {
+                  try {
+                    await this.api.post("/api/geographer/runtime/apply", {fingerprint:plan.fingerprint});
+                    reload();
+                  } catch (e) { fail(e); }
+                }}, "Use this runtime"));
+        } catch (e) { fail(e); }
+      };
       return h("div", { class: "srv-block" },
         h("div", { class: "srv" },
           h("span", { class: `dot ${s.connected ? "" : svc.state === "failed" ? "off" : "nokey"}` }),
@@ -1433,7 +1453,14 @@ export class Settings {
             busy("Starting Geo-Grapher…");
             try { await this.api.post("/api/geographer/start"); status.textContent = ""; setTimeout(reload, 1500); }
             catch (e) { fail(e); }
-          } }, "Start") : null),
+          } }, "Start") : null,
+          s.connected || svc.state === "starting"
+            ? h("button", {onclick:async () => {
+                try { await this.api.post("/api/geographer/stop"); reload(); }
+                catch (e) { fail(e); }
+              }}, "Stop Geo-Grapher")
+            : h("button", {onclick:previewRuntime}, "Choose Geo-Grapher runtime")),
+        runtimePreview,
         why ? h("p", { class: svc.state === "failed" ? "note err" : "note" }, why) : null,
         s.shadows_mcp_json ? h("p", { class: "note" }, "An older hand-added \"" + name + "\" entry in your MCP file is ignored: this library's service replaces it.") : null,
         (s.tool_names ?? []).length

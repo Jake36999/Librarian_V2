@@ -5675,9 +5675,34 @@ var Settings = class {
     };
     const ownedRow = (name, s) => {
       const svc = s.service ?? {};
-      const state = s.connected ? "running" : svc.state || "not running";
-      const why = s.connected ? "" : svc.state === "starting" ? "Starting; its tools appear when it is ready." : svc.state === "failed" ? svc.error || "It could not start; see .librarian/logs/geographer.log." : svc.configured === false ? "Not set up for this library: it has no Geo-Grapher runtime in .librarian/geographer.json, so these tools are not offered here." : "Not running. Start it here, or open the Geo-Grapher button at the top.";
+      const state = svc.plugin_state || (s.connected ? "running" : svc.state || "not running");
+      const why = state === "incompatible" ? svc.contract_reason || svc.error : s.connected ? "" : svc.state === "starting" ? "Starting; its tools appear when it is ready." : svc.state === "failed" ? svc.error || "It could not start; see .librarian/logs/geographer.log." : svc.configured === false ? "Choose an installed Geo-Grapher runtime to enable it for this library." : "Not running. Start it here, or open the Geo-Grapher button at the top.";
       const canStart = !s.connected && svc.configured !== false && svc.state !== "starting";
+      const runtimePreview = h("div", { role: "status" });
+      const previewRuntime = async () => {
+        clear(runtimePreview, "Choose the installed Geo-Grapher folder in the system dialog.");
+        try {
+          const plan = await this.api.post("/api/geographer/runtime/preview");
+          if (plan.cancelled || plan.unavailable) {
+            clear(runtimePreview, plan.cancelled ? "" : plan.unavailable);
+            return;
+          }
+          clear(
+            runtimePreview,
+            h("p", {}, `Geo-Grapher ${plan.wheel_version} \xB7 ${plan.command[0]}`),
+            !plan.handshake.ok ? h("p", { class: "warn" }, plan.handshake.reason) : h("button", { class: "primary", onclick: async () => {
+              try {
+                await this.api.post("/api/geographer/runtime/apply", { fingerprint: plan.fingerprint });
+                reload();
+              } catch (e) {
+                fail(e);
+              }
+            } }, "Use this runtime")
+          );
+        } catch (e) {
+          fail(e);
+        }
+      };
       return h(
         "div",
         { class: "srv-block" },
@@ -5700,8 +5725,17 @@ var Settings = class {
             } catch (e) {
               fail(e);
             }
-          } }, "Start") : null
+          } }, "Start") : null,
+          s.connected || svc.state === "starting" ? h("button", { onclick: async () => {
+            try {
+              await this.api.post("/api/geographer/stop");
+              reload();
+            } catch (e) {
+              fail(e);
+            }
+          } }, "Stop Geo-Grapher") : h("button", { onclick: previewRuntime }, "Choose Geo-Grapher runtime")
         ),
+        runtimePreview,
         why ? h("p", { class: svc.state === "failed" ? "note err" : "note" }, why) : null,
         s.shadows_mcp_json ? h("p", { class: "note" }, 'An older hand-added "' + name + `" entry in your MCP file is ignored: this library's service replaces it.`) : null,
         (s.tool_names ?? []).length ? h("details", { class: "tool-perms" }, h("summary", {}, `Permissions for ${name} (${s.tool_names.length} tools)`), s.tool_names.map(toolRow)) : null
@@ -11149,36 +11183,26 @@ var App = class {
     el.setSelectionRange(caret, caret);
   }
   applyGeoStatus(geo) {
-    const state = String(geo?.state ?? "");
-    const failed = state === "failed";
-    const disabled = state === "disabled";
-    this.geoButton.classList.toggle(cls("geo-error"), failed);
-    this.geoButton.classList.toggle(cls("geo-disabled"), disabled);
+    const raw = String(geo?.state ?? "");
+    const state = String(geo?.plugin_state ?? (raw === "running" ? "healthy" : raw === "disabled" ? "absent" : "unavailable"));
+    const states = {
+      healthy: "Healthy",
+      absent: "Absent",
+      unavailable: "Unavailable",
+      incompatible: "Incompatible",
+      interrupted: "Interrupted"
+    };
+    const label = raw === "starting" ? "Starting" : states[state] ?? "Unavailable";
+    this.geoButton.classList.toggle(cls("geo-error"), ["incompatible", "interrupted"].includes(state) || raw === "failed");
+    this.geoButton.classList.toggle(cls("geo-disabled"), state === "absent");
+    this.geoButton.dataset.pluginState = state;
     clear(
       this.geoButton,
-      h("span", { class: "geo-full" }, "Geo-Grapher"),
-      h("span", { class: "geo-short", "aria-hidden": "true" }, "Graphs"),
-      failed ? " \u26A0" : " \u2197"
+      h("span", { class: "geo-full" }, `Geo-Grapher \xB7 ${label}`),
+      h("span", { class: "geo-short", "aria-hidden": "true" }, `Graphs \xB7 ${label}`)
     );
-    if (failed) {
-      const errText = geo?.error ? String(geo.error) : "startup error";
-      const exitedAfterStart = errText.startsWith("GEOGRAPHER_EXITED");
-      const failureLabel = exitedAfterStart ? "Geo-Grapher stopped unexpectedly" : "Geo-Grapher failed to start";
-      this.geoButton.title = `${failureLabel}: ${errText}. Click to retry or open \u23FB.`;
-      this.geoButton.setAttribute("aria-label", `Geo-Grapher (${exitedAfterStart ? "stopped unexpectedly" : "failed to start"})`);
-    } else if (disabled) {
-      this.geoButton.title = "Geo-Grapher is not enabled for this library";
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher (not enabled)");
-    } else if (state === "running") {
-      this.geoButton.title = "Geo-Grapher is running \u2014 open this library's graphs";
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher");
-    } else if (state === "starting") {
-      this.geoButton.title = "Geo-Grapher is starting\u2026";
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher (starting)");
-    } else {
-      this.geoButton.title = "Open this library's graphs in Geo-Grapher";
-      this.geoButton.setAttribute("aria-label", "Geo-Grapher");
-    }
+    this.geoButton.title = String(geo?.contract_reason || geo?.error || `Geo-Grapher \xB7 ${label}`);
+    this.geoButton.setAttribute("aria-label", `Geo-Grapher (${label})`);
   }
   async paintGeoStatus() {
     if (this.geoStatusTimer !== null) window.clearTimeout(this.geoStatusTimer);
@@ -11320,7 +11344,11 @@ var App = class {
         window.open(geo.open_url, "_blank", "noopener");
         return;
       }
-      this.warn(geo.state === "disabled" ? "Geo-Grapher is not enabled for this library." : geo.state === "starting" ? "Geo-Grapher is still starting for this library; try again in a moment." : `Geo-Grapher is not running for this library${geo.error ? `: ${geo.error}` : "."}`);
+      if (geo.plugin_state === "incompatible") {
+        this.warn(geo.contract_reason || "The installed Geo-Grapher runtime is incompatible with this Core.");
+        return;
+      }
+      this.warn(geo.state === "disabled" || geo.plugin_state === "absent" ? "Geo-Grapher is not enabled for this library." : geo.state === "starting" ? "Geo-Grapher is still starting for this library; try again in a moment." : `Geo-Grapher is not running for this library${geo.error ? `: ${geo.error}` : "."}`);
     } catch (error) {
       this.warn(`Could not reach this library's Geo-Grapher: ${String(error)}`);
     }
