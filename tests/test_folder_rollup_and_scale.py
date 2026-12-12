@@ -322,3 +322,35 @@ def test_folder_prune_journal_recovers_a_partial_move(tmp_path, monkeypatch, cap
     assert {item.name: item.read_bytes() for item in folder.glob("*.json")} == original
     assert main(command + ["--restore", journal.name]) == 0
     assert json.loads(capsys.readouterr().out)["restored"] == 0
+
+def test_native_folder_survey_rolls_up_without_geographer(tmp_path, monkeypatch):
+    init(tmp_path / "lib")
+    vault = Vault(tmp_path / "lib")
+    source = tmp_path / "source"
+    contents = {
+        "Design Theory/Reading List/paper.pdf": "paper",
+        "Design Theory/Collected Papers/other.pdf": "other",
+        "Design Theory/our-notes.md": "internal notes",
+        "Humanities/Books/book.md": "reference",
+        "Humanities/Notes/draft.md": "working notes",
+        "archive/source.py": "pass",
+    }
+    for name, text in contents.items():
+        file = source / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf8")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the default survey must not invoke Geo-Grapher")
+
+    monkeypatch.setattr("resource_librarian.folder_review.cli", forbidden)
+    review = FolderReview(vault)
+    assert review.overview()["enabled"] and not review.overview()["geo_enabled"]
+    cards = {card["path"]: card for card in review.survey(source)["cards"]}
+    conflict = cards["Design Theory"]
+    assert conflict["conflict"]
+    assert set(conflict["auto_classified_children"]) == {
+        "Design Theory/Reading List", "Design Theory/Collected Papers"}
+    assert cards["archive"]["ambiguous"]
+    assert not any(name.startswith(("Design Theory/", "Humanities/")) for name in cards)
+    assert all(not card["suggested_graph"] for card in cards.values())

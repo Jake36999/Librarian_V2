@@ -7706,7 +7706,7 @@ async function folderReview(api, container, notice = "", onDecided = () => {
     type: "button",
     class: "ghost",
     disabled: !out.enabled || waitingCount === 0,
-    title: !out.enabled ? "Geo-Grapher must be enabled to run policy acceptance." : waitingCount === 0 ? "No waiting folder cards to accept." : "Library promotion mode must be agent. Sensitive, unchecked, data and log folders stay for you.",
+    title: !out.enabled ? "Folder policy acceptance is unavailable." : waitingCount === 0 ? "No waiting folder cards to accept." : "Library promotion mode must be agent. Sensitive, unchecked, data and log folders stay for you.",
     onclick: async () => {
       if (!source.value.trim()) {
         status.textContent = "Enter the surveyed folder first.";
@@ -7726,8 +7726,8 @@ async function folderReview(api, container, notice = "", onDecided = () => {
   clear(
     container,
     h("h2", {}, "Folder purposes"),
-    h("p", { class: "note" }, "Suggestions are not decisions. Accept each folder to assign its graph and access. Attached sources always remain read-only."),
-    !out.enabled ? h("p", { class: "note" }, "Geo-Grapher is disabled. An operator can enable the pinned installed wheel for this library.") : null,
+    h("p", { class: "note" }, "Review suggested purpose and access before accepting. Attached sources remain read-only."),
+    out.geo_enabled === false ? h("p", { class: "note" }, "Native folder review is available. Graph building requires a configured Geo-Grapher runtime.") : null,
     h("div", { class: "view-head" }, source, scan, approveBatch, acceptPolicy),
     h("div", { class: "folder-toolbar" }, filter, status),
     refused.count > 0 ? h(

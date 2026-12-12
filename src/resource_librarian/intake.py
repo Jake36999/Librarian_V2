@@ -1088,7 +1088,7 @@ def _close_quarantine_ticket(vault: Vault, ref: str) -> None:
 def _ingest_folder(vault, ref, review, surveyed):
     """The folder intake kind: metadata only, through the normal airlock.
 
-    It needs no content index or network fetch. Disabled Geo remains a no-op.
+    It needs no content index or network fetch. A native planner is available without Geo.
     Failures use intake's quarantine, rather than a second queue or job store.
     """
     from . import deploy_survey, folder_intake
@@ -1098,8 +1098,6 @@ def _ingest_folder(vault, ref, review, surveyed):
         reference = capture(ref, vault)
         if not isinstance(review, FolderReview) or review.vault.root != vault.root:
             raise ValueError('PERSON_FOLDER_ADAPTER: use the person folder review')
-        if not review.planner and not review.config.get('enabled'):
-            return IntakeResult(ref, 'staged', detail=dict(enabled=False, cards=[]))
         found = surveyed or deploy_survey.survey(reference.key, geographer={'enabled': False})
         if Path(found.canonical_root).resolve() != Path(reference.key).resolve():
             raise ValueError('FOLDER_REFERENCE_MISMATCH')

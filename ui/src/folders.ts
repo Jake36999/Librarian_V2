@@ -59,7 +59,7 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
   // Agent-mode orchestration: accept every unambiguous, sensitivity-checked card as suggested.
   const acceptPolicy = h('button', {type:'button', class:'ghost',
     disabled: !out.enabled || waitingCount === 0,
-    title: !out.enabled ? 'Geo-Grapher must be enabled to run policy acceptance.'
+    title: !out.enabled ? 'Folder policy acceptance is unavailable.'
       : waitingCount === 0 ? 'No waiting folder cards to accept.'
       : 'Library promotion mode must be agent. Sensitive, unchecked, data and log folders stay for you.',
     onclick: async () => {
@@ -72,8 +72,8 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
       } catch (e) { status.textContent = formatFolderError(e); }
     }}, 'Accept unambiguous folders') as HTMLButtonElement;
   clear(container, h('h2', {}, 'Folder purposes'),
-    h('p', {class:'note'}, 'Suggestions are not decisions. Accept each folder to assign its graph and access. Attached sources always remain read-only.'),
-    !out.enabled ? h('p', {class:'note'}, 'Geo-Grapher is disabled. An operator can enable the pinned installed wheel for this library.') : null,
+    h('p', {class:'note'}, 'Review suggested purpose and access before accepting. Attached sources remain read-only.'),
+    out.geo_enabled === false ? h('p', {class:'note'}, 'Native folder review is available. Graph building requires a configured Geo-Grapher runtime.') : null,
     h('div', {class:'view-head'}, source, scan, approveBatch, acceptPolicy),
     h('div', {class:'folder-toolbar'}, filter, status),
     refused.count > 0

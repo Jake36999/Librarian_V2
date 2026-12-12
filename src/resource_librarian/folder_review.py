@@ -251,6 +251,78 @@ def _content_signal(counts):
 
 
 
+def native_folder_plan(found):
+    """Suggest purposes from the shared inventory without opening source bodies."""
+    from collections import Counter, defaultdict
+    from pathlib import PurePosixPath
+
+    excluded = {row['path']: row['why'] for row in found.exclusion_candidates}
+    own = defaultdict(Counter)
+    own_bytes = defaultdict(int)
+    children = defaultdict(list)
+    folders = {'.'}
+    readme_folders = set()
+    for name, size, _ in found.entries:
+        rel = name.rstrip('/')
+        if size < 0 or credential_path(rel) or generated_path(rel):
+            continue
+        path = PurePosixPath(rel)
+        if rel in excluded or any(str(parent) in excluded for parent in path.parents):
+            continue
+        if name.endswith('/'):
+            folders.add(rel)
+            continue
+        base = str(path.parent)
+        if path.name.casefold() == 'readme' or path.stem.casefold() == 'readme':
+            readme_folders.add(base)
+        own[base][path.suffix.lower() or '(no extension)'] += 1
+        own_bytes[base] += size
+        folders.add(base)
+
+    def category(ext):
+        if ext == '.pdf':
+            return 'research-docs'
+        if ext in {'.md', '.markdown', '.rst', '.txt', '.docx'}:
+            return 'own-docs'
+        if ext in DATA_EXTENSIONS:
+            return 'data'
+        if ext in LOG_EXTENSIONS:
+            return 'logs/transcripts'
+        if ext in {'.py', '.ts', '.tsx', '.js', '.jsx', '.json', '.toml', '.yaml', '.yml'}:
+            return 'own-current'
+        return ''
+
+    counts, sizes, purposes, proposals = {}, {}, {}, {}
+    for folder in sorted(folders, key=lambda path: (len(PurePosixPath(path).parts), path), reverse=True):
+        inherited = children[folder]
+        counts[folder] = own[folder].copy()
+        sizes[folder] = own_bytes[folder]
+        kinds = {category(ext) for ext in own[folder]}
+        for child in inherited:
+            counts[folder].update(counts[child])
+            sizes[folder] += sizes[child]
+            kinds.update(purposes[child])
+        purposes[folder] = kinds
+        conflict = len(kinds - {''}) > 1
+        ambiguous = not kinds or '' in kinds or (
+            PurePosixPath(folder).name.casefold() in {'archive', 'old', 'misc'}
+            and folder not in readme_folders)
+        purpose = next(iter(kinds)) if len(kinds) == 1 and '' not in kinds else 'own-current'
+        if folder != '.':
+            children[str(PurePosixPath(folder).parent)].append(folder)
+        if folder == '.' or conflict or ambiguous:
+            reasons = (['mixed category inventory requires a person decision'] if conflict else
+                       ['folder purpose needs clarification'] if ambiguous else
+                       ['uniform inventory by file extension'])
+            proposals[folder] = dict(key=folder, subtrees=[folder], file_counts=dict(counts[folder]),
+                                     bytes=sizes[folder], conflict=conflict, ambiguous=ambiguous,
+                                     auto_classified_children=sorted(c for c in inherited if c not in proposals),
+                                     suggestion=dict(purpose=purpose, reasons=reasons))
+    return dict(shared_survey_fingerprint=found.fingerprint,
+                partitions=[proposals[key] for key in sorted(proposals)],
+                excluded=[dict(rel=rel, reason=reason) for rel, reason in sorted(excluded.items())])
+
+
 def production_drafting(vault):
     """The owner's recorded approval for real (qualified) Clerk folder checks in this library.
 
@@ -418,6 +490,8 @@ class FolderReview:
     def _apply(self, request):
         if self.applier:
             return self.applier(request)
+        if not self.config.get('enabled'):
+            return {'status': 'geo_not_configured', 'graphs': []}
         cat = catalog_path(self.vault)
         cat.parent.mkdir(parents=True, exist_ok=True)
         return cli(self.config, ['apply-folder-review', '--catalog', str(cat)], request)
@@ -449,7 +523,7 @@ class FolderReview:
         path = self.vault.librarian / 'folder-surveys.json'
         surveys = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
         paths = sorted({name for report in surveys.values() for name in report['credential_refusals']['paths']})
-        return dict(authorship='generated', enabled=self.config.get('enabled', False),
+        return dict(authorship='generated', enabled=True, geo_enabled=bool(self.config.get('enabled')),
                     # The owner's recorded approval of Clerk folder drafts (`[folders] production_drafting`):
                     # it was hard-coded False, so the Web UI's draft button could never enable (release
                     # test run, 29 November). The draft itself still needs a Clerk route and its own gates.
@@ -468,6 +542,8 @@ class FolderReview:
         from . import folder_intake
         if self.planner:
             plan = self.planner(found)
+        elif not self.config.get('enabled'):
+            plan = native_folder_plan(found)
         elif getattr(found, 'geo_grapher', None):
             plan = (found.geo_grapher or {}).get('plan')
         else:
@@ -593,6 +669,8 @@ class FolderReview:
             # ranking and third-party rules rely on); never one graph per folder.
             graph = suggested_graph(self.vault.title, root.name, purpose, third_party_scope(self.vault),
                                     observed_modality(part))
+            if not self.config.get('enabled') and not self.applier and not self.planner:
+                graph = ''
             inherited_from = part['suggestion'].get('inherited_from')
             card = dict(id=item_id, kind='folder', status='staged', name=rel, path=rel,
                 source_root=str(root), folder_fingerprint=fp, survey_fingerprint=found.fingerprint,
