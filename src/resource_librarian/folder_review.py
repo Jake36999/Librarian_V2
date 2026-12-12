@@ -442,8 +442,11 @@ def cli(config, operation, payload):
         raise ValueError(f'GEOGRAPHER_CALL_FAILED: {said}inspect the local diagnostic log '
                          '(.config/resource-librarian/logs/geographer-cli.log)')
     result = json.loads(done.stdout)
-    if result.get('geographer_version') != config['wheel_version']:
+    if not isinstance(result, dict) or result.get('geographer_version') != config['wheel_version']:
         raise ValueError('GEOGRAPHER_VERSION_MISMATCH: install the pinned wheel')
+    if operation and operation[0] in LONG_OPERATIONS:
+        from .geo_receipts import validate_publication
+        validate_publication(operation[0], result, payload)
     return result
 
 

@@ -738,6 +738,7 @@ def _publish(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
     if not seen["chunks"] or seen["read"] < seen["chunks"]:
         return {"status": "partial", "reason": f"not published until every part is read "
                                                f"({seen['read']} of {seen['chunks'] or '?'} read)"}
+    from .geo_receipts import GeoReceiptUnverified
     from .paper_graph import write_artifact, publish_artifact
     artifact = _commit(ctx, lambda: write_artifact(ctx.vault, item, text_layer=True))
     if artifact['coverage']['status'] != 'full_conversion':
@@ -745,6 +746,9 @@ def _publish(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
                 "reason": "; ".join(artifact['coverage'].get('limitations') or [])[:300]}
     try:
         publication = publish_artifact(ctx.vault, item, artifact)
+    except GeoReceiptUnverified as exc:
+        return {"status": "partial", "paper_graph": artifact, "reason":
+                f"{exc}. Geo may have written a publication; inspect its status before retrying."}
     except (ValueError, OSError) as exc:
         return {"status": "partial", "paper_graph": artifact, "reason": f"not published: {str(exc)[:300]}"}
     if publication.get('status') == 'disabled':
@@ -762,7 +766,9 @@ def _publish(ctx: Context, item: dict[str, Any]) -> dict[str, Any]:
             # names the paper (document_id, cite_as) and what was read; an older wheel names neither.
             "publication": {k: publication.get(k) for k in ("graph_id", "documents", "paper_database",
                                                             "document_id", "cite_as", "status",
-                                                            "content_coverage") if publication.get(k) is not None}}
+                                                            "content_coverage", "receipt",
+                                                            "paper_snapshot_id", "corpus_revision",
+                                                            "publication_version") if publication.get(k) is not None}}
 
 
 STAGES: list[tuple[str, Callable[[Context, dict[str, Any]], dict[str, Any]]]] = [
