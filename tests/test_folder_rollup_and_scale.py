@@ -278,3 +278,47 @@ def test_prune_matches_real_prepared_cards_and_quarantines_them(tmp_path) -> Non
         assert hashlib.sha256(moved).hexdigest() == row["sha256"]
         assert not (folder / f"{row['id']}.json").exists()
     assert {c["id"] for c in store.items("folder")} == {c["id"] for c in cards} - {"noise-a", "noise-b"}
+
+def test_folder_prune_journal_recovers_a_partial_move(tmp_path, monkeypatch, capsys):
+    import json
+    from pathlib import Path
+
+    from resource_librarian.cli import main
+
+    init(tmp_path / "lib")
+    vault = Vault(tmp_path / "lib")
+    store = StagingStore(vault)
+    store.add(_prepared_noise("a"))
+    store.add(_prepared_noise("b"))
+    store.add(_prepared_noise("decided", history=[{"event": "reviewed"}]))
+    store.add(_prepared_noise("held", sensitivity="review_required"))
+    folder = store.folder("folder")
+    (folder / "bad.json").write_text("{", encoding="utf8")
+    original = {item.name: item.read_bytes() for item in folder.glob("*.json")}
+    command = ["--vault", str(vault.root), "folder-prune"]
+    assert main(command) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["buckets"] == {"candidates": 2, "preserved_by_decision_or_history": 1,
+                                  "active_genuine_review": 1, "malformed": 1}
+    assert sum(preview["buckets"].values()) == preview["total"] == len(original)
+    assert main(command + ["--fingerprint", "stale"]) == 2
+    capsys.readouterr()
+    rename = Path.rename
+
+    def interrupt_on_second_move(path, dest):
+        if path == folder / "b.json":
+            raise OSError("interrupted after the first move")
+        return rename(path, dest)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", interrupt_on_second_move)
+        assert main(command + ["--fingerprint", preview["fingerprint"]]) == 2
+    assert "interrupted" in capsys.readouterr().out
+    journal, = (vault.librarian / "quarantine").glob("folder-prune-*")
+    assert (journal / "manifest.json").is_file() and (journal / "a.json").is_file()
+    assert not (folder / "a.json").exists()
+    assert main(command + ["--restore", journal.name]) == 0
+    assert json.loads(capsys.readouterr().out)["restored"] == 1
+    assert {item.name: item.read_bytes() for item in folder.glob("*.json")} == original
+    assert main(command + ["--restore", journal.name]) == 0
+    assert json.loads(capsys.readouterr().out)["restored"] == 0

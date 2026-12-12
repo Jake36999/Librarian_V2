@@ -178,6 +178,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("folder", help="exact path recorded in the content-root manifest")
     p.add_argument("--fingerprint", default="")
 
+    p = sub.add_parser("folder-prune", help="preview unreviewed legacy folder-card quarantine")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--fingerprint", help="apply the exact preview with Core stopped")
+    mode.add_argument("--restore", metavar="JOURNAL", help="restore files from a folder-prune journal")
+
     p = sub.add_parser("mcp", help="serve the tools over MCP on stdio (needs the `mcp` extra)")
     p.add_argument("--tier", dest="mcp_tier", default="consult",
                    choices=(*TIERS, "consult_readonly"),
@@ -271,6 +276,26 @@ def main(argv: list[str] | None = None) -> int:
             vault = Vault.find(args.vault)
             _emit(content_roots.apply_detach(vault, args.folder, args.fingerprint)
                   if args.fingerprint else content_roots.plan_detach(vault, args.folder))
+            return 0
+        if args.command == "folder-prune":
+            from .folder_review import FolderReview
+            vault = Vault.find(args.vault)
+            review = FolderReview(vault)
+            try:
+                if args.fingerprint is None and args.restore is None:
+                    _emit(review.prune_legacy_noise())
+                else:
+                    if args.fingerprint == "":
+                        raise ValueError("folder-prune requires the preview fingerprint")
+                    with VaultCoordinator(vault):
+                        result = (review.restore_legacy_noise(args.restore) if args.restore is not None
+                                  else review.prune_legacy_noise(dry_run=False, fingerprint=args.fingerprint))
+                    _emit(result)
+            except LeaseHeldError as exc:
+                raise Refusal("VAULT_IN_USE", "stop the serving Core before applying folder-prune") from exc
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                _emit({"error": "folder_prune", "detail": str(exc)})
+                return 2
             return 0
         if args.command == "mcp":
             try:

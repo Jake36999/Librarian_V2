@@ -704,52 +704,101 @@ class FolderReview:
         self.store.add(card)
         return card
 
-    def prune_legacy_noise(self, *, dry_run: bool = True) -> dict:
-        """Retire unreviewed legacy inherited/excluded folder cards (FND-40).
+    def prune_legacy_noise(self, *, dry_run: bool = True, fingerprint: str = "") -> dict:
+        """Preview or quarantine legacy cards with an exact-byte recovery journal."""
+        from uuid import uuid4
 
-        A dry run (the default) changes nothing and lists the candidates. A real run moves each
-        candidate card into `.librarian/quarantine/folder-prune-<timestamp>/` with a manifest
-        (id, original path, SHA-256), so nothing is deleted and any card can be put back."""
-        import hashlib
-        import json
-        from datetime import datetime, timezone
-        folder_dir = self.store.folder('folder')
-        candidates, preserved, remaining = [], 0, 0
-        for card in list(self.store.items('folder')):
-            if not _is_preserved_card(card) and _is_legacy_noise_card(card):
-                candidates.append(card)
-            else:
-                if _is_preserved_card(card):
-                    preserved += 1
-                remaining += 1
-        out: dict = {'dry_run': dry_run, 'candidates': len(candidates),
-                               'removed': 0, 'preserved': preserved,
-                               'remaining': remaining + len(candidates),
-                               'candidate_ids': [c['id'] for c in candidates]}
-        if dry_run or not candidates:
-            return out
-        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-        quarantine = self.vault.librarian / 'quarantine' / f'folder-prune-{stamp}'
-        quarantine.mkdir(parents=True, exist_ok=False)
-        manifest = []
-        for card in candidates:
-            src = folder_dir / f"{card['id']}.json"
-            if not src.is_file():
+        folder = self.store.folder('folder')
+        populations = {name: [] for name in ('candidates', 'preserved_by_decision_or_history',
+                                           'active_genuine_review', 'malformed')}
+        candidate_rows = []
+        reviewed = []
+        preserved = 0
+        for path in sorted(folder.glob("*.json")):
+            try:
+                if path.is_symlink():
+                    raise ValueError("card is a link")
+                raw = path.read_bytes()
+                digest = hashlib.sha256(raw).hexdigest()
+                card = json.loads(raw)
+                self.store._item_id(path.stem)
+                self.store.validate_item(card, path.stem, 'folder')
+            except (ValueError, TypeError, OSError):
+                populations['malformed'].append(path.name)
+                reviewed.append([path.name, 'malformed'])
                 continue
-            raw = src.read_bytes()
-            dest = quarantine / src.name
-            dest.write_bytes(raw)
-            if dest.read_bytes() != raw:
-                raise OSError(f'quarantine copy of {src.name} did not verify; nothing removed for it')
-            src.unlink()
-            manifest.append({'id': card['id'], 'from': src.relative_to(self.vault.root).as_posix(),
-                             'sha256': hashlib.sha256(raw).hexdigest()})
-        (quarantine / 'manifest.json').write_text(json.dumps(
-            {'created_at': stamp, 'reason': 'FND-40 legacy inherited/excluded unreviewed folder cards',
-             'cards': manifest}, indent=2), encoding='utf-8')
-        out.update(removed=len(manifest), remaining=out['remaining'] - len(manifest),
+            keep = _is_preserved_card(card)
+            preserved += keep
+            if not keep and _is_legacy_noise_card(card):
+                bucket = 'candidates'
+                candidate_rows.append({'id': path.stem, 'from': path.relative_to(self.vault.root).as_posix(),
+                                       'sha256': digest})
+            elif any(card.get(field) for field in ('decision', 'previous_decision', 'history', 'split_from')) or (
+                    card.get('status') in ('accepted', 'rejected')):
+                bucket = 'preserved_by_decision_or_history'
+            else:
+                bucket = 'active_genuine_review'
+            populations[bucket].append(path.stem)
+            reviewed.append([path.name, bucket, digest])
+
+        plan_hash = hashlib.sha256(json.dumps(reviewed, separators=(',', ':')).encode()).hexdigest()
+        counts = {name: len(items) for name, items in populations.items()}
+        out: dict = {'dry_run': dry_run, 'candidates': len(candidate_rows), 'removed': 0,
+                     'preserved': preserved, 'remaining': len(reviewed), 'total': len(reviewed),
+                     'candidate_ids': populations['candidates'], 'buckets': counts,
+                     'card_ids_by_bucket': populations, 'fingerprint': plan_hash}
+        if fingerprint and fingerprint != plan_hash:
+            raise ValueError('FOLDER_PRUNE_PLAN_STALE')
+        if dry_run or not candidate_rows:
+            return out
+        quarantine = self.vault.librarian / 'quarantine' / f'folder-prune-{uuid4().hex}'
+        quarantine.mkdir(parents=True, exist_ok=False)
+        atomic_write_text(quarantine / 'manifest.json', json.dumps(
+            {'version': 1, 'created_at': now_iso(), 'reason': 'FND-40 legacy unreviewed folder cards',
+             'fingerprint': plan_hash, 'cards': candidate_rows}, indent=2))
+        for row in candidate_rows:
+            src = folder / f"{row['id']}.json"
+            if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != row['sha256']:
+                raise ValueError(f"FOLDER_PRUNE_PLAN_STALE: {src.name}; journal is {quarantine.name}")
+            src.rename(quarantine / src.name)
+        out.update(removed=len(candidate_rows), remaining=len(reviewed) - len(candidate_rows),
                    quarantine=quarantine.relative_to(self.vault.root).as_posix())
         return out
+
+    def restore_legacy_noise(self, journal: str) -> dict:
+        """Restore moved files, including after an interrupted prune or restore."""
+        if not re.fullmatch(r'folder-prune-[0-9a-f]{32}', journal):
+            raise ValueError('invalid folder-prune journal name')
+        quarantine = self.vault.librarian / 'quarantine' / journal
+        if quarantine.is_symlink():
+            raise ValueError('linked folder-prune journal')
+        manifest_path = quarantine / 'manifest.json'
+        if manifest_path.is_symlink():
+            raise ValueError('linked folder-prune manifest')
+        manifest = json.loads(manifest_path.read_bytes())
+        if manifest.get('version') != 1 or not isinstance(manifest.get('cards'), list):
+            raise ValueError('invalid folder-prune manifest')
+        folder = self.store.folder('folder')
+        moves = []
+        seen = set()
+        for row in manifest['cards']:
+            card_id = self.store._item_id(row['id'])
+            src, dst = quarantine / f"{card_id}.json", folder / f"{card_id}.json"
+            if card_id in seen or src.is_symlink() or dst.is_symlink():
+                raise ValueError(f'invalid restore source or destination: {card_id}')
+            seen.add(card_id)
+            if dst.exists() == src.exists():
+                raise ValueError(f'conflicting or missing card: {card_id}')
+            existing = src if src.exists() else dst
+            if hashlib.sha256(existing.read_bytes()).hexdigest() != row['sha256']:
+                raise ValueError(f'card digest changed: {card_id}')
+            if existing == src:
+                moves.append((src, dst))
+        folder.mkdir(parents=True, exist_ok=True)
+        for src, dst in moves:
+            src.rename(dst)
+        return {'restored': len(moves), 'already_present': len(seen) - len(moves),
+                'journal': journal}
 
     def approve_batch(self, item_ids, *, person=False):
         """Queue one bounded exact set; the existing batch processes, not accepts."""
