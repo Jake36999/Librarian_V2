@@ -436,6 +436,19 @@ def scan(vault: Vault, root: Path, project: str) -> dict[str, Any]:
     analysis = repository_analysis.analyse(root)
     if revision(root) != rev or repo_dirty_status(root) != dirty_status:
         raise ValueError("project changed while its structure was scanned; scan again")
+    # Git status only records path names: already-dirty files can change without
+    # changing status. Refuse to publish stale source evidence in that case.
+    for relative, evidence in analysis["files"].items():
+        source = root / relative
+        try:
+            if source.is_symlink() or not source.resolve().is_relative_to(root.resolve()):
+                raise OSError("source became a link")
+            with source.open("rb") as handle:
+                digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        except OSError as exc:
+            raise ValueError("project changed while its structure was scanned; scan again") from exc
+        if digest != evidence["sha256"]:
+            raise ValueError("project changed while its structure was scanned; scan again")
     components = {row["id"]: row for row in record["data"]}
     relations = record["information"]
     for path, evidence in analysis["files"].items():

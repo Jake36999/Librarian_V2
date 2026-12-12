@@ -379,3 +379,26 @@ def test_project_map_refuses_mixed_scan_generations(vault, codebase):
     info.write_text(json.dumps(saved), encoding="utf-8")
     result = REGISTRY.call("project_map", {}, c)
     assert "different scan generations" in result["detail"]
+
+
+def test_scan_refuses_changed_source_even_if_git_status_is_unchanged(vault, tmp_path, monkeypatch):
+    from resource_librarian import repository_analysis
+    import pytest
+
+    repo = tmp_path / "changing"
+    repo.mkdir()
+    source = repo / "main.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(repo), project="Changing")
+    original = repository_analysis.analyse
+
+    def change_after_analysis(root):
+        result = original(root)
+        source.write_text("value = 2\n", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(repository_analysis, "analyse", change_after_analysis)
+    with pytest.raises(ValueError, match="project changed"):
+        projects.scan(vault, repo, "Changing")
+    assert not (projects.sidecar(vault, repo) / "data/components.json").exists()
