@@ -97,6 +97,15 @@ def folder_overview(ctx: Context) -> dict:
     return _service(ctx).overview()
 
 
+@tool("folder_overview_page", tier="consult", effect="read",
+      returns=("cards", "counts", "population_id", "next_cursor"),
+      card=Card("Read a bounded page of folder review cards",
+                "reviewing a large folder backlog",
+                "A changed population rejects the continuation; restart the listing"))
+def folder_overview_page(ctx: Context, page_size: int = 50, cursor: str = "", status: str = "waiting") -> dict:
+    return _service(ctx).overview_page(limit=page_size, cursor=cursor, status=status)
+
+
 @tool("folder_survey", tier="contribute", effect="write", scope="library", orchestrates=True,
       returns=(),
       card=Card("Survey a folder the person connected or routed you to: inventory its subfolders "

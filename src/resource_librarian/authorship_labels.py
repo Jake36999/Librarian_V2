@@ -12,8 +12,10 @@ consults it first for a file no folder decision governs.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -37,18 +39,38 @@ def _load(vault: Any) -> dict[str, Any]:
     if not path.is_file():
         return {"version": 1, "files": {}}
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("version") != 1 or not isinstance(data.get("files"), dict):
+    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("files"), dict):
         raise ValueError("unsupported authorship label file; retain it and inspect")
     return data
+
+
+_LABEL_SNAPSHOT = threading.local()
+
+
+@contextlib.contextmanager
+def label_snapshot(vault: Any):
+    """Hold one vault's labels for a result walk, like its folder decisions."""
+    previous = getattr(_LABEL_SNAPSHOT, "held", None)
+    try:
+        try:
+            files = _load(vault)["files"]
+        except (ValueError, OSError):
+            files = {}
+        _LABEL_SNAPSHOT.held = (str(vault.root), files)
+        yield
+    finally:
+        _LABEL_SNAPSHOT.held = previous
 
 
 def label_for(vault: Any, path: str | Path) -> str | None:
     """The person's label for this file, or None when nobody changed it."""
     try:
-        row = _load(vault)["files"].get(_key(path))
+        held = getattr(_LABEL_SNAPSHOT, "held", None)
+        files = held[1] if held and held[0] == str(vault.root) else _load(vault)["files"]
+        row = files.get(_key(path)) if files else None
     except (ValueError, OSError):
         return None
-    return row.get("label") if row and row.get("label") in LABELS else None
+    return row.get("label") if isinstance(row, dict) and row.get("label") in LABELS else None
 
 
 def history_for(vault: Any, path: str | Path) -> list[dict[str, Any]]:
@@ -56,7 +78,7 @@ def history_for(vault: Any, path: str | Path) -> list[dict[str, Any]]:
         row = _load(vault)["files"].get(_key(path)) or {}
     except (ValueError, OSError):
         return []
-    return list(row.get("history") or [])
+    return list(row.get("history") or []) if isinstance(row, dict) else []
 
 
 def record(vault: Any, path: str | Path, previous: str, label: str, *, by: str = "person",
@@ -66,6 +88,8 @@ def record(vault: Any, path: str | Path, previous: str, label: str, *, by: str =
         raise ValueError(f"the label is one of {LABELS}")
     data = _load(vault)
     row = data["files"].setdefault(_key(path), {"path": Path(path).resolve().as_posix(), "history": []})
+    if not isinstance(row, dict) or not isinstance(row.get("history"), list):
+        raise ValueError("unsupported authorship label entry; retain it and inspect")
     entry = {"at": now_iso(), "by": by, "from": previous, "to": label, "reason": reason[:300]}
     if published_before:
         entry["previously_published"] = published_before

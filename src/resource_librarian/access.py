@@ -304,7 +304,8 @@ def _provenance_access(spec, arguments, result, ctx):
         if ctx.vault:
             from .coordination import resolve_cache
             from .folder_review import decision_snapshot
-            with resolve_cache(), decision_snapshot(ctx.vault), _roots_snapshot(ctx):
+            from .authorship_labels import label_snapshot
+            with resolve_cache(), decision_snapshot(ctx.vault), _roots_snapshot(ctx), label_snapshot(ctx.vault):
                 visit(arguments)
                 visit(result)
         else:

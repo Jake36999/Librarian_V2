@@ -12,6 +12,7 @@ import os
 import threading
 import weakref
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,54 @@ def identity_time_ns(stat: os.stat_result) -> int:
         if birth is not None:
             return int(birth)
     return stat.st_ctime_ns
+
+
+@lru_cache(maxsize=1)
+def _windows_change_reader():
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicInfo(ctypes.Structure):
+        _fields_ = [("creation", ctypes.c_longlong), ("access", ctypes.c_longlong),
+                    ("write", ctypes.c_longlong), ("change", ctypes.c_longlong),
+                    ("attributes", wintypes.DWORD)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                          wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    open_file.restype = wintypes.HANDLE
+    query = kernel.GetFileInformationByHandleEx
+    query.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    query.restype = wintypes.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+
+    def read(path):
+        handle = open_file(str(path), 0x80, 0x7, None, 3, 0x02000000, None)
+        if handle == wintypes.HANDLE(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            info = BasicInfo()
+            if not query(handle, 0, ctypes.byref(info), ctypes.sizeof(info)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return int(info.change) * 100
+        finally:
+            close(handle)
+
+    return read
+
+
+def change_time_ns(path: Path, stat: os.stat_result | None = None) -> int:
+    """Read an OS change witness for cache invalidation, not a content digest.
+
+    Python 3.11 on Windows reports creation time as st_ctime; query the NTFS
+    change time from an open handle consistently instead. A failed query is
+    propagated rather than allowing the cache to assume the file is unchanged.
+    """
+    if os.name != "nt":
+        return int((stat or path.stat()).st_ctime_ns)
+    return _windows_change_reader()(path)
 
 
 def file_identity(stat: os.stat_result) -> str:

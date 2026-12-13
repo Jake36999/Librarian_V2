@@ -2180,6 +2180,40 @@
       }
     },
     {
+      "tool": "folder_overview_page",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/folders.py",
+        "line": 100,
+        "symbol": "folder_overview_page"
+      },
+      "fingerprint": {
+        "source_sha256": "75f8641ffcbc17732d20714ad078d487228049c119df600809000a7dd8ab4a95",
+        "schema_sha256": "43da224cf7386831ee35dd61ef20e74b2554e9fbfaf2d661c407e88eb1197abd",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Folder pages may contain mixed authorship; preserve the same provenance boundary as the full overview."
+    },
+    {
       "tool": "folder_queue_accepted",
       "minimum_tier": "contribute",
       "actors": [

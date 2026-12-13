@@ -75,8 +75,15 @@ class FolderService:
 
     # -- reads ----------------------------------------------------------------
     def overview(self) -> dict[str, Any]:
+        return self._project_overview(self._review().overview())
+
+    def overview_page(self, *, limit: int = 50, cursor: str = '', status: str = 'waiting') -> dict[str, Any]:
+        review = self._review()
+        page = review.page(limit=limit, cursor=cursor, status=status)
+        return self._project_overview({**review.overview(cards=page.pop('cards')), **page})
+
+    def _project_overview(self, data: dict[str, Any]) -> dict[str, Any]:
         from .folder_sources import SOURCE_PURPOSES
-        data = self._review().overview()
         for card in data.get("cards", []):
             # The per-folder file listing is 161 of Parallax's 196 MB overview (each folder repeats its
             # subfolders' files) and no surface reads it from here; the count says what was there. The

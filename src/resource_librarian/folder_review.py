@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import contextlib
+import base64
+import binascii
 import hashlib
 import json
 import re
@@ -14,6 +16,7 @@ from . import content_roots, deploy_survey
 from .coordination import atomic_write_text, resolved
 from .credentials import credential_path, generated_path
 from .staging import StagingStore
+from .file_access import change_time_ns
 from .vault import now_iso
 
 PURPOSES = ('own-current', 'own-legacy', 'own-docs', 'research-docs', 'third-party',
@@ -504,6 +507,10 @@ class FolderReview:
         rows = [self.store.load_kind('folder', path.stem) for path in sorted(folder.glob('*.json'))] if folder.is_dir() else []
         if not include_provenance:
             return rows
+        return self._decorate_cards(rows)
+
+    def _decorate_cards(self, rows):
+        """Apply the same authorship and description checks to full and paged reads."""
         from .access import PURPOSE_AUTHORSHIP
         for card in rows:
             decision = card.get('pending_decision') or card.get('decision') or {}
@@ -522,7 +529,86 @@ class FolderReview:
                     authorship='generated', provenance=claims)
         return rows
 
-    def overview(self):
+    def _folder_population(self):
+        """Fingerprint the on-disk population and per-file change metadata.
+
+        The snapshot is scoped to this vault. Counts are computed separately from
+        the existing staging summary cache; the fingerprint is not authority to
+        accept or edit any card.
+        """
+        folder = self.store.folder('folder')
+        entries = []
+        if folder.is_dir():
+            with os.scandir(folder) as scan:
+                for entry in scan:
+                    if not entry.name.endswith('.json'):
+                        continue
+                    if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                        raise ValueError('FOLDER_PAGE_INVALID: folder card is not a regular file')
+                    st = entry.stat(follow_symlinks=False)
+                    entries.append((entry.name, st.st_size, st.st_mtime_ns,
+                                    change_time_ns(Path(entry.path), st), st.st_ino))
+        entries.sort()
+        payload = [os.path.normcase(str(folder.resolve())), entries]
+        token = hashlib.sha256(json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf8')).hexdigest()
+        return token, entries
+
+    def page(self, *, limit=50, cursor='', status='waiting'):
+        """Read one population-bound page without returning the entire backlog.
+
+        The summary cache supplies complete counts. Every returned card is loaded
+        and provenance-checked just as in the full overview. A changed population
+        rejects continuation rather than mixing two lists.
+        """
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('FOLDER_PAGE_CURSOR: limit must be between 1 and 100')
+        if not isinstance(status, str) or status not in {'waiting', 'accepted', 'all'}:
+            raise ValueError('FOLDER_PAGE_CURSOR: invalid status filter')
+        if not isinstance(cursor, str) or len(cursor) > 2048:
+            raise ValueError('FOLDER_PAGE_CURSOR: invalid continuation')
+        population, entries = self._folder_population()
+        after = ''
+        if cursor:
+            try:
+                raw = base64.urlsafe_b64decode(cursor.encode('ascii'))
+                item = json.loads(raw.decode('utf8'))
+                if not isinstance(item, dict) or set(item) != {'v', 'population', 'status', 'limit', 'after'}:
+                    raise ValueError('cursor shape')
+                if item['v'] != 1 or item['status'] != status or item['limit'] != limit or not isinstance(item['after'], str):
+                    raise ValueError('cursor parameters')
+                if item['population'] != population:
+                    raise ValueError('FOLDER_PAGE_STALE: folder cards changed; restart the listing')
+                after = item['after']
+            except (binascii.Error, UnicodeError, TypeError, KeyError, ValueError) as exc:
+                if str(exc).startswith('FOLDER_PAGE_STALE:'):
+                    raise
+                raise ValueError('FOLDER_PAGE_CURSOR: invalid continuation') from exc
+        observed = {name: (mtime, size, change) for name, size, mtime, change, _inode in entries}
+        summaries = self.store.summaries('folder', observed=observed)
+        names = {name[:-5] for name, *_ in entries}
+        if len(summaries) != len(names) or any(row.get('id') not in names or row.get('kind') != 'folder' for row in summaries):
+            raise ValueError('FOLDER_PAGE_INVALID: staged item identity does not match its file')
+        by_id = {row['id']: row for row in summaries}
+        if len(by_id) != len(names):
+            raise ValueError('FOLDER_PAGE_INVALID: duplicate staged item identity')
+        counts = {'total': len(summaries), 'accepted': sum(row.get('status') == 'accepted' for row in summaries)}
+        counts['waiting'] = counts['total'] - counts['accepted']
+        eligible = [key for key in sorted(by_id) if status == 'all' or
+                    (by_id[key].get('status') == 'accepted') == (status == 'accepted')]
+        if after and after not in eligible:
+            raise ValueError('FOLDER_PAGE_CURSOR: continuation is not in this population')
+        start = eligible.index(after) + 1 if after else 0
+        selected = eligible[start:start + limit]
+        cards = self._decorate_cards([self.store.load_kind('folder', key) for key in selected])
+        if self._folder_population()[0] != population:
+            raise ValueError('FOLDER_PAGE_STALE: folder cards changed; restart the listing')
+        next_cursor = ''
+        if selected and start + len(selected) < len(eligible):
+            data = {'v': 1, 'population': population, 'status': status, 'limit': limit, 'after': selected[-1]}
+            next_cursor = base64.urlsafe_b64encode(json.dumps(data, separators=(',', ':')).encode('utf8')).decode('ascii')
+        return {'cards': cards, 'counts': counts, 'population_id': population, 'next_cursor': next_cursor}
+
+    def overview(self, *, cards=None):
         path = self.vault.librarian / 'folder-surveys.json'
         surveys = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
         paths = sorted({name for report in surveys.values() for name in report['credential_refusals']['paths']})
@@ -530,7 +616,7 @@ class FolderReview:
                     # The owner's recorded approval of Clerk folder drafts (`[folders] production_drafting`):
                     # it was hard-coded False, so the Web UI's draft button could never enable (release
                     # test run, 29 November). The draft itself still needs a Clerk route and its own gates.
-                    drafting_available=production_drafting(self.vault), cards=self.list(), purposes=PURPOSES,
+                    drafting_available=production_drafting(self.vault), cards=self.list() if cards is None else cards, purposes=PURPOSES,
                     credential_refusals=dict(count=len(paths), paths=paths))
 
     def survey(self, root, *, surveyed=None):

@@ -7812,7 +7812,7 @@ function formatFolderError(err) {
 }
 async function folderReview(api, container, notice = "", onDecided = () => {
 }) {
-  const out = await api.get("/api/folders");
+  const out = await api.get(`/api/folders/page?status=${encodeURIComponent(folderFilter)}&limit=50`);
   const rerender = (message = "") => folderReview(api, container, message, onDecided);
   const status = h("p", { role: "status" }, notice);
   const filter = h("select", { "aria-label": "Which folders", onchange: () => {
@@ -7884,7 +7884,7 @@ async function folderReview(api, container, notice = "", onDecided = () => {
   } }, "Restore cleanup");
   const refused = out.credential_refusals ?? { count: 0, paths: [] };
   const all = out.cards ?? [];
-  const waitingCount = all.filter((c) => c.status !== "accepted").length;
+  const waitingCount = Number(out.counts?.waiting ?? 0);
   const selected = /* @__PURE__ */ new Set();
   const approveBatch = h("button", {
     type: "button",
@@ -7955,21 +7955,20 @@ async function folderReview(api, container, notice = "", onDecided = () => {
   );
   const cards = h("div", { class: "folder-cards" });
   container.append(cards);
-  const covered = all.filter((c) => c.inherited && c.status !== "accepted" && !c.decision);
   const inheritedCards = h("div", { class: "folder-cards" });
-  if (covered.length) container.append(h(
+  const inheritedDetails = h(
     "details",
     { class: "inherited-folders" },
-    h("summary", {}, `${covered.length} subfolders inherit their parent's suggestion \u2014 covered by the parent's decision; open to override one`),
+    h("summary", {}, "Subfolders inherit their parent's suggestion \u2014 open to override"),
     inheritedCards
-  ));
-  const shown = all.filter((c) => c.status === "accepted" === (folderFilter === "accepted"));
-  const pageSize = 50;
+  );
+  inheritedDetails.hidden = true;
+  container.append(inheritedDetails);
   let visibleCount = 0;
-  let showNextPage = () => {
-  };
+  let nextCursor = String(out.next_cursor ?? "");
+  const total = Number(folderFilter === "accepted" ? out.counts?.accepted : out.counts?.waiting);
   const pageStatus = h("p", { class: "dim", "aria-live": "polite" });
-  const more = h("button", { type: "button", class: "ghost", onclick: () => showNextPage() }, "Show next 50 folders");
+  const more = h("button", { type: "button", class: "ghost" }, "Show next 50 folders");
   const appendCard = (card) => {
     const accepted = card.status === "accepted";
     const article = h("article", { class: "folder-card", "aria-label": card.path });
@@ -8086,18 +8085,39 @@ async function folderReview(api, container, notice = "", onDecided = () => {
       outcome,
       accept
     );
-    (covered.includes(card) ? inheritedCards : cards).append(article);
+    if (card.inherited && card.status !== "accepted" && !card.decision) {
+      inheritedDetails.hidden = false;
+      inheritedCards.append(article);
+    } else cards.append(article);
   };
-  showNextPage = () => {
-    const end = Math.min(visibleCount + pageSize, shown.length);
-    while (visibleCount < end) appendCard(shown[visibleCount++]);
-    pageStatus.textContent = `Showing ${visibleCount} of ${shown.length} folders.`;
-    more.hidden = visibleCount >= shown.length;
+  const appendPage = (items) => {
+    for (const card of items) {
+      appendCard(card);
+      visibleCount++;
+    }
+    pageStatus.textContent = `Showing ${visibleCount} of ${total} folders.`;
+    more.hidden = !nextCursor;
   };
-  showNextPage();
-  if (shown.length > pageSize) container.append(pageStatus, more);
-  if (!all.length) container.append(h("p", { class: "dim" }, "No folder cards yet. Survey an attached content root to stage its suggestions."));
-  else if (!shown.length) container.append(h("p", { class: "dim" }, folderFilter === "waiting" ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : "No accepted folders yet."));
+  more.onclick = async () => {
+    if (!nextCursor) return;
+    more.disabled = true;
+    try {
+      const next = await api.get(`/api/folders/page?status=${encodeURIComponent(folderFilter)}&limit=50&cursor=${encodeURIComponent(nextCursor)}`);
+      if (!container.isConnected) return;
+      nextCursor = String(next.next_cursor ?? "");
+      appendPage(next.cards ?? []);
+    } catch (e) {
+      if (String(e).includes("FOLDER_PAGE_STALE")) {
+        await rerender("Folder cards changed; the list was refreshed.");
+      } else status.textContent = formatFolderError(e);
+    } finally {
+      more.disabled = false;
+    }
+  };
+  appendPage(all);
+  container.append(pageStatus, more);
+  if (!Number(out.counts?.total ?? 0)) container.append(h("p", { class: "dim" }, "No folder cards yet. Survey an attached content root to stage its suggestions."));
+  else if (!total) container.append(h("p", { class: "dim" }, folderFilter === "waiting" ? `0 waiting. Nothing here. ${out.counts.accepted} accepted: choose Accepted to see them.` : "No accepted folders yet."));
 }
 
 // ../ui/src/views.ts

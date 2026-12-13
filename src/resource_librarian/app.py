@@ -4988,6 +4988,11 @@ class App:
     def folders(self) -> dict[str, Any]:
         return self._folder_tool("folder_overview", {})
 
+    def folders_page(self, *, limit: int = 50, cursor: str = '', status: str = 'waiting') -> dict[str, Any]:
+        return self._folder_tool("folder_overview_page",
+                                 {"page_size": limit, "cursor": cursor, "status": status},
+                                 conflict=("FOLDER_PAGE_STALE",))
+
     def _folder_service(self) -> Any:
         """Folder review as one service for every surface (M1a): the routes below and the folder_*
         tools use the same operations, run the same way beside the single writer."""
@@ -5605,6 +5610,13 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                                           (query.get("path") or [""])[0]))
                 if url.path == '/api/folders':
                     return self._json(200, app.folders())
+                if url.path == '/api/folders/page':
+                    try:
+                        limit = int((query.get('limit') or ['50'])[0])
+                    except (TypeError, ValueError) as exc:
+                        raise ApiError(400, 'FOLDER_PAGE_CURSOR: invalid limit') from exc
+                    return self._json(200, app.folders_page(limit=limit,
+                        cursor=(query.get('cursor') or [''])[0], status=(query.get('status') or ['waiting'])[0]))
                 if url.path == "/api/offerings/staged":
                     from .tools.sessions import staged_offering, staged_offerings
                     wanted = (query.get("id") or [""])[0]

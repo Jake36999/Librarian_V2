@@ -96,3 +96,101 @@ def test_a_file_under_a_reviewed_folder_takes_its_label_from_the_folder(lib, mon
     out = REGISTRY.call('source_label', {'id': 'src-study', 'label': 'owner_created'}, _person(vault))
     assert out.get('refused') == 'LABEL_FROM_FOLDER', out
     assert authorship_labels.history_for(vault, pdf) == []
+
+
+def test_label_snapshot_is_scoped_and_preserves_fresh_reads(vault, tmp_path):
+    target = tmp_path / 'labeled.md'
+    target.write_text('fixture', encoding='utf8')
+    with authorship_labels.label_snapshot(vault):
+        assert authorship_labels.label_for(vault, target) is None
+        authorship_labels.record(vault, target, 'third_party', 'owner_created')
+        assert authorship_labels.label_for(vault, target) is None
+        with authorship_labels.label_snapshot(vault):
+            assert authorship_labels.label_for(vault, target) == 'owner_created'
+        assert authorship_labels.label_for(vault, target) is None
+    assert authorship_labels.label_for(vault, target) == 'owner_created'
+
+
+def test_label_snapshot_isolates_vaults_and_restores_after_exception(vault, tmp_path):
+    init(tmp_path / "other", name="Other")
+    other = Vault(tmp_path / "other")
+    target = tmp_path / "shared.txt"
+    target.write_text("fixture", encoding="utf8")
+    authorship_labels.record(vault, target, "third_party", "owner_created")
+    authorship_labels.record(other, target, "owner_created", "third_party")
+    with authorship_labels.label_snapshot(vault):
+        assert authorship_labels.label_for(vault, target) == "owner_created"
+        with pytest.raises(RuntimeError):
+            with authorship_labels.label_snapshot(other):
+                assert authorship_labels.label_for(other, target) == "third_party"
+                raise RuntimeError("interrupted")
+        assert authorship_labels.label_for(vault, target) == "owner_created"
+    assert getattr(authorship_labels._LABEL_SNAPSHOT, "held", None) is None
+
+
+def test_label_snapshot_keeps_unreadable_store_unclassified(vault, tmp_path):
+    target = tmp_path / "shared.txt"
+    target.write_text("fixture", encoding="utf8")
+    authorship_labels._file(vault).write_text("{invalid", encoding="utf8")
+    assert authorship_labels.label_for(vault, target) is None
+    with authorship_labels.label_snapshot(vault):
+        assert authorship_labels.label_for(vault, target) is None
+
+
+def test_label_snapshot_is_thread_local(vault, tmp_path):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    target = tmp_path / "shared-thread.txt"
+    target.write_text("fixture", encoding="utf8")
+    ready = threading.Barrier(2)
+    changed = threading.Barrier(2)
+
+    def snapshot_reader():
+        with authorship_labels.label_snapshot(vault):
+            ready.wait(timeout=5)
+            changed.wait(timeout=5)
+            return authorship_labels.label_for(vault, target)
+
+    def fresh_reader():
+        ready.wait(timeout=5)
+        authorship_labels.record(vault, target, "third_party", "owner_created")
+        changed.wait(timeout=5)
+        return authorship_labels.label_for(vault, target)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        old = executor.submit(snapshot_reader)
+        new = executor.submit(fresh_reader)
+        assert old.result(timeout=10) is None
+        assert new.result(timeout=10) == "owner_created"
+    assert authorship_labels.label_for(vault, target) == "owner_created"
+
+
+@pytest.mark.parametrize("payload", ["[]", "null", '{"version": 1, "files": []}'])
+def test_malformed_label_store_is_unclassified_and_never_overwritten(vault, tmp_path, payload):
+    target = tmp_path / "malformed.txt"
+    target.write_text("fixture", encoding="utf8")
+    path = authorship_labels._file(vault)
+    path.write_text(payload, encoding="utf8")
+    assert authorship_labels.label_for(vault, target) is None
+    with authorship_labels.label_snapshot(vault):
+        assert authorship_labels.label_for(vault, target) is None
+    with pytest.raises(ValueError):
+        authorship_labels.record(vault, target, "third_party", "owner_created")
+    assert path.read_text(encoding="utf8") == payload
+
+
+def test_malformed_label_row_is_unclassified(vault, tmp_path):
+    import json
+    target = tmp_path / "malformed-row.txt"
+    target.write_text("fixture", encoding="utf8")
+    path = authorship_labels._file(vault)
+    path.write_text(json.dumps({"version": 1, "files": {authorship_labels._key(target): "invalid"}}), encoding="utf8")
+    assert authorship_labels.label_for(vault, target) is None
+    assert authorship_labels.history_for(vault, target) == []
+    with authorship_labels.label_snapshot(vault):
+        assert authorship_labels.label_for(vault, target) is None
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="retain it and inspect"):
+        authorship_labels.record(vault, target, "third_party", "owner_created")
+    assert path.read_bytes() == before

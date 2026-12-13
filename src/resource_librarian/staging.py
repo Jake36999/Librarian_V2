@@ -42,7 +42,7 @@ from typing import Any, Callable, Iterable
 
 from . import clerk, notes
 from .coordination import atomic_write_text
-from .file_access import read_text
+from .file_access import change_time_ns, read_text
 from .lenses import LensStore
 from .promote import Draft, PromotionInterruptedError, promote
 from .rules import Refusal
@@ -51,10 +51,10 @@ from .vault import Vault, now_iso
 
 KINDS = ("source", "lens", "concept", "topic", "import", "model_expectation", "folder")
 
-# Per staging folder: {file name: ((mtime_ns, size), summary)}. Counting and the index's folder
+# Per staging folder: {file name: ((mtime_ns, size, change_ns), summary)}. Counting and the index's folder
 # gate read summaries; a file is parsed again only when its size or modification time changed
 # (2026-11-17: counts() parsed every folder card, 233 MB in Parallax, on each staging_list: 9.4 s).
-_SUMMARIES: dict[str, dict[str, tuple[tuple[int, int], dict[str, Any]]]] = {}
+_SUMMARIES: dict[str, dict[str, tuple[tuple[int, int, int], dict[str, Any]]]] = {}
 _SUMMARIES_LOCK = threading.Lock()
 
 
@@ -209,30 +209,37 @@ class StagingStore:
                 if not status or item.get("status") == status:
                     yield item
 
-    def summaries(self, kind: str) -> list[dict[str, Any]]:
-        """Small summaries of one kind's items (id, kind, status, inherited, sensitivity,
-        decided, path, source_root), in file-name order. Only files whose size or
-        modification time changed since the last call are read again."""
+    def summaries(self, kind: str, *, observed: dict[str, tuple[int, int, int]] | None = None) -> list[dict[str, Any]]:
+        """Small summaries in filename order, reusing unchanged parsed cards.
+
+        ``observed`` is an internal, caller-validated population scan. Callers
+        supplying it must independently check that population again after use;
+        ordinary callers scan the directory here.
+        """
         folder = self.folder(kind)
         if not folder.is_dir():
             return []
         key = os.path.normcase(str(folder.resolve()))
         with _SUMMARIES_LOCK:
             cache = _SUMMARIES.get(key, {})
-        fresh: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
-        with os.scandir(folder) as entries:
-            for entry in entries:
-                if not entry.name.endswith(".json") or not entry.is_file():
-                    continue
-                stat = entry.stat()
-                signature = (stat.st_mtime_ns, stat.st_size)
-                hit = cache.get(entry.name)
-                if hit is None or hit[0] != signature:
-                    item = json.loads(read_text(Path(entry.path), encoding="utf-8"))
-                    hit = (signature, _summary(item))
-                fresh[entry.name] = hit
+        if observed is None:
+            observed = {}
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if not entry.name.endswith(".json") or not entry.is_file():
+                        continue
+                    stat = entry.stat()
+                    observed[entry.name] = (stat.st_mtime_ns, stat.st_size,
+                                            change_time_ns(Path(entry.path), stat))
+        fresh: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
+        for name, signature in observed.items():
+            hit = cache.get(name)
+            if hit is None or hit[0] != signature:
+                item = json.loads(read_text(folder / name, encoding="utf-8"))
+                hit = (signature, _summary(item))
+            fresh[name] = hit
         with _SUMMARIES_LOCK:
-            _SUMMARIES[key] = fresh                 # a deleted file leaves the cache with it
+            _SUMMARIES[key] = fresh
         return [fresh[name][1] for name in sorted(fresh)]
 
     def awaiting_acceptance(self, sample: int = 5) -> dict[str, Any]:

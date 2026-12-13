@@ -25,7 +25,7 @@ function formatFolderError(err: unknown): string {
  * refresh its waiting counts once a card has been accepted. */
 export async function folderReview(api: Api, container: HTMLElement, notice = '',
                                    onDecided: () => void = () => {}): Promise<void> {
-  const out = await api.get('/api/folders');
+  const out = await api.get(`/api/folders/page?status=${encodeURIComponent(folderFilter)}&limit=50`);
   const rerender = (message = '') => folderReview(api, container, message, onDecided);
   const status = h('p', {role:'status'}, notice);
   const filter = h('select', {'aria-label':'Which folders', onchange: () => {
@@ -74,7 +74,7 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
   }}, 'Restore cleanup');
   const refused = out.credential_refusals ?? {count:0, paths:[]};
   const all = (out.cards ?? []) as any[];
-  const waitingCount = all.filter(c => c.status !== 'accepted').length;
+  const waitingCount = Number(out.counts?.waiting ?? 0);
   const selected = new Set<string>();
   const approveBatch = h('button', {type:'button', class:'ghost', disabled: true,
     title: 'Select one or more waiting folder cards first',
@@ -116,19 +116,17 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
           h('ul', {}, (refused.paths as string[]).map(path => h('li', {}, path))))
       : h('p', {class:'dim'}, 'No credential-like paths detected.'));
   const cards = h('div', {class:'folder-cards'}); container.append(cards);
-  // Subfolders whose suggestion is inherited from a parent are covered by that parent's
-  // decision: shown collapsed, and still individually acceptable to override one.
-  const covered = all.filter(c => c.inherited && c.status !== 'accepted' && !c.decision);
+  // Inherited cards remain separately reviewable as pages arrive.
   const inheritedCards = h('div', {class:'folder-cards'});
-  if (covered.length) container.append(h('details', {class:'inherited-folders'},
-    h('summary', {}, `${covered.length} subfolders inherit their parent's suggestion — covered by the parent's decision; open to override one`),
-    inheritedCards));
-  const shown = all.filter(c => (c.status === 'accepted') === (folderFilter === 'accepted'));
-  const pageSize = 50;
+  const inheritedDetails = h('details', {class:'inherited-folders'},
+    h('summary', {}, "Subfolders inherit their parent's suggestion — open to override"), inheritedCards);
+  inheritedDetails.hidden = true;
+  container.append(inheritedDetails);
   let visibleCount = 0;
-  let showNextPage: () => void = () => {};
+  let nextCursor = String(out.next_cursor ?? '');
+  const total = Number(folderFilter === 'accepted' ? out.counts?.accepted : out.counts?.waiting);
   const pageStatus = h('p', {class:'dim', 'aria-live':'polite'});
-  const more = h('button', {type:'button', class:'ghost', onclick:() => showNextPage()}, 'Show next 50 folders') as HTMLButtonElement;
+  const more = h('button', {type:'button', class:'ghost'}, 'Show next 50 folders') as HTMLButtonElement;
   const appendCard = (card: any): void => {
     const accepted = card.status === 'accepted';
     const article = h('article', {class:'folder-card', 'aria-label':card.path});
@@ -206,17 +204,32 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
           ? 'Drafting is approved for this library ([folders] production_drafting). It checks inventory arithmetic and sensitivity; source text is never sent, and each draft is a paid Clerk call you approve below.'
           : 'Production drafting is disabled pending owner approval of a qualified Clerk. Drafting checks inventory arithmetic and sensitivity; source text is never sent.'),
         h('label', {}, approval, ' Approve one paid folder draft'), draft), outcome, accept);
-    (covered.includes(card) ? inheritedCards : cards).append(article);
+    if (card.inherited && card.status !== 'accepted' && !card.decision) {
+      inheritedDetails.hidden = false; inheritedCards.append(article);
+    } else cards.append(article);
   };
-  showNextPage = () => {
-    const end = Math.min(visibleCount + pageSize, shown.length);
-    while (visibleCount < end) appendCard(shown[visibleCount++]);
-    pageStatus.textContent = `Showing ${visibleCount} of ${shown.length} folders.`;
-    more.hidden = visibleCount >= shown.length;
+  const appendPage = (items: any[]) => {
+    for (const card of items) { appendCard(card); visibleCount++; }
+    pageStatus.textContent = `Showing ${visibleCount} of ${total} folders.`;
+    more.hidden = !nextCursor;
   };
-  showNextPage();
-  if (shown.length > pageSize) container.append(pageStatus, more);
-  if (!all.length) container.append(h('p', {class:'dim'}, 'No folder cards yet. Survey an attached content root to stage its suggestions.'));
-  else if (!shown.length) container.append(h('p', {class:'dim'}, folderFilter === 'waiting'
-    ? `0 waiting. Nothing here. ${all.length} accepted: choose Accepted to see them.` : 'No accepted folders yet.'));
+  more.onclick = async () => {
+    if (!nextCursor) return;
+    more.disabled = true;
+    try {
+      const next = await api.get(`/api/folders/page?status=${encodeURIComponent(folderFilter)}&limit=50&cursor=${encodeURIComponent(nextCursor)}`);
+      if (!container.isConnected) return;
+      nextCursor = String(next.next_cursor ?? '');
+      appendPage(next.cards ?? []);
+    } catch (e) {
+      if (String(e).includes('FOLDER_PAGE_STALE')) {
+        await rerender('Folder cards changed; the list was refreshed.');
+      } else status.textContent = formatFolderError(e);
+    } finally { more.disabled = false; }
+  };
+  appendPage(all);
+  container.append(pageStatus, more);
+  if (!Number(out.counts?.total ?? 0)) container.append(h('p', {class:'dim'}, 'No folder cards yet. Survey an attached content root to stage its suggestions.'));
+  else if (!total) container.append(h('p', {class:'dim'}, folderFilter === 'waiting'
+    ? `0 waiting. Nothing here. ${out.counts.accepted} accepted: choose Accepted to see them.` : 'No accepted folders yet.'));
 }
