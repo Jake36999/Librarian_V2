@@ -42,7 +42,7 @@ from typing import Any, Callable, Iterable
 
 from . import clerk, notes
 from .coordination import atomic_write_text
-from .file_access import change_time_ns, read_text
+from .file_access import change_time_ns, file_access, read_text, scan_json_witnesses
 from .lenses import LensStore
 from .promote import Draft, PromotionInterruptedError, promote
 from .rules import Refusal
@@ -51,10 +51,12 @@ from .vault import Vault, now_iso
 
 KINDS = ("source", "lens", "concept", "topic", "import", "model_expectation", "folder")
 
-# Per staging folder: {file name: ((mtime_ns, size, change_ns), summary)}. Counting and the index's folder
-# gate read summaries; a file is parsed again only when its size or modification time changed
-# (2026-11-17: counts() parsed every folder card, 233 MB in Parallax, on each staging_list: 9.4 s).
-_SUMMARIES: dict[str, dict[str, tuple[tuple[int, int, int], dict[str, Any]]]] = {}
+# Per staging folder: {file name: ((mtime_ns, size, change_ns, ino), summary)}. Counting and the index's folder
+# gate read summaries; a file is parsed again only when its size, inode, modification time, or NTFS change time
+# differs (persisted under .librarian/derived/staging-summaries/ and re-validated against live directory witnesses).
+_SUMMARY_KEYS = frozenset({"id", "kind", "status", "inherited", "sensitivity",
+                           "decided", "path", "source_root", "decision_record"})
+_SUMMARIES: dict[str, dict[str, tuple[tuple[int, int, int, int], dict[str, Any]]]] = {}
 _SUMMARIES_LOCK = threading.Lock()
 
 
@@ -188,8 +190,142 @@ class StagingStore:
         self._item_id(item["id"])
         folder = self.folder(item["kind"])
         folder.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(folder / f"{item['id']}.json",
-                          json.dumps(item, ensure_ascii=False, indent=1))
+        dest = folder / f"{item['id']}.json"
+        atomic_write_text(dest, json.dumps(item, ensure_ascii=False, indent=1))
+        self._record_saved_summary(item["kind"], dest, item)
+
+    def _derived_summaries_path(self, kind: str) -> Path:
+        return self.vault.librarian / "derived" / "staging-summaries" / f"{kind}.json"
+
+    def _derived_delta_path(self, kind: str) -> Path:
+        return self.vault.librarian / "derived" / "staging-summaries" / f"{kind}.delta.jsonl"
+
+    @staticmethod
+    def _valid_cached_entry(name: str, kind: str, sig: Any, row: Any) -> tuple[tuple[int, int, int, int], dict[str, Any]] | None:
+        if (not isinstance(name, str) or not name.endswith(".json")
+                or not isinstance(sig, (list, tuple)) or len(sig) != 4
+                or not all(type(x) is int for x in sig)
+                or not isinstance(row, dict)
+                or not _SUMMARY_KEYS.issubset(row)
+                or row.get("id") != name[:-5]
+                or row.get("kind") != kind):
+            return None
+        return ((sig[0], sig[1], sig[2], sig[3]), row)
+
+    def _load_persisted_summaries(self, kind: str, folder_key: str) -> tuple[dict[str, tuple[tuple[int, int, int, int], dict[str, Any]]], bool, int]:
+        derived_path = self._derived_summaries_path(kind)
+        delta_path = self._derived_delta_path(kind)
+        if not derived_path.is_file():
+            return {}, False, 0
+        with file_access(derived_path):
+            if not derived_path.is_file():
+                return {}, False, 0
+            try:
+                data = json.loads(derived_path.read_text(encoding="utf-8"))
+                if (not isinstance(data, dict) or data.get("schema") != 2
+                        or data.get("folder") != folder_key
+                        or not isinstance(data.get("entries"), dict)):
+                    return {}, False, 0
+                out: dict[str, tuple[tuple[int, int, int, int], dict[str, Any]]] = {}
+                for name, entry in data["entries"].items():
+                    if not isinstance(entry, list) or len(entry) != 2:
+                        return {}, False, 0
+                    parsed = self._valid_cached_entry(name, kind, entry[0], entry[1])
+                    if parsed is None:
+                        return {}, False, 0
+                    out[name] = parsed
+            except (OSError, ValueError, TypeError):
+                return {}, False, 0
+            delta_lines = 0
+            if delta_path.is_file():
+                try:
+                    raw_lines = delta_path.read_text(encoding="utf-8").splitlines()
+                    for raw in raw_lines:
+                        if not raw.strip():
+                            continue
+                        delta_lines += 1
+                        op = json.loads(raw)
+                        if not isinstance(op, list) or not op:
+                            return out, True, 1 << 30
+                        if op[0] == "put" and len(op) == 4:
+                            parsed = self._valid_cached_entry(op[1], kind, op[2], op[3])
+                            if parsed is None:
+                                return out, True, 1 << 30
+                            out[op[1]] = parsed
+                        elif op[0] == "del" and len(op) == 2 and isinstance(op[1], str):
+                            out.pop(op[1], None)
+                        else:
+                            return out, True, 1 << 30
+                except (OSError, ValueError, TypeError):
+                    return out, True, 1 << 30
+            return out, True, delta_lines
+
+    def _persist_summaries(self, kind: str, folder_key: str,
+                           cache: dict[str, tuple[tuple[int, int, int, int], dict[str, Any]]]) -> None:
+        if any(row.get("id") != name[:-5] or row.get("kind") != kind for name, (_, row) in cache.items()):
+            return
+        derived_path = self._derived_summaries_path(kind)
+        delta_path = self._derived_delta_path(kind)
+        try:
+            derived_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema": 2,
+                "folder": folder_key,
+                "entries": {name: [list(sig), row] for name, (sig, row) in cache.items()},
+            }
+            with file_access(derived_path):
+                atomic_write_text(derived_path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+                delta_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _record_saved_summary(self, kind: str, dest: Path, item: dict[str, Any]) -> None:
+        folder = dest.parent
+        key = os.path.normcase(str(folder.resolve()))
+        with _SUMMARIES_LOCK:
+            mem_present = key in _SUMMARIES
+        derived_path = self._derived_summaries_path(kind)
+        delta_path = self._derived_delta_path(kind)
+        if not mem_present and not derived_path.is_file():
+            return
+        try:
+            st = dest.stat()
+            sig = (st.st_mtime_ns, st.st_size, change_time_ns(dest, st), st.st_ino)
+        except OSError:
+            return
+        row = _summary(item)
+        if mem_present:
+            with _SUMMARIES_LOCK:
+                if key in _SUMMARIES:
+                    _SUMMARIES[key][dest.name] = (sig, row)
+        if derived_path.is_file() and row.get("id") == dest.stem and row.get("kind") == kind:
+            try:
+                with file_access(derived_path):
+                    if derived_path.is_file():
+                        with delta_path.open("a", encoding="utf-8") as handle:
+                            handle.write(json.dumps(["put", dest.name, list(sig), row],
+                                                    ensure_ascii=False, separators=(",", ":")) + "\n")
+            except OSError:
+                pass
+
+    def _record_deleted_summary(self, kind: str, item_id: str) -> None:
+        folder = self.folder(kind)
+        key = os.path.normcase(str(folder.resolve()))
+        name = f"{item_id}.json"
+        with _SUMMARIES_LOCK:
+            mem_present = key in _SUMMARIES
+            if mem_present:
+                _SUMMARIES[key].pop(name, None)
+        derived_path = self._derived_summaries_path(kind)
+        delta_path = self._derived_delta_path(kind)
+        if derived_path.is_file():
+            try:
+                with file_access(derived_path):
+                    if derived_path.is_file():
+                        with delta_path.open("a", encoding="utf-8") as handle:
+                            handle.write(json.dumps(["del", name], separators=(",", ":")) + "\n")
+            except OSError:
+                pass
 
     def add(self, item: dict[str, Any]) -> dict[str, Any]:
         item.setdefault("status", "staged")
@@ -209,7 +345,7 @@ class StagingStore:
                 if not status or item.get("status") == status:
                     yield item
 
-    def summaries(self, kind: str, *, observed: dict[str, tuple[int, int, int]] | None = None) -> list[dict[str, Any]]:
+    def summaries(self, kind: str, *, observed: dict[str, tuple[int, int, int, int]] | None = None) -> list[dict[str, Any]]:
         """Small summaries in filename order, reusing unchanged parsed cards.
 
         ``observed`` is an internal, caller-validated population scan. Callers
@@ -218,28 +354,36 @@ class StagingStore:
         """
         folder = self.folder(kind)
         if not folder.is_dir():
+            key = os.path.normcase(str(folder.resolve()))
+            with _SUMMARIES_LOCK:
+                _SUMMARIES.pop(key, None)
             return []
         key = os.path.normcase(str(folder.resolve()))
         with _SUMMARIES_LOCK:
-            cache = _SUMMARIES.get(key, {})
+            raw_cache = _SUMMARIES.get(key)
+            cache = dict(raw_cache) if raw_cache is not None else None
+        on_disk = cache is not None
+        delta_lines = 0
+        if cache is None:
+            cache, on_disk, delta_lines = self._load_persisted_summaries(kind, key)
         if observed is None:
-            observed = {}
-            with os.scandir(folder) as entries:
-                for entry in entries:
-                    if not entry.name.endswith(".json") or not entry.is_file():
-                        continue
-                    stat = entry.stat()
-                    observed[entry.name] = (stat.st_mtime_ns, stat.st_size,
-                                            change_time_ns(Path(entry.path), stat))
-        fresh: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
+            observed = {
+                name: (mtime_ns, size, change_ns, ino)
+                for name, size, mtime_ns, change_ns, ino in scan_json_witnesses(folder, strict_regular=False)
+            }
+        fresh: dict[str, tuple[tuple[int, int, int, int], dict[str, Any]]] = {}
+        dirty = (not on_disk and bool(observed)) or set(cache) != set(observed) or delta_lines >= 32
         for name, signature in observed.items():
             hit = cache.get(name)
             if hit is None or hit[0] != signature:
+                dirty = True
                 item = json.loads(read_text(folder / name, encoding="utf-8"))
                 hit = (signature, _summary(item))
             fresh[name] = hit
         with _SUMMARIES_LOCK:
             _SUMMARIES[key] = fresh
+        if dirty:
+            self._persist_summaries(kind, key, fresh)
         return [fresh[name][1] for name in sorted(fresh)]
 
     def awaiting_acceptance(self, sample: int = 5) -> dict[str, Any]:
@@ -322,6 +466,13 @@ class StagingStore:
             suffix += 1
         return candidate
 
+    def delete(self, item_id: str) -> None:
+        """Remove a staged card and drop its derived summary entry."""
+        src = self.path(item_id)
+        kind = src.parent.name
+        src.unlink()
+        self._record_deleted_summary(kind, self._item_id(item_id))
+
     def quarantine(self, item: dict[str, Any], reason: str, *, target: Path | None = None) -> str:
         folder = self.vault.work("quarantine") / "staging"
         target = target or self.quarantine_path(item["id"])
@@ -331,7 +482,7 @@ class StagingStore:
         atomic_write_text(target,
                           json.dumps({**item, "quarantined_at": now_iso(), "reason": reason},
                                      ensure_ascii=False, indent=1))
-        self.path(item["id"]).unlink()
+        self.delete(item["id"])
         return target.relative_to(self.vault.root).as_posix()
 
 

@@ -16,7 +16,7 @@ from . import content_roots, deploy_survey
 from .coordination import atomic_write_text, resolved
 from .credentials import credential_path, generated_path
 from .staging import StagingStore
-from .file_access import change_time_ns
+from .file_access import scan_json_witnesses
 from .vault import now_iso
 
 PURPOSES = ('own-current', 'own-legacy', 'own-docs', 'research-docs', 'third-party',
@@ -537,18 +537,7 @@ class FolderReview:
         accept or edit any card.
         """
         folder = self.store.folder('folder')
-        entries = []
-        if folder.is_dir():
-            with os.scandir(folder) as scan:
-                for entry in scan:
-                    if not entry.name.endswith('.json'):
-                        continue
-                    if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
-                        raise ValueError('FOLDER_PAGE_INVALID: folder card is not a regular file')
-                    st = entry.stat(follow_symlinks=False)
-                    entries.append((entry.name, st.st_size, st.st_mtime_ns,
-                                    change_time_ns(Path(entry.path), st), st.st_ino))
-        entries.sort()
+        entries = scan_json_witnesses(folder, strict_regular=True) if folder.is_dir() else []
         payload = [os.path.normcase(str(folder.resolve())), entries]
         token = hashlib.sha256(json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf8')).hexdigest()
         return token, entries
@@ -583,7 +572,7 @@ class FolderReview:
                 if str(exc).startswith('FOLDER_PAGE_STALE:'):
                     raise
                 raise ValueError('FOLDER_PAGE_CURSOR: invalid continuation') from exc
-        observed = {name: (mtime, size, change) for name, size, mtime, change, _inode in entries}
+        observed = {name: (mtime, size, change, inode) for name, size, mtime, change, inode in entries}
         summaries = self.store.summaries('folder', observed=observed)
         names = {name[:-5] for name, *_ in entries}
         if len(summaries) != len(names) or any(row.get('id') not in names or row.get('kind') != 'folder' for row in summaries):
@@ -797,6 +786,8 @@ class FolderReview:
                     (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
                 else:
                     old.update(status='deferred', stale_reason='folder no longer present'); self.store.save(old)
+        if self.store.folder('folder').is_dir():
+            self.store.summaries('folder')
         return dict(enabled=True, cards=cards, duplicates=folder_intake.duplicates(cards),
                     survey_fingerprint=found.fingerprint, moved_files=len(moved), followed_sources=followed,
                     credential_refusals=found.credential_refusals)

@@ -9,6 +9,7 @@ provider-request, approval-wait, or external-editor transaction locks.
 from __future__ import annotations
 
 import os
+import struct
 import threading
 import weakref
 from dataclasses import dataclass
@@ -101,6 +102,103 @@ def change_time_ns(path: Path, stat: os.stat_result | None = None) -> int:
     if os.name != "nt":
         return int((stat or path.stat()).st_ctime_ns)
     return _windows_change_reader()(path)
+
+
+_WIN_EPOCH_DELTA_100NS = 116444736000000000
+_FILE_ID_BOTH_DIR_INFO_FMT = "<IIqqqqqqIIIbx24s2xq"
+_FILE_ID_BOTH_DIR_INFO_SIZE = struct.calcsize(_FILE_ID_BOTH_DIR_INFO_FMT)
+
+
+@lru_cache(maxsize=1)
+def _windows_dir_json_reader():
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                          wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    open_file.restype = wintypes.HANDLE
+    query = kernel.GetFileInformationByHandleEx
+    query.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    query.restype = wintypes.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    invalid = wintypes.HANDLE(-1).value
+    # FileIdBothDirectoryRestartInfo = 11, FileIdBothDirectoryInfo = 10
+    # FILE_ATTRIBUTE_DIRECTORY = 0x10, FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+    non_regular = 0x10 | 0x400
+
+    def scan(folder: Path, *, strict_regular: bool = True) -> list[tuple[str, int, int, int, int]]:
+        handle = open_file(str(folder), 0x1, 0x7, None, 3, 0x02000000, None)
+        if handle == invalid:
+            raise ctypes.WinError(ctypes.get_last_error())
+        buf = ctypes.create_string_buffer(262144)
+        mv = memoryview(buf)
+        entries: list[tuple[str, int, int, int, int]] = []
+        info_class = 11
+        try:
+            while True:
+                ok = query(handle, info_class, buf, len(buf))
+                info_class = 10
+                if not ok:
+                    err = ctypes.get_last_error()
+                    if err == 18:  # ERROR_NO_MORE_FILES
+                        break
+                    raise ctypes.WinError(err)
+                off = 0
+                while True:
+                    (nxt, _, _, _, wtime, ctime, eof, _, attrs, name_len,
+                     _, _, _, fid) = struct.unpack_from(_FILE_ID_BOTH_DIR_INFO_FMT, mv, off)
+                    name_start = off + _FILE_ID_BOTH_DIR_INFO_SIZE
+                    name = bytes(mv[name_start:name_start + name_len]).decode("utf-16-le")
+                    if name not in (".", "..") and name.endswith(".json"):
+                        if attrs & non_regular:
+                            if strict_regular:
+                                raise ValueError("FOLDER_PAGE_INVALID: folder card is not a regular file")
+                        else:
+                            entries.append((
+                                name,
+                                int(eof),
+                                (int(wtime) - _WIN_EPOCH_DELTA_100NS) * 100,
+                                int(ctime) * 100,
+                                int(fid),
+                            ))
+                    if nxt == 0:
+                        break
+                    off += nxt
+        finally:
+            close(handle)
+        entries.sort()
+        return entries
+
+    return scan
+
+
+def scan_json_witnesses(folder: Path, *, strict_regular: bool = True) -> list[tuple[str, int, int, int, int]]:
+    """Return sorted ``(name, size, mtime_ns, change_ns, inode)`` witnesses for ``*.json`` files.
+
+    Uses a single directory handle on Windows (`FileIdBothDirectoryInfo`) so
+    thousands of staged cards are witnessed without per-file `CreateFileW` calls.
+    """
+    if not folder.is_dir():
+        return []
+    if os.name == "nt":
+        return _windows_dir_json_reader()(folder, strict_regular=strict_regular)
+    entries: list[tuple[str, int, int, int, int]] = []
+    with os.scandir(folder) as scan:
+        for entry in scan:
+            if not entry.name.endswith(".json"):
+                continue
+            if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                if strict_regular:
+                    raise ValueError("FOLDER_PAGE_INVALID: folder card is not a regular file")
+                continue
+            st = entry.stat(follow_symlinks=False)
+            entries.append((entry.name, st.st_size, st.st_mtime_ns,
+                            change_time_ns(Path(entry.path), st), st.st_ino))
+    entries.sort()
+    return entries
 
 
 def file_identity(stat: os.stat_result) -> str:

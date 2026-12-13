@@ -178,3 +178,107 @@ def test_page_rejects_population_change_during_summary_scan(reviewed_folders, mo
     monkeypatch.setattr(review.store, 'summaries', mutate_after_read)
     with pytest.raises(ValueError, match='FOLDER_PAGE_STALE'):
         review.page(limit=2, status='waiting')
+
+
+def test_scan_json_witnesses_matches_stat_and_rejects_links(tmp_path):
+    from resource_librarian.file_access import change_time_ns, scan_json_witnesses
+
+    folder = tmp_path / "cards"
+    folder.mkdir()
+    a = folder / "a.json"
+    b = folder / "b.json"
+    a.write_text('{"id":"a"}', encoding="utf-8")
+    b.write_text('{"id":"b"}', encoding="utf-8")
+    (folder / "ignore.txt").write_text("x", encoding="utf-8")
+
+    witnesses = scan_json_witnesses(folder)
+    assert len(witnesses) == 2
+    for name, size, mtime_ns, change_ns, ino in witnesses:
+        p = folder / name
+        st = p.stat()
+        assert size == st.st_size
+        assert mtime_ns == st.st_mtime_ns
+        assert change_ns == change_time_ns(p, st)
+        assert ino == st.st_ino
+
+    target = tmp_path / "outside.json"
+    target.write_text("{}", encoding="utf-8")
+    link = folder / "linked.json"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        (folder / "sub.json").mkdir()
+    with pytest.raises(ValueError, match="FOLDER_PAGE_INVALID"):
+        scan_json_witnesses(folder, strict_regular=True)
+
+
+def test_persisted_summary_cache_reuses_cold_process_and_updates_incrementally(reviewed_folders, monkeypatch):
+    from resource_librarian import staging as staging_mod
+
+    review, cards, _ = reviewed_folders
+    store = review.store
+    first = review.page(limit=2, status="waiting")
+    assert first["counts"] == {"total": 4, "waiting": 4, "accepted": 0}
+    derived = store._derived_summaries_path("folder")
+    assert derived.is_file()
+
+    # Cold process simulation: clear in-memory _SUMMARIES and count StagingStore card reads.
+    staging_mod._SUMMARIES.clear()
+    reads = []
+    real_read = staging_mod.read_text
+
+    def counted_read(path, *args, **kwargs):
+        if path.parent == store.folder("folder"):
+            reads.append(path.name)
+        return real_read(path, *args, **kwargs)
+
+    monkeypatch.setattr(staging_mod, "read_text", counted_read)
+    cold = review.page(limit=2, status="waiting")
+    assert cold["counts"] == first["counts"]
+    assert reads == [f"{c['id']}.json" for c in cold["cards"]]
+
+    # Incremental save() + delete() persist via delta log and survive another cold restart without card re-reads.
+    updated = store.load_kind("folder", cards[0]["id"])
+    updated["status"] = "accepted"
+    updated["decision"] = {"purpose": "own-current", "graph": "g"}
+    store.save(updated)
+    store.delete(cards[1]["id"])
+    assert store._derived_delta_path("folder").is_file()
+
+    reads.clear()
+    staging_mod._SUMMARIES.clear()
+    after = review.page(limit=10, status="all")
+    assert after["counts"] == {"total": 3, "waiting": 2, "accepted": 1}
+    assert sorted(reads) == sorted(f"{c['id']}.json" for c in after["cards"])
+
+
+def test_persisted_summary_cache_rebuilds_cleanly_on_corruption_and_external_edits(reviewed_folders):
+    from resource_librarian import staging as staging_mod
+
+    review, cards, _ = reviewed_folders
+    store = review.store
+    review.page(limit=2, status="waiting")
+    derived = store._derived_summaries_path("folder")
+
+    # 1. Corrupt JSON cache rebuilds cleanly.
+    derived.write_text("{corrupt", encoding="utf-8")
+    staging_mod._SUMMARIES.clear()
+    assert len(store.summaries("folder")) == 4
+
+    # 2. Ghost entry or wrong schema rebuilds cleanly.
+    derived.write_text('{"schema": 999, "folder": "wrong", "entries": {}}', encoding="utf-8")
+    staging_mod._SUMMARIES.clear()
+    assert len(store.summaries("folder")) == 4
+
+    # 3. External deletion on disk is reflected immediately even from persisted cache.
+    (store.folder("folder") / f"{cards[0]['id']}.json").unlink()
+    staging_mod._SUMMARIES.clear()
+    out = review.page(limit=10, status="waiting")
+    assert out["counts"] == {"total": 3, "waiting": 3, "accepted": 0}
+
+    # 4. Card with mismatched internal id still fails closed with FOLDER_PAGE_INVALID.
+    bad = store.folder("folder") / f"{cards[1]['id']}.json"
+    bad.write_text('{"id": "wrong-id", "kind": "folder", "status": "staged"}', encoding="utf-8")
+    staging_mod._SUMMARIES.clear()
+    with pytest.raises(ValueError, match="FOLDER_PAGE_INVALID"):
+        review.page(limit=10, status="waiting")
