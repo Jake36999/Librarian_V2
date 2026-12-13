@@ -2377,7 +2377,7 @@
         "symbol": "grant_commission"
       },
       "fingerprint": {
-        "source_sha256": "f6f2174d12cb6f5d51414802b5f6cf502046fe0585f81eee17cb8b44d3a2d4b4",
+        "source_sha256": "48d413c581cbef76fd6337755f1df20ac1ca2754cfb49e2765fef194598c2a1d",
         "schema_sha256": "7878e0bc638951938b4937721bde9a5e18b8ccdb6ac0b39423bb6c57ebe48251",
         "effect": "vault_write",
         "open_world": false,
@@ -5036,6 +5036,40 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
+    },
+    {
+      "tool": "run_sprint",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": true,
+      "authorship_may_return": [
+        "owner_created",
+        "generated",
+        "third_party"
+      ],
+      "authorship_explicit": false,
+      "status": "diverges",
+      "fixes": [
+        "S1"
+      ],
+      "evidence": {
+        "path": "src/resource_librarian/tools/workflows.py",
+        "line": 247,
+        "symbol": "run_sprint"
+      },
+      "fingerprint": {
+        "source_sha256": "78fcfb6eddc2faf214634bc0917df02fba74c74d7c91cd615904c5cb37b3b5de",
+        "schema_sha256": "bee8cf27a9fe209543b2f64e07384422914f31984ca1143f9dfea441d19fc359",
+        "effect": "write",
+        "open_world": true,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Process results may contain mixed authorship; preserve the existing reviewed process access boundary."
     },
     {
       "tool": "run_status",

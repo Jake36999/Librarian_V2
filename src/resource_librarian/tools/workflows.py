@@ -195,14 +195,12 @@ def accept_workflow(ctx: Context, name: str) -> dict:
 def _run(ctx: Context, name: str, inputs: dict | None, kind: str) -> dict:
     library = _library(ctx)
     d = library.get(name)
-    if d.kind == "sprint":
-        raise TypeError(f"{name!r} is a sprint; start it from the installed app’s Actions surface")
     if d.kind != kind:
         raise TypeError(f"{name!r} is a {d.kind}; use run_{d.kind}")
     commission_id = str(ctx.extras.get("commission_id") or "")
     if commission_id:
         from ..commissions import CommissionStore, inputs_digest
-        tool_name = "run_pipeline" if kind == "pipeline" else "run_workflow"
+        tool_name = f"run_{kind}"
         authorized = CommissionStore(ctx.vault).authorize(
             ctx, tool=tool_name, process=name, inputs_digest=inputs_digest(inputs or {}))
         ctx = replace(ctx, extras={**ctx.extras, "commission_process": name,
@@ -244,6 +242,18 @@ def run_pipeline(ctx: Context, name: str, inputs: dict | None = None,
     if commission_id:
         ctx = replace(ctx, extras={**ctx.extras, "commission_id": commission_id})
     return _run(ctx, name, inputs, "pipeline")
+
+
+@tool("run_sprint", tier="consult", effect="write", scope="session", open_world=True,
+      orchestrates=True, returns=("run", "status", "outputs", "steps"),
+      card=Card("Run an accepted sprint through the process runner",
+                "a planned multi-stage objective should run",
+                "Every step remains subject to the caller's permissions and commission"))
+def run_sprint(ctx: Context, name: str, inputs: dict | None = None,
+               commission_id: str = "") -> dict:
+    if commission_id:
+        ctx = replace(ctx, extras={**ctx.extras, "commission_id": commission_id})
+    return _run(ctx, name, inputs, "sprint")
 
 
 @tool("run_status", tier="consult", effect="read",

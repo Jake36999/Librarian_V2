@@ -108,7 +108,7 @@ def test_only_reviewed_first_party_workflows_can_orchestrate_writer_operations()
         "folder_draft_pending",
         "folder_queue_accepted", "folder_queue_sources", "folder_survey", "ingestion_begin", "macro_resolve",
         "macro_run", "model_catalog_adopt",
-        "ocr_pdf", "process_approved", "run_pipeline", "run_resume", "run_workflow"]
+        "ocr_pdf", "process_approved", "run_pipeline", "run_resume", "run_sprint", "run_workflow"]
     # Workflows and pipelines (M5 acceptance, 2026-11-27): their runner sat inside one writer
     # operation, so a step that orchestrates (folder_survey in ingest-folder) was refused
     # ORCHESTRATION_CONTEXT in the Core. Each step is still its own registry call and checked write.

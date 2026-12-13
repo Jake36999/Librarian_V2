@@ -119,7 +119,7 @@ AFTER_UNTRUSTED = frozenset({"read", "untrusted", "stage"})
 MAX_CALL_BYTES = 256_000
 _PATH_ARGS = ("path", "note", "source_path", "file", "target")
 _EXECUTE = frozenset({"sandbox_run", "sandbox_run_file", "run_claim_input", "run_pipeline",
-                      "run_workflow", "run_resume", "engagement_start", "macro_run",
+                      "run_workflow", "run_sprint", "run_resume", "engagement_start", "macro_run",
                       "capability_install"})
 _PROMOTE = frozenset({"promote_offering", "staging_decide", "process_approved",
                       "model_catalog_adopt", "lens_pack_accept", "accept_workflow"})

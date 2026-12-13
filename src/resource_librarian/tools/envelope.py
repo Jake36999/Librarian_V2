@@ -121,7 +121,7 @@ def grant_commission(ctx: Context, process: str, inputs: dict, permitted_decisio
     blocked = set(ALWAYS_ASK) | {n for n, setting in broker.items() if setting == "deny"}
     include_batch_stages = "start_batch" in set(str(v) for v in permitted_decisions)
     tools_wanted = set(process_tool_closure(manifest, include_batch_stages=include_batch_stages))
-    tools_wanted.add("run_pipeline" if definition.kind == "pipeline" else "run_workflow")
+    tools_wanted.add(f"run_{definition.kind}")
     decisions = set(str(v) for v in permitted_decisions)
     if "repair_ticket" in decisions:
         tools_wanted.add("repair_ticket")

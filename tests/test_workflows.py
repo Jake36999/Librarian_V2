@@ -191,6 +191,55 @@ def test_sprint_pins_its_nested_pipeline_and_refuses_reverse_rank(vault):
                      accepted_by_person=True)
 
 
+def test_registered_sprint_respects_acceptance_and_runs(vault):
+    library = workflows.Library(vault)
+    library.save("pipeline: sprint-child\npurpose: child\nsteps:\n  - id: list\n    action: rules\n", accepted_by_person=True)
+    library.save("sprint: sprint-parent\npurpose: parent\nsteps:\n  - id: child\n    workflow: sprint-child\n", accepted_by_person=True)
+    result = REGISTRY.call("run_sprint", {"name": "sprint-parent"}, person(vault))
+    assert result["status"] == "finished"
+    assert workflows.RunStore(vault).events(result["run"])[0]["kind"] == "sprint"
+    wrong = REGISTRY.call("run_sprint", {"name": "sprint-child"}, person(vault))
+    assert "pipeline" in wrong.get("detail", "")
+
+
+def test_commissioned_sprint_pins_process_and_inputs(vault):
+    from datetime import datetime, timedelta, timezone
+    from resource_librarian.tools.envelope import grant_commission
+    from resource_librarian.session import SessionStore
+
+    library = workflows.Library(vault)
+    library.save("sprint: scoped-sprint\npurpose: scoped\ninputs:\n  folder: {type: string}\nsteps:\n  - id: list\n    action: list_files\n    args: {folder: {from: inputs.folder}}\n", accepted_by_person=True)
+    owner = person(vault)
+    owner.extras["caller_kind"] = "person"
+    grant = grant_commission(owner, process="scoped-sprint", inputs={"folder": "Inbox"},
+        permitted_decisions=[], expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        spend_ceiling_usd=0)
+    assert "run_sprint" in grant["allowed_tools"]
+    session = SessionStore(vault).new("explore").id
+    worker = agent(vault)
+    worker.session = session
+    worker.extras.update(caller_kind="mcp", commission_id=grant["commission_id"])
+    bad = REGISTRY.call("run_sprint", {"name": "scoped-sprint", "inputs": {"folder": "Sources"}}, worker)
+    assert bad.get("refused") == "COMMISSION_INPUTS", bad
+    good = REGISTRY.call("run_sprint", {"name": "scoped-sprint", "inputs": {"folder": "Inbox"}}, worker)
+    assert good.get("status") == "finished", good
+
+
+def test_registered_sprint_requires_accepted_nested_definitions(vault):
+    library = workflows.Library(vault)
+    child = "pipeline: child-for-sprint\npurpose: child\nsteps:\n  - id: read\n    action: rules\n"
+    parent = "sprint: guarded-sprint\npurpose: parent\nsteps:\n  - id: child\n    workflow: child-for-sprint\n"
+    library.save(child, accepted_by_person=True)
+    library.save(parent, accepted_by_person=False)
+    refused = REGISTRY.call('run_sprint', {'name': 'guarded-sprint'}, agent(vault))
+    assert refused.get('refused') == 'PERSON_CONFIRMS', refused
+    library.accept('guarded-sprint')
+    assert REGISTRY.call('run_sprint', {'name': 'guarded-sprint'}, agent(vault))['status'] == 'finished'
+    library.save(child.replace('purpose: child', 'purpose: changed'), accepted_by_person=False)
+    refused = REGISTRY.call('run_sprint', {'name': 'guarded-sprint'}, agent(vault))
+    assert refused.get('refused') == 'PERSON_CONFIRMS', refused
+
+
 def test_inputs_are_checked(vault):
     REGISTRY.call("save_workflow", {"yaml_text": GOOD}, person(vault))
     out = REGISTRY.call("run_workflow", {"name": "find-and-review", "inputs": {}}, person(vault))

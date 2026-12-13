@@ -416,7 +416,7 @@ class Broker:
                 "pending": self.pending()}
 
 
-RUN_TOOLS = frozenset({"run_workflow", "run_pipeline"})
+RUN_TOOLS = frozenset({"run_workflow", "run_pipeline", "run_sprint"})
 
 
 def _run_effect(arguments: dict[str, Any] | None, ctx: Any, effect: str) -> str:
