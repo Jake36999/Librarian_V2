@@ -23,6 +23,7 @@ class Rule:
 
 
 _RULES = [
+    Rule("WORK_ARTIFACT_ACCESS", "access", "A saved work artifact can be reopened only while its source reads remain permitted and current."),
     Rule("SOURCE_REVIEW_REQUIRED", "truth", "The user decides an explicitly uncertain source judgment; reading and enrichment remain available."),
     Rule("SOURCE_REVIEW_STALE", "truth", "Changed source evidence requires a fresh user judgment."),
     Rule("RESEARCH_VERDICT_HELD", "truth",

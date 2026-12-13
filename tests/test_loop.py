@@ -712,3 +712,22 @@ def test_stray_call_tags_beside_a_real_call_are_not_shown(tmp_path):
     Loop(vault, Model(), on_event=shown.append).send("hello")
     said = " ".join(e.get("text", "") for e in shown if e.get("type") == "text")
     assert "</" not in said and "Reading." in said
+
+
+def test_project_page_at_model_boundary_retains_valid_json_and_continuation(vault, monkeypatch):
+    observed = []
+    def scripted(_system, messages, _tools):
+        tool = next((item for item in reversed(messages) if item.get("role") == "tool"), None)
+        if tool is None:
+            return Reply(tool_calls=[ToolCall("read-1", "read_project", {"path": "module.py"})])
+        observed.append(json.loads(tool["content"]))
+        return Reply(text="Page received.")
+    loop = Loop(vault, providers.Scripted(scripted), extras={"use_tool_bundles": False})
+    content = 'line "quoted"\n' * 3000
+    monkeypatch.setattr(loop, "call", lambda _name, _args: {"path":"module.py", "text":content,
+        "offset":7, "next_offset":None, "total_chars":len(content) + 7, "sha256":"a" * 64})
+    assert loop.send("Read the project file").reply == "Page received."
+    assert len(observed) == 1
+    page = observed[0]
+    assert page["text"] == content[:len(page["text"])]
+    assert page["next_offset"] == 7 + len(page["text"]) and page["truncated"]

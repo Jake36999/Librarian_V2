@@ -524,7 +524,7 @@ class Registry:
             # actions can verify the same capability without copying it into
             # their own arguments or run inputs.
             raw_arguments = arguments if isinstance(arguments, dict) else {}
-            if name in {"run_pipeline", "run_workflow", "commission_question", "commission_answer",
+            if name in {"run_pipeline", "run_workflow", "run_sprint", "commission_question", "commission_answer",
                         "work_prepare", "work_approve", "work_resume", "work_cancel", "work_update"} \
                     and raw_arguments.get("commission_id"):
                 ctx = replace(ctx, extras={**ctx.extras,
@@ -552,7 +552,7 @@ class Registry:
                 elif name == "work_prepare" and raw_arguments.get("primary_routes") is not None:
                     decision = "select_work_route"
                 process_name = str(raw_arguments.get("name") or "") if name in {
-                    "run_pipeline", "run_workflow"} else ""
+                    "run_pipeline", "run_workflow", "run_sprint"} else ""
                 exact_inputs = raw_arguments.get("inputs") if isinstance(
                     raw_arguments.get("inputs"), dict) else {}
                 commission_store = CommissionStore(ctx.vault)
@@ -864,6 +864,10 @@ class Registry:
                                   authorization=authorization)
             except Refusal as refusal:
                 result = {**result, "session_error": refusal.to_dict()}
+        if name == "read_project":
+            from .tools.sessions import DEFER_PROJECT_PAGE, record_project_page
+            if not DEFER_PROJECT_PAGE.get():
+                record_project_page(ctx, kwargs or arguments or {}, result)
         return result
 
 

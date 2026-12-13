@@ -26,8 +26,8 @@ from .vault import now_iso
 # Geo-Grapher tools (2026-11-20); 22 once request_budget joined the tail tools, the same day;
 # 56 after Round 1-3 added FOLDER_INTAKE + vault-status tail tools (contribute no-session fast path
 # reaches 50 permitted tools; 40 silently clipped tickets/agenda/staging_list off the tail).
-# Include all ordinary Work intake and library-status tools without clipping.
-MAX_BUNDLE_TOOLS = 57
+# Include Work intake, library-status tools, and the registered sprint without clipping.
+MAX_BUNDLE_TOOLS = 62
 SMALL_WINDOW_TOKENS = 32768
 SMALL_WINDOW_CAP = 18
 SMALL_WINDOW_PRIORITY = (
@@ -554,8 +554,8 @@ GRAPH_CODE = _PHASE_DECLARATION.tool_groups["graph_code"]
 # instead, guessed macro names, and called the pipeline with no path (Owner, 30 November).
 FOLDER_INTAKE = ("folder_overview", "folder_survey", "folder_queue_sources", "run_pipeline", "run_status", "ingest",
                  "folder_queue_accepted", "folder_accept_policy", "folder_draft_pending",
-                 "intake_run", "ingestion_begin", "ingestion_ledger", "run_resume", "run_workflow", "set_effort",
-                 "read_project", "project_map", "project_scan")
+                 "intake_run", "ingestion_begin", "ingestion_ledger", "run_resume", "run_workflow", "run_sprint", "set_effort",
+                 "read_project", "verify_project_evidence", "project_map", "project_scan", "compare_project_components", "extract_plan", "compare_repository_to_project")
 
 # A no-session Lead may turn an explicit request into a durable draft and inspect existing work.
 # Preparation, approval, resumption and reconciliation remain on their separately authorized

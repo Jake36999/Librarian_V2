@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import threading
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -928,7 +929,88 @@ def read_project(ctx: Context, path: str = "", project: str = "", offset: int = 
            "cite_as": f"project:{path}", "revision": revision_after,
            "sha256": hashlib.sha256(raw).hexdigest(),
            "dirty": projects.file_dirty(root, relative)}
+    if ctx.session:
+        import os
+        _event(ctx, {"type": "project_read_snapshot", "project": _project_name(ctx, project),
+                     "path": relative, "root_sha256": hashlib.sha256(
+                         os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest(),
+                     "revision": revision_after, "sha256": out["sha256"],
+                     "scope": "file snapshot before downstream result clipping"})
     return out
+
+
+DEFER_PROJECT_PAGE: ContextVar[bool] = ContextVar("defer_project_page", default=False)
+
+
+def record_project_page(ctx: Context, arguments: dict, result: dict) -> None:
+    """Record the precise page returned to a caller, without copying source text."""
+    if not ctx.session or "error" in result or not isinstance(result.get("text"), str):
+        return
+    page = result["text"]
+    offset = result.get("offset")
+    if not page or type(offset) is not int or offset < 0 or not result.get("sha256"):
+        return
+    import os
+    project = _project_name(ctx, str(arguments.get("project") or ""))
+    root = _project_root(ctx, project)
+    target = (root / str(arguments.get("path") or "")).resolve()
+    if root not in target.parents:
+        return
+    _event(ctx, {"type": "project_page_returned", "project": project,
+                 "path": target.relative_to(root).as_posix(),
+                 "root_sha256": hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest(),
+                 "revision": result.get("revision"), "sha256": result["sha256"],
+                 "offset": offset, "length": len(page),
+                 "page_sha256": hashlib.sha256(page.encode("utf8")).hexdigest(),
+                 "scope": "page returned to caller; model consumption not established"})
+
+
+@tool("verify_project_evidence", tier="consult", effect="read", needs_projects=True,
+      card=Card("Recheck a saved project evidence locator against the current source",
+                "another session needs to verify the project page cited by an offering",
+                "Pass the offering claim's project_evidence and project-relative path. This reads "
+                "under current project permission and reports matched, changed or incomplete; "
+                "use read_project separately to inspect the source text."))
+def verify_project_evidence(ctx: Context, project: str, path: str, expected: dict) -> dict:
+    """Compare a bounded saved page with a fresh, independently authorized read."""
+    import os
+    if not isinstance(expected, dict):
+        raise TypeError("expected must be project_evidence from an offering claim")
+    offset, length = expected.get("offset"), expected.get("length")
+    if type(offset) is not int or offset < 0 or type(length) is not int or not 0 < length <= MAX_PROJECT_FILE:
+        raise TypeError("project evidence needs a nonnegative offset and a page length of 1..20000")
+    for key in ("sha256", "root_sha256", "page_sha256"):
+        if not isinstance(expected.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", expected[key]):
+            raise TypeError(f"project evidence needs a valid {key}")
+    if not isinstance(expected.get("revision"), str) or not expected["revision"]:
+        raise TypeError("project evidence needs a revision")
+    quote = expected.get("quote", "")
+    if not isinstance(quote, str) or len(quote) > 4000:
+        raise TypeError("project evidence quote must be text of at most 4000 characters")
+    # The nested read passes the ordinary registry, access and project-root checks.
+    # It returns no source text to this tool's caller, so do not record its page as delivered.
+    token = DEFER_PROJECT_PAGE.set(True)
+    try:
+        read = REGISTRY.call("read_project", {"project": project, "path": path, "offset": offset}, ctx)
+    finally:
+        DEFER_PROJECT_PAGE.reset(token)
+    if "error" in read:
+        return read
+    root = _project_root(ctx, _project_name(ctx, project))
+    root_sha256 = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest()
+    if root_sha256 != expected["root_sha256"] or read.get("revision") != expected["revision"] or read.get("sha256") != expected["sha256"]:
+        return {"status": "changed", "detail": "Project root, revision or file bytes no longer match the saved evidence."}
+    text = read.get("text")
+    if not isinstance(text, str) or len(text) < length:
+        return {"status": "incomplete", "detail": "The current read allocation cannot cover the saved page; use a larger allocation."}
+    page = text[:length]
+    if (hashlib.sha256(page.encode("utf8")).hexdigest() != expected["page_sha256"]
+            or (quote and _normal(quote) not in _normal(page))):
+        return {"status": "changed", "detail": "The saved page or quotation no longer matches."}
+    return {"status": "matched", "project": project, "path": path,
+            "revision": read["revision"], "sha256": read["sha256"],
+            "offset": offset, "length": length, "page_sha256": expected["page_sha256"],
+            "next": "Use read_project under your current access to inspect the source text."}
 
 
 # --------------------------------------------------------------- W2 · learn
@@ -1111,10 +1193,15 @@ def project_restore(ctx: Context, backup: str, dry_run: bool = False, project: s
                 "working in a project: which module does what, and what depends on what",
                 "Follow the separate component and relation offsets with the returned snapshot to read every page."))
 def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60,
-                component_offset: int = 0, relation_offset: int = 0, snapshot: str = "") -> dict:
+                component_offset: int = 0, relation_offset: int = 0, snapshot: str = "",
+                root_sha256: str = "") -> dict:
     import json as _json
+    import os
     name = _project_name(ctx, project)
     root = _project_root(ctx, name)
+    root_identity = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest()
+    if root_sha256 and root_sha256 != root_identity:
+        raise TypeError("the project root changed; select and scan it again")
     from .. import projects
     app = projects.sidecar(ctx.vault, root)
     components = app / "data" / "components.json"
@@ -1140,12 +1227,95 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
     component_end = min(len(rows), component_offset + limit)
     relation_end = min(len(relations), relation_offset + limit)
     return {"project": name, "revision": data["revision"], "scanned_at": data["scanned_at"],
-            "snapshot": identity, "coverage": data.get("coverage"), "source_freshness": freshness,
+            "root_sha256": root_identity, "snapshot": identity, "coverage": data.get("coverage"), "source_freshness": freshness,
             "components": rows[component_offset:component_end],
             "relations": relations[relation_offset:relation_end], "total": len(rows),
             "relations_total": len(relations),
             "next_component_offset": component_end if component_end < len(rows) else None,
             "next_relation_offset": relation_end if relation_end < len(relations) else None}
+
+
+@tool("compare_project_components", tier="contribute", effect="write", scope="library", needs_projects=True,
+      card=Card("Compare two explicitly selected project-map components",
+                "assessing a specific source component against a selected target project",
+                "Reads one bounded map page per project. Results are structural observations, not proof of functional equivalence."))
+def compare_project_components(ctx: Context, source_project: str, source_component: str,
+                               target_project: str, target_component: str,
+                               source_offset: int = 0, target_offset: int = 0) -> dict:
+    from ..work_context import Artifacts
+    if not all(str(value).strip() for value in (source_project, source_component, target_project, target_component)):
+        raise TypeError("name both projects and both exact component IDs")
+    if source_project.casefold() == target_project.casefold():
+        raise TypeError("select two distinct projects")
+    if min(source_offset, target_offset) < 0:
+        raise TypeError("component offsets must be nonnegative")
+    observations, access_sources = [], []
+    for project, component, offset in ((source_project, source_component, source_offset),
+                                       (target_project, target_component, target_offset)):
+        args = {"project": project, "component_offset": offset, "limit": 60}
+        result = REGISTRY.call("project_map", args, ctx)
+        if "error" in result or result.get("structured_result_withheld"):
+            return result
+        freshness = result.get("source_freshness")
+        if not isinstance(freshness, dict) or freshness.get("state") not in ("current", "partial"):
+            raise TypeError(f"{project!r} has unknown source freshness; scan again before comparing")
+        selected = [row for row in result.get("components", []) if row.get("id") == component]
+        if len(selected) != 1:
+            raise TypeError(f"component {component!r} is not on the selected map page; page through project_map first")
+        pinned = {**args, "snapshot": result["snapshot"], "root_sha256": result["root_sha256"]}
+        access_sources.append({"tool": "project_map", "arguments": pinned})
+        observations.append({"project": result["project"], "component": selected[0],
+            "revision": result["revision"], "snapshot": result["snapshot"],
+            "root_sha256": result["root_sha256"], "scanned_at": result.get("scanned_at"), "coverage": result.get("coverage"), "source_freshness": result.get("source_freshness"),
+            "component_offset": offset, "total_components": result["total"],
+            "relations": result.get("relations", []), "total_relations": result["relations_total"],
+            "next_relation_offset": result.get("next_relation_offset")})
+    first, second = (row["component"] for row in observations)
+    payload = {"schema_version": 1, "kind": "selected_project_components", "observations": observations,
+               "comparison": {"same_kind": first.get("kind") == second.get("kind"),
+                              "same_name": first.get("name") == second.get("name")},
+               "limitations": ["Static observations only; matching names or kinds do not establish functional equivalence.",
+                               "Relations are bounded to the returned page; unreturned relations are not absent."]}
+    reference = Artifacts(ctx.vault).put(payload, access_sources=access_sources)
+    return {"artifact": reference, "comparison": payload["comparison"], "limitations": payload["limitations"]}
+
+
+@tool("compare_repository_to_project", tier="contribute", effect="write", scope="library", needs_projects=True,
+      card=Card("Compare a native repository extraction plan with one selected project component",
+                "assessing a catalogued repository capability against an explicit target project",
+                "The result is bounded static evidence, not a functional-equivalence or suitability verdict."))
+def compare_repository_to_project(ctx: Context, source: str, seed: str, target_project: str,
+                                  target_component: str, target_offset: int = 0) -> dict:
+    from ..work_context import Artifacts
+    if not all(str(value).strip() for value in (source, seed, target_project, target_component)) or target_offset < 0:
+        raise TypeError("name a repository, seed, target project and exact component; offset must be nonnegative")
+    plan_args = {"source": source, "seed": seed, "max_files": 20, "max_chars": 80000}
+    plan = REGISTRY.call("extract_plan", plan_args, ctx)
+    if "error" in plan or plan.get("structured_result_withheld"):
+        return plan
+    if plan.get("closure") != "static-resolved" or not plan.get("steps"):
+        raise TypeError("a nonempty native dependency-closed extraction plan is required")
+    map_args = {"project": target_project, "component_offset": target_offset, "limit": 60}
+    target = REGISTRY.call("project_map", map_args, ctx)
+    if "error" in target or target.get("structured_result_withheld"):
+        return target
+    if (target.get("source_freshness") or {}).get("state") not in ("current", "partial"):
+        raise TypeError("target source freshness is unknown; scan it again")
+    selected = [row for row in target.get("components", []) if row.get("id") == target_component]
+    if len(selected) != 1:
+        raise TypeError("target component is not on this page; page through project_map first")
+    sources = [{"tool": "extract_plan", "arguments": {**plan_args, "expected_plan_token": plan["plan_token"]}},
+               {"tool": "project_map", "arguments": {**map_args, "snapshot": target["snapshot"],
+                                                        "root_sha256": target["root_sha256"]}}]
+    artifact = {"kind": "repository_target_comparison", "schema_version": 1,
+                "repository": {key: plan.get(key) for key in ("source", "seed", "revision", "plan_token", "steps", "unresolved", "dynamic_imports", "omitted", "oversized_groups", "closure")},
+                "target": {"project": target["project"], "component": selected[0], "revision": target["revision"],
+                           "root_sha256": target["root_sha256"], "snapshot": target["snapshot"],
+                           "coverage": target.get("coverage"), "source_freshness": target.get("source_freshness")},
+                "limitations": ["Static observations only; no functional equivalence, purpose or impact verdict is inferred.",
+                                "Repository extraction and target map coverage are bounded; omissions are not absence."]}
+    reference = Artifacts(ctx.vault).put(artifact, access_sources=sources)
+    return {"artifact": reference, "limitations": artifact["limitations"]}
 
 
 # -------------------------------------------------------------------- needs
@@ -1401,7 +1571,7 @@ def open_brief(ctx: Context, need: str, disqualifiers: list[str] | None = None,
             **({"corpus": corpus_spec} if corpus_spec else {}), **corpus_warning,
             "manifest_budget": manifest,
             "already_held": held_names,
-            **({"comparison_gap": "G6 federated comparison is not available; comparison will be stated as a gap"}
+            **({"comparison_gap": "G6 federated comparison is not available. A bounded native comparison with an explicitly selected target remains a separate open capability; this brief does not establish it."}
                if compare_projects else {}),
             "coverage": verdict["coverage"].get("sentence", ""),
             "suggested_queries": suggested}
@@ -1727,9 +1897,9 @@ CODE_ENTITY_ID = re.compile(r"(?:entity:)+[0-9a-f]{64}")
 
 @tool("add_candidate", tier="contribute", effect="write", phases=("search", "judge"),
       resolve={"source": "note", "brief": "brief"},
-      card=Card("Put a catalogued note or an exact paper/code graph citation forward",
+      card=Card("Put a catalogued note, project file or exact paper/code graph citation forward",
                 "you know evidence a round did not surface",
-                "For code, copy cite_as from a Geo read in this session and supply a source quote"))
+                "For project files and graph code, copy cite_as from a read in this session and supply a source quote"))
 def add_candidate(ctx: Context, source: str, brief: str = "", quote: str = "") -> dict:
     from ..graph_evidence import is_code_handle, is_handle, resolve, verify_observed_code_source
     source = source.strip()
@@ -1737,6 +1907,30 @@ def add_candidate(ctx: Context, source: str, brief: str = "", quote: str = "") -
     target_brief = (session.briefs.get(brief) if brief
                     else (next(iter(session.briefs.values())) if len(session.briefs) == 1 else None))
     corpus_spec = dict(target_brief.corpus) if target_brief is not None and target_brief.corpus else {}
+    if source.startswith("project:"):
+        if target_brief is None and (brief or session.briefs):
+            raise Refusal("BRIEF_REQUIRED", "Name the brief to which this project evidence belongs")
+        project_brief = target_brief.id if target_brief is not None else ""
+        if not session.project:
+            raise Refusal("SESSION_REQUIRED", "Project citations require a session bound to that project")
+        if not quote.strip() or len(quote) > 4000:
+            raise Refusal("EVIDENCE_QUOTE_VERIFIED", "Supply a quote of at most 4000 characters from a returned project page")
+        if corpus_spec and not _in_corpus(ctx.vault, None, corpus_spec, name=source, handle=source):
+            raise Refusal("CORPUS_SCOPE", f"{source!r} is outside brief {target_brief.id}'s corpus")
+        existing = session.candidates.get(source)
+        if existing is not None and existing.brief != project_brief:
+            raise Refusal("CANDIDATE_OTHER_BRIEF", "This citation is already a candidate for another brief")
+        evidence = _project_candidate_evidence(ctx, source, quote)
+        if not evidence:
+            raise Refusal("EVIDENCE_QUOTE_VERIFIED", "Read the current project page in this session and quote its returned text")
+        locator = source
+        classification = {"source_kind": "project_file"}
+        _event(ctx, {"type": "candidate", "source": source, "brief": project_brief,
+                     "acceptance_state": "project_file", "classification": classification,
+                     "project_evidence": evidence, "source_locator": locator,
+                     "refresh_project": bool(existing and existing.project_evidence != evidence)})
+        return {"candidate": source, "acceptance_state": "project_file",
+                "classification": classification, "source_locator": locator}
     if CODE_ENTITY_ID.fullmatch(source):
         raise Refusal("CODE_ENTITY_NOT_OBSERVED", "Copy the full cite_as returned by the graph, including its label")
     if is_code_handle(source):
@@ -1883,6 +2077,11 @@ def decide(ctx: Context, source: list[str],
         raise TypeError("a context find says what background it gives (role or reason)")
     if disposition in ("reject", "defer") and not reason.strip():
         raise TypeError(f"a {disposition}ed candidate needs its reason")
+    if disposition in ("keep", "context"):
+        for name in names:
+            candidate = session.candidates[name]
+            if candidate.acceptance_state == "project_file":
+                _require_project_candidate_current(ctx, candidate)
     for name in names:
         _event(ctx, {"type": "decision", "source": name, "disposition": disposition,
                      "reason": reason, "role": role})
@@ -1912,6 +2111,11 @@ def record_synthesis(ctx: Context, outcome: Literal["offering", "nothing"], toge
             and (not brief or c.brief == brief)]
     if outcome == "offering" and not kept:
         raise TypeError("nothing was kept; record outcome 'nothing' with the reason")
+    if outcome == "offering":
+        for name in kept:
+            candidate = session.candidates[name]
+            if candidate.acceptance_state == "project_file":
+                _require_project_candidate_current(ctx, candidate)
     if outcome == "nothing" and not reason.strip():
         raise TypeError("'nothing worth offering' needs its reason")
     _event(ctx, {"type": "synthesis", "outcome": outcome, "together": together,
@@ -1919,8 +2123,9 @@ def record_synthesis(ctx: Context, outcome: Literal["offering", "nothing"], toge
                  "reason": reason, "kept": kept, "brief": brief})
     gaps = []
     if brief and session.briefs[brief].compare_projects:
-        text = ("Cross-project comparison requested but deferred until Geo-Grapher G6 "
-                "provides question-sized search over accepted bridges.")
+        text = ("Federated cross-project search is deferred until Geo-Grapher G6. "
+                "The required bounded native comparison with an explicitly selected target "
+                "is a separate open capability and is not established by this synthesis.")
         _record_research_gap(ctx, brief, text, "federated_comparison")
         gaps.append(text)
     return {"recorded": outcome, "brief": brief, "kept": kept, **({"gaps": gaps} if gaps else {})}
@@ -2028,17 +2233,97 @@ def _note_source_passages(ctx: Context, engine, row: Any, fm: dict[str, Any]) ->
     return passages, has_backing
 
 
+def _project_candidate_evidence(ctx: Context, source: str, quote: str) -> dict:
+    locator, page_text = _quote_source(ctx, None, source, quote)
+    if not locator:
+        return {}
+    session = _session(ctx)
+    import os
+    root = _project_root(ctx, session.project)
+    root_sha256 = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest()
+    relative = (root / source[len("project:"):]).resolve().relative_to(root).as_posix()
+    snapshots = [event for event in _store(ctx).events(session.id)
+                 if event.get("type") == "project_read_snapshot" and event.get("project") == session.project
+                 and event.get("path") == relative and event.get("root_sha256") == root_sha256]
+    if not snapshots:
+        return {}
+    last = snapshots[-1]
+    page_sha256 = hashlib.sha256(page_text.encode("utf8")).hexdigest()
+    pages = [event for event in _store(ctx).events(session.id)
+             if event.get("type") == "project_page_returned" and event.get("project") == session.project
+             and event.get("path") == relative and event.get("root_sha256") == root_sha256
+             and event.get("sha256") == last["sha256"] and event.get("revision") == last["revision"]
+             and event.get("page_sha256") == page_sha256 and event.get("length") == len(page_text)]
+    if not pages:
+        return {}
+    page = pages[0]
+    return {"quote": quote, "sha256": last["sha256"], "revision": last["revision"],
+            "root_sha256": last["root_sha256"], "page_sha256": page_sha256,
+            "offset": page["offset"], "length": page["length"]}
+
+
+def _require_project_candidate_current(ctx: Context, candidate) -> None:
+    expected = candidate.project_evidence
+    current = _project_candidate_evidence(ctx, candidate.source, str(expected.get("quote") or "")) if expected else {}
+    if not current or current != expected:
+        raise Refusal("EVIDENCE_QUOTE_VERIFIED", "The project candidate no longer matches its returned source page; read and review it again")
+
+
 def _quote_source(ctx: Context, engine, source: str, quote: str) -> tuple[str, str]:
     """Where the quote was found and the text it was found in, or ("", "")."""
     needle = _normal(quote)
     if source.startswith("project:"):
+        from ..credentials import credential_path
+        from .browse import STRUCTURAL_DOT_DIRS
         session = _session(ctx)
         root = _project_root(ctx, session.project)
-        target = (root / source[len("project:"):]).resolve()
-        if root in target.parents and target.is_file():
-            text = target.read_text(encoding="utf-8", errors="replace")
-            if needle in _normal(text):
-                return source, text
+        relative = source[len("project:"):]
+        target = (root / relative).resolve()
+        # Apply the same project-read boundary before opening a quoted file.
+        if credential_path(relative) or credential_path(target) or root not in target.parents:
+            return "", ""
+        if any(part in STRUCTURAL_DOT_DIRS or part == "librarian-app"
+               for part in target.relative_to(root).parts):
+            return "", ""
+        if target.is_file():
+            import os
+            from .. import projects
+            root_sha256 = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest()
+            relative = target.relative_to(root).as_posix()
+            from ..session import verify_chain
+            lines = jsonl_lines(_store(ctx).path(session.id).read_text(encoding="utf-8"))
+            if verify_chain(lines):
+                return "", ""
+            records = [json.loads(line) for line in lines if line.strip()]
+            receipts = [event for event in records
+                        if event.get("h") and event.get("type") == "project_read_snapshot"
+                        and event.get("project") == session.project and event.get("path") == relative
+                        and event.get("root_sha256") == root_sha256]
+            if not receipts:
+                return "", ""
+            before = target.stat()
+            revision_before = projects.revision(root)
+            raw = target.read_bytes()
+            after = target.stat()
+            revision_after = projects.revision(root)
+            if ((before.st_mtime_ns, before.st_size) != (after.st_mtime_ns, after.st_size)
+                    or revision_before != revision_after
+                    or receipts[-1].get("revision") != revision_after
+                    or receipts[-1].get("sha256") != hashlib.sha256(raw).hexdigest()):
+                return "", ""
+            text = raw.decode("utf-8", errors="replace")
+            pages = [event for event in records if event.get("h") and event.get("type") == "project_page_returned"
+                     and event.get("project") == session.project and event.get("path") == relative
+                     and event.get("root_sha256") == root_sha256 and event.get("revision") == revision_after
+                     and event.get("sha256") == receipts[-1].get("sha256")]
+            for page in pages:
+                start, length = page.get("offset"), page.get("length")
+                if type(start) is not int or type(length) is not int or start < 0 or length <= 0:
+                    continue
+                excerpt = text[start:start + length]
+                if (len(excerpt) == length and hashlib.sha256(excerpt.encode("utf8")).hexdigest() == page.get("page_sha256")
+                        and needle in _normal(excerpt)):
+                    return source, excerpt
         return "", ""
     row = engine.index.note_row(source)
     if row is None:
@@ -2247,6 +2532,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         acceptance_state = "accepted"
         classification: dict[str, str] = {}
         staged_id = ""
+        project_evidence: dict[str, Any] = {}
         if graph_evidence.is_code_handle(source):
             try:
                 placement = graph_evidence.resolve_code_entity(ctx, source, quote)
@@ -2298,6 +2584,12 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
                 )
                 continue
         elif source.startswith("project:"):
+            candidate = session.candidates.get(source)
+            if candidate is not None and candidate.acceptance_state == "project_file":
+                _require_project_candidate_current(ctx, candidate)
+            # Bind the claim's own quote, which may differ from the candidate quote,
+            # to the page actually returned for this source revision.
+            project_evidence = _project_candidate_evidence(ctx, source, quote)
             acceptance_state = "project_file"
             classification = {"source_kind": "project_file"}
         else:
@@ -2338,6 +2630,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
             "classification": classification,
             **({"staged_id": staged_id} if staged_id else {}),
             **({"cite_as": cite_as} if cite_as else {}),
+            **({"project_evidence": project_evidence} if project_evidence else {}),
         })
     if failures:
         raise Refusal("EVIDENCE_QUOTE_VERIFIED", "; ".join(failures))
@@ -2474,6 +2767,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         **({"staged_id": c["staged_id"]} if c.get("staged_id") else {}),
         **({"cite_as": c["cite_as"]} if c.get("cite_as") else {}),
         **({"code_placement": c["code_placement"]} if c.get("code_placement") else {}),
+        **({"project_evidence": c["project_evidence"]} if c.get("project_evidence") else {}),
     } for idx, c in enumerate(checked, 1)]
     session = _session(ctx)  # include any code-placement/redraft gaps recorded above
     brief_gaps = [g["text"] for g in session.research_gaps if g.get("brief") == brief]

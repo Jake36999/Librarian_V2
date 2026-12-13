@@ -261,8 +261,13 @@ def test_suggest_reads_the_project_and_never_writes_it(library, tmp_path):
     m.ok("update_plan", fields={"map": "the project scripts what osquery does"})
     m.ok("advance")
     m.run_rounds(["collect process lists from servers"])
+    from resource_librarian.tools import sessions as session_tools
+    assert session_tools._project_candidate_evidence(m.ctx, "project:README.md", "collects process lists from every server with a cron job")
+    native = m.ok("add_candidate", source="project:README.md",
+                  quote="collects process lists from every server")
+    assert native["acceptance_state"] == "project_file"
     m.ok("advance")
-    m.decide_all(keep={"osquery"})
+    m.decide_all(keep={"osquery", "project:README.md"})
     m.ok("record_assumptions", assumptions=[])
     m.ok("advance")
     m.ok("record_synthesis", outcome="offering", together="replace the script with osquery",
@@ -278,8 +283,50 @@ def test_suggest_reads_the_project_and_never_writes_it(library, tmp_path):
     assert promoted["by"] == "agent setting"
     body = (library.root / promoted["promoted"]).read_text()
     assert "`project:README.md`" in body and "[[osquery]]" in body
+    fm, _, _ = notes.parse(body)
+    project_claim = next(item for item in fm["claim_sources"] if item["source"] == "project:README.md")
+    assert project_claim["project_evidence"]["sha256"] == before
+    assert project_claim["project_evidence"]["quote"] == "collects process lists from every server with a cron job"
+    assert project_claim["project_evidence"]["offset"] == 0
+    assert project_claim["project_evidence"]["page_sha256"] == before
     assert hashlib.sha256((project / "README.md").read_bytes()).hexdigest() == before
-    # the project's own files untouched; only the sidecar the person's "add" created
+    # A different session has no inherited page receipt; it reopens through its own access.
+    independent = Model(library)
+    independent.ok("open_session", purpose="suggest", project="HostWatch")
+    independent.ok("advance")
+    evidence = project_claim["project_evidence"]
+    from resource_librarian.tools import sessions as session_tools
+    assert session_tools._quote_source(independent.ctx, None, "project:README.md", evidence["quote"]) == ("", "")
+    checked = independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=evidence)
+    assert checked["status"] == "matched"
+    # Verification is not a source-page delivery to this agent.
+    assert session_tools._quote_source(independent.ctx, None, "project:README.md", evidence["quote"]) == ("", "")
+    reread = independent.ok("read_project", path="README.md", offset=evidence["offset"])
+    assert reread["sha256"] == evidence["sha256"] and reread["revision"] == evidence["revision"]
+    excerpt = reread["text"][:evidence["length"]]
+    assert hashlib.sha256(excerpt.encode("utf8")).hexdigest() == evidence["page_sha256"]
+    assert evidence["quote"] in excerpt
+    assert session_tools._quote_source(independent.ctx, None, "project:README.md", evidence["quote"])[0] == "project:README.md"
+    changed = {**evidence, "sha256": "0" * 64}
+    assert independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=changed)["status"] == "changed"
+    changed_page = {**evidence, "page_sha256": "0" * 64}
+    assert independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=changed_page)["status"] == "changed"
+    changed_quote = {**evidence, "quote": "this quote is not in the source"}
+    assert independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=changed_quote)["status"] == "changed"
+    incomplete = {**evidence, "length": evidence["length"] + 1}
+    assert independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=incomplete)["status"] == "incomplete"
+    original = (project / "README.md").read_bytes()
+    (project / "README.md").write_bytes(original + b"changed source")
+    try:
+        assert independent.ok("verify_project_evidence", project="HostWatch", path="README.md", expected=evidence)["status"] == "changed"
+    finally:
+        (project / "README.md").write_bytes(original)
+    forbidden = independent("verify_project_evidence", project="HostWatch", path="../outside.txt", expected=evidence)
+    assert "error" in forbidden
+    projects.set_enabled(library, False)
+    assert independent("read_project", path="README.md")["refused"] == "PROJECT_ACCESS_OFF"
+    assert independent("verify_project_evidence", project="HostWatch", path="README.md", expected=evidence)["refused"] == "PROJECT_ACCESS_OFF"
+    # The project's own files remain untouched; only its access sidecar is added.
     assert sorted(p.name for p in project.iterdir()) == ["README.md", "librarian-app"]
 
 
@@ -508,3 +555,85 @@ def test_an_apply_thread_answered_from_a_graph_logs_the_handle_a_tool_returned(l
     assert m.ok("advance")                                # the find gate is met
     uses = SessionStore(library).load(m.ctx.session).uses
     assert [u.get("kind") for u in uses] == ["graph", None]
+
+
+def test_project_quote_enforces_project_read_path_boundaries(vault, tmp_path, monkeypatch):
+    from resource_librarian import projects
+    from resource_librarian.tools import sessions
+    root = tmp_path / "project"
+    root.mkdir()
+    for name in ("README.md", ".env", ".git/config", "librarian-app/private.txt"):
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("fixture quote", encoding="utf8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("fixture quote", encoding="utf8")
+    monkeypatch.setattr(sessions, "_project_root", lambda ctx, project: root.resolve())
+    monkeypatch.setattr(projects, "log", lambda *args, **kwargs: None)
+    monkeypatch.setattr(projects, "revision", lambda *args: "fixture-revision")
+    monkeypatch.setattr(projects, "file_dirty", lambda *args: False)
+    sid = SessionStore(vault).new("suggest", project="example").id
+    ctx = Context(tier="contribute", vault=vault, session=sid)
+    assert sessions._quote_source(ctx, None, "project:README.md", "fixture quote") == ("", "")
+    page = sessions.read_project(ctx, path="README.md")
+    sessions.record_project_page(ctx, {"path": "README.md"}, page)
+    assert sessions._quote_source(ctx, None, "project:README.md", "fixture quote")[0] == "project:README.md"
+    other = Context(tier="contribute", vault=vault, session=SessionStore(vault).new("suggest", project="example").id)
+    assert sessions._quote_source(other, None, "project:README.md", "fixture quote") == ("", "")
+    (root / "README.md").write_text("fixture quote changed", encoding="utf8")
+    assert sessions._quote_source(ctx, None, "project:README.md", "fixture quote") == ("", "")
+    page = sessions.read_project(ctx, path="README.md")
+    sessions.record_project_page(ctx, {"path": "README.md"}, page)
+    assert sessions._quote_source(ctx, None, "project:README.md", "fixture quote")[0] == "project:README.md"
+    for path in (".env", ".git/config", "librarian-app/private.txt", "../outside.txt"):
+        assert sessions._quote_source(ctx, None, "project:" + path, "fixture quote") == ("", "")
+    records = SessionStore(vault).events(sid)
+    snapshots = [e for e in records if e.get("type") == "project_read_snapshot"]
+    assert len(snapshots) == 2 and "fixture quote" not in json.dumps(snapshots)
+    journal = SessionStore(vault).path(sid)
+    text = journal.read_text(encoding="utf8")
+    journal.write_text(text.replace(snapshots[-1]["sha256"], "0" * 64), encoding="utf8")
+    assert sessions._quote_source(ctx, None, "project:README.md", "fixture quote") == ("", "")
+
+
+def test_project_quote_requires_the_returned_page(vault, tmp_path, monkeypatch):
+    from resource_librarian import projects
+    from resource_librarian.tools import sessions
+    root = tmp_path / "project-pages"
+    root.mkdir()
+    (root / "long.py").write_text("a" * 20000 + "\nlate unique quotation\n", encoding="utf8")
+    monkeypatch.setattr(sessions, "_project_root", lambda ctx, project: root.resolve())
+    monkeypatch.setattr(projects, "log", lambda *args, **kwargs: None)
+    monkeypatch.setattr(projects, "revision", lambda *args: "tree-1")
+    monkeypatch.setattr(projects, "file_dirty", lambda *args: False)
+    sid = SessionStore(vault).new("suggest", project="example").id
+    ctx = Context(tier="contribute", vault=vault, session=sid)
+    SessionStore(vault).append(sid, {"type": "brief", "id": "brief-1", "need": "Study the project", "disqualifiers": []})
+    from resource_librarian.rules import Refusal
+    with pytest.raises(Refusal, match="returned text"):
+        sessions.add_candidate(ctx, "project:long.py", quote="late unique quotation")
+    first = sessions.read_project(ctx, path="long.py")
+    sessions.record_project_page(ctx, {"path": "long.py"}, first)
+    assert first["next_offset"] == 20000
+    assert sessions._quote_source(ctx, None, "project:long.py", "late unique quotation") == ("", "")
+    second = sessions.read_project(ctx, path="long.py", offset=first["next_offset"])
+    sessions.record_project_page(ctx, {"path": "long.py"}, second)
+    assert sessions._quote_source(ctx, None, "project:long.py", "late unique quotation")[0] == "project:long.py"
+    candidate = sessions.add_candidate(ctx, "project:long.py", quote="late unique quotation")
+    assert candidate["acceptance_state"] == "project_file"
+    stored = SessionStore(vault).load(sid).candidates["project:long.py"]
+    assert stored.brief == "brief-1" and stored.project_evidence["sha256"] == second["sha256"]
+    sessions.decide(ctx, ["project:long.py"], "keep", reason="relevant", role="project evidence")
+    result = sessions.record_synthesis(ctx, "offering", "Project evidence is relevant", "No additional claims")
+    assert result["kept"] == ["project:long.py"]
+    (root / "long.py").write_text("changed, but late unique quotation remains", encoding="utf8")
+    changed = sessions.read_project(ctx, path="long.py")
+    sessions.record_project_page(ctx, {"path": "long.py"}, changed)
+    with pytest.raises(Refusal, match="no longer matches"):
+        sessions.record_synthesis(ctx, "offering", "Project evidence is relevant", "No additional claims")
+    sessions.add_candidate(ctx, "project:long.py", quote="late unique quotation")
+    refreshed = SessionStore(vault).load(sid)
+    assert refreshed.candidates["project:long.py"].disposition == "undecided"
+    assert "brief-1" not in refreshed.syntheses and refreshed.synthesis is None
+    with pytest.raises(TypeError, match="nothing was kept"):
+        sessions.record_synthesis(ctx, "offering", "Project evidence is relevant", "No additional claims")

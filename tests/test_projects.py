@@ -414,3 +414,96 @@ def test_project_map_refuses_changed_source_without_new_scan(vault, codebase):
     (codebase / "hostwatch" / "util.py").write_text("def hosts():\n    return ['changed']\n", encoding="utf-8")
     stale = REGISTRY.call("project_map", {"snapshot": first["snapshot"]}, c)
     assert "stale" in stale["detail"]
+
+
+def test_selected_component_comparison_revalidates_both_project_maps(vault, codebase, tmp_path, monkeypatch):
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "main.py").write_text("def collect():\n    return []\n", encoding="utf8")
+    ctx = session(vault, codebase)
+    person = Context(tier="curate", vault=vault)
+    assert "error" not in REGISTRY.call("create_project", {"name": "Target", "stage": "active",
+        "summary": "target", "repository": str(target)}, person)
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(codebase), project="HostWatch")
+    projects.add_root(vault, str(target), project="Target")
+    projects.scan(vault, codebase, "HostWatch")
+    projects.scan(vault, target, "Target")
+    left = REGISTRY.call("project_map", {"project": "HostWatch"}, ctx)
+    right = REGISTRY.call("project_map", {"project": "Target"}, ctx)
+    source = next(row["id"] for row in left["components"] if row["kind"] == "module")
+    dest = next(row["id"] for row in right["components"] if row["kind"] == "module")
+    sidecar = projects.sidecar(vault, target)
+    files = [sidecar / "data" / "components.json", sidecar / "information" / "map.json"]
+    originals = [path.read_bytes() for path in files]
+    try:
+        for path, raw in zip(files, originals):
+            document = json.loads(raw)
+            document.pop("coverage", None)
+            path.write_text(json.dumps(document), encoding="utf8")
+        unknown = REGISTRY.call("compare_project_components", {"source_project": "HostWatch",
+            "source_component": source, "target_project": "Target", "target_component": dest}, ctx)
+        assert "unknown source freshness" in unknown.get("detail", ""), unknown
+    finally:
+        for path, raw in zip(files, originals):
+            path.write_bytes(raw)
+    ctx.extras.update(enforce_active_bundle=True, active_bundle={"compare_project_components", "project_map", "read_result"})
+    result = REGISTRY.call("compare_project_components", {"source_project": "HostWatch",
+        "source_component": source, "target_project": "Target", "target_component": dest}, ctx)
+    assert result.get("artifact", "").startswith("work:"), result
+    opened = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert "error" not in opened, opened
+    assert "Static observations only" in opened["text"]
+    import shutil
+    from resource_librarian.tools import sessions as session_tools
+    clone = tmp_path / "cloned-target"
+    shutil.copytree(target, clone)
+    original_root = session_tools._project_root
+    monkeypatch.setattr(session_tools, "_project_root", lambda c, name: clone.resolve() if name == "Target" else original_root(c, name))
+    switched = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert switched.get("refused") == "WORK_ARTIFACT_ACCESS", switched
+    monkeypatch.setattr(session_tools, "_project_root", original_root)
+    projects.set_enabled(vault, False)
+    denied = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert denied.get("refused") == "WORK_ARTIFACT_ACCESS", denied
+    projects.set_enabled(vault, True)
+    (target / "main.py").write_text("def collect():\n    return ['changed']\n", encoding="utf8")
+    refused = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert refused.get("refused") == "WORK_ARTIFACT_ACCESS", refused
+
+
+def test_repository_to_selected_project_artifact_revalidates_both_sources(vault, codebase, tmp_path):
+    from resource_librarian.evidence import EvidenceStore
+    from resource_librarian.repository_analysis import analyse
+    repo = tmp_path / "repository"
+    repo.mkdir()
+    (repo / "feature.py").write_text("def feature():\n    return 1\n", encoding="utf8")
+    store = EvidenceStore(vault)
+    url = "https://example.invalid/repository"
+    survey = store.put("survey", url, {"paths": ["feature.py"], "tree_sha": "tree-fixture"})
+    analysis = store.put("repository_analysis", url, {"tree_sha": "tree-fixture", **analyse(repo)})
+    add_source(vault.root, "fixture-repo", "Synthetic repository", extra_fm=f"evidence:\n- {survey.id}\n- {analysis.id}\n")
+    ctx = session(vault, codebase)
+    projects.set_enabled(vault, True)
+    projects.add_root(vault, str(codebase), project="HostWatch")
+    projects.scan(vault, codebase, "HostWatch")
+    target = REGISTRY.call("project_map", {"project": "HostWatch"}, ctx)
+    selected = next(row["id"] for row in target["components"] if row["kind"] == "module")
+    args = {"source": "fixture-repo", "seed": "feature", "target_project": "HostWatch", "target_component": selected}
+    ctx.extras.update(enforce_active_bundle=True, active_bundle={"compare_repository_to_project", "extract_plan", "project_map", "read_result"})
+    result = REGISTRY.call("compare_repository_to_project", args, ctx)
+    assert result.get("artifact", "").startswith("work:"), result
+    reopened = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert "error" not in reopened and "Static observations only" in reopened["text"], reopened
+    source_note = next((vault.root / "Sources").rglob("fixture-repo.md"))
+    original = source_note.read_bytes()
+    conflicting = store.put("survey", url, {"paths": ["feature.py"], "tree_sha": "other-tree"})
+    try:
+        add_source(vault.root, "fixture-repo", "Synthetic repository", extra_fm=f"evidence:\n- {survey.id}\n- {analysis.id}\n- {conflicting.id}\n")
+        changed_source = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+        assert changed_source.get("refused") == "WORK_ARTIFACT_ACCESS", changed_source
+    finally:
+        source_note.write_bytes(original)
+    (codebase / "hostwatch" / "core.py").write_text("changed = True\n", encoding="utf8")
+    stale = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
+    assert stale.get("refused") == "WORK_ARTIFACT_ACCESS", stale

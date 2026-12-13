@@ -144,6 +144,36 @@ given, and only through them.
 LENGTHS = {"long": "Replies may be as long as the content needs.",
            "short": "Keep chat replies short: the result, then what comes next."}
 RESULT_CHARS = 16_000
+
+
+def _fit_project_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Keep project pages valid and contiguous at the final model-message limit."""
+    import copy
+    if "error" in result or not isinstance(result.get("text"), str):
+        return result
+    encode = lambda value: json.dumps(value, ensure_ascii=False, default=str)
+    if len(encode(result)) <= RESULT_CHARS:
+        return result
+    text = result["text"]
+    offset = result.get("offset") if type(result.get("offset")) is int else 0
+    out = copy.deepcopy(result)
+    out.update(truncated=True, omissions=["Text cut to the model message limit; continue at next_offset"])
+    def select(count):
+        out["text"] = text[:count]
+        out["next_offset"] = offset + count
+        if isinstance(out.get("omission"), dict):
+            out["omission"] = {**out["omission"], "shown": [offset, offset + count]}
+        return len(encode(out)) <= RESULT_CHARS
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if select(middle):
+            low = middle
+        else:
+            high = middle - 1
+    if not low or not select(low):
+        return {"error": "read_allocation_exhausted", "detail": "The model message cannot fit project text; retry with a larger allocation.", "offset": offset}
+    return out
 # What the model is sent of older work (M0, 2026-10-01: prompts averaged 42,000 tokens and
 # reached 74,000 - the history, not the instructions). The last KEEP_RESULTS tool results go
 # whole; older ones lose the session envelope (only the newest is current) and are clipped
@@ -196,7 +226,7 @@ CONTEXT_METHOD = "canonical JSON characters / 3 plus tool-definition headroom, w
 # `capabilities` still names every tool.
 UPKEEP_TOOLS = frozenset({
     "vault_commit", "vault_push", "gitignore_ensure", "save_workflow", "validate_workflow",
-    "show_workflow", "run_pipeline", "run_resume", "run_status", "run_list",
+    "show_workflow", "run_pipeline", "run_sprint", "run_resume", "run_status", "run_list",
     "model_catalog_status", "doctor", "index", "index_status", "views_refresh", "check_notes",
     "rules", "evaluate", "freshness_check", "duplicate_report", "provenance_check",
     "dik_rebuild", "refile_source", "topic_propose", "concept_candidates", "lens_packs",
@@ -1842,6 +1872,8 @@ class Loop:
                 self.on_event({"type": "tool_call", "tool": call.name,
                                "arguments": call.arguments})
                 result = self.call(call.name, call.arguments)
+                if call.name == "read_project" and isinstance(result, dict):
+                    result = _fit_project_result(result)
                 review_session = self.ctx.session or review_session
                 if isinstance(result, dict) and result.get("untrusted"):
                     self._external_handles.update(
@@ -1935,7 +1967,16 @@ class Loop:
                                                   f"written inside the research conversation "
                                                   f"would carry its framing")
             return {"error": "refused", **refusal.to_dict()}
-        result = REGISTRY.call(name, arguments, self.ctx)
+        if name == "read_project":
+            from .tools.sessions import DEFER_PROJECT_PAGE, record_project_page
+            token = DEFER_PROJECT_PAGE.set(True)
+            try:
+                result = _fit_project_result(REGISTRY.call(name, arguments, self.ctx))
+            finally:
+                DEFER_PROJECT_PAGE.reset(token)
+            record_project_page(self.ctx, arguments, result)
+        else:
+            result = REGISTRY.call(name, arguments, self.ctx)
         if "error" not in result and name == "close_session" and result.get("closed"):
             self.ctx.session = None
         limits = self.ctx.extras.pop("turn_limits", None)

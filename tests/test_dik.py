@@ -254,3 +254,31 @@ def test_native_repository_dik_keeps_modules_and_symbols_beyond_legacy_survey(va
     modules = {row["locator"]: row for row in record["data"] if row["kind"] == "module"}
     assert len(modules) == 85
     assert len(modules["module_84.py"]["symbol_spans"]) == 30
+
+
+def test_native_analysis_from_different_source_is_not_joined_by_tree_name(vault):
+    store = EvidenceStore(vault)
+    ids = repo_evidence(vault)
+    foreign = store.put("repository_analysis", "https://github.com/other/unrelated", {
+        "tree_sha": "abc123", "files": {"foreign.py": {"sha256": "a" * 64,
+        "symbols": [], "imports": [], "unresolved": [], "test": False}}, "omitted": {}})
+    record = dik.repository(vault, "acme - planner", ids + [foreign.id])
+    assert "analysis_coverage" not in record
+    assert all(row["id"] != "module:foreign.py" for row in record["data"])
+
+
+def test_native_analysis_does_not_rely_on_tampered_survey(vault):
+    import json
+    store = EvidenceStore(vault)
+    ids = repo_evidence(vault)
+    survey = next(store.get(item) for item in ids if store.get(item).kind == "survey")
+    analysis = store.put("repository_analysis", survey.source, {"tree_sha": survey.payload["tree_sha"],
+        "files": {"claimed.py": {"sha256": "a" * 64, "symbols": [], "imports": [], "unresolved": []}},
+        "omitted": {}})
+    path = store.locate(survey.id)
+    payload = json.loads(path.read_text(encoding="utf8"))
+    payload["payload"]["paths"].append("tampered.py")
+    path.write_text(json.dumps(payload), encoding="utf8")
+    record = dik.repository(vault, "acme - planner", ids + [analysis.id])
+    assert "analysis_coverage" not in record
+    assert all(row["id"] != "module:claimed.py" for row in record["data"])

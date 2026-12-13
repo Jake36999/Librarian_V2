@@ -234,3 +234,24 @@ def test_jsx_spans_and_escaped_import_omissions(tmp_path):
     assert row["symbols"][0]["name"] == "View"
     assert row["symbols"][0]["line_end"] == 4
     assert row["unresolved"] == ["<unsupported import literal at line 1>"]
+
+
+def test_core_settings_typescript_has_no_parser_error_nodes():
+    from pathlib import Path
+    from resource_librarian.repository_analysis import _js_symbols
+
+    source = Path(__file__).resolve().parents[1] / "ui" / "src" / "settings.ts"
+    symbols, errors, _imports, _dynamic = _js_symbols(source.read_bytes(), ".ts")
+    assert symbols
+    assert errors == []
+
+
+def test_registered_extract_plan_revalidates_expected_token(vault):
+    repository(vault)
+    ctx = Context(tier="consult", vault=vault)
+    first = REGISTRY.call("extract_plan", {"source": "planner"}, ctx)
+    assert "error" not in first, first
+    matched = REGISTRY.call("extract_plan", {"source": "planner", "expected_plan_token": first["plan_token"]}, ctx)
+    assert matched["plan_token"] == first["plan_token"]
+    changed = REGISTRY.call("extract_plan", {"source": "planner", "seed": "surveyed", "expected_plan_token": first["plan_token"]}, ctx)
+    assert changed.get("refused") == "PINNED_REVISION_REQUIRED", changed

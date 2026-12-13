@@ -139,10 +139,13 @@ def repository(vault: Vault, source: str, evidence_ids: list[str],
     # Native evidence is usable only when it is intact and unambiguously tied
     # to the same hosted tree as the survey. Never promote a timestamp or a
     # different shallow checkout into source evidence.
-    trees = {str(r.payload["tree_sha"]) for r in records
-             if r.kind == "survey" and r.payload.get("tree_sha")}
-    analyses = [r for r in records if r.kind == "repository_analysis" and len(trees) == 1
-                and str(r.payload.get("tree_sha") or "") in trees and store.intact(r)]
+    surveys = [r for r in records if r.kind == "survey" and r.payload.get("tree_sha")]
+    identities = {(r.source, str(r.payload["tree_sha"])) for r in surveys}
+    # A tree label alone is not provenance: require the same source as the
+    # surveyed repository and refuse a conflicting or modified survey.
+    eligible = len(identities) == 1 and all(store.intact(r) for r in surveys)
+    analyses = [r for r in records if r.kind == "repository_analysis" and eligible
+                and (r.source, str(r.payload.get("tree_sha") or "")) in identities and store.intact(r)]
     native = analyses[-1] if analyses else None
     native_files = native.payload.get("files", {}) if native else {}
     if not isinstance(native_files, dict):

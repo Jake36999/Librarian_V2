@@ -112,7 +112,7 @@
         "symbol": "add_candidate"
       },
       "fingerprint": {
-        "source_sha256": "27560d105cd8a2adaa7dda8eba44437e0faaf7e077e6aa6836f3ac30f3a2c112",
+        "source_sha256": "2706e3989f799a7313c914c4ebf973a45aa6bb6ed23341c4fde372e56d8b8d63",
         "schema_sha256": "507d4e49b3fe27e2a01cbb278b61530097d9ec49230425edc67b5ccda30967a5",
         "effect": "write",
         "open_world": false,
@@ -1121,6 +1121,62 @@
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
     },
     {
+      "tool": "compare_project_components",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 1233,
+        "symbol": "compare_project_components"
+      },
+      "fingerprint": {
+        "source_sha256": "79281f0545154a6233647c14a10a2ce346566f349511bfd502ffe4ba5be9fe14",
+        "schema_sha256": "9045f9e75519ea4ee4699b6900549f50e8d4e1a01c85bb4190a2c6a92916ea67",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns a reference and comparison metadata; artifact source reads are revalidated on reopening."
+    },
+    {
+      "tool": "compare_repository_to_project",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 1283,
+        "symbol": "compare_repository_to_project"
+      },
+      "fingerprint": {
+        "source_sha256": "8f201368f70e45c2eb2acfb1b4f0c416d819951ef55dafcfbbca6bcf1f7f2b0a",
+        "schema_sha256": "b547e421eea6716fcc4f508494678e3b67fc655634ba6c0a6f84bbc93aca75e6",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns a reference to bounded observations; source reads are revalidated on reopening."
+    },
+    {
       "tool": "concept_candidates",
       "minimum_tier": "contribute",
       "actors": [
@@ -1201,7 +1257,7 @@
         "symbol": "decide"
       },
       "fingerprint": {
-        "source_sha256": "28bd1c824bb08f791409177302f679c19e12c7188e0c28073fef3ab837bce6e4",
+        "source_sha256": "ca8a6e405704d9ce7cf92aa01ef3c29f181460b3bd1fd4b336bf1802b4535321",
         "schema_sha256": "4887c0e220b48af807db79db6776f3957263b0026ee39fbb14a40d60c9378119",
         "effect": "write",
         "open_world": false,
@@ -1588,7 +1644,7 @@
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "6dab4a859683ec28a684da72058baa4c7b1b33aabac67660b3e69059a99375e1",
+        "source_sha256": "958528649e4e56249a00e77ab099f44107492789c03d0fbfe6dff9aaf3963239",
         "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,
@@ -1984,8 +2040,8 @@
         "symbol": "extract_plan"
       },
       "fingerprint": {
-        "source_sha256": "77d9c1a029af0b3972c892e4362cfd08046b5658bffde407e0a86eefc742b14f",
-        "schema_sha256": "f9b55cc0555265fc859806046146d80e0440491e584217b5317566b559789426",
+        "source_sha256": "304ffd66e693e38d69dc6ba3c8352cc78ae4604a2acf26ae8eaba88791a90e79",
+        "schema_sha256": "7a7a9f6e56c4d7d5e9b50b207f3bd4c1ef36e1be432b80ceb78008157c1e7e19",
         "effect": "read",
         "open_world": false,
         "external": false,
@@ -3355,7 +3411,7 @@
         "symbol": "open_brief"
       },
       "fingerprint": {
-        "source_sha256": "03937c779d0db92b5e169b009bd53f695883a369e65cedc05cd911e0fe077043",
+        "source_sha256": "2930f6ebc42592f2aa62b68126e95ec23c2b0cd121c1e1a4d10666a8635ad1a1",
         "schema_sha256": "493f5c6e7b16a7559287b0dd0ecc998fe35c99f525f3138a9acdc7b1ae3c485d",
         "effect": "write",
         "open_world": false,
@@ -3577,8 +3633,8 @@
         "symbol": "project_map"
       },
       "fingerprint": {
-        "source_sha256": "1e05be5170ae3b352ebe2eae0954f3fb0acd97e83d1c1e44a9f47a951435562f",
-        "schema_sha256": "191ccba7440865045c3cb00a8255024760b8475fb3390df33904ee6a03849bc5",
+        "source_sha256": "0f71ef2a8ce261d94bdfa90bf863d91a0f9f2d4514474008270fc14aefc04b46",
+        "schema_sha256": "07db08d2fd821a7e5b5b933ab159e72dcce8411419a3c75015800eb7798e0c93",
         "effect": "read",
         "open_world": false,
         "external": false,
@@ -4104,7 +4160,7 @@
         "symbol": "read_project"
       },
       "fingerprint": {
-        "source_sha256": "743fb6dd49ed6123f84b4f1adbfb6ba127c7dccc0496cdeec6c2a483441ae58c",
+        "source_sha256": "4beb3a262304b2094a2916916c989606b9ed067f83edaffddc7b04b0cfcd2e96",
         "schema_sha256": "65c54cf677f613484792d32be5adf95edc40939099f504ea66cfd96d2f6ae4de",
         "effect": "read",
         "open_world": false,
@@ -4331,7 +4387,7 @@
         "symbol": "record_synthesis"
       },
       "fingerprint": {
-        "source_sha256": "71d8c12c177efd182ac31f1279c02e212554bbf48ab64511e49718368134a7a0",
+        "source_sha256": "6e632a3b14d0fd40fdd9bc77fc4192aed7e92093924138fd7a6e6a93ecd139e0",
         "schema_sha256": "4e3a250c2dc58c49907add74cdf6809e1d459bcec5e02c479befadb1175b6a22",
         "effect": "write",
         "open_world": false,
@@ -6646,6 +6702,34 @@
         "sessionless": false
       },
       "reason": "No explicit owner_created/generated/third_party contract on potentially mixed output; review the named follow-up steps."
+    },
+    {
+      "tool": "verify_project_evidence",
+      "minimum_tier": "consult",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 968,
+        "symbol": "verify_project_evidence"
+      },
+      "fingerprint": {
+        "source_sha256": "e02ba8ee63852190ad758bbf805864ba46bb5d9a61874b1175e7db01a2284050",
+        "schema_sha256": "9653a85d8983eca3436a1214aa55e1bbd23df29071de2c01441261ad9f591c7a",
+        "effect": "read",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns verification metadata only; source rereads remain subject to read_project access controls."
     },
     {
       "tool": "verify_source_pages",

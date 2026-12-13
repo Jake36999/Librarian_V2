@@ -11,10 +11,14 @@ from .library import index_service_for
                          "you need files and dependencies for a repository capability without executing code"),
                returns=("source", "revision", "plan_token", "files", "unresolved"))
 def extract_plan(ctx: Context, source: str, seed: str = "", include_tests: bool = False,
-                 max_files: int = 20, max_chars: int = 80_000) -> dict:
+                 max_files: int = 20, max_chars: int = 80_000, expected_plan_token: str = "") -> dict:
     service = index_service_for(ctx)
-    return extract.plan(ctx.vault, source, seed, include_tests, max_files, max_chars,
-                        index_service=service, offline=service is None)
+    result = extract.plan(ctx.vault, source, seed, include_tests, max_files, max_chars,
+                          index_service=service, offline=service is None)
+    if expected_plan_token and result["plan_token"] != expected_plan_token:
+        from ..rules import Refusal
+        raise Refusal("PINNED_REVISION_REQUIRED", "the extraction plan changed; review the source again")
+    return result
 
 
 @REGISTRY.tool("extract_materialize", tier="curate", effect="write", scope="library",

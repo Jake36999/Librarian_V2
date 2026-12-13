@@ -87,7 +87,7 @@ phases:
               record_assumptions, update_plan, advance, ask_user, dispatch_plan]
     # suggest has no Need phase, so its brief is opened in Map, and its Map phase reads the
     # project's own files when project access is on (the registry still refuses either if not allowed).
-    extras: {suggest: [open_brief, read_project]}
+    extras: {suggest: [open_brief, read_project, verify_project_evidence, project_map, compare_project_components, extract_plan, compare_repository_to_project]}
     gate:
       - check: map
         remedies: [search, update_plan, {tool: read_project, purposes: [suggest], alternative_in: [suggest]}]

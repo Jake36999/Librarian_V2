@@ -77,3 +77,47 @@ def test_project_route_that_cannot_fit_text_returns_no_cursor(project_read, monk
     assert result["error"] == "read_allocation_exhausted"
     assert result["offset"] == 77
     assert "next_offset" not in result
+
+
+def test_model_message_cap_preserves_json_and_contiguous_project_page():
+    from resource_librarian.loop import RESULT_CHARS, _fit_project_result
+    original = {"text": ('a\n"' * 12000), "offset": 120, "next_offset": None,
+                "total_chars": 36120, "truncated": False, "sha256": "a" * 64}
+    out = _fit_project_result(original)
+    encoded = json.dumps(out, ensure_ascii=False, default=str)
+    assert len(encoded) <= RESULT_CHARS
+    assert json.loads(encoded) == out
+    assert out["text"] == original["text"][:len(out["text"])]
+    assert out["next_offset"] == 120 + len(out["text"])
+    assert out["truncated"] is True and original["next_offset"] is None
+
+
+def test_model_message_cap_fails_closed_when_metadata_exhausts_space():
+    from resource_librarian.loop import RESULT_CHARS, _fit_project_result
+    out = _fit_project_result({"text": "content", "offset": 5, "metadata": "x" * RESULT_CHARS})
+    assert out["error"] == "read_allocation_exhausted"
+    assert out["offset"] == 5 and "next_offset" not in out
+
+
+def test_loop_records_only_its_final_project_page(project_read, monkeypatch):
+    from resource_librarian import projects, providers
+    from resource_librarian.loop import Loop
+    from resource_librarian.tools import sessions
+
+    ctx, path = project_read
+    path.write_text("a" * 18000 + " late unique quotation", encoding="utf8")
+    monkeypatch.setattr(projects, "log", lambda *args, **kwargs: None)
+    monkeypatch.setattr(projects, "revision", lambda *args: "tree-1")
+    monkeypatch.setattr(projects, "file_dirty", lambda *args: False)
+    projects.set_enabled(ctx.vault, True)
+    ctx.tier = "curate"
+    ctx.extras["caller_kind"] = "person"
+    loop = Loop(ctx.vault, providers.Scripted(lambda *_: None), extras={"use_tool_bundles": False})
+    loop.ctx = ctx
+    result = loop.call("read_project", {"path": "module.py"})
+    assert "error" not in result, result
+    assert result["next_offset"] < 18000
+    assert sessions._quote_source(ctx, None, "project:module.py", "late unique quotation") == ("", "")
+    later = loop.call("read_project", {"path": "module.py", "offset": result["next_offset"]})
+    assert "late unique quotation" in later["text"]
+    assert sessions._quote_source(ctx, None, "project:module.py", "late unique quotation")[0] == "project:module.py"

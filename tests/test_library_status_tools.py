@@ -96,3 +96,27 @@ def test_session_required_error_message_updated():
     except Refusal as exc:
         assert "tickets/agenda/staging_list/folder_overview" in str(exc)
         assert "no session needed" in str(exc)
+
+
+def test_sprint_is_offered_to_no_session_lead_without_clipping():
+    selection = bundle_selection(tier="contribute", phase="", purpose="")
+    assert "run_sprint" in {spec.name for spec in selection.offered}
+    assert not any(row["reason"] == "cap_clipped" for row in selection.omitted)
+
+
+def test_project_evidence_verifier_is_offered_with_project_reading():
+    idle = bundle_selection(tier="contribute", phase="", purpose="")
+    assert "verify_project_evidence" in {spec.name for spec in idle.offered}
+    suggest = bundle_selection(tier="contribute", phase="map", purpose="suggest")
+    assert "verify_project_evidence" in {spec.name for spec in suggest.offered}
+
+
+def test_project_component_comparison_is_offered_in_suggest_map():
+    selection = bundle_selection(tier="contribute", phase="map", purpose="suggest")
+    assert "compare_project_components" in {spec.name for spec in selection.offered}
+
+
+def test_repository_comparison_offers_its_required_reads():
+    selection = bundle_selection(tier="contribute", phase="map", purpose="suggest")
+    names = {spec.name for spec in selection.offered}
+    assert {"compare_repository_to_project", "extract_plan", "project_map"} <= names

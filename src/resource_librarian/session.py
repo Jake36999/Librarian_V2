@@ -414,6 +414,7 @@ class Candidate:
     classification: dict[str, Any] = field(default_factory=dict)
     source_locator: str = ""
     staged_id: str = ""
+    project_evidence: dict[str, Any] = field(default_factory=dict)
 
 
 def normalize_corpus(raw: Any) -> dict[str, Any]:
@@ -831,12 +832,20 @@ class Session:
                     source_locator=str(c.get("source_locator") or ""),
                     staged_id=str(c.get("staged_id") or "")))
         elif kind == "candidate":
-            self.candidates.setdefault(event["source"], Candidate(
+            candidate = Candidate(
                 event["source"], event.get("brief", ""), 0, "",
                 acceptance_state=str(event.get("acceptance_state") or ""),
                 classification=dict(event.get("classification") or {}),
                 source_locator=str(event.get("source_locator") or ""),
-                staged_id=str(event.get("staged_id") or "")))
+                staged_id=str(event.get("staged_id") or ""),
+                project_evidence=dict(event.get("project_evidence") or {}))
+            if event.get("refresh_project") and candidate.acceptance_state == "project_file":
+                self.candidates[candidate.source] = candidate
+                self.syntheses.pop(candidate.brief, None)
+                if self.synthesis and str(self.synthesis.get("brief") or "") == candidate.brief:
+                    self.synthesis = None
+            else:
+                self.candidates.setdefault(candidate.source, candidate)
         elif kind == "library_item":
             self.library_items[event["id"]] = {
                 k: event[k] for k in ("id", "source", "status", "path", "brief") if k in event
