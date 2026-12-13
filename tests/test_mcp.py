@@ -171,6 +171,19 @@ def test_connections_do_not_share_a_session(vault, live_core):
     assert first and second["refused"] == "SESSION_REQUIRED"
 
 
+def test_sprint_runs_through_mcp_and_active_core(vault, live_core):
+    from resource_librarian import workflows
+
+    workflows.Library(vault).save(
+        "sprint: mcp-sprint\npurpose: inspect rules\nsteps:\n  - id: read\n    action: rules\n",
+        accepted_by_person=True)
+    live_core(vault)
+    out = run(LibrarianServer(vault, "contribute"),
+              lambda call: call("run_sprint", name="mcp-sprint"))
+    assert out.get("status") == "finished", out
+    assert workflows.RunStore(vault).events(out["run"])[0]["kind"] == "sprint"
+
+
 def test_routing_without_a_core_clerk_pauses(vault, live_core):
     """The clerk is the Core's: the router is the Core's Clerk, never the connection's model
     in-line. This Clerk is not cleared for routing, so the pipeline pauses and says why
@@ -461,3 +474,78 @@ def test_stdio_server_with_grant_token_enforces_gold_silver_consult_readonly(vau
     assert quote_res.structured_content["found"] is True
     assert write_res.is_error is True
     assert bronze_res.is_error is True
+
+
+def test_consumer_core_uses_research_core_grant_over_real_mcp(vault, tmp_path, live_core, monkeypatch):
+    """A consumer's configured MCP connection calls a distinct Core with its grant."""
+    from resource_librarian.init import init
+    from resource_librarian.vault import Vault
+    from resource_librarian.library_grants import ALLOWED_GRANT_TOOLS, LibraryGrantStore
+
+    research_path = tmp_path / "research"
+    init(research_path, name="Research")
+    research = Vault(research_path)
+    sources = research.root / "Sources"
+    sources.mkdir(parents=True, exist_ok=True)
+    for name, tier, status in [("Gold", "gold", "accepted"), ("Silver", "silver", "accepted"), ("Bronze", "bronze", "staged")]:
+        (sources / f"{name}.md").write_text(
+            f"---\ntype: source\ntier: {tier}\nstatus: {status}\n---\n\n# Results\n{name} independent evidence.\n", encoding="utf8")
+    research_core = live_core(research)
+    consumer_core = live_core(vault)
+    grant = LibraryGrantStore(research).create("consumer")
+    monkeypatch.setenv("LIBRARIAN_TEST_RESEARCH_GRANT", grant["grant_token"])
+    manager = consumer_core.mcp
+    assert manager is not None
+    manager.set_server("research_grant_test", {
+        "command": sys.executable,
+        "args": ["-m", "resource_librarian", "--vault", str(research.root), "mcp", "--tier", "consult_readonly"],
+        "env": {"LIBRARIAN_GRANT_TOKEN": "${LIBRARIAN_TEST_RESEARCH_GRANT}",
+                "LIBRARIAN_CONFIG_DIR": os.environ["LIBRARIAN_CONFIG_DIR"],
+                "PYTHONPATH": str(__import__("pathlib").Path(__file__).resolve().parents[1] / "src")},
+    })
+    manager.accept("research_grant_test")
+    manager.set_library_enabled("research_grant_test", True)
+    assert manager.sync()["research_grant_test"]["connected"]
+    assert set(manager.tool_names("research_grant_test")) == {f"mcp__research_grant_test__{name}" for name in ALLOWED_GRANT_TOOLS}
+    tool = "mcp__research_grant_test__check_quote"
+    from resource_librarian.agent_runtime import bundle_selection
+    offered = {spec.name for spec in bundle_selection("contribute", "search", working=True).offered}
+    assert "mcp__research_grant_test__search" in offered
+    assert tool in offered
+    consumer_core.broker.set_tool(tool, "allow")
+
+    def check(name):
+        return consumer_core.mcp_call(tool, {"source": f"Sources/{name}.md", "quote": f"{name} independent evidence."}, tier="contribute")["result"]
+
+    for name in ("Gold", "Silver"):
+        out = check(name)
+        assert out.get("untrusted") is True and out.get("is_error") is False, out.get("content")
+        assert json.loads(out["content"])["found"] is True
+    denied = check("Bronze")
+    assert denied.get("is_error") is True, denied
+    for forbidden in ("../vault/Sources/Gold.md", ".librarian/library-grants.json"):
+        out = consumer_core.mcp_call(tool, {"source": forbidden, "quote": "anything"}, tier="contribute")["result"]
+        assert out.get("is_error") is True, out
+    research_core.index_service.run(lambda index: index.refresh())
+    search_tool = "mcp__research_grant_test__search"
+    consumer_core.broker.set_tool(search_tool, "allow")
+    result = consumer_core.mcp_call(search_tool, {"query": "independent"}, tier="contribute")["result"]
+    assert result.get("is_error") is False, result
+    found = json.loads(result["content"])
+    assert all("Bronze" not in str(row) for row in found.get("results", []))
+    assert any("Gold" in str(row) or "Silver" in str(row) for row in found.get("results", [])), found
+    foreign = LibraryGrantStore(vault).create("other consumer")
+    foreign_bridge = LibrarianServer(research, "consult_readonly", grant_token=foreign["grant_token"])
+    foreign_result = foreign_bridge.call("check_quote", {"source": "Sources/Gold.md", "quote": "Gold independent evidence."}, {})
+    assert foreign_result.get("error") == "refused", foreign_result
+    store = LibraryGrantStore(research)
+    rows = store.list()
+    rows[0]["expires_at"] = "2000-01-01T00:00:00Z"
+    store._save(rows)  # Synthetic vault: expire the existing grant without touching live state.
+    assert check("Gold").get("is_error") is True
+    rows[0].pop("expires_at")
+    store._save(rows)
+    assert check("Gold").get("is_error") is False
+    store.revoke(grant["id"])
+    revoked = check("Gold")
+    assert revoked.get("is_error") is True, revoked

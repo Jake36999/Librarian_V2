@@ -64,3 +64,11 @@ schemas and the Studio profile and skin. They live in `Librarian_Digital_Studio`
 The Studio finds this repository through `LIBRARIAN_REPO_ROOT` (the folder that contains
 `src/resource_librarian`) and runs its own tests there. Its own plugin manifest lives in
 the Studio repository.
+
+## A read-only connection between two local libraries
+
+A consumer library can use a separate research library's accepted Gold and Silver sources through the existing MCP client. Both libraries need their own running Core on the same host. The research library's person creates a Gold/Silver read-only grant and gives its token to the consumer operator; store that token in an environment variable available to the consumer Core, rather than in the MCP configuration or command line.
+
+Configure a local MCP server for the consumer with the installed `resource-librarian` executable and arguments `--vault`, the research library path, `mcp`, `--tier`, `consult_readonly`. Set the server environment entry `LIBRARIAN_GRANT_TOKEN` to a reference such as `${RESEARCH_LIBRARY_GRANT}`. The exact server definition must be accepted by a person and enabled for the consumer library. The normal per-tool permission controls still apply. The Core resolves the research library's running local Core and sends the grant token to it; it does not open the research library's index or writer directly.
+
+The connection exposes only the grant's read-only tools. Research-phase offers are also subject to the configured tool caps and may not include every tool. Results arrive as untrusted external data, with the server and tool identified. Revocation and expiry are enforced by the research Core on later calls. This mechanism is a same-host connection, not a remote-host transport; it does not grant access to staged, Bronze or internal library content.
