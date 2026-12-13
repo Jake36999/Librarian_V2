@@ -82,7 +82,7 @@ Adopted 21 November 2026 (diagram-workflows ([archived: `docs/archive/v2-history
 | Outcome (of a use case) | `success`, `resolved`, `learned`; neutral `reused` and `used once`; or `paused`, `declined`, `escalated`. | An execution outcome, which describes one attempt. |
 | Reference (`ref`) | A node that calls another use case and handles each of its outcomes. | A link, or a wikilink. |
 | Lane | A column of an activity diagram holding one actor's steps. | A role slot, or a model. |
-| Tier-0 turn | One return of control to tier 0; consecutive tier-0 steps are one turn. Graded: 2 ideal, 3 expected, 4 rusty, 5–10 bad. | A model call, or a chat turn. |
+| Tier-0 turn | One return of control to tier 0; consecutive tier-0 steps are one turn. | A model call, or a chat turn. |
 
 ## Review and failure handling
 

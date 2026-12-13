@@ -14,3 +14,11 @@ The Owner subsequently authorized continuing through the checkpoints on the impl
 | D21 | ui/src/chat.ts:439,454 | Retain toolTarget(args) and effect-aware summaries. WS7 checks changed argument shapes. |
 | D30 | ui/src/chat.ts:290,478,490 | Retain pending-permission working indicator control. WS7 checks visible transitions if affected. |
 | D1 #2 | providers.py:916,942; tests/test_deepinfra_api.py:299 | Endpoint observation and allocation clamping exist. The cited test injects a tokenizer limit. WS7 replays the lower-than-card HTTP 400 through to the next allocation. |
+
+## 13 December 2026: campaign decision update
+
+The Owner approved a total $6.00 ceiling for the fresh r3 campaign, including qualification, acceptance, retries and uncertain liabilities, with the $1.50 DeepInfra reserve retained outside that ceiling. The allocation and stop conditions are those in the final consolidation plan. This supersedes the earlier $1.83 tranche; do not transfer sub-caps automatically.
+
+Build Geo 0.3.2 in an isolated G:/Librarian-work environment to qualify the 2.9.x compatibility range. Preserve Geo main, the existing shared Geo runtime and live library configurations. Continue the implementation branch without merging; production signing, final master update, tagging and live-library operations remain separate Owner actions.
+
+Hosted Core CI run 49024479814 passed all eight jobs for e1568a4588a6614a02a95f636d5a750600b7cf75. This result does not include subsequent uncommitted edits or prove live acceptance. The older OWNER-CP1 digest refers to earlier bytes and must not be used as a current authority digest.

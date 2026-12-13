@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "status": "partial",
+  "warning": "Only explicitly reviewed path mappings are reported as affected. Every unmapped path is uncovered; this map makes no closure claim.",
+  "paths": {
+    "ui/src/work.ts": {
+      "receipts": [
+        {
+          "id": "GA-15",
+          "reason": "Directly concerns completion of uncertain attempts through the Work UI."
+        },
+        {
+          "id": "BRANCH-WORK-PAGING",
+          "reason": "Directly covers Work client paging and role readiness."
+        }
+      ]
+    },
+    "src/resource_librarian/agent_runtime.py": {
+      "review_required": [
+        {
+          "id": "CHAT",
+          "reason": "Shared offer selection or cap changes require checking applicability of the chat evidence; this is not a finding of failure."
+        },
+        {
+          "id": "RESEARCH",
+          "reason": "Shared offer selection or cap changes require checking applicability of the research evidence; this is not a finding of failure."
+        },
+        {
+          "id": "INGEST",
+          "reason": "Shared offer selection or cap changes require checking applicability of the ingest evidence; this is not a finding of failure."
+        },
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Shared tool-bundle selection and cap changes require checking applicability of this bundle evidence; this is not a finding of failure."
+        }
+      ]
+    }
+  }
+}

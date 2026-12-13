@@ -45,7 +45,7 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | B6 | Synthetic search and staging; interpreter recorded, imported build unstamped | historical | Index, staging, volume, cache state or build identity |
 | B9 | 14 bundles and 99/99 configured rules | historical | Imports, owning paths or final freeze |
 | C | Historical archive and held live actions | historical | Changed library or worktree state |
-| OWNER-CP1 | Owner decisions and controlling denominators | recorded | Explicit Owner amendment |
+| OWNER-CP1 | Owner decisions and controlling denominators | recorded (STALE; NON-AUTHORITATIVE) | Explicit Owner amendment |
 | POLICY-CP1 | Six-file reconciliation for Owner review | recorded | Rule, conflicting source or Owner clarification |
 | PORT-CP1 | Retained ref and capability comparison | recorded | New ref, dirty bytes, caller or evidence |
 | BRANCH-WORK-PAGING | Work contract paging, role readiness, advancing read_project cursor | Offline: 85 passed | Work schema, Work client or registry read-allocation changes |

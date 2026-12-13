@@ -1,0 +1,2066 @@
+{
+  "schema_version": "1.0",
+  "status": "source_locators_added",
+  "warning": "Entries carry source-qualified IDs, exact source line locators, and SHA-256 hashes. The existing family status values remain unreviewed; no closure or policy disposition is asserted.",
+  "expected_counts": {
+    "REX": 22,
+    "cross_audit_findings": 87,
+    "ARCHMAP": 18,
+    "BCR": 16,
+    "GA": 25,
+    "contracts": 5
+  },
+  "ids": [
+    {
+      "id": "GA-01",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-02",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-03",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-04",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-05",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-06",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-07",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-08",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-09",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-10",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-11",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-12",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-13",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-14",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-15",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-16",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-17",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-18",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-19",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-20",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-21",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-22",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-23",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-24",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "GA-25",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-01",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-02",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-03",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-04",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-05",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-06",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-07",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-08",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-09",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-10",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-11",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-12",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-13",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-14",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-15",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-16",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-17",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-18",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-19",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-20",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-21",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "REX-22",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-01",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-02",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-03",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-04",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-05",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-06",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-07",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-08",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-09",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-10",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-11",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-12",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-13",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-14",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-15",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "BCR-16",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-01",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-02",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-03",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-04",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-05",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-06",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-07",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-08",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-09",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-10",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-11",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-12",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-13",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-14",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-15",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-16",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-17",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    },
+    {
+      "id": "ARCHMAP-18",
+      "status": "unreviewed",
+      "sources": [
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+        "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+        "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+        "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "path": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
+      "status": "source located; ID-level reconciliation unreviewed"
+    },
+    {
+      "path": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
+      "status": "source located; ID-level reconciliation unreviewed"
+    },
+    {
+      "path": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\MASTER_INDEX.json",
+      "sha256": "ea1f0c4b7ce073eef44f97617b114d8762c972864361cb3184dfcccbaa321401",
+      "status": "source located; ID-level reconciliation unreviewed"
+    },
+    {
+      "path": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
+      "status": "source located; ID-level reconciliation unreviewed"
+    },
+    {
+      "path": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
+      "status": "source located; ID-level reconciliation unreviewed"
+    },
+    {
+      "path": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
+      "status": "source located; ID-level reconciliation unreviewed"
+    }
+  ],
+  "qualified_entries": [
+    {
+      "id": "GA-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 33",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 45",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 57",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 69",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 81",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 93",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 105",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 117",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 129",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-10",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 141",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-11",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 153",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-12",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 165",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-13",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 177",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-14",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 189",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-15",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 201",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-16",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 213",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-17",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 225",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-18",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 237",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-19",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 249",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-20",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 261",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-21",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 273",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-22",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 285",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-23",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 297",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-24",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 309",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "GA-25",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-gap-analysis-2026-12-11\\PROBLEM_REGISTER.md",
+      "locator": "line 321",
+      "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617"
+    },
+    {
+      "id": "REX-01",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 31",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-02",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 37",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-03",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 43",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-04",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 49",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-05",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 55",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-06",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 61",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-07",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 67",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-08",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 73",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-09",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 79",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-10",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 85",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-11",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 91",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-12",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 97",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-13",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 103",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-14",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 109",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-15",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 115",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-16",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 121",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-17",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 127",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-18",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 133",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-19",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 139",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-20",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 145",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-21",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 151",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "REX-22",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-05-app-system-review\\review-expansion-requirements.json",
+      "locator": "line 157",
+      "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba"
+    },
+    {
+      "id": "BCR-01",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 42",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-02",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 55",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-03",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 68",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-04",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 81",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-05",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 94",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-06",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 107",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-07",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 120",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-08",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 133",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-09",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 146",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-10",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 159",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-11",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 172",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-12",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 184",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-13",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 197",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-14",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 210",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-15",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 223",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "BCR-16",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-06-branch-review\\branch-consolidation-requirements.json",
+      "locator": "line 236",
+      "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f"
+    },
+    {
+      "id": "ARCHMAP-01",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 15",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-02",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 21",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-03",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 27",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-04",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 33",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-05",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 39",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-06",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 45",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-07",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 51",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-08",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 57",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-09",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 63",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-10",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 69",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-11",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 75",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-12",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 81",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-13",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 87",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-14",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 93",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-15",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 99",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-16",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 105",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-17",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 111",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "ARCHMAP-18",
+      "source": "D:\\Librarian_V2\\reports\\2026-12-12-architecture-design-coverage\\architecture-design-coverage.json",
+      "locator": "line 117",
+      "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93"
+    },
+    {
+      "id": "AC-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 7",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 8",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 9",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 10",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 11",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 12",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 13",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 14",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 15",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-10",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 16",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-11",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 17",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-12",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 18",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-13",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 19",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-14",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 20",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AC-15",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 21",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 22",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 23",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 24",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 25",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 26",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 27",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 28",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 29",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "AR-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 30",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 31",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 32",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 33",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 34",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 35",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 36",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 37",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 38",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CI-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 39",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 40",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 41",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 42",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 43",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 44",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 45",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 46",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 47",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 48",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-10",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 49",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CP-11",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 50",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 51",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 52",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 53",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 54",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 55",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 56",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 57",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "FL-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 58",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 59",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 60",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 61",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 62",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 63",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 64",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 65",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 66",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 67",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "IC-10",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 68",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 69",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 70",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 71",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 72",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 73",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 74",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 75",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 76",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 77",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-10",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 78",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-11",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 79",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-12",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 80",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-13",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 81",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-14",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 82",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-15",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 83",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "RM-16",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 84",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-01",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 85",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-02",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 86",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-03",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 87",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-04",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 88",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-05",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 89",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-06",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 90",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-07",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 91",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-08",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 92",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "SP-09",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 93",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    }
+  ],
+  "contracts": [
+    {
+      "id": "CONTRACT-01",
+      "name": "Build identity",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 60 (finding IC-02)",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CONTRACT-02",
+      "name": "Capability-offer trace",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 61 (finding IC-03)",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CONTRACT-03",
+      "name": "Invocation receipt",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 62 (finding IC-04)",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CONTRACT-04",
+      "name": "Context manifest",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 63 (finding IC-05)",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    },
+    {
+      "id": "CONTRACT-05",
+      "name": "Plugin handshake",
+      "source": "D:\\work\\Librarian-12-12 review consolidation\\librarian-policy-cross-audit-2026-12-11\\FINDINGS.md",
+      "locator": "line 64 (finding IC-06)",
+      "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7"
+    }
+  ]
+}

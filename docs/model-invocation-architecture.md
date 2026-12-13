@@ -1,7 +1,8 @@
 # Model Invocation Architecture
 
-**Status:** Partial. Compatibility-first foundation, including ADAPT-01 reply
-metadata and ephemeral reasoning continuation, is implemented. Trusted request
+**Status:** Partial. Compatibility-first protocol-adapter work, including ADAPT-01
+reply metadata and ephemeral reasoning continuation, is implemented. Service
+adapters also include a reviewed DeepInfra STT route. Broader trusted request
 shaping and route-specific behaviour remain planned in ADAPT-02–11 of the
 [unified implementation plan](unified-implementation-plan.md).
 **Version:** 1.0 draft  
@@ -722,11 +723,12 @@ reasoning.
 
 ### 10.6 Service assignments
 
-TTS, OCR, embeddings, and future STT are service assignments, not Lead/Scribe/
-Clerk routes. They reuse host, expectation, evidence, and budget vocabulary,
-but expose only relevant service controls. Until an STT implementation and
-contract exist, the UI must explicitly say “Not available yet” rather than
-implying support through a generic model catalog.
+TTS, OCR, embeddings, and STT are service assignments, not Lead/Scribe/Clerk
+routes. They reuse host, expectation, evidence, and budget vocabulary, but
+expose only relevant service controls. STT has a DeepInfra inference adapter and
+reviewed service expectations; availability still depends on a valid selected
+route and its configured credentials. These service routes do not imply support
+through the generic model catalog.
 
 ## 11. Registry packs, transfer, and updates
 
