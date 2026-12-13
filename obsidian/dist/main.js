@@ -1033,6 +1033,7 @@ var Chat = class {
     this.cards = /* @__PURE__ */ new Map();
     // permission request id -> card
     this.pendingPermissions = /* @__PURE__ */ new Set();
+    this.pendingQuestions = /* @__PURE__ */ new Set();
     this.turnActive = false;
     this.working = null;
     this.outcomeCard = null;
@@ -1135,6 +1136,7 @@ var Chat = class {
   clearLog() {
     this.rail.clear();
     this.pendingPermissions.clear();
+    this.pendingQuestions.clear();
     this.turnActive = false;
     this.setWorking(false);
     this.cards.clear();
@@ -1195,7 +1197,7 @@ var Chat = class {
     this.syncWorkingIndicator();
   }
   syncWorkingIndicator() {
-    const shouldShow = this.turnActive && this.pendingPermissions.size === 0;
+    const shouldShow = this.turnActive && this.pendingPermissions.size === 0 && this.pendingQuestions.size === 0;
     if (shouldShow && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working\u2026");
       this.log.append(this.working);
@@ -1364,6 +1366,7 @@ var Chat = class {
           " \xB7 ",
           h("span", { class: "dim" }, "running")
         );
+        if (target) line.dataset.target = target;
         this.rail.set(tool, [...this.rail.get(tool) ?? [], line]);
         this.append(line);
         break;
@@ -1374,7 +1377,13 @@ var Chat = class {
         const waiting = this.rail.get(tool) ?? [];
         const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
         const result = event.result ?? {};
-        clear(line, h("code", {}, tool), " \xB7 ", summarise(tool, result, this.hooks.openNote, effect));
+        const summary = summarise(tool, result, this.hooks.openNote, effect);
+        const target = line.dataset.target ?? "";
+        if (target && summary.textContent === "done") {
+          clear(line, h("code", {}, tool), h("span", { class: "dim" }, ` (${target})`), " \xB7 ", summary);
+        } else {
+          clear(line, h("code", {}, tool), " \xB7 ", summary);
+        }
         if (["run_workflow", "run_pipeline", "run_sprint", "run_resume", "run_status"].includes(tool)) {
           const card = this.uncertainRun(result);
           if (card) line.append(card);
@@ -1476,6 +1485,7 @@ var Chat = class {
       }
       case "turn_done":
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         if (event.stopped === "cancelled") {
           this.append(h("div", { class: "tool" }, "Reply stopped."));
@@ -1529,6 +1539,7 @@ var Chat = class {
         break;
       case "error":
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         if (event.failure_category === "local_environment") {
           this.append(h(
@@ -1544,6 +1555,7 @@ var Chat = class {
       case "conversation_reset":
         this.rail.clear();
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         this.cards.clear();
         this.empty();
@@ -1577,9 +1589,15 @@ var Chat = class {
         break;
       }
       case "question_asked":
+        if (this.turnActive && event.question_id) {
+          this.pendingQuestions.add(this.questionKey(String(event.session ?? ""), String(event.question_id)));
+          this.syncWorkingIndicator();
+        }
         this.questionCard(event);
         break;
       case "question_answered": {
+        this.pendingQuestions.delete(this.questionKey(String(event.session ?? ""), String(event.question_id ?? "")));
+        this.syncWorkingIndicator();
         const card = this.cards.get(this.questionKey(String(event.session ?? ""), String(event.question_id ?? "")));
         if (card && !card.classList.contains(cls("done"))) {
           card.classList.add(cls("done"));
@@ -2420,12 +2438,36 @@ function stopReasonView(stop) {
   );
 }
 function toolTarget(args) {
-  for (const key of ["path", "folder", "source", "file", "project", "note", "name", "query"]) {
+  const clip = (s) => s.length > 72 ? `${s.slice(0, 69)}\u2026` : s;
+  const sp = typeof args?.source_project === "string" ? args.source_project.trim() : "";
+  const tp = typeof args?.target_project === "string" ? args.target_project.trim() : "";
+  if (sp && tp) return clip(`${sp} \u2192 ${tp}`);
+  const src = typeof args?.source === "string" ? args.source.trim() : "";
+  if (src && tp) return clip(`${src} \u2192 ${tp}`);
+  for (const key of [
+    "path",
+    "folder",
+    "source",
+    "file",
+    "project",
+    "note",
+    "offering",
+    "ticket_id",
+    "run_id",
+    "item_id",
+    "target",
+    "url",
+    "handle",
+    "commission_id",
+    "name",
+    "query"
+  ]) {
     const val = args?.[key];
-    if (typeof val === "string" && val.trim()) {
-      const cleaned = val.trim();
-      return cleaned.length > 72 ? `${cleaned.slice(0, 69)}\u2026` : cleaned;
-    }
+    if (typeof val === "string" && val.trim()) return clip(val.trim());
+  }
+  if (Array.isArray(args?.item_ids) && args.item_ids.length) {
+    const first = String(args.item_ids[0] ?? "").trim();
+    if (first) return clip(args.item_ids.length === 1 ? first : `${first} +${args.item_ids.length - 1}`);
   }
   return "";
 }
@@ -6441,6 +6483,7 @@ var _WorkBoard = class _WorkBoard {
           if (version === this.version) await this.load();
         } catch (error) {
           errorBox.textContent = `${error.message} Refresh this ticket before deciding again.`;
+          if (this.detailRefresh) this.detailRefresh.disabled = false;
         }
       };
       if (["draft", "planning", "blocked"].includes(ticket.status) && !ticket.approval)
@@ -6459,14 +6502,21 @@ var _WorkBoard = class _WorkBoard {
             h("p", {}, "Enter a receipt reference or describe how you verified delivery and cost before resuming.")
           );
           const rows = unsettled.map((attempt) => {
+            const cost = h("input", { type: "number", min: "0", step: "any" });
             const disposition = h(
               "select",
-              {},
+              { onchange: () => {
+                if (disposition.value === "not_sent") {
+                  cost.value = "0";
+                  cost.disabled = true;
+                } else {
+                  cost.disabled = false;
+                }
+              } },
               h("option", { value: "" }, "Select disposition"),
               h("option", { value: "not_sent" }, "Confirmed never sent"),
               h("option", { value: "settled" }, "Provider cost confirmed")
             );
-            const cost = h("input", { type: "number", min: "0", step: "any" });
             const evidence = h("textarea", { maxlength: 4e3 });
             form.append(h(
               "fieldset",
@@ -6505,7 +6555,10 @@ var _WorkBoard = class _WorkBoard {
               await perform("work_resume", { resolution: "Reconciled all interrupted attempts", reconciliation });
             } catch (error) {
               errorBox.textContent = error.message;
-              if (version === this.version) actions.querySelectorAll("button").forEach((b) => b.disabled = false);
+              if (version === this.version) {
+                actions.querySelectorAll("button").forEach((b) => b.disabled = false);
+                if (this.detailRefresh) this.detailRefresh.disabled = false;
+              }
             }
           } }, "Reconcile and resume");
           form.append(reconcile);

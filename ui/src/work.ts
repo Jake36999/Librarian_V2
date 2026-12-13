@@ -149,6 +149,7 @@ export class WorkBoard {
           if (version === this.version) await this.load();
         } catch (error) {
           errorBox.textContent = `${(error as Error).message} Refresh this ticket before deciding again.`;
+          if (this.detailRefresh) this.detailRefresh.disabled = false;
         }
       };
       if (["draft","planning","blocked"].includes(ticket.status) && !ticket.approval)
@@ -163,11 +164,14 @@ export class WorkBoard {
           const form = h("section", {}, h("h3", {}, "Reconcile interrupted attempts"),
             h("p", {}, "Enter a receipt reference or describe how you verified delivery and cost before resuming."));
           const rows = unsettled.map((attempt:{id:string; status:string; reservation_usd:number}) => {
-            const disposition = h("select", {},
+            const cost = h("input", {type:"number", min:"0", step:"any"}) as HTMLInputElement;
+            const disposition = h("select", {onchange: () => {
+              if (disposition.value === "not_sent") { cost.value = "0"; cost.disabled = true; }
+              else { cost.disabled = false; }
+            }},
               h("option", {value:""}, "Select disposition"),
               h("option", {value:"not_sent"}, "Confirmed never sent"),
               h("option", {value:"settled"}, "Provider cost confirmed")) as HTMLSelectElement;
-            const cost = h("input", {type:"number", min:"0", step:"any"}) as HTMLInputElement;
             const evidence = h("textarea", {maxlength:4000}) as HTMLTextAreaElement;
             form.append(h("fieldset", {},
               h("legend", {}, `${attempt.id} · ${attempt.status} · $ ${attempt.reservation_usd} reserved`),
@@ -200,7 +204,10 @@ export class WorkBoard {
               await perform("work_resume", {resolution:"Reconciled all interrupted attempts", reconciliation});
             } catch (error) {
               errorBox.textContent = (error as Error).message;
-              if (version === this.version) actions.querySelectorAll("button").forEach(b=>b.disabled=false);
+              if (version === this.version) {
+                actions.querySelectorAll("button").forEach(b=>b.disabled=false);
+                if (this.detailRefresh) this.detailRefresh.disabled = false;
+              }
             }
           }}, "Reconcile and resume");
           form.append(reconcile);

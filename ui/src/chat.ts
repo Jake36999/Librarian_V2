@@ -123,6 +123,7 @@ export class Chat {
   private rail = new Map<string, HTMLElement[]>();     // tool -> lines waiting for a result
   private cards = new Map<string, HTMLElement>();      // permission request id -> card
   private pendingPermissions = new Set<string>();
+  private pendingQuestions = new Set<string>();
   private turnActive = false;
   private working: HTMLElement | null = null;
   private outcomeCard: HTMLElement | null = null;
@@ -217,6 +218,7 @@ export class Chat {
   clearLog(): void {
     this.rail.clear();
     this.pendingPermissions.clear();
+    this.pendingQuestions.clear();
     this.turnActive = false;
     this.setWorking(false);
     this.cards.clear();
@@ -288,7 +290,7 @@ export class Chat {
   }
 
   private syncWorkingIndicator(): void {
-    const shouldShow = this.turnActive && this.pendingPermissions.size === 0;
+    const shouldShow = this.turnActive && this.pendingPermissions.size === 0 && this.pendingQuestions.size === 0;
     if (shouldShow && !this.working) {
       this.working = h("div", { class: "working" }, "The librarian is working…");
       this.log.append(this.working);
@@ -441,6 +443,7 @@ export class Chat {
           h("code", {}, tool),
           target ? h("span", { class: "dim" }, ` (${target})`) : null,
           " · ", h("span", { class: "dim" }, "running"));
+        if (target) line.dataset.target = target;
         this.rail.set(tool, [...(this.rail.get(tool) ?? []), line]);
         this.append(line);
         break;
@@ -451,7 +454,13 @@ export class Chat {
         const waiting = this.rail.get(tool) ?? [];
         const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
         const result = (event.result ?? {}) as Record<string, any>;
-        clear(line, h("code", {}, tool), " · ", summarise(tool, result, this.hooks.openNote, effect));
+        const summary = summarise(tool, result, this.hooks.openNote, effect);
+        const target = line.dataset.target ?? "";
+        if (target && summary.textContent === "done") {
+          clear(line, h("code", {}, tool), h("span", { class: "dim" }, ` (${target})`), " · ", summary);
+        } else {
+          clear(line, h("code", {}, tool), " · ", summary);
+        }
         if (["run_workflow","run_pipeline","run_sprint","run_resume","run_status"].includes(tool)) {
           const card = this.uncertainRun(result);
           if (card) line.append(card);
@@ -532,6 +541,7 @@ export class Chat {
       }
       case "turn_done":
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         if (event.stopped === "cancelled") {
           this.append(h("div", { class: "tool" }, "Reply stopped."));
@@ -560,6 +570,7 @@ export class Chat {
         break;
       case "error":
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         if (event.failure_category === "local_environment") {
           this.append(h("div", { class: "error" }, "Local environment issue (not a model result): ",
@@ -571,6 +582,7 @@ export class Chat {
       case "conversation_reset":
         this.rail.clear();
         this.pendingPermissions.clear();
+        this.pendingQuestions.clear();
         this.setWorking(false);
         this.cards.clear();
         this.empty();
@@ -599,9 +611,15 @@ export class Chat {
         break;
       }
       case "question_asked":
+        if (this.turnActive && event.question_id) {
+          this.pendingQuestions.add(this.questionKey(String(event.session ?? ""), String(event.question_id)));
+          this.syncWorkingIndicator();
+        }
         this.questionCard(event);
         break;
       case "question_answered": {
+        this.pendingQuestions.delete(this.questionKey(String(event.session ?? ""), String(event.question_id ?? "")));
+        this.syncWorkingIndicator();
         // A question now really blocks the turn until answered (see
         // Waiters in tools/sessions.py), so the plan must show it - and
         // clear it once answered - without waiting for the (now-delayed)
@@ -1330,12 +1348,20 @@ function stopReasonView(stop: Record<string, any>): HTMLElement {
 }
 
 function toolTarget(args: Record<string, any>): string {
-  for (const key of ["path", "folder", "source", "file", "project", "note", "name", "query"]) {
+  const clip = (s: string) => (s.length > 72 ? `${s.slice(0, 69)}…` : s);
+  const sp = typeof args?.source_project === "string" ? args.source_project.trim() : "";
+  const tp = typeof args?.target_project === "string" ? args.target_project.trim() : "";
+  if (sp && tp) return clip(`${sp} → ${tp}`);
+  const src = typeof args?.source === "string" ? args.source.trim() : "";
+  if (src && tp) return clip(`${src} → ${tp}`);
+  for (const key of ["path", "folder", "source", "file", "project", "note", "offering",
+    "ticket_id", "run_id", "item_id", "target", "url", "handle", "commission_id", "name", "query"]) {
     const val = args?.[key];
-    if (typeof val === "string" && val.trim()) {
-      const cleaned = val.trim();
-      return cleaned.length > 72 ? `${cleaned.slice(0, 69)}…` : cleaned;
-    }
+    if (typeof val === "string" && val.trim()) return clip(val.trim());
+  }
+  if (Array.isArray(args?.item_ids) && args.item_ids.length) {
+    const first = String(args.item_ids[0] ?? "").trim();
+    if (first) return clip(args.item_ids.length === 1 ? first : `${first} +${args.item_ids.length - 1}`);
   }
   return "";
 }
