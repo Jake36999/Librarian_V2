@@ -853,6 +853,43 @@ class App {
               }
             } }, "✕"));
       if (a.status === "paused") {
+        const scopeRequests = Array.isArray(a.scope_requests) ? a.scope_requests : [];
+        if (scopeRequests.length) {
+          const selects = new Map<string, HTMLSelectElement>();
+          const submit = h("button", { class: "action-choice primary", disabled: true }, "Submit decisions") as HTMLButtonElement;
+          const updateReady = () => { submit.disabled = [...selects.values()].some((select) => !select.value); };
+          const requestRows = scopeRequests.map((request: any) => {
+            const step = String(request.step ?? "");
+            const select = h("select", { "aria-label": `Decision for step ${step}`, onchange: updateReady },
+              h("option", { value: "" }, "Choose a decision"),
+              h("option", { value: "approve_once" }, "Approve once"),
+              h("option", { value: "decline" }, "Decline")) as HTMLSelectElement;
+            selects.set(step, select);
+            const preview = String(request.argument_preview ?? "");
+            const digest = String(request.scope_sha256 ?? "");
+            return h("section", { class: "scope-request" },
+              h("strong", {}, `${String(request.action ?? "Action")} · ${String(request.effect ?? "")}`),
+              h("small", { class: "dim" }, `Step ${step}`),
+              h("pre", { class: "checkpoint-evidence" }, preview + (request.argument_preview_truncated ? "\n… (preview truncated)" : "")),
+              h("small", { class: "dim" }, `Scope SHA-256: ${digest}`),
+              select);
+          });
+          submit.onclick = async () => {
+            if (submit.disabled) return;
+            submit.disabled = true;
+            selects.forEach((select) => { select.disabled = true; });
+            const choices = Object.fromEntries([...selects].map(([step, select]) => [step, select.value]));
+            try { await this.api.post(`/api/actions/${a.id}/resume`, { choices }); }
+            catch (e) {
+              selects.forEach((select) => { select.disabled = false; });
+              updateReady();
+              this.warn(`${a.name}: ${(e as Error).message}`);
+            }
+          };
+          return h("span", { class: "chip action-paused", role: "group", "aria-label": `${a.name} is paused` },
+            `${a.name} · paused${a.reason ? `: ${a.reason}` : ""}`,
+            h("div", { class: "scope-requests" }, requestRows), submit, dismiss(a));
+        }
         const options: string[] = Array.isArray(a.options) ? a.options : [];
         return h("span", { class: "chip action-paused", role: "group", "aria-label": `${a.name} is paused` },
           `${a.name} · paused${a.reason ? `: ${a.reason}` : ""}`,

@@ -24,7 +24,9 @@ def definition(max_calls):
 
 def test_exact_scope_checkpoint_rejects_agent_and_accepts_person_once(vault, monkeypatch):
     library = workflows.Library(vault)
-    library.save(yaml.safe_dump(definition(0)), accepted_by_person=True)
+    spec = definition(0)
+    spec["steps"][1]["depends_on"] = ["first"]
+    library.save(yaml.safe_dump(spec), accepted_by_person=True)
     agent = Context(tier="contribute", vault=vault)
     person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
     monkeypatch.setattr(process_scope, "judge", lambda *args: pytest.fail("scope cap was bypassed"))
@@ -32,11 +34,19 @@ def test_exact_scope_checkpoint_rejects_agent_and_accepts_person_once(vault, mon
     assert first["reason"] == "scope_person" and first["at"] == "first"
     with pytest.raises(Refusal, match="only a person"):
         workflows.Runner(library, agent).resume(first["run"], {"first": "approve_once"})
+    before = workflows.RunStore(vault).events(first["run"])
+    with pytest.raises(workflows.DefinitionError, match="exact paused step"):
+        workflows.Runner(library, person).resume(first["run"], {"first": "approve_once", "future": "approve_once"})
+    assert workflows.RunStore(vault).events(first["run"]) == before
     second = workflows.Runner(library, person).resume(first["run"], {"first": "approve_once"})
     assert second["reason"] == "scope_person" and second["at"] == "second"
     done = workflows.Runner(library, person).resume(first["run"], {"second": "approve_once"})
     assert done["status"] == "finished"
     assert [row["model"] for row in done["scope_decisions"]] == ["person", "person"]
+    before = workflows.RunStore(vault).events(first["run"])
+    with pytest.raises(workflows.DefinitionError, match="finished"):
+        workflows.Runner(library, person).resume(first["run"], {"second": "approve_once"})
+    assert workflows.RunStore(vault).events(first["run"]) == before
 
 
 def test_oracle_requires_independence_and_reserves_both_budgets(vault, monkeypatch):
@@ -79,3 +89,164 @@ def test_oracle_requires_independence_and_reserves_both_budgets(vault, monkeypat
     assert len(called) == 1 and len([e for e in events if e["type"] == "scope_dispatched"]) == 1
     assert any(row["decision"] == "allow" and row["model"] == "scope-oracle" for row in events
                if row["type"] == "scope_decision")
+
+
+def test_scope_checkpoint_identifies_truncated_argument_preview(vault):
+    spec = definition(0)
+    spec["steps"][0]["args"]["folder"] = "x" * 1200
+    spec["steps"][1]["depends_on"] = ["first"]
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(spec), accepted_by_person=True)
+    result = workflows.Runner(library, Context(tier="contribute", vault=vault)).start("bounded-review")
+    assert result["reason"] == "scope_person"
+    assert result["argument_preview_truncated"] is True
+    assert len(result["argument_preview"]) == 1000
+    assert "preview truncated" in result["question"]
+    assert result["scope_sha256"] in result["question"]
+
+
+def test_scope_decline_stops_action_and_dependent_dispatch(vault):
+    spec = definition(0)
+    spec["steps"][1]["depends_on"] = ["first"]
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(spec), accepted_by_person=True)
+    worker = Context(tier="contribute", vault=vault)
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    paused = workflows.Runner(library, worker).start("bounded-review")
+    assert paused["reason"] == "scope_person"
+    failed = workflows.Runner(library, person).resume(paused["run"], {"first": "decline"})
+    assert failed["status"] == "failed"
+    assert failed["result"]["error"] == "scope_declined"
+    events = workflows.RunStore(vault).events(paused["run"])
+    assert not [e for e in events if e["type"] == "dispatch"]
+    decisions = [e for e in events if e["type"] == "scope_decision"]
+    assert len(decisions) == 1 and decisions[0]["decision"] == "decline"
+    with pytest.raises(workflows.DefinitionError, match="failed"):
+        workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once"})
+    assert workflows.RunStore(vault).events(paused["run"]) == events
+
+
+def test_concurrent_resume_cannot_apply_same_scope_choice_twice(vault, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    library = workflows.Library(vault)
+    spec = definition(0)
+    spec["steps"][1]["depends_on"] = ["first"]
+    library.save(yaml.safe_dump(spec), accepted_by_person=True)
+    worker = Context(tier="contribute", vault=vault)
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    paused = workflows.Runner(library, worker).start("bounded-review")
+    entered = threading.Event()
+    release = threading.Event()
+    original = workflows.Runner._one
+
+    def held_first(self, step, scope, key):
+        if key == "first":
+            entered.set()
+            assert release.wait(10)
+        return original(self, step, scope, key)
+
+    monkeypatch.setattr(workflows.Runner, "_one", held_first)
+    def resume():
+        try:
+            return workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once"})
+        except workflows.DefinitionError as exc:
+            return str(exc)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(resume)
+        assert entered.wait(10)
+        second = pool.submit(resume)
+        release.set()
+        outcomes = [first.result(timeout=15), second.result(timeout=15)]
+    assert sum(isinstance(out, dict) and out.get("at") == "second" for out in outcomes) == 1
+    assert sum(isinstance(out, str) and "exact paused step" in out for out in outcomes) == 1
+    events = workflows.RunStore(vault).events(paused["run"])
+    assert len([event for event in events if event["type"] == "dispatch" and event["key"] == "first"]) == 1
+
+
+def test_scope_cap_groups_resolvable_steps_with_individual_decisions(vault):
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(definition(0)), accepted_by_person=True)
+    worker = Context(tier="contribute", vault=vault)
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person"})
+    paused = workflows.Runner(library, worker).start("bounded-review")
+    assert [row["step"] for row in paused["scope_requests"]] == ["first", "second"]
+    assert paused["scope_requests"][0]["scope_sha256"] != paused["scope_requests"][1]["scope_sha256"]
+    from resource_librarian.app import Action
+    visible = Action(id="synthetic", name="bounded-review", status="paused", result=paused).public()
+    assert visible["scope_requests"] == paused["scope_requests"]
+    with pytest.raises(workflows.DefinitionError):
+        workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once"})
+    with pytest.raises(Refusal):
+        workflows.Runner(library, worker).resume(paused["run"], {"first": "approve_once", "second": "decline"})
+    result = workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once", "second": "decline"})
+    assert result["status"] == "failed" and result["result"]["error"] == "scope_declined"
+    events = workflows.RunStore(vault).events(paused["run"])
+    assert [e["key"] for e in events if e["type"] == "dispatch"] == ["first"]
+    decisions = [e for e in events if e["type"] == "scope_decision"]
+    assert [e["decision"] for e in decisions] == ["allow", "decline"]
+
+
+def test_scope_group_survives_cancellation_without_repeating_finished_step(vault, monkeypatch):
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(definition(0)), accepted_by_person=True)
+    worker = Context(tier="contribute", vault=vault)
+    cancel = threading.Event()
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person", "cancel": cancel})
+    paused = workflows.Runner(library, worker).start("bounded-review")
+    original = workflows.Runner._one
+    def cancel_after_first(self, step, scope, key):
+        result = original(self, step, scope, key)
+        if key == "first" and not getattr(cancel, "triggered_once", False):
+            cancel.triggered_once = True
+            cancel.set()
+        return result
+    monkeypatch.setattr(workflows.Runner, "_one", cancel_after_first)
+    stopped = workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once", "second": "approve_once"})
+    assert stopped["reason"] == "cancelled by a person" and stopped["at"] == "second"
+    cancel.clear()
+    done = workflows.Runner(library, person).resume(paused["run"])
+    assert done["status"] == "finished"
+    events = workflows.RunStore(vault).events(paused["run"])
+    assert [e["key"] for e in events if e["type"] == "dispatch"] == ["first", "second"]
+    assert [e["decision"] for e in events if e["type"] == "scope_decision"] == ["allow", "allow"]
+
+
+def test_scope_group_excludes_unresolved_and_conditional_actions(vault):
+    spec = definition(0)
+    spec["steps"].extend([
+        {"id": "unresolved", "action": "list_files", "args": {"folder": {"from": "steps.first.folder"}}},
+        {"id": "conditional", "action": "list_files", "args": {"folder": "Inbox"}, "when": {"from": "steps.first.folder", "is": "Inbox"}},
+    ])
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(spec), accepted_by_person=True)
+    paused = workflows.Runner(library, Context(tier="contribute", vault=vault)).start("bounded-review")
+    assert [row["step"] for row in paused["scope_requests"]] == ["first", "second"]
+
+
+def test_group_approval_with_changed_digest_cannot_authorize_next_action(vault, monkeypatch):
+    import json
+    library = workflows.Library(vault)
+    library.save(yaml.safe_dump(definition(0)), accepted_by_person=True)
+    cancel = threading.Event()
+    person = Context(tier="curate", vault=vault, extras={"caller_kind": "person", "cancel": cancel})
+    paused = workflows.Runner(library, Context(tier="contribute", vault=vault)).start("bounded-review")
+    original = workflows.Runner._one
+    def stop_after_first(self, step, scope, key):
+        result = original(self, step, scope, key)
+        if key == "first" and not getattr(cancel, "triggered_once", False):
+            cancel.triggered_once = True
+            cancel.set()
+        return result
+    monkeypatch.setattr(workflows.Runner, "_one", stop_after_first)
+    stopped = workflows.Runner(library, person).resume(paused["run"], {"first": "approve_once", "second": "approve_once"})
+    assert stopped["reason"] == "cancelled by a person"
+    path = workflows.RunStore(vault).path(paused["run"])
+    events = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+    batch = next(e for e in events if e["type"] == "scope_batch_choices")
+    next(row for row in batch["choices"] if row["key"] == "second")["scope_sha256"] = "0" * 64
+    path.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf8")
+    cancel.clear()
+    resumed = workflows.Runner(library, person).resume(paused["run"])
+    assert resumed["reason"] == "scope_person" and resumed["at"] == "second"
+    assert [e["key"] for e in workflows.RunStore(vault).events(paused["run"]) if e["type"] == "dispatch"] == ["first"]

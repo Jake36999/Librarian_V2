@@ -40,7 +40,8 @@ const url = await new Promise((resolve, reject) => {
   });
   core.on("exit", (code) => reject(new Error(`the demo core exited (${code})`)));
 });
-const test = process.argv.includes("--folder-page") ? "folder-page-smoke.mjs"
+const test = process.argv.includes("--scope-group") ? "scope-group-smoke.mjs"
+  : process.argv.includes("--folder-page") ? "folder-page-smoke.mjs"
   : process.argv.includes("--work-reconciliation") ? "work-reconciliation-smoke.mjs"
   : process.argv.includes("--work") ? "work-smoke.mjs"
   : process.argv.includes("--geo") ? "geo-state-smoke.mjs"

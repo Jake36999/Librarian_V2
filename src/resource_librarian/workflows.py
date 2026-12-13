@@ -1033,6 +1033,13 @@ class Runner:
         return self._execute(d, values)
 
     def resume(self, run_id: str, choices: dict[str, str] | None = None) -> dict[str, Any]:
+        # Two requests for the same paused run must not both observe and act on
+        # the same one-time decision. Other runs keep their independent locks.
+        from .tickets import lock_for
+        with lock_for(self.store.path(run_id)):
+            return self._resume_locked(run_id, choices)
+
+    def _resume_locked(self, run_id: str, choices: dict[str, str] | None = None) -> dict[str, Any]:
         events = self.store.events(run_id)
         start = events[0]
         if events[-1]["type"] in ("finished", "failed"):
@@ -1087,6 +1094,22 @@ class Runner:
             if e["type"] == "resolved":
                 self.resolutions[e["key"]] = e["option"]
         self.unknown = {k: e for k, e in dispatched.items() if k not in self.memo}
+        pause = events[-1]
+        requests = pause.get("scope_requests") or []
+        if pause.get("reason") == "scope_person" and choices:
+            expected = {row["step"] for row in requests} if requests else {pause.get("step")}
+            if set(choices) != expected:
+                raise DefinitionError("a scope checkpoint only accepts a decision for its exact paused step or requested group")
+            if requests:
+                from .access import person
+                if not person(self.ctx) and not self.ctx.extras.get("_person_scope_resume"):
+                    raise Refusal("PERSON_CONFIRMS", "only a person can resolve a scope checkpoint")
+                if any(option not in ("approve_once", "decline") for option in choices.values()):
+                    raise DefinitionError("a scope checkpoint expects approve_once or decline")
+                self.store.append(run_id, {"type": "scope_batch_choices", "choices": [
+                    {"key": row["step"], "scope_sha256": row["scope_sha256"], "option": choices[row["step"]]}
+                    for row in requests], "by": "person"})
+                choices = None
         for key, option in (choices or {}).items():
             pause = events[-1]
             if pause.get("reason") == "scope_person" and key == pause.get("step"):
@@ -1198,7 +1221,7 @@ class Runner:
 
     def _steps(self, d: Definition, inputs: dict[str, Any], prefix: str) -> dict[str, Any]:
         scope: dict[str, Any] = {"inputs": inputs, "steps": {}}
-        for step in d.data["steps"]:
+        for index, step in enumerate(d.data["steps"]):
             key = f"{prefix}{step['id']}"
             # depends_on: a step runs only once every dependency did what it was asked; one
             # that was skipped or failed (under on_error: continue) skips this step too.
@@ -1233,8 +1256,50 @@ class Runner:
             if not holds(step.get("when"), scope):
                 scope["steps"][step["id"]] = {"skipped": True}
                 continue
-            scope["steps"][step["id"]] = self._one(step, scope, key)
+            try:
+                scope["steps"][step["id"]] = self._one(step, scope, key)
+            except RunPaused as paused:
+                if paused.detail.get("reason") == "scope_person" and "cap is exhausted" in paused.detail.get("detail", ""):
+                    self._group_scope_requests(paused, d.data["steps"][index + 1:], scope, prefix)
+                raise
         return scope
+
+    def _group_scope_requests(self, paused, remaining, scope, prefix):
+        """Group independently resolvable unconditional siblings; no speculative routes."""
+        from .broker import ALWAYS_ASK
+        from .manifests import action_facts, check, LAYER
+        from .work_context import redact
+        start = self.store.events(self.run_id)[0]
+        root = self.definitions.get(start["name"])
+        fields = ("action", "effect", "scope_sha256", "argument_preview", "argument_preview_truncated")
+        rows = [{"step": paused.step, **{field: paused.detail[field] for field in fields}}]
+        for step in remaining:
+            action = step.get("action")
+            key = f"{prefix}{step['id']}"
+            if (not action or action in self.scope_policy["predicted"] or action in ALWAYS_ASK
+                    or action == "work_create" or key in self.memo or step.get("depends_on")
+                    or step.get("when") or step.get("each") is not None):
+                continue
+            facts = action_facts(action)
+            if facts.get("tier") == "curate" or check({"actions": [{"at": key, **facts}],
+                    "kind": root.kind, "layer": LAYER[root.kind]}, root.data["mandate"]):
+                continue
+            try:
+                args = resolve(step.get("args") or {}, scope)
+            except (KeyError, TypeError):
+                continue
+            spec = REGISTRY.get(action)
+            proposal = {"step": key, "action": action, "arguments": args, "purpose": root.data["purpose"],
+                        "mandate": root.data["mandate"], "manifest_digest": start["manifest_digest"], "effect": spec.effect}
+            fingerprint = hashlib.sha256(json.dumps(proposal, sort_keys=True, default=str).encode()).hexdigest()
+            redacted = redact(json.dumps(args, ensure_ascii=False, default=str))
+            rows.append({"step": key, "action": action, "effect": spec.effect,
+                         "scope_sha256": fingerprint, "argument_preview": redacted[:1000],
+                         "argument_preview_truncated": len(redacted) > 1000})
+        if len(rows) > 1:
+            paused.detail["scope_requests"] = rows
+            paused.detail["question"] = "Review each exact action separately; no future arguments are approved."
+            paused.detail["next"] = "A person must approve or decline each listed action."
 
     def _one(self, step: dict[str, Any], scope: dict[str, Any], key: str) -> dict[str, Any]:
         if key in self.memo:
@@ -1331,8 +1396,17 @@ class Runner:
                     "effect": spec.effect}
         fingerprint = hashlib.sha256(json.dumps(proposal, sort_keys=True, default=str).encode()).hexdigest()
         identity = {"key": key, "action": action, "scope_sha256": fingerprint}
-        if self.scope_choice and self.scope_choice[:2] == (key, fingerprint):
-            choice = self.scope_choice[2]
+        batch_choice = None
+        for event in reversed(events):
+            if event.get("type") == "scope_decision" and event.get("key") == key and event.get("scope_sha256") == fingerprint:
+                break
+            if event.get("type") == "scope_batch_choices":
+                batch_choice = next((row["option"] for row in event.get("choices", [])
+                                     if row.get("key") == key and row.get("scope_sha256") == fingerprint), None)
+                if batch_choice:
+                    break
+        if batch_choice or (self.scope_choice and self.scope_choice[:2] == (key, fingerprint)):
+            choice = batch_choice or self.scope_choice[2]
             self.scope_choice = None
             outcome = {"decision": "allow" if choice == "approve_once" else "decline", "model": "person"}
             self.store.append(self.run_id, {"type": "scope_decision", **identity, **outcome})
@@ -1358,11 +1432,16 @@ class Runner:
                 self.store.append(self.run_id, {"type": "scope_decision", **identity, **outcome})
         if outcome["decision"] != "allow":
             detail = outcome.get("reason", "The action needs the person's decision.")
-            preview = redact(json.dumps(args, ensure_ascii=False, default=str))[:1000]
+            redacted_arguments = redact(json.dumps(args, ensure_ascii=False, default=str))
+            preview = redacted_arguments[:1000]
+            truncated = len(redacted_arguments) > len(preview)
+            disclosure = " (preview truncated)" if truncated else ""
             raise RunPaused(key, {"reason": "scope_person", "scope_sha256": fingerprint,
                                   "action": action, "effect": spec.effect, "argument_preview": preview,
+                                  "argument_preview_truncated": truncated,
                                   "detail": detail,
-                                  "question": f"Approve {action} ({spec.effect}) with {preview}? {detail}",
+                                  "question": f"Approve {action} ({spec.effect}) with {preview}{disclosure}? "
+                                              f"Proposal SHA-256: {fingerprint}. {detail}",
                                   "options": ["approve_once", "decline"],
                                   "next": "A person can approve or decline this exact step."})
         return replace(ctx, extras={**ctx.extras,

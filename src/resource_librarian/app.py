@@ -299,7 +299,8 @@ class Action:
             # `paused_step`, not `at`: the event hub stamps its own `at` time on every event.
             out.update(paused_step=self.result.get("at"), reason=self.result.get("reason"),
                        question=self.result.get("question"),
-                       options=self.result.get("options") or [])
+                       options=self.result.get("options") or [],
+                       scope_requests=self.result.get("scope_requests") or [])
         elif self.status in ("finished", "failed"):
             # What it left behind, so a person sees the result (2026-11-19, WF-D1: a fast run's
             # chip vanished with its output). Bounded: the full result stays in the run log.

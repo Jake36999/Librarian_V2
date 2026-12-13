@@ -1283,3 +1283,28 @@ def test_the_ingest_continue_and_label_routes_exist_and_the_ingest_turn_shows_on
     # The other new routes answer (they are not 404): a refused or empty request is a 4xx, not "no route".
     assert client.post("/api/sources/label", {"id": "none", "label": "owner_created"})[0] != 404
     assert client.get("/api/role-slots")[0] == 200
+
+
+def test_grouped_scope_choices_round_trip_through_actions_api(served):
+    from resource_librarian import workflows
+    from test_process_scope import definition
+    import yaml
+
+    app, client, _ = served
+    workflows.Library(app.vault).save(yaml.safe_dump(definition(0)), accepted_by_person=True)
+    after = app.hub.last()
+    status, action = client.post("/api/actions", {"name": "bounded-review"})
+    assert status == 200
+    paused = wait_for(app, "action_done", after=after)
+    assert paused["status"] == "paused", paused
+    assert [row["step"] for row in paused["scope_requests"]] == ["first", "second"]
+    listed = client.get("/api/actions")[1]["actions"]
+    assert next(row for row in listed if row["id"] == action["id"])["scope_requests"] == paused["scope_requests"]
+    after = app.hub.last()
+    status, _ = client.post(f"/api/actions/{action['id']}/resume", {"choices": {"first": "approve_once", "second": "decline"}})
+    assert status == 200
+    finished = wait_for(app, "action_done", after=after)
+    assert finished["status"] == "failed", finished
+    events = workflows.RunStore(app.vault).events(finished["run"])
+    assert [row["key"] for row in events if row["type"] == "dispatch"] == ["first"]
+    assert [row["decision"] for row in events if row["type"] == "scope_decision"] == ["allow", "decline"]
