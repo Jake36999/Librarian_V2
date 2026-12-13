@@ -1365,7 +1365,7 @@ Result: ${info.result}` : info.does : "";
           const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
           const result = event.result ?? {};
           clear(line, h("code", {}, tool), " \xB7 ", summarise(tool, result, this.hooks.openNote, effect));
-          if (["run_workflow", "run_pipeline", "run_resume", "run_status"].includes(tool)) {
+          if (["run_workflow", "run_pipeline", "run_sprint", "run_resume", "run_status"].includes(tool)) {
             const card = this.uncertainRun(result);
             if (card) line.append(card);
           }
@@ -4834,7 +4834,7 @@ Result: ${info.result}` : info.does : "";
           status.textContent = e.message;
         }
       } }, "Measure (lexical vs hybrid)");
-      const using = new Set(s.vector_intents ?? []);
+      const vectorIntents = new Set(s.vector_intents ?? []);
       const rows = Object.entries(s.comparison?.by_intent ?? {});
       const table2 = rows.length ? h(
         "table",
@@ -4850,17 +4850,17 @@ Result: ${info.result}` : info.does : "";
           h("td", { class: r.delta_hit > 0 ? "ok" : r.delta_hit < 0 ? "err" : "" }, String(r.delta_hit)),
           h("td", {}, h("input", {
             type: "checkbox",
-            checked: using.has(intent),
+            checked: vectorIntents.has(intent),
             "aria-label": `use vectors for ${intent}`,
             onchange: (e) => {
-              if (e.target.checked) using.add(intent);
-              else using.delete(intent);
+              if (e.target.checked) vectorIntents.add(intent);
+              else vectorIntents.delete(intent);
             }
           }))
         ))
       ) : null;
       const save = rows.length ? h("button", { class: "ghost", onclick: async () => {
-        await this.api.post("/api/services/vector_intents", { intents: [...using] });
+        await this.api.post("/api/services/vector_intents", { intents: [...vectorIntents] });
         reload();
       } }, "Save intents") : null;
       return h(

@@ -848,17 +848,17 @@ export class Settings {
         reload();
       } catch (e) { status.textContent = (e as Error).message; }
     } }, "Measure (lexical vs hybrid)");
-    const using = new Set<string>((s.vector_intents ?? []) as string[]);
+    const vectorIntents = new Set<string>((s.vector_intents ?? []) as string[]);
     const rows = Object.entries((s.comparison?.by_intent ?? {}) as Record<string, any>);
     const table = rows.length ? h("table", { class: "compare" },
       h("tr", {}, ["intent", "questions", "lexical hit", "hybrid hit", "Δ", "use vectors"].map((t) => h("th", {}, t))),
       rows.map(([intent, r]) => h("tr", {}, h("td", {}, intent), h("td", {}, String(r.n)),
         h("td", {}, String(r.lexical_hit)), h("td", {}, String(r.hybrid_hit)),
         h("td", { class: r.delta_hit > 0 ? "ok" : r.delta_hit < 0 ? "err" : "" }, String(r.delta_hit)),
-        h("td", {}, h("input", { type: "checkbox", checked: using.has(intent), "aria-label": `use vectors for ${intent}`,
-          onchange: (e: globalThis.Event) => { if ((e.target as HTMLInputElement).checked) using.add(intent); else using.delete(intent); } }))))) : null;
+        h("td", {}, h("input", { type: "checkbox", checked: vectorIntents.has(intent), "aria-label": `use vectors for ${intent}`,
+          onchange: (e: globalThis.Event) => { if ((e.target as HTMLInputElement).checked) vectorIntents.add(intent); else vectorIntents.delete(intent); } }))))) : null;
     const save = rows.length ? h("button", { class: "ghost", onclick: async () => {
-      await this.api.post("/api/services/vector_intents", { intents: [...using] });
+      await this.api.post("/api/services/vector_intents", { intents: [...vectorIntents] });
       reload();
     } }, "Save intents") : null;
     return h("div", { class: "embeddings" },

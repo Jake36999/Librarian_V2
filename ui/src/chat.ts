@@ -452,7 +452,7 @@ export class Chat {
         const line = waiting.shift() ?? h("div", { class: "tool" }, h("code", {}, tool));
         const result = (event.result ?? {}) as Record<string, any>;
         clear(line, h("code", {}, tool), " · ", summarise(tool, result, this.hooks.openNote, effect));
-        if (["run_workflow","run_pipeline","run_resume","run_status"].includes(tool)) {
+        if (["run_workflow","run_pipeline","run_sprint","run_resume","run_status"].includes(tool)) {
           const card = this.uncertainRun(result);
           if (card) line.append(card);
         }
