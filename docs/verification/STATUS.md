@@ -7,9 +7,9 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | Dimension | Bucket | Count |
 |---|---|---:|
 | Classification | accepted_disposition_or_retired | 4 |
-| Classification | implemented_pending_qualification | 117 |
-| Classification | open_implementation_or_gate | 20 |
-| Classification | retained_and_verified | 47 |
+| Classification | implemented_pending_qualification | 18 |
+| Classification | open_implementation_or_gate | 17 |
+| Classification | retained_and_verified | 149 |
 | Milestone | 2.9.1 | 52 |
 | Milestone | 2.9.5 | 101 |
 | Milestone | 2.9.9 | 30 |
@@ -96,3 +96,12 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | CI-49024479814 | Hosted GitHub Actions Core CI run 49024479814 passed 8/8 jobs at codex/checkpoint-1-v291@e1568a45 | Passed 8/8 hosted CI jobs (3 Python core suites, 3 wheel smokes, adapters, slow-scale) | Subsequent commit, packaging or workflow changes |
 | POLICY-CLAUSE-REVIEW-291 | Clause-level reconciliation of all 6 policy/terminology files, 14-clause DEV-01..DEV-14 harness crosswalk, STT/ticket prose, and 5 preserved archive links | Reconciled 2.9.1 documentation and clause inventory; 5 archive links preserved | Policy file, terminology, harness profile or release doc changes |
 | PORT-REVERSE-RETENTION-295 | WS1 complete capability-level reverse retention map across 610b4496, Studio/media/video branches, 12 e2 refs, 0381e251, Dec 5-11 history refresh (28/28 transcripts), V1 precedent, and 3 dirty worktrees | recorded | New branch/ref, modified worktree, or changed V3 disposition |
+| WS2-DETACH-CLEANUP-295 | WS2 concurrent detach under reads/refresh failure, independent project grants, and folder cleanup crash recovery | Passed; live D:/Parallax cleanup and live detach remain held pending Owner authorization | Content roots, folder_review.py, staging.py or test_ws2_detach_and_cleanup_qualification.py changes |
+| WS3-NATIVE-LADDER-GEO032-295 | WS3 native GA-08 9-rung persistence, repository intelligence, and isolated Geo 0.3.2 clean wheel build | Offline WS3 & Geo 0.3.2 clean wheel verified; live GA-08/REX-07/LH-2 held for r3 | repository_analysis.py, projects.py, standard/phases.yaml, or Geo 0.3.2 contract changes |
+| WS4-COMPOSITION-ORACLE-295 | WS4 sprint/pipeline composition, Oracle scope adjudication, ticket key replay, and GA-05/06 handoff lifecycle | Passed all offline composition, commission, and handoff checks | workflows.py, manifests.py, commissions.py, work_context.py or test_ws4 changes |
+| WS5-ARCH-AUDIT-GA16-295 | WS5 18-area architecture & 5-contract caller audit | 6/6 caller audit tests passed | role_routes.py, usage_log.py, model_invocation.py, service_routes.py, agent_runtime.py, hosts.py changes |
+| WS5-GA16-OUTSIDE-BRIEF-295 | WS5 real two-Core Gold/Silver HTTP+MCP grant flow and non-Geo GA-16 scratch doc-graph research brief | 38 sandboxed + 22 MCP unsandboxed passed with read-only doc_graph.db SHA-256 unchanged | loop.py, mcp_client.py, broker.py, connection.py changes |
+| WS6-TWO-FILE-M6-295 | WS6 substantive 2-file WorkService implementation lifecycle and native M6 Doctor R5/escalation/R6-off isolation | 4/4 WS6 tests passed (candidate, rejected_candidate, landed, and M6 separation) | work_service.py, work_execution.py, development/controller.py, repair.py changes |
+| WS7-RUNTIME-D1-2-295 | WS7 D1 #2 carrier-unwrap replay fix + bounded code-fact/verdict review, paging, naming, clerk fan-out and 7-stage offer chain | 55/55 WS6+WS7 tests passed | loop.py, providers.py, research_verdict.py, clerk.py, notes.py changes |
+| WS7-APPROVAL-EQUIV-295 | Side-by-side equivalence and separation review of CLOSEOUT:F-B4-6 vs CLOSEOUT:F-B4-46-EDIT-GRANT while keeping GEO-SOURCES separate | Recorded separation ruling verified across broker, sessions, authoring, and geo_service | broker.py, authoring.py, sessions.py, geo_service.py or approval-equivalence.md changes |
+| MILESTONE-295-OFFLINE-GATE | Milestone 2.9.5 clean build (dirty: false), full offline Python 3.13 suite, 5x Windows lock repeat, smokes, upgrade/rollback, and CMS signing rehearsal | 3850+64+77+12+1+14 offline passed, 0 failed; 5/5 lock repeat; smokes passed; 2.9.1->2.9.5->2.9.1 passed; CMS positive OpenSSL verify + PS 5.1 fail-closed controls passed | Any code, UI, adapter, packaging, signing or verification script changes |
