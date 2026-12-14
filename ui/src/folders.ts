@@ -129,8 +129,9 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
   const more = h('button', {type:'button', class:'ghost'}, 'Show next 50 folders') as HTMLButtonElement;
   const appendCard = (card: any): void => {
     const accepted = card.status === 'accepted';
-    const article = h('article', {class:'folder-card', 'aria-label':card.path});
-    const include = h('input', {type:'checkbox', 'aria-label':`Select ${card.path} for the description batch`,
+    const cardPath = String(card.path ?? card.id ?? '');
+    const article = h('article', {class:'folder-card', 'aria-label':cardPath});
+    const include = h('input', {type:'checkbox', 'aria-label':`Select ${cardPath} for the description batch`,
       disabled:accepted || card.sensitivity?.sensitivity==='review_required',
       onchange:(event:Event)=>{
         if((event.target as HTMLInputElement).checked)selected.add(card.id);
@@ -138,7 +139,7 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
         syncBatchButtons();
       }});
     const purpose = h('select', {'aria-label':'Purpose'}, purposes.map(p => h('option', {value:p}, p))) as HTMLSelectElement;
-    purpose.value = card.decision?.purpose ?? card.suggested_purpose;
+    purpose.value = card.decision?.purpose ?? card.suggested_purpose ?? 'research-docs';
     const authorship = h('select', {'aria-label':'Authorship'},
       h('option', {value:''}, 'Choose authorship'),
       ...['owner_created', 'generated', 'third_party'].map(value => h('option', {value}, value))) as HTMLSelectElement;
@@ -152,9 +153,9 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
     if (!derived[purpose.value] && card.decision?.authorship) authorship.value = card.decision.authorship;
     purpose.addEventListener('change', updateAuthorship);
     const graph = h('input', {type:'text', 'aria-label':'Graph', maxlength:120}) as HTMLInputElement;
-    graph.value = card.decision?.graph ?? card.suggested_graph;
+    graph.value = card.decision?.graph ?? card.suggested_graph ?? '';
     const description = h('textarea', {class:'f', 'aria-label':'Brief description', rows:2, maxlength:400}) as HTMLTextAreaElement;
-    description.value = card.decision?.description ?? card.description.text;
+    description.value = card.decision?.description ?? card.description?.text ?? '';
     // One meaning per state, from the Core (W-FOL-05): selected for the batch is not decided.
     const outcome = h('p', {role:'status'}, card.state_label ?? (accepted ? 'Decided and applied' : 'Waiting for a decision'));
     const accept = h('button', {type:'button', class:'primary', disabled:accepted, onclick: async () => {
@@ -164,11 +165,11 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
           purpose:purpose.value, graph:graph.value, description:description.value,
           authorship:authorship.value || null});
         onDecided();
-        await rerender(`Accepted ${card.path}. It now appears under Accepted.`);
+        await rerender(`Accepted ${cardPath}. It now appears under Accepted.`);
       } catch (e) { outcome.textContent = formatFolderError(e); (accept as HTMLButtonElement).disabled = false; }
     }}, 'Accept folder decision');
     const draftStatus = h('p', {class:'note'}, accepted ? 'Person-reviewed description' :
-      card.description.state === 'model_draft' ? 'Draft — not accepted' : 'Awaiting a model draft — no model called');
+      card.description?.state === 'model_draft' ? 'Draft — not accepted' : 'Awaiting a model draft — no model called');
     const approval = h('input', {type:'checkbox', 'aria-label':'Approve one paid folder draft'}) as HTMLInputElement;
     const draft = h('button', {type:'button', class:'ghost', disabled:accepted || !out.drafting_available, onclick: async () => {
       if (!approval.checked) { outcome.textContent = 'Approve the bounded model call first.'; return; }
@@ -180,11 +181,11 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
       } catch (e) { outcome.textContent = formatFolderError(e); }
       finally { (draft as HTMLButtonElement).disabled = accepted || !out.drafting_available; }
     }}, 'Draft from inventory metadata');
-    article.append(h('h3', {}, card.path), h('label', {}, include, ' Select for the description batch'),
-      h('p', {class:'dim'}, card.source_root),
+    article.append(h('h3', {}, cardPath), h('label', {}, include, ' Select for the description batch'),
+      h('p', {class:'dim'}, String(card.source_root ?? '')),
       h('p', {class:'note'}, 'Inventory metadata observed; content not examined.'),
-      h('p', {}, `${card.bytes.toLocaleString()} bytes · ` + Object.entries(card.file_counts).map(([kind, n]) => `${kind}: ${n}`).join(' · ')),
-      h('p', {class:'note'}, (card.reasons as string[]).join('; ')),
+      h('p', {}, `${Number(card.bytes ?? 0).toLocaleString()} bytes · ` + Object.entries(card.file_counts ?? {}).map(([kind, n]) => `${kind}: ${n}`).join(' · ')),
+      h('p', {class:'note'}, Array.isArray(card.reasons) ? (card.reasons as string[]).join('; ') : ''),
       h('label', {}, 'Purpose ', purpose), h('label', {}, 'Authorship ', authorship),
       h('label', {}, 'Graph ', graph), draftStatus,
     // The Core decides which folders can be queued (folder_overview's `queueable`), so the button and
@@ -193,7 +194,7 @@ export async function folderReview(api: Api, container: HTMLElement, notice = ''
       title:'Queue the documents of this reference folder for intake as Sources (no model call until processing)',
       onclick: async () => {
         try {
-          const root = card.path === '.' ? card.source_root : `${card.source_root}/${card.path}`;
+          const root = cardPath === '.' ? card.source_root : `${card.source_root}/${cardPath}`;
           const out = await api.post('/api/folders/sources', {folder: root, limit: 200});
           outcome.textContent = `Queued ${out.queued} of ${out.documents} documents as Sources; ${out.remaining} remaining.`;
         } catch (e) { outcome.textContent = formatFolderError(e); }

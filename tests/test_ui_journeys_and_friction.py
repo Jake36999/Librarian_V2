@@ -24,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_ui_sources_and_bundle_carry_ws6_d21_d30_hardening() -> None:
     work_ts = (REPO_ROOT / "ui" / "src" / "work.ts").read_text(encoding="utf-8")
     chat_ts = (REPO_ROOT / "ui" / "src" / "chat.ts").read_text(encoding="utf-8")
+    folders_ts = (REPO_ROOT / "ui" / "src" / "folders.ts").read_text(encoding="utf-8")
     app_js = (REPO_ROOT / "src" / "resource_librarian" / "ui" / "app.js").read_text(encoding="utf-8")
 
     # WS6: not_sent disables & zeroes settled cost; stale/reconcile error enables Refresh ticket.
@@ -36,6 +37,13 @@ def test_ui_sources_and_bundle_carry_ws6_d21_d30_hardening() -> None:
     assert "pendingQuestions.size === 0" in chat_ts
     assert "pendingQuestions" in app_js
     assert "this.detailRefresh" in app_js
+
+    # Legacy/minimal folder card resilience
+    assert "Number(card.bytes ?? 0).toLocaleString()" in folders_ts
+    assert "Object.entries(card.file_counts ?? {})" in folders_ts
+    assert "card.description?.text" in folders_ts
+    assert "Number(card.bytes ?? 0).toLocaleString()" in app_js
+    assert "Object.entries(card.file_counts ?? {})" in app_js
 
 
 def test_edit_grant_and_work_reconciliation_core_contract(tmp_path: Path) -> None:
