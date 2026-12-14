@@ -124,3 +124,98 @@ def test_relative_inventory_source_resolves_against_repository(tmp_path):
     inventory = {"sources": [{"path": "proof.txt", "sha256": "0" * 64}]}
     with unittest.TestCase().assertRaisesRegex(ValueError, "Inventory source hash mismatch"):
         validate.verify_hashes([], inventory, root=root)
+
+
+def test_proof_class_requires_exact_identity_fields(tmp_path, monkeypatch):
+    root = tmp_path / "docs" / "verification"
+    root.mkdir(parents=True)
+    schema = json.loads((validate.ROOT / "schema.json").read_text(encoding="utf8"))
+    from jsonschema import Draft202012Validator
+
+    validator = Draft202012Validator(schema)
+    monkeypatch.setattr(validate, "ROOT", root)
+    bad_installed = {
+        "id": "BAD-INST",
+        "kind": "receipt",
+        "proof_class": "installed",
+        "summary": "missing wheel digest",
+        "state": "recorded",
+        "invalidate_on": "wheel",
+        "source": "docs/verification/owner-decisions.md",
+        "sha256": "a" * 64,
+        "locator": "line 1",
+        "commit": "b" * 40,
+        "driver": "test.py",
+        "fixture": "fixture",
+    }
+    (root / "events.jsonl").write_text(json.dumps(bad_installed) + "\n", encoding="utf8")
+    with unittest.TestCase().assertRaisesRegex(ValueError, "missing required identity field 'wheel_sha256'"):
+        validate.load_events(validator)
+
+    good_live = dict(bad_installed)
+    good_live["id"] = "GOOD-LIVE"
+    good_live["proof_class"] = "live"
+    good_live["wheel_sha256"] = "c" * 64
+    good_live["cost_usd"] = 0.05
+    (root / "events.jsonl").write_text(json.dumps(good_live) + "\n", encoding="utf8")
+    rows = validate.load_events(validator)
+    assert [r["id"] for r in rows] == ["GOOD-LIVE"]
+
+
+def test_validate_requirements_rejects_sole_stale_or_superseded_authority(tmp_path):
+    repo = tmp_path / "repo"
+    root = repo / "docs" / "verification"
+    root.mkdir(parents=True)
+    witness = repo / "src" / "w.py"
+    witness.parent.mkdir(parents=True)
+    witness.write_text("# witness\n", encoding="utf8")
+    req_doc = {
+        "expected_family_counts": {"GA": 1},
+        "requirements": [
+            {
+                "id": "GA:GA-01",
+                "family": "GA",
+                "aliases": ["GA-01"],
+                "authority": {"source": "src/w.py", "sha256": validate.digest(witness), "locator": "L1"},
+                "classification": "retained_and_verified",
+                "disposition": "Witnessed and checked semantic disposition.",
+                "owner": "src/w.py",
+                "public_caller": "cli",
+                "code_witnesses": ["src/w.py"],
+                "proof_refs": ["OWNER-CP1"],
+                "remaining_work": "none",
+                "milestone": "2.9.1",
+            }
+        ],
+    }
+    rows = [event("OWNER-CP1", "docs/verification/owner-decisions.md", "0" * 64)]
+    with unittest.TestCase().assertRaisesRegex(ValueError, "relies solely on stale/superseded"):
+        validate.validate_requirements(req_doc, rows, {"OWNER-CP1": "STALE; NON-AUTHORITATIVE"}, root=root)
+
+    rows.append(event("DECISION-2", "src/w.py", validate.digest(witness)))
+    req_doc["requirements"][0]["proof_refs"] = ["DECISION-2"]
+    assert validate.validate_requirements(req_doc, rows, {"OWNER-CP1": "STALE; NON-AUTHORITATIVE"}, root=root) == {"GA": 1}
+
+
+def test_real_repo_uncovered_zero_and_all_tracked_paths_mapped():
+    import subprocess
+
+    inventory = json.loads(validate.INVENTORY.read_text(encoding="utf8"))
+    req_doc = json.loads(validate.REQUIREMENTS.read_text(encoding="utf8"))
+    rows = [
+        json.loads(line)
+        for line in (validate.ROOT / "events.jsonl").read_text(encoding="utf8").splitlines()
+        if line.strip()
+    ]
+    assert validate.uncovered(inventory, rows, req_doc=req_doc) == 0
+
+    repo = validate.ROOT.parent.parent
+    tracked = subprocess.run(
+        ["git", "-C", str(repo), "ls-files"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
+    scopes = json.loads(validate.SCOPES.read_text(encoding="utf8"))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        assert validate.impact(tracked, scopes) == 0
+        assert validate.impact(["src/unmapped_unknown.py"], scopes) == 1

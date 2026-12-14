@@ -50,6 +50,49 @@
     "fixture": {
       "type": "string",
       "minLength": 1
+    },
+    "proof_class": {
+      "type": "string",
+      "enum": ["historical", "synthetic", "source", "installed", "live", "release", "decision", "audit"]
+    },
+    "affected_requirements": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "dependency_scopes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["production", "contract", "prompt", "offer", "ui", "packaging", "fixture", "route", "documentation"]
+      }
+    },
+    "cost_usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "uncertain_liability_usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "supersedes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "outcome": {
+      "type": "string",
+      "minLength": 1
+    },
+    "denominator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ui_app_js_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "obsidian_main_js_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   },
   "required": [

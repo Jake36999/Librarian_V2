@@ -860,8 +860,10 @@ qualification.
 
 - Compile CollaborationPlans into bounded child walks and typed artifacts.
 - Add review/handoff artifacts before broad multi-agent autonomous flows.
-- Define service bindings independently; do not imply STT availability until
-  a real service contract exists.
+- Define service bindings (`OCR`, `TTS`, `STT`, `embeddings`) independently via
+  `service_routes.py` / `service_adapters.py` (`stt.py` and `review_router.py`
+  implement priced STT routes against live service packs); keep generic chat
+  qualification separate from service contracts.
 
 ## 15. Acceptance criteria
 

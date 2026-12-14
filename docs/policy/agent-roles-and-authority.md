@@ -105,7 +105,7 @@ mapped, bounded repairs go to the doctor; unmapped failures or misalignment go t
 critical cases go to tier 0 and the Owner; reserved decisions go to the Owner. A ticket records
 repair attempts and the oracle's re-check before it is resolved. Existing diagnostic labels may
 be attached, but a fixed four-bit mask is not the ticket model and does not decide authority.
-The general ticket service is planned, not enforced by the current Core.
+**Note on current Core enforcement:** `WorkService` and `repair.py` implement durable work tickets (`work_*`) and mapped Doctor fault-ticket repairs (`repair` slot, R6 off), while broader unmapped/cross-process escalation remains tracked per finding in [../verification/STATUS.md](../verification/STATUS.md).
 
 ## Attestation names who accepted
 

@@ -1,9 +1,20 @@
 {
-  "schema_version": "1.0",
-  "status": "partial",
-  "warning": "Only explicitly reviewed path mappings are reported as affected. Every unmapped path is uncovered; this map makes no closure claim.",
+  "schema_version": "1.1",
+  "status": "complete",
+  "warning": "Mapped across the 8 required dependency dimensions (production, contract, prompt, offer, ui, packaging, fixture, route) plus docs_only authority validation. Unmapped paths always fail closed as UNCOVERED.",
+  "scope_dimensions": [
+    "production",
+    "contract",
+    "prompt",
+    "offer",
+    "ui",
+    "packaging",
+    "fixture",
+    "route"
+  ],
   "paths": {
     "ui/src/work.ts": {
+      "dimension": "ui",
       "receipts": [
         {
           "id": "GA-15",
@@ -12,10 +23,15 @@
         {
           "id": "BRANCH-WORK-PAGING",
           "reason": "Directly covers Work client paging and role readiness."
+        },
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Directly covers live browser Work attempt reconciliation."
         }
       ]
     },
     "src/resource_librarian/agent_runtime.py": {
+      "dimension": "prompt",
       "review_required": [
         {
           "id": "CHAT",
@@ -34,6 +50,1806 @@
           "reason": "Shared tool-bundle selection and cap changes require checking applicability of this bundle evidence; this is not a finding of failure."
         }
       ]
+    },
+    "src/resource_librarian/adapters/__init__.py": {
+      "dimension": "route",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Adapter freeze and model transport layer (must stay empty vs 43dea1ef)."
+        }
+      ]
+    },
+    "src/resource_librarian/adapters/anthropic_messages.py": {
+      "dimension": "route",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Anthropic adapter boundary (must stay empty vs 43dea1ef)."
+        }
+      ]
+    },
+    "src/resource_librarian/adapters/openai_chat.py": {
+      "dimension": "route",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "OpenAI-compatible adapter boundary (must stay empty vs 43dea1ef)."
+        }
+      ]
+    },
+    "src/resource_librarian/providers.py": {
+      "dimension": "route",
+      "receipts": [
+        {
+          "id": "BRANCH-VERDICT-DEVELOPMENT",
+          "reason": "Provider context clamping and error replay affect route bounds."
+        },
+        {
+          "id": "DEV",
+          "reason": "Provider transport behavior affects Development and Lead routes."
+        }
+      ]
+    },
+    "src/resource_librarian/staging.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-STAGING-CACHE-450",
+          "reason": "Derived folder summary cache and staging reads require 1x/2x staging gate check."
+        },
+        {
+          "id": "BRANCH-LIFECYCLE-F456",
+          "reason": "Staging persistence & cleanup safety."
+        }
+      ]
+    },
+    "src/resource_librarian/file_access.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-STAGING-CACHE-450",
+          "reason": "Win32 FileIdBothDirectoryInfo & change_time_ns affect staging cache witnesses."
+        }
+      ]
+    },
+    "src/resource_librarian/folder_review.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-STAGING-CACHE-450",
+          "reason": "Population-bound folder paging and derived summary cache consumer."
+        },
+        {
+          "id": "BRANCH-GA10-PREVIEW-LIMIT",
+          "reason": "Folder cleanup preview classification."
+        }
+      ]
+    },
+    "ui/src/folders.ts": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-STAGING-CACHE-450",
+          "reason": "Folder UI paging & rendered staging gate."
+        }
+      ]
+    },
+    "ui/src/main.ts": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Grouped scope checkpoint UI, retry flag & SSE state."
+        },
+        {
+          "id": "BRANCH-GA-18-UI",
+          "reason": "Geo plugin UI state display."
+        }
+      ]
+    },
+    "ui/src/chat.ts": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "D21 tool targets and D30 pending-question spinner behavior."
+        }
+      ]
+    },
+    "ui/src/settings.ts": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-PARSER-REPAIR-INTEGRATED",
+          "reason": "JS/TS Tree-sitter parse cleanliness and Settings UI."
+        }
+      ]
+    },
+    "src/resource_librarian/ui/app.js": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Served built UI bundle used by browser journeys."
+        },
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Served built UI bundle used by installed operational matrix."
+        }
+      ]
+    },
+    "src/resource_librarian/ui/app.css": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Served UI styles."
+        }
+      ]
+    },
+    "src/resource_librarian/ui/index.html": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Served UI HTML entrypoint and startup readiness."
+        }
+      ]
+    },
+    "src/resource_librarian/workflows.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-GA-03-SCOPE",
+          "reason": "Composition runner, sprint parser & grouped scope checkpoints."
+        },
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Browser-to-Actions API grouped scope round trip."
+        }
+      ]
+    },
+    "src/resource_librarian/broker.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-EXACT-APPROVAL",
+          "reason": "Broker approvals, taint downgrade and publication guards."
+        },
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Live browser F-B4-6 and F-B4-46 approval traces."
+        }
+      ]
+    },
+    "src/resource_librarian/loop.py": {
+      "dimension": "prompt",
+      "review_required": [
+        {
+          "id": "CHAT",
+          "reason": "Loop prompt/fit/delivery changes require applicability review of Chat evidence."
+        },
+        {
+          "id": "RESEARCH",
+          "reason": "Loop prompt/fit/delivery changes require applicability review of Research evidence."
+        },
+        {
+          "id": "INGEST",
+          "reason": "Loop prompt/fit/delivery changes require applicability review of Ingestion evidence."
+        },
+        {
+          "id": "DEV",
+          "reason": "Loop prompt/fit/delivery changes require applicability review of Development evidence."
+        }
+      ]
+    },
+    "src/resource_librarian/repository_analysis.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-PARSER-REPAIR-INTEGRATED",
+          "reason": "Python AST & JS/TS Tree-sitter span/dependency closure."
+        },
+        {
+          "id": "BRANCH-PROJECT-SCAN",
+          "reason": "Static source survey and spans."
+        }
+      ]
+    },
+    "src/resource_librarian/dik.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-DIK-CLERK-2FCA",
+          "reason": "DIK provenance & intact survey binding."
+        },
+        {
+          "id": "BRANCH-PROJECT-SCAN",
+          "reason": "Native repository DIK integration."
+        }
+      ]
+    },
+    "src/resource_librarian/index.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-SCOPE-CACHE-492",
+          "reason": "Content-root scope & index refresh freshness."
+        },
+        {
+          "id": "BRANCH-SEARCH-A5A",
+          "reason": "Indexed cold/warm search latency and recall."
+        },
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Installed search & startup operational gates."
+        }
+      ]
+    },
+    "src/resource_librarian/work_service.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-WORK-PAGING",
+          "reason": "Work ticket paging & schema contracts."
+        },
+        {
+          "id": "BRANCH-A04",
+          "reason": "Commissioned Work ticket route & dispatch."
+        },
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "Work attempt reconciliation API."
+        }
+      ]
+    },
+    "src/resource_librarian/geo_service.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "BRANCH-GA-18-UI",
+          "reason": "Geo plugin runtime selection & degraded state transitions."
+        },
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Real 5-state Geo 0.3.2 compatibility matrix."
+        }
+      ]
+    },
+    "src/resource_librarian/plugin_contract.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Plugin handshake & version range validation."
+        }
+      ]
+    },
+    "docs/tool-access-declarations.json": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Registered tool access declarations & audit_tool_access.py fingerprint parity."
+        }
+      ]
+    },
+    "docs/model-performance-registry.json": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "DEV",
+          "reason": "Model performance baseline registry update requires route qualification applicability review."
+        }
+      ]
+    },
+    "VERSION": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Version string bump changes wheel/build identity and requires installed smoke & operational gate verification."
+        }
+      ]
+    },
+    "pyproject.toml": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Package metadata/dependencies change requires wheel smoke & CI verification."
+        }
+      ]
+    },
+    "release-manifest.json": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Release manifest template & version contract."
+        }
+      ]
+    },
+    ".gitattributes": {
+      "dimension": "documentation",
+      "docs_only": true,
+      "reason": "Repository root documentation/git metadata; retain runtime proofs."
+    },
+    ".gitignore": {
+      "dimension": "documentation",
+      "docs_only": true,
+      "reason": "Repository root documentation/git metadata; retain runtime proofs."
+    },
+    "Librarian.bat": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "README.md": {
+      "dimension": "documentation",
+      "docs_only": true,
+      "reason": "Repository root documentation/git metadata; retain runtime proofs."
+    },
+    "Setup.bat": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "requirements-build.in": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "requirements-build.txt": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "requirements-dev.txt": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "requirements.release.in": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Lockfile or launcher changes require CI and clean-wheel/adapter smoke verification."
+        }
+      ]
+    },
+    "src/resource_librarian/__init__.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/__main__.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/access.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/access_classes.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/agenda.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/app.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/audit_events.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/audit_projection.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/authorship_labels.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/batch.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/build_identity.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "A2",
+          "reason": "Cross-cutting contract module changes require contract suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/call_log.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/catalogue_navigation.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/checkpoints.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/claim_run.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/clerk.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/cli.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/closure.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/closure_audit.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/code_recovery.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/code_view.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/commissions.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/communities.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/components.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/concepts.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/connection.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/containers.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/content_roots.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/conversions.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/coordination.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/credentials.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/deep_read.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/deepinfra_api.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/deploy_survey.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/desk.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/doctor.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/document_identity.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "A2",
+          "reason": "Cross-cutting contract module changes require contract suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/effort.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/embed.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/evaluation.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/evidence.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/extract.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/facts.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/folder_intake.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/folder_picker.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/folder_service.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/folder_sources.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/geo_receipts.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/graph_evidence.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/host.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/hosts.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/ingest_start.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/ingestion.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/init.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/intake.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/keys.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/lens_gold.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/lens_packs.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/lenses.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/libraries.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/library_grants.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/library_picker.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/manifests.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/mcp_client.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/mcp_server.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/media_client.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/media_router.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/media_view.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/model_cards.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/model_catalog.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/model_expectation_authoring.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/model_invocation.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/notes.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/ocr.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/oracle.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/packet_checks.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/packs.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/paper_graph.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/pdf_markdown.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/phases.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/process_identity.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "A2",
+          "reason": "Cross-cutting contract module changes require contract suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/process_scope.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/profiles.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/projects.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/promote.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/provenance.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/quality.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/ranking.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/read_access.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/reference.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/registry.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/reopen.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/repair.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/reply_format.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/reply_review.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/research_grains.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/research_verdict.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/result_handles.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/review_router.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/revisions.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/role_requalify.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/role_routes.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/rules.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/sandbox.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/schema.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "A2",
+          "reason": "Cross-cutting contract module changes require contract suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/scout.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/scribe.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/search.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/service_adapters.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/service_routes.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/session.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/skill_registry.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/source_review.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/source_scope.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/source_verification.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/stages.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/structure.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/stt.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/target_audit.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/taxonomy.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/text.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/tickets.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/token_estimate.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/tool_result_limits.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/tool_surface.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Broker/registry/MCP/grant changes require tool audit and grant/offer suite verification."
+        }
+      ]
+    },
+    "src/resource_librarian/trace.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/tts.py": {
+      "dimension": "route",
+      "review_required": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Route/service module changes require route qualification applicability review."
+        }
+      ]
+    },
+    "src/resource_librarian/upkeep.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/usage_log.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/v1_export.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/validation_fixtures.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/vault.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/verification_receipts.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/websearch.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/work_context.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/work_execution.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/work_ledger.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/work_qualification.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/workbench.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    },
+    "src/resource_librarian/workspace_documents.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
+        }
+      ]
+    }
+  },
+  "prefixes": {
+    "src/resource_librarian/standard/prompts/": {
+      "dimension": "prompt",
+      "review_required": [
+        {
+          "id": "CHAT",
+          "reason": "Prompt resource changes require checking applicability of Chat evidence."
+        },
+        {
+          "id": "RESEARCH",
+          "reason": "Prompt resource changes require checking applicability of Research evidence."
+        },
+        {
+          "id": "INGEST",
+          "reason": "Prompt resource changes require checking applicability of Ingestion evidence."
+        },
+        {
+          "id": "REX07",
+          "reason": "Prompt resource changes require checking applicability of REX-07 evidence."
+        }
+      ]
+    },
+    "src/resource_librarian/standard/": {
+      "dimension": "contract",
+      "review_required": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Standard bundle/phase/schema/workflow/model_limits data requires applicability check for active bundles & tool audit."
+        }
+      ]
+    },
+    "src/resource_librarian/tools/": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "BRANCH-BUNDLE-CAP",
+          "reason": "Registered tool changes require tool-access audit and affected bundle/tool verification."
+        }
+      ]
+    },
+    "src/resource_librarian/canvas/": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Canvas subsystem verified by full suite & canvas unit tests."
+        }
+      ]
+    },
+    "src/resource_librarian/development/": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Development work-package subsystem verified by unit/acceptance tests."
+        }
+      ]
+    },
+    "src/resource_librarian/starter/": {
+      "dimension": "fixture",
+      "receipts": [
+        {
+          "id": "BRANCH-COLD-READINESS-601",
+          "reason": "Starter vault template used in fresh-library readiness smoke."
+        }
+      ]
+    },
+    "ui/": {
+      "dimension": "ui",
+      "receipts": [
+        {
+          "id": "BRANCH-UI-JOURNEYS-450",
+          "reason": "UI source/build changes require rebuilding ui/dist + ui/app.js and running Playwright browser qualification."
+        }
+      ]
+    },
+    "obsidian/": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-OPERATIONAL-MATRIX-450",
+          "reason": "Obsidian adapter build/manifest changes require npm build repeat-hash & adapter smoke verification."
+        }
+      ]
+    },
+    "plugin/": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-A04",
+          "reason": "Cowork/Claude plugin manifest changes require packaged adapter smoke verification."
+        }
+      ]
+    },
+    "scripts/": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Build/release/audit/smoke script changes require script tests and release/wheel smokes."
+        }
+      ]
+    },
+    ".github/workflows/": {
+      "dimension": "packaging",
+      "receipts": [
+        {
+          "id": "CI",
+          "reason": "Workflow changes require test_ci_workflows.py and hosted CI run confirmation."
+        }
+      ]
+    },
+    "tests/": {
+      "dimension": "fixture",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Test or fixture changes require running affected pytest suites."
+        }
+      ]
+    },
+    "docs/schemas/": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "BRANCH-FULL-SUITE-96187",
+          "reason": "Schema changes require schema validation tests."
+        }
+      ]
+    },
+    "docs/examples/": {
+      "dimension": "fixture",
+      "docs_only": true,
+      "reason": "Example payload documentation; validate schema examples & links; retain runtime proofs."
+    },
+    "docs/": {
+      "dimension": "documentation",
+      "docs_only": true,
+      "reason": "Documentation-only path; validate authority, links, and ledger projection; retain applicable runtime proofs."
+    },
+    "reports/": {
+      "dimension": "documentation",
+      "docs_only": true,
+      "reason": "Historical/dated report archive; retain runtime proofs."
+    },
+    "spikes/": {
+      "dimension": "fixture",
+      "docs_only": true,
+      "reason": "Non-shipping exploratory spike; verify no production dependency."
     }
   }
 }

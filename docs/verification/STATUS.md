@@ -2,6 +2,22 @@
 
 GA-01 through GA-25 describe the frozen baseline investigation; later branch receipts record subsequent work. A receipt does not by itself close the whole obligation.
 
+## Canonical requirement coverage summary
+
+| Dimension | Bucket | Count |
+|---|---|---:|
+| Classification | accepted_disposition_or_retired | 4 |
+| Classification | implemented_pending_qualification | 119 |
+| Classification | open_implementation_or_gate | 20 |
+| Classification | retained_and_verified | 45 |
+| Milestone | 2.9.1 | 52 |
+| Milestone | 2.9.5 | 101 |
+| Milestone | 2.9.9 | 30 |
+| Milestone | 3.0.0 | 5 |
+| Total accounted requirements | ALL | 188 |
+
+## Event and receipt ledger
+
 | ID | Obligation or result | State | Invalidate on |
 |---|---|---|---|
 | GA-01 | Dependency-closed extraction remains survey-bounded | CONFIRMED_STATIC | Owning implementation, entry point, contract or driver changes |
@@ -46,7 +62,7 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | B9 | 14 bundles and 99/99 configured rules | historical | Imports, owning paths or final freeze |
 | C | Historical archive and held live actions | historical | Changed library or worktree state |
 | OWNER-CP1 | Owner decisions and controlling denominators | recorded (STALE; NON-AUTHORITATIVE) | Explicit Owner amendment |
-| POLICY-CP1 | Six-file reconciliation for Owner review | recorded | Rule, conflicting source or Owner clarification |
+| POLICY-CP1 | Six-file reconciliation for Owner review | recorded (SUPERSEDED BY POLICY-CLAUSE-REVIEW-291) | Rule, conflicting source or Owner clarification |
 | PORT-CP1 | Retained ref and capability comparison | recorded | New ref, dirty bytes, caller or evidence |
 | BRANCH-WORK-PAGING | Work contract paging, role readiness, advancing read_project cursor | Offline: 85 passed | Work schema, Work client or registry read-allocation changes |
 | BRANCH-F-B4-10 | Code-graph candidates and application evidence | Offline: 36 passed | Geo handles, repository locators, session scoping or application provenance changes |
@@ -76,3 +92,6 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | BRANCH-STAGING-CACHE-450 | Persisted derived folder summary cache and 1x/2x HTTP + browser paging | 1x (12864): cold HTTP p95 0.2379s, cold UI p95 0.879s, warm HTTP p95 0.1852s, warm UI p95 0.2288s (initial build 47.1452s); 2x (25728): cold HTTP p95 0.4154s, cold UI p95 0.8832s, warm HTTP p95 0.3219s, warm UI p95 0.8439s (initial build 94.5194s); cursor, accepted filter, 409 stale recovery and provenance passed | Staging summaries, Win32 directory witnesses, folder paging, folders.ts, wheel, fixture or driver changes |
 | BRANCH-UI-JOURNEYS-450 | Live-Core browser qualification for Work attempt reconciliation, grouped scope checkpoints and chat friction | WS6 live WorkService reconciliation passed ($0 not_sent, $0.37 settled, stale-version refresh, duplicate click, mid-submit nav); WS4 grouped scope wave/truncation/SHA-256 decisions passed; WS7 D16, D21, D30, F-B4-6 and F-B4-46 untainted/tainted traces passed | Work UI, WorkService reconciliation, grouped scope UI/runner, chat tool/spinner rendering, broker publication guard or bundle changes |
 | BRANCH-OPERATIONAL-MATRIX-450 | Installed Core 2.9.1 (dirty: false) + Geo 0.3.2 6-category operational and real 5-state plugin matrix | Startup p95 1.0489s UI / 1.6211s usable; Search 2138-note cold p95 1.0625s HTTP / 1.3473s UI, warm p95 0.3697s HTTP / 0.8362s UI (recall 10/10 phrase, 10/10 paraphrase); Cancel p95 0.8ms UI / 5.3206ms HTTP; Restart recovery p95 1.4321s; Geo 0.3.2 5-state p95 <= 2.3878s across absent/healthy/interrupted/recovered/unavailable/incompatible; paid live r3 still open | Core wheel, Geo wheel, startup, search, staging, cancellation, SSE reconnect, GeoService/plugin contract, UI bundles or driver changes |
+| DECISION-CP1-20261213 | Superseding Owner decisions: $6.00 r3 ceiling with $1.50 reserve preserved, isolated Geo 0.3.2 compatibility build, controlling 6 sustained V3 bars | recorded | Explicit Owner amendment |
+| CI-49024479814 | Hosted GitHub Actions Core CI run 49024479814 passed 8/8 jobs at codex/checkpoint-1-v291@e1568a45 | Passed 8/8 hosted CI jobs (3 Python core suites, 3 wheel smokes, adapters, slow-scale) | Subsequent commit, packaging or workflow changes |
+| POLICY-CLAUSE-REVIEW-291 | Clause-level reconciliation of all 6 policy/terminology files, 14-clause DEV-01..DEV-14 harness crosswalk, STT/ticket prose, and 5 preserved archive links | Reconciled 2.9.1 documentation and clause inventory; 5 archive links preserved | Policy file, terminology, harness profile or release doc changes |
