@@ -1699,6 +1699,78 @@
           "reason": "Core production module changes require targeted unit/integration suite verification and full-suite gate at milestone build."
         }
       ]
+    },
+    "docs/verification/approval-equivalence.md": {
+      "dimension": "documentation",
+      "receipts": [
+        {
+          "id": "WS7-APPROVAL-EQUIV-295",
+          "reason": "Side-by-side equivalence & separation review for F-B4-6 and F-B4-46."
+        }
+      ]
+    },
+    "tests/test_ws2_detach_and_cleanup_qualification.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "WS2-DETACH-CLEANUP-295",
+          "reason": "WS2 concurrent detach and folder cleanup crash recovery qualification."
+        }
+      ]
+    },
+    "tests/test_ws3_native_ladder_and_intelligence.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "WS3-NATIVE-LADDER-GEO032-295",
+          "reason": "WS3 native GA-08 9-rung ladder & repository intelligence qualification."
+        }
+      ]
+    },
+    "tests/test_ws4_composition_and_handoffs.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "WS4-COMPOSITION-ORACLE-295",
+          "reason": "WS4 sprint/pipeline/mandate composition, Oracle scope & GA-05/06 qualification."
+        }
+      ]
+    },
+    "tests/test_ws5_architecture_caller_audit.py": {
+      "dimension": "contract",
+      "receipts": [
+        {
+          "id": "WS5-ARCH-AUDIT-GA16-295",
+          "reason": "WS5 18-area architecture & 5-contract caller audit."
+        }
+      ]
+    },
+    "tests/test_ws5_ga16_outside_tool_journey.py": {
+      "dimension": "offer",
+      "receipts": [
+        {
+          "id": "WS5-GA16-OUTSIDE-BRIEF-295",
+          "reason": "WS5 real two-Core Gold/Silver HTTP+MCP and non-Geo GA-16 brief."
+        }
+      ]
+    },
+    "tests/test_ws6_two_file_and_m6.py": {
+      "dimension": "production",
+      "receipts": [
+        {
+          "id": "WS6-TWO-FILE-M6-295",
+          "reason": "WS6 substantive 2-file WorkService lifecycle and M6 Doctor separation."
+        }
+      ]
+    },
+    "tests/test_ws7_runtime_qualifications.py": {
+      "dimension": "prompt",
+      "receipts": [
+        {
+          "id": "WS7-RUNTIME-D1-2-295",
+          "reason": "WS7 code-fact/verdict review, paging, naming, clerk fan-out and 7-stage offer chain."
+        }
+      ]
     }
   },
   "prefixes": {

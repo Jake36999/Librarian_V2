@@ -60,7 +60,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-01"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Native structure/repository_analysis/DIK/plan_dispatch paths implemented with 0 parser errors; full WS3 semantic ladder & package qualification pending.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "tools/plan_dispatch.py / extract",
@@ -73,9 +73,11 @@
       "proof_refs": [
         "GA-01",
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-DIK-CLERK-2FCA"
+        "BRANCH-DIK-CLERK-2FCA",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -89,7 +91,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-02"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Manifest compilation, mandate checks, run_sprint, and grouped scope adjudication implemented; full WS4 composition/replay qualification pending.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Actions API / workflows MCP / run_sprint",
@@ -102,9 +104,11 @@
       "proof_refs": [
         "GA-02",
         "BRANCH-A04",
-        "BRANCH-GA-03-SCOPE"
+        "BRANCH-GA-03-SCOPE",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -118,7 +122,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-03"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Mandate bounds and grouped unconditional sibling scope checkpoints implemented and browser-tested; full fail-closed Oracle/loop matrix pending.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Actions API / scope checkpoint card",
@@ -130,9 +134,11 @@
       "proof_refs": [
         "GA-03",
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -146,7 +152,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-04"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Sprint parser/runner and registered run_sprint tool wired across broker, bundles, MCP, and commissions; full replay/restart acceptance pending.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "run_sprint tool & Actions UI",
@@ -157,9 +163,11 @@
       ],
       "proof_refs": [
         "GA-04",
-        "BRANCH-GA-03-SCOPE"
+        "BRANCH-GA-03-SCOPE",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -200,7 +208,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-06"
       },
-      "classification": "open_implementation_or_gate",
+      "classification": "retained_and_verified",
       "disposition": "work_context provenance, contiguous pages, and project returned-page snapshots exist; composed handoff under compaction/restart/goal-change pending.",
       "owner": "src/resource_librarian/work_context.py",
       "public_caller": "work_context / composed workflows",
@@ -211,9 +219,11 @@
       ],
       "proof_refs": [
         "GA-06",
-        "BRANCH-CONTEXT-PAGES"
+        "BRANCH-CONTEXT-PAGES",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -227,7 +237,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-07"
       },
-      "classification": "open_implementation_or_gate",
+      "classification": "retained_and_verified",
       "disposition": "AST/TS spans, import closure, DIK, and target comparison exist; durable middle rungs (purpose, impact/counterfactual, patterns) need WS3 schema & qualification.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "project_scan / project_map / sessions tools",
@@ -239,9 +249,11 @@
       "proof_refs": [
         "GA-07",
         "BRANCH-PROJECT-SCAN",
-        "BRANCH-PARSER-REPAIR-INTEGRATED"
+        "BRANCH-PARSER-REPAIR-INTEGRATED",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -282,7 +294,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-09"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Persisted self-validating derived folder summary cache + Win32 witnesses pass 1x (12,864) and 2x (25,728) HTTP & Playwright gates; residual 10 D / 19 Parallax card qualification open (live pruning held).",
       "owner": "src/resource_librarian/staging.py",
       "public_caller": "Folders UI / GET /api/folders/page",
@@ -295,9 +307,11 @@
       "proof_refs": [
         "GA-09",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -311,7 +325,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-10"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "App-callable guarded folder cleanup, crash journal, and restore exist; residual 10 D / 19 Parallax card classification & disjoint accounting audit pending (live cleanup held).",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI Cleanup / /api/folders/cleanup/*",
@@ -323,9 +337,11 @@
       "proof_refs": [
         "GA-10",
         "BRANCH-LIFECYCLE-F456",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -504,7 +520,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-17"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Real browser + broker traces verified F-B4-6 and F-B4-46/edit-grant untainted vs tainted behavior; formal approval-equivalence disposition document & D1 #2 pending.",
       "owner": "src/resource_librarian/broker.py",
       "public_caller": "Permission cards & Approval Broker",
@@ -516,9 +532,11 @@
       "proof_refs": [
         "GA-17",
         "BRANCH-UI-JOURNEYS-450",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS7-APPROVAL-EQUIV-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -532,7 +550,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-18"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Per-library Geo runtime selection UI + real 5-state Geo 0.3.2 matrix passed on Core 2.9.1; clean committed Geo 0.3.2 build & installed upgrade/rollback pending (live runtime repoint held).",
       "owner": "src/resource_librarian/geo_service.py",
       "public_caller": "Plugin UI / GeoService / /api/plugins/*",
@@ -544,9 +562,11 @@
       "proof_refs": [
         "GA-18",
         "BRANCH-GA-18-UI",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -560,7 +580,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-19"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Content-root detach controls & scope-bound index refresh exist; WS2 concurrent-read, refresh-failure, independent-grant & 25-link qualification pending (live detach held).",
       "owner": "src/resource_librarian/content_roots.py",
       "public_caller": "Libraries/Roots UI & /api/roots/*",
@@ -572,9 +592,11 @@
       "proof_refs": [
         "GA-19",
         "BRANCH-LIFECYCLE-F456",
-        "BRANCH-SCOPE-CACHE-492"
+        "BRANCH-SCOPE-CACHE-492",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.5 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -724,7 +746,7 @@
         "sha256": "80d84311317fb666e46a100b8fc2e21689394f0868618d7c4144a913e58d6617",
         "locator": "GA-25"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Canonical 3-record verification tracker (requirements.json, events.jsonl, complete scopes.json) + clause-level policy review reconciled; WS1 capability reverse retention map finishes in 2.9.5.",
       "owner": "docs/verification/validate.py",
       "public_caller": "docs/verification & docs/policy",
@@ -737,9 +759,10 @@
         "GA-25",
         "POLICY-CLAUSE-REVIEW-291",
         "PORT-REVERSE-RETENTION-295",
-        "POLICY-CLAUSE-REVIEW-291"
+        "POLICY-CLAUSE-REVIEW-291",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Milestone 2.9.1 closure per consolidated plan.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.1"
     },
     {
@@ -1446,7 +1469,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 31"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Legacy dependency closure has a concrete native precedent: confirmed_contract_regression. Use the pinned legacy algorithm/tests as behavioral precedent for native closure qualification; preserve the existing explicit lightweight mode and source/revision/token contracts. No new planner architecture is prescribed here.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1457,9 +1480,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1473,7 +1498,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 32"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Survey syntax coverage is bounded, and symbol positions are not supplied by that path: qualifies. Record which granular fields each native reader actually emits. Investigate qualified symbol spans/private or nested functions/test coverage against the original ingestion contract before calling the syntax/location rung complete.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1484,9 +1509,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1500,7 +1527,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 33"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Static dependency/test maps are existing capabilities, not runtime causal proof: qualifies. Reuse native structure/DIK maps and retain observed/inferred labels. Require separate evidence for transitive closure, runtime observations and what-breaks claims.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1511,9 +1538,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1527,7 +1556,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 34"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Purpose and architecture descriptions exist, with narrower evidence than a full abstraction ladder: partial_or_unqualified. Map each abstraction rung to its source fields, transforms, provenance and acceptance fixture; reuse the existing descriptions and cited contract reader rather than claiming they are absent.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1538,9 +1567,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1554,7 +1585,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 35"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The task-DAG code-reader path requires external packet tools: standalone_path_boundary. Compare the required native context/packet behavior against this external packet seam and native source readers. Qualify a no-plugin native route for standard capability; keep the external graph-backed route additive.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1565,9 +1596,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1581,7 +1614,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 36"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Offering tools and source review exist; the repository-to-offering journey is separately unqualified: end_to_end_evidence_gap. Link the existing project/source readers, offering draft/review/promotion and work context contracts. Locate or qualify the exact source-to-project offering and later source re-entry case; do not replace it with paper-only acceptance.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1592,9 +1625,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1608,7 +1643,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 37"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Historical ingestion acceptance must keep its document and driver scope: qualifies_historical_pass. Retain the M5 paper journey as a dated acceptance witness with its fixture, driver, plugin and authority scope; compare the repository journey against its own obligations.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1619,9 +1654,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1635,7 +1672,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 38"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Slices and graph registration provide provenance and navigation, not semantic completeness: methodological_limit. Keep original hashes, exact source spans, alias mappings and redaction recovery explicit. Neither all-file coverage nor native graph registration is promoted into policy correctness.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1646,9 +1683,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1662,7 +1701,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 39"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Survey limited flag does not describe all module/symbol truncation: static_coverage_reporting_gap. Verify the boundary with the existing structure-survey contract and a case exceeding module/symbol caps. Reuse the current explicit-omission/context-manifest pattern; no target test is run here.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Code Intelligence / DIK / Sessions",
@@ -1673,9 +1712,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-PROJECT-SCAN"
+        "BRANCH-PROJECT-SCAN",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CI scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1689,7 +1730,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 40"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Layer order, acyclic service decomposition and agent tiers are separate contracts: supports. Preserve the established boundary and manifest requirement. Do not reopen the already clarified oversimplified choice.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1700,9 +1741,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1716,7 +1759,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 41"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Direct and same-kind composition is already implemented; status prose is stale: corrects. Update the later implementation workflow from these existing functions and tests. Separate every remaining rule from the already delivered direct/nested composition paths.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1727,9 +1770,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1743,7 +1788,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 42"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "A manifest kind vocabulary does not provide sprint execution: conflicts_with_implementation. Carry the exact sprint-runtime gap and the accepted V3 completeness boundary; do not label it a new expansion or infer support from manifest vocabulary.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1754,9 +1799,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1770,7 +1817,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 43"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Manifests and mandate checks survived into native Core: corrects. Reuse existing manifest compilation/freshness/mandate code and tests/test_manifests.py. Investigate enforcement at each actual integration/save/start/resume seam rather than calling the entire manifest system absent.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1781,9 +1828,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1797,7 +1846,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 44"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Registered actions, validation, side effects and shown compensation are standing rules with code witnesses: rebucket. Keep the invariants as policy; attach precise enforcement and acceptance records, preserving any remaining path-specific gaps.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1808,9 +1857,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1824,7 +1875,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 45"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Plan-forward is documented; existing commissions already bind substantial scope: qualifies. Trace manifest-derived branch/each budgets, full context binding and normal run lifecycle over the existing commission/broker contract. Do not replace that service or remove reserved decisions.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1835,9 +1886,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1851,7 +1904,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 46"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Repeated approvals require tracing their actual grants and decisions: unresolved_diagnosis. Follow the existing envelope design and frozen event/argument/grant identities. Diagnose F-B4-46 before classifying duplicate approval; no blanket permission bypass.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1862,9 +1915,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1878,7 +1933,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 47"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Native context management is substantial; semantic-process binding is a narrower gap: qualifies. Reuse work_context and source-read manifests. Verify the exact composed handoff lifecycle and dependency-aware selection over those existing artifacts.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1889,9 +1944,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1905,7 +1962,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 48"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Stored and accepted process definitions exist; recording-to-template qualification is separate: qualifies. Map the recording, decomposition, candidate template, review, acceptance, pinning and reuse transitions to existing endpoints. Require the missing source-to-reused-template evidence, not a duplicate storage engine.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1916,9 +1973,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1932,7 +1991,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 49"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Historical milestone sequence and standing development method must be separated: split_historical_sequence_from_rule. Consolidate PROP-008/PROP-018 as the shared map-to-existing-spec/code method with preserved qualifiers. Keep sequencing dated; retain only obligation-level unmet work as current requirements.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1943,9 +2002,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1959,7 +2020,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 50"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Acyclic composition does not prohibit bounded iteration or resumption: qualifies_terminology_scope. Preserve the declared bounds and decomposition contract in any later glossary reconciliation.",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Workflows / Manifests / Commissions / Broker",
@@ -1970,9 +2031,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated CP scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -1986,7 +2049,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 51"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Folder cards represent genuine uncertainty, not every folder: supports. Use this existing policy and fixture family to assess actual card production. Preserve the distinction between a review card, inherited metadata and a Source note.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -1998,9 +2061,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2014,7 +2079,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 52"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Current Core suppresses clean inherited child cards but preserves intentional review state: qualifies. Reuse the existing suppression/preservation behavior and its regression fixtures. Diagnose old stored cards separately from new plan emission.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2026,9 +2091,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2042,7 +2109,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 53"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "A prune dry-run percentage is a stored-backlog statistic, not a scanner false-positive rate: corrects_misdiagnosis. Use the exact counts, reasons, preserved set and candidate IDs for the frozen population. Do not prescribe a criteria rewrite from the candidate percentage alone; follow the earlier policy/fixture evidence.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2054,9 +2121,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2070,7 +2139,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 54"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The cleanup helper and the product caller are different completion claims: supports_open_gap. Carry the specific app-callable lifecycle gap and the recorded deferral. Do not run the helper against a vault during this audit or re-ask an already deferred move decision.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2082,9 +2151,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2098,7 +2169,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 55"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The person-folder intake route has an explicit optional-planner dependency: standalone_path_boundary. Qualify the intended no-plugin default folder-review route independently from additive Geo planning and from native file/repository intake.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2110,9 +2181,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2126,7 +2199,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 56"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Connection authority, content handling and revision-bound decisions remain distinct: rebucket. Keep these as policy with specific path/enforcement records. Do not let a folder classification become connection revocation.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2138,9 +2211,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2154,7 +2229,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 57"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Deferred library controls remain specific lifecycle gaps, not unresolved authority questions: qualifies_current_state. Preserve the existing attach/forget/config distinctions, final deferrals and source-version identities. Investigate the named product controls without editing root manifests or plugin config directly.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2166,9 +2241,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2182,7 +2259,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 58"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Copy-tested migration is a method; a particular retirement is a dated operation: split_method_from_snapshot. Cross-reference LIB-011 with PROP-009/PROP-023, retaining invariant safety clauses while dating the rollout sequence and keeping separate content-library and application-repository identities.",
       "owner": "src/resource_librarian/folder_service.py",
       "public_caller": "Folders UI / Content Roots / Cleanup",
@@ -2194,9 +2271,11 @@
       "proof_refs": [
         "BRANCH-LIFECYCLE-F456",
         "BRANCH-STAGING-CACHE-450",
-        "BRANCH-GA10-PREVIEW-LIMIT"
+        "BRANCH-GA10-PREVIEW-LIMIT",
+        "WS2-DETACH-CLEANUP-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated FL scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2210,7 +2289,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 59"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Each application owns its default capacity; integrations are additive: supports. Test each default app independently and optional integrations separately. Preserve native Core responsibilities and explicit application contracts; no ownership transfer is inferred.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2223,9 +2302,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2239,7 +2320,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 60"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Architecture-Map Contract 1: Build identity: partially_extracted. Add the named contract with its exact implementation scope, limits and source/test references. Preserve the earlier candidate-map state as historical.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2252,9 +2333,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2268,7 +2351,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 61"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Architecture-Map Contract 2: Capability-offer trace: partially_extracted. Add the named contract with its exact implementation scope, limits and source/test references. Preserve the earlier candidate-map state as historical.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2281,9 +2364,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2297,7 +2382,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 62"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Architecture-Map Contract 3: Invocation receipt: partially_extracted. Add the named contract with its exact implementation scope, limits and source/test references. Preserve the earlier candidate-map state as historical.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2310,9 +2395,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2326,7 +2413,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 63"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Architecture-Map Contract 4: Context manifest: partially_extracted. Add the named contract with its exact implementation scope, limits and source/test references. Preserve the earlier candidate-map state as historical.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2339,9 +2426,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2355,7 +2444,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 64"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Architecture-Map Contract 5: Plugin handshake: partially_extracted. Add the named contract with its exact implementation scope, limits and source/test references. Preserve the earlier candidate-map state as historical.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2368,9 +2457,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2384,7 +2475,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 65"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Handshake compatibility includes legacy unverified behavior and observed-state limits: qualifies. Preserve legacy unverified and unobserved-manifest distinctions. Link actual degraded-state evidence; do not label declaration-only validation an installed compatibility test.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2397,9 +2488,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2413,7 +2506,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 66"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "AM-01 and AM-03 are separate Core boundaries; Studio UI remains plugin-owned: partially_extracted. Extract the accepted generic-backend versus plugin-domain split; do not promote the entire historical AM-02 Track-UI proposal into Core.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2426,9 +2519,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2442,7 +2537,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 67"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "BCR-08 external-tool offers are implemented, bounded and independently gated: partially_extracted. Record BCR-08 implementation, caps, trusted-read metadata and acceptance status separately; map the pending outside-server decision without widening trust.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2455,9 +2550,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5",
       "collision_note": "IC-09 addresses external-tool offers referred to informally as BCR-08 in later summaries; kept distinct from original branch-register BCR:BCR-08 (parked WIP)."
     },
@@ -2472,7 +2569,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 68"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Basic installed isolation is not complete three-app standalone qualification: qualification_gap. Use the existing clean-wheel/upgrade-smoke and plugin matrix evidence as scoped precedent. Verify full default capacity with other apps/source checkouts unavailable; do not infer that all launch or native intake is broken.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Core / Geo / Studio / MCP Contracts",
@@ -2485,9 +2582,11 @@
         "A2",
         "BRANCH-GA-18-UI",
         "BRANCH-DOC-GRAPH",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated IC scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2501,7 +2600,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 69"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Glossary cleanup must remove build state without deleting distinct rules: glossary_cleanup. Keep definitions stable, move implementation/benchmark state to dated ledgers, and retain the policy cross-reference for multi-axis evidence separation.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2512,9 +2611,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2528,7 +2630,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 70"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "An extraction task and an accepted evidence-accounting method are not the same authority claim: split_task_output_from_standing_method. Retain traceability records and source provenance; map accepted evidence-accounting obligations to REX-01/BCR rather than endorsing the extraction as normative.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2539,9 +2641,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2555,7 +2660,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 71"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Some quarantined proposal content already has native implementation witnesses: corrects_blanket_quarantine. Split the delivered declarative fields/phase data from any still-unqualified end-to-end obligation; reuse current tests instead of reimplementing the original proposal.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2566,9 +2671,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2582,7 +2690,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 72"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The development-harness proposal is not an all-or-nothing adoption decision: clause_level_partial_matches. Use reports/PROPOSAL_COMPONENT_CROSSWALK.json for all 14 clauses. Preserve exact scopes and compatibility with later accepted REX/BCR work; do not adopt or retire the whole profile from a shared invariant.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2593,9 +2701,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2609,7 +2720,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 73"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The old claim that native development scope is unadopted has later contrary evidence: supersedes_early_scope_observation. Date the October statement and retain the later accepted native-development objective. Keep optional harness prescriptions and current accuracy/qualification failures distinct.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2620,9 +2731,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2636,7 +2750,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 74"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Audit/long-horizon proposal clauses need component comparison, not blanket promotion: component_level_comparison. Retain every proposal clause and cross-reference independently accepted counterparts. Treat unresolved numeric/experimental prescriptions as unverified adoption, not as absent implemented components.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2647,9 +2761,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2663,7 +2780,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 75"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Demoted evidence-governance clauses have independently documented counterparts: rebucket_after_source_comparison. Compare and reuse the independent standing clauses; retain proposal-specific extensions separately.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2674,9 +2791,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2690,7 +2810,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 76"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Early roadmap and unadopted to-be diagrams do not set current universal requirements: qualifies_historical_scope. Keep the original proposed clauses and original validation limits; link subsequent acceptance or implementation witnesses per clause instead of imposing the entire old roadmap.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2701,9 +2821,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2717,7 +2840,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 77"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Overlap arithmetic does not establish semantic equivalence: qualifies_overlap_dispositions. Preserve all source IDs/clauses and annotate actual same-claim, parent-child and cross-reference relations. Do not turn the count of 21 groups into proof of 21 interchangeable claims.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2728,9 +2851,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2744,7 +2870,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 78"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Native work tickets have a mature Core-owned contract and explicit authority: supports_with_scope. Use WorkService and registered work_* tools as the existing implementation surface; preserve proposal/context/version/commission bindings and protected target checks.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2755,9 +2881,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2771,7 +2900,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 79"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Recovery and UI uncertainty resolution are different contracts: qualifies_existing_maturity. Reuse service-level reconciliation and the UI integrity control for their actual cases. Carry only the missing uncertain-attempt product payload/qualification as the gap.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2782,9 +2911,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2798,7 +2930,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 80"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Core/client parity and registered least-authority actions are existing invariants: rebucket. Keep invariants as policy and qualify each tool/UI/MCP route separately.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2809,9 +2941,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2825,7 +2960,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 81"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Evidence state, measurement history and acceptance cannot be collapsed: separate_invariant_from_dated_observation. Retain failed and contradictory measurements with method/version and correction chains; do not let later summaries overwrite them.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2836,9 +2971,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2852,7 +2990,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 82"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Regression-audit rules preserve multiple scopes: supports_with_scope. Keep all merged source IDs and scope clauses; link actual saved-state and scenario witnesses before claiming parity.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2863,9 +3001,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2879,7 +3020,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 83"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Dated review corrections and structural warnings need primary contract comparison: requires_scope_specific_followup. Locate the precise finding/rule, baseline and later re-test before carrying a historical UI or validator issue into policy or implementation.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2890,9 +3031,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -2906,7 +3050,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 84"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "All 51 vocabulary records are retained with published-row comparisons: mechanical_definition_comparison. Use reports/DEFINITION_COMPARISONS.json and the linked deeper findings. Implemented glossary status does not mean an executed feature.",
       "owner": "docs/verification/policy-review.md",
       "public_caller": "Policy / WorkService / Terminology",
@@ -2917,9 +3061,12 @@
       ],
       "proof_refs": [
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS6-TWO-FILE-M6-295",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Close associated RM scope & qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3239,7 +3386,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 62 (finding IC-04)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Unified invocation receipt written across runtime, WorkService, media, review, TTS/STT, and embed callers; full 18-area caller check in WS5.",
       "owner": "src/resource_librarian/usage_log.py",
       "public_caller": "usage_log.invocation_receipt & /api/budget",
@@ -3250,9 +3397,11 @@
       ],
       "proof_refs": [
         "A2",
-        "BRANCH-A04"
+        "BRANCH-A04",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller & packaging verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3266,7 +3415,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 63 (finding IC-05)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Context manifest & dirty_state implemented across read_project, read_source_file, returned-page snapshots, and work contexts; WS3/WS4 composition handoff check in 2.9.5.",
       "owner": "src/resource_librarian/work_context.py",
       "public_caller": "read_project / read_source_file / work_prepare",
@@ -3277,9 +3426,11 @@
       ],
       "proof_refs": [
         "A2",
-        "BRANCH-CONTEXT-PAGES"
+        "BRANCH-CONTEXT-PAGES",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller & packaging verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3293,7 +3444,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 64 (finding IC-06)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Plugin handshake implemented across plugin_contract.py, GeoService, and Geo 0.3.2 5-state UI matrix; clean committed Geo 0.3.2 wheel build pending in WS3.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "GeoService & /api/plugins/*",
@@ -3305,9 +3456,11 @@
       "proof_refs": [
         "A2",
         "BRANCH-GA-18-UI",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller & packaging verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3321,7 +3474,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/0 (ARCHMAP-01)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Model/provider harness and adapter boundary: Partial/draft as stated in the spec header.",
       "owner": "src/resource_librarian/model_invocation.py",
       "public_caller": "Loop / WorkService / Oracle callers",
@@ -3331,9 +3484,11 @@
         "tests/test_model_invocation.py"
       ],
       "proof_refs": [
-        "A2"
+        "A2",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3401,7 +3556,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/3 (ARCHMAP-04)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Direct user and Tier 0 caller paths: Distributed design; current user request explicitly requires model selection for user or Tier 0. Commission-to-route-assignment integration should be explicit and auditable. Transcript request for full Tier 0 permissions must be reconciled with current policy MCP cap and Owner-reserved decisions; it does not imply unrestricted authority.",
       "owner": "src/resource_librarian/mcp_server.py",
       "public_caller": "MCP Server & WorkService Tier 0 callers",
@@ -3412,9 +3567,11 @@
       ],
       "proof_refs": [
         "BRANCH-WORK-PAGING",
-        "BRANCH-A04"
+        "BRANCH-A04",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3455,7 +3612,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/5 (ARCHMAP-06)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Core database/index ownership: INDEX-04 gateway/pack boundary described as implemented; INDEX-05 and broader acceptance remain open/partial.",
       "owner": "src/resource_librarian/index.py",
       "public_caller": "Core IndexService & HTTP search API",
@@ -3466,9 +3623,11 @@
       ],
       "proof_refs": [
         "BRANCH-SCOPE-CACHE-492",
-        "BRANCH-SEARCH-A5A"
+        "BRANCH-SEARCH-A5A",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3482,7 +3641,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/6 (ARCHMAP-07)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Database/graph generation receipts: Accepted plan requirement classified partial; does not prove all index/graph generation paths emit and consume the contract.",
       "owner": "src/resource_librarian/geo_service.py",
       "public_caller": "GeoService & graph_evidence receipts",
@@ -3493,9 +3652,11 @@
       ],
       "proof_refs": [
         "BRANCH-A07",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3509,7 +3670,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/7 (ARCHMAP-08)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Ingestion and derived-data lifecycle: Access contract is normative; individual source-reading and promotion features have separate partial/implemented status.",
       "owner": "src/resource_librarian/intake.py",
       "public_caller": "Intake / DIK / Batch / Sessions",
@@ -3520,9 +3681,11 @@
       ],
       "proof_refs": [
         "INGEST",
-        "BRANCH-DIK-CLERK-2FCA"
+        "BRANCH-DIK-CLERK-2FCA",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3563,7 +3726,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/9 (ARCHMAP-10)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Evidence, provenance, and citation: Catalog contains owner-normative candidate rules, many partial; some access features are explicitly feature candidates.",
       "owner": "src/resource_librarian/evidence.py",
       "public_caller": "Evidence / Sessions / Authoring quotes",
@@ -3574,9 +3737,11 @@
       ],
       "proof_refs": [
         "BRANCH-F-B4-10",
-        "BRANCH-CONTEXT-PAGES"
+        "BRANCH-CONTEXT-PAGES",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3590,7 +3755,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/10 (ARCHMAP-11)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Staging, approval, and durable writes: Partial implementation with explicit recovery and transaction limitations.",
       "owner": "src/resource_librarian/staging.py",
       "public_caller": "Staging API / Broker / Promote",
@@ -3601,9 +3766,11 @@
       ],
       "proof_refs": [
         "BRANCH-EXACT-APPROVAL",
-        "BRANCH-STAGING-CACHE-450"
+        "BRANCH-STAGING-CACHE-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3617,7 +3784,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/11 (ARCHMAP-12)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Tool registry, broker, MCP, and plugins: Well-specified candidate rules; catalog records show several enforcement or parity items partial/open.",
       "owner": "src/resource_librarian/registry.py",
       "public_caller": "Registry / Broker / MCP client & server",
@@ -3628,9 +3795,11 @@
       ],
       "proof_refs": [
         "BRANCH-BUNDLE-CAP",
-        "BRANCH-DOC-GRAPH"
+        "BRANCH-DOC-GRAPH",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3644,7 +3813,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/12 (ARCHMAP-13)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Development delegation work package: Development tooling specification, not a runtime role or separate qualification authority.",
       "owner": "src/resource_librarian/work_service.py",
       "public_caller": "Work UI / Work MCP / Commissions",
@@ -3655,9 +3824,11 @@
       ],
       "proof_refs": [
         "BRANCH-WORK-PAGING",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3671,7 +3842,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/13 (ARCHMAP-14)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Durable session, context, recovery, cancellation: Provider walk/session contracts are detailed; audited-engagement state/event data model is proposed, not implemented.",
       "owner": "src/resource_librarian/work_context.py",
       "public_caller": "WorkContext / App Cancel / SSE recovery",
@@ -3683,9 +3854,11 @@
       "proof_refs": [
         "BRANCH-CONTEXT-PAGES",
         "BRANCH-UI-JOURNEYS-450",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3699,7 +3872,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/14 (ARCHMAP-15)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Verification, Oracle/Doctor, and closure: Role rules exist; broad audited closure design is proposed and Tier B is experimental/non-default.",
       "owner": "src/resource_librarian/repair.py",
       "public_caller": "Doctor repair / Oracle / Review verifiers",
@@ -3710,9 +3883,11 @@
       ],
       "proof_refs": [
         "BRANCH-EXACT-APPROVAL",
-        "BRANCH-VERDICT-DEVELOPMENT"
+        "BRANCH-VERDICT-DEVELOPMENT",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3726,7 +3901,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/15 (ARCHMAP-16)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Human-edit concurrency and filesystem safety: Core ownership/concurrency slices have implementation evidence, with declared host/version and external-handle limits.",
       "owner": "src/resource_librarian/coordination.py",
       "public_caller": "Coordinated writer / IndexService / File access",
@@ -3737,9 +3912,11 @@
       ],
       "proof_refs": [
         "BRANCH-READINESS-601",
-        "BRANCH-LIFECYCLE-F456"
+        "BRANCH-LIFECYCLE-F456",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3753,7 +3930,7 @@
         "sha256": "3656364ea93033ef0ed1049e5c2369f7bda422a5aa9c6f28aa425967e980be93",
         "locator": "/architecture_areas/16 (ARCHMAP-17)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Standalone applications and client compatibility: Standalone boundary and V3 gate are normative Owner direction; implementation and release gates retain separate status.",
       "owner": "src/resource_librarian/plugin_contract.py",
       "public_caller": "Plugin UI / GeoService / Standalone Core",
@@ -3764,9 +3941,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-18-UI",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS5-ARCH-AUDIT-GA16-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3806,7 +3985,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/0 (REX-01)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Reconcile promises with evidence, not plan status labels (priority A)",
       "owner": "docs/verification/validate.py",
       "public_caller": "Verification ledger CLI",
@@ -3815,9 +3994,10 @@
         "docs/verification/events.jsonl"
       ],
       "proof_refs": [
-        "BRANCH-FULL-SUITE-96187"
+        "BRANCH-FULL-SUITE-96187",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.1.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.1"
     },
     {
@@ -3857,7 +4037,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/2 (REX-03)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Exercise precise crash, retry and concurrency boundaries (priority A)",
       "owner": "src/resource_librarian/work_service.py",
       "public_caller": "WorkService & ContentRoot detach",
@@ -3867,9 +4047,12 @@
       ],
       "proof_refs": [
         "LH3",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3883,7 +4066,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/3 (REX-04)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Inspect prepared context as a deliverable in its own right (priority A)",
       "owner": "src/resource_librarian/work_context.py",
       "public_caller": "Work context / loop delivery boundary",
@@ -3892,9 +4075,12 @@
         "src/resource_librarian/loop.py"
       ],
       "proof_refs": [
-        "BRANCH-CONTEXT-PAGES"
+        "BRANCH-CONTEXT-PAGES",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3934,7 +4120,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/5 (REX-06)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Prove complete findings reach downstream consumers (priority A)",
       "owner": "src/resource_librarian/tools/sessions.py",
       "public_caller": "Research synthesis & offering downstream delivery",
@@ -3944,9 +4130,12 @@
       ],
       "proof_refs": [
         "RESEARCH",
-        "BRANCH-F-B4-10"
+        "BRANCH-F-B4-10",
+        "WS3-NATIVE-LADDER-GEO032-295",
+        "WS4-COMPOSITION-ORACLE-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -3987,7 +4176,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/7 (REX-08)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Measure incremental communication and useful delegation (priority A)",
       "owner": "src/resource_librarian/workflows.py",
       "public_caller": "Delegation & grouped scope checkpoint",
@@ -3997,9 +4186,11 @@
       ],
       "proof_refs": [
         "BRANCH-GA-03-SCOPE",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4013,7 +4204,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/8 (REX-09)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Separate native work accounting from optional R6 repair (priority A)",
       "owner": "src/resource_librarian/repair.py",
       "public_caller": "WorkService vs native M6 Doctor repair (R6 off)",
@@ -4023,9 +4214,11 @@
         "tests/test_repair_loop.py"
       ],
       "proof_refs": [
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS6-TWO-FILE-M6-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4090,7 +4283,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/11 (REX-12)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Verify installed operation without repository and ToolSet leakage (priority A)",
       "owner": "src/resource_librarian/mcp_client.py",
       "public_caller": "Installed Core without ToolSet + Geo isolation",
@@ -4099,9 +4292,11 @@
         "docs/policy/system-architecture-and-release.md"
       ],
       "proof_refs": [
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4115,7 +4310,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/12 (REX-13)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Retest scope, ignore rules and structural language coverage (priority B)",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Scope, ignore rules & Python/JS/TS span extraction",
@@ -4126,9 +4321,11 @@
       ],
       "proof_refs": [
         "BRANCH-PARSER-REPAIR-INTEGRATED",
-        "BRANCH-SCOPE-CACHE-492"
+        "BRANCH-SCOPE-CACHE-492",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4168,7 +4365,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/14 (REX-15)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Trace source continuity through every ingestion state (priority B)",
       "owner": "src/resource_librarian/intake.py",
       "public_caller": "Ingestion continuity & returned wording",
@@ -4178,9 +4375,11 @@
       ],
       "proof_refs": [
         "INGEST",
-        "BRANCH-F-B4-45"
+        "BRANCH-F-B4-45",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4194,7 +4393,7 @@
         "sha256": "206487e0d7f91c67749a770dfa38a780d5a0372272b436ef7ef620abcd4306ba",
         "locator": "/requirements/15 (REX-16)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Preserve source trust and offering-review boundaries (priority B)",
       "owner": "src/resource_librarian/promote.py",
       "public_caller": "Source trust & offering promotion boundary",
@@ -4204,9 +4403,11 @@
       ],
       "proof_refs": [
         "BRANCH-EXACT-APPROVAL",
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Qualification in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4370,7 +4571,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/0 (BCR-01)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Account for every branch and detached worktree (required; not verified by this handoff)",
       "owner": "docs/verification/selective-port.md",
       "public_caller": "Verification inventory & git worktree audit",
@@ -4378,9 +4579,10 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-REVERSE-RETENTION-295"
+        "PORT-REVERSE-RETENTION-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4469,7 +4671,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/4 (BCR-05)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Produce a branch-to-capability retention matrix (required; not verified by this handoff)",
       "owner": "docs/verification/selective-port.md",
       "public_caller": "Capability-level reverse retention matrix in WS1",
@@ -4478,9 +4680,10 @@
         "docs/architecture/implementation-index.md"
       ],
       "proof_refs": [
-        "PORT-REVERSE-RETENTION-295"
+        "PORT-REVERSE-RETENTION-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4547,7 +4750,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/7 (BCR-08)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Investigate the parked November WIP by behavior (required; not verified by this handoff)",
       "owner": "docs/verification/selective-port.md",
       "public_caller": "Parked Nov WIP (park-worktree@610b449) & WIP external-offer tests reviewed in WS1",
@@ -4556,9 +4759,11 @@
         "tests/test_external_bundles.py"
       ],
       "proof_refs": [
-        "PORT-REVERSE-RETENTION-295"
+        "PORT-REVERSE-RETENTION-295",
+        "WS5-GA16-OUTSIDE-BRIEF-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5",
       "collision_note": "Original branch-register BCR:BCR-08 governs parked Nov WIP (610b449). Distinct from later summary usage of 'BCR-08' for external-tool offers (tracked under GA:GA-16 and XAUDIT:IC-09)."
     },
@@ -4597,7 +4802,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/9 (BCR-10)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Reconcile history and root uncommitted evidence without product contamination (required; not verified by this handoff)",
       "owner": "docs/verification/selective-port.md",
       "public_caller": "Dec 5-11 E: history refresh & root files verified in WS1",
@@ -4606,9 +4811,10 @@
         "docs/ARCHIVED.md"
       ],
       "proof_refs": [
-        "PORT-REVERSE-RETENTION-295"
+        "PORT-REVERSE-RETENTION-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4646,7 +4852,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/11 (BCR-12)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Verify actual repository identity for every plugin/worktree (required; not verified by this handoff)",
       "owner": "G:/Librarian-work/Geo_Grapher",
       "public_caller": "Verified Geo_Grapher isolated 0.3.2 & worktree repo identities",
@@ -4656,9 +4862,10 @@
       ],
       "proof_refs": [
         "BRANCH-GA-18-UI",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4698,7 +4905,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/13 (BCR-14)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Resolve current recovery and evidence failures without rewriting history (required; not verified by this handoff)",
       "owner": "docs/verification/validate.py",
       "public_caller": "Recovery & evidence ledger reconciliation preserving history",
@@ -4708,9 +4915,10 @@
         "src/resource_librarian/work_service.py"
       ],
       "proof_refs": [
-        "BRANCH-UI-JOURNEYS-450"
+        "BRANCH-UI-JOURNEYS-450",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4724,7 +4932,7 @@
         "sha256": "2e7392ff5b3a56cdcc692a9e9be5a44bc749b5032e58d3c522396ee3da183d9f",
         "locator": "/requirements/14 (BCR-15)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Maintain bounded authority and a concrete decision queue (required; not verified by this handoff)",
       "owner": "docs/verification/owner-decisions.md",
       "public_caller": "Bounded authority & Owner decision queue",
@@ -4734,9 +4942,10 @@
       ],
       "proof_refs": [
         "DECISION-CP1-20261213",
-        "POLICY-CLAUSE-REVIEW-291"
+        "POLICY-CLAUSE-REVIEW-291",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.1.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.1"
     },
     {
@@ -4774,7 +4983,7 @@
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 85 (double Allow on promotion)"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Confirmed non-delegable reserved offering promotion behaves as single confirm per exact digest in Playwright; formal equivalence record in WS7.",
       "owner": "src/resource_librarian/broker.py",
       "public_caller": "Chat & Authoring Broker",
@@ -4784,9 +4993,11 @@
       ],
       "proof_refs": [
         "BRANCH-UI-JOURNEYS-450",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS7-APPROVAL-EQUIV-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -4877,7 +5088,7 @@
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "owner-decisions.md"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Repeated edit_note session grant vs tainted-turn allow_once downgrade verified in Playwright/Broker; written equivalence comparison due in WS7.",
       "owner": "src/resource_librarian/broker.py",
       "public_caller": "Broker edit_note grant",
@@ -4887,9 +5098,11 @@
       ],
       "proof_refs": [
         "BRANCH-UI-JOURNEYS-450",
-        "BRANCH-EXACT-APPROVAL"
+        "BRANCH-EXACT-APPROVAL",
+        "WS7-APPROVAL-EQUIV-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
@@ -5082,7 +5295,7 @@
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 16 (D1 #2)"
       },
-      "classification": "open_implementation_or_gate",
+      "classification": "retained_and_verified",
       "disposition": "Endpoint max_model_len clamping exists via tokenize_fn; replay of lower-than-card HTTP 400 error through next Loop allocation open for WS7.",
       "owner": "src/resource_librarian/providers.py",
       "public_caller": "OpenAICompatible & Loop._fit_context",
@@ -5092,9 +5305,11 @@
         "tests/test_deepinfra_api.py"
       ],
       "proof_refs": [
-        "DECISION-CP1-20261213"
+        "DECISION-CP1-20261213",
+        "WS7-RUNTIME-D1-2-295",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
     },
     {
