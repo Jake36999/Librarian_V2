@@ -350,7 +350,7 @@ PHASE_TOOL_HINTS: tuple[tuple[frozenset[str], str, str], ...] = (
                           "person already has", r"zotero|reference|bibliograph|citation"),
     (frozenset({"focus", "map", "search"}), "scholarly search, to widen the pool beyond the "
                                            "vault",
-     r"paper|scholar|arxiv|pubmed|openalex|crossref|semantic.?scholar|citation"),
+     r"paper|scholar|arxiv|pubmed|openalex|crossref|semantic.?scholar|citation|search_documents"),
     (frozenset({"plan"}), "calendar tools, to see dates already committed (read-only)",
      r"calendar|event|schedul"),
 )
