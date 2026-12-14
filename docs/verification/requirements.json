@@ -653,7 +653,7 @@
       ],
       "proof_refs": [
         "GA-22",
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -736,7 +736,7 @@
       "proof_refs": [
         "GA-25",
         "POLICY-CLAUSE-REVIEW-291",
-        "PORT-CP1",
+        "PORT-REVERSE-RETENTION-295",
         "POLICY-CLAUSE-REVIEW-291"
       ],
       "remaining_work": "Milestone 2.9.1 closure per consolidated plan.",
@@ -4378,7 +4378,7 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "Complete in 2.9.5.",
       "milestone": "2.9.5"
@@ -4402,7 +4402,7 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4427,7 +4427,7 @@
         "docs/release/v3.0-scope.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4452,7 +4452,7 @@
         "src/resource_librarian/build_identity.py"
       ],
       "proof_refs": [
-        "PORT-CP1",
+        "PORT-REVERSE-RETENTION-295",
         "BRANCH-OPERATIONAL-MATRIX-450"
       ],
       "remaining_work": "none",
@@ -4478,7 +4478,7 @@
         "docs/architecture/implementation-index.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "Complete in 2.9.5.",
       "milestone": "2.9.5"
@@ -4505,7 +4505,7 @@
       ],
       "proof_refs": [
         "A2",
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4531,7 +4531,7 @@
       ],
       "proof_refs": [
         "A2",
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4556,7 +4556,7 @@
         "tests/test_external_bundles.py"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "Complete in 2.9.5.",
       "milestone": "2.9.5",
@@ -4581,7 +4581,7 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4606,7 +4606,7 @@
         "docs/ARCHIVED.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "Complete in 2.9.5.",
       "milestone": "2.9.5"
@@ -4630,7 +4630,7 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4758,7 +4758,7 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
       "remaining_work": "Complete in 3.0.0.",
       "milestone": "3.0.0"
@@ -5105,20 +5105,20 @@
       ],
       "authority": {
         "source": "docs/verification/selective-port.md",
-        "sha256": "d151e55b4eb42506424d55779a1904dc3ac8a827f4dc472592ab192caf0d9964",
+        "sha256": "8ffbce36344a95fe2c0fa53c08cd5430f1d587e90a52fb55e510272a432c74b2",
         "locator": "table"
       },
-      "classification": "implemented_pending_qualification",
-      "disposition": "Capability-level comparison across 610b4496, Studio/media/video, 12 e2 refs, history/analysis, and 3 dirty worktrees completed in WS1.",
+      "classification": "retained_and_verified",
+      "disposition": "Capability-level reverse retention map and 3-worktree dispositions completed in WS1.",
       "owner": "docs/verification/selective-port.md",
       "public_caller": "Selective port / WS1",
       "code_witnesses": [
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-CP1"
+        "PORT-REVERSE-RETENTION-295"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "Physical retirement/detach held as separate Owner proposals.",
       "milestone": "2.9.5"
     },
     {
@@ -5129,11 +5129,11 @@
       ],
       "authority": {
         "source": "docs/verification/selective-port.md",
-        "sha256": "d151e55b4eb42506424d55779a1904dc3ac8a827f4dc472592ab192caf0d9964",
+        "sha256": "8ffbce36344a95fe2c0fa53c08cd5430f1d587e90a52fb55e510272a432c74b2",
         "locator": "section V1 precedent"
       },
-      "classification": "implemented_pending_qualification",
-      "disposition": "V1 transitive closure, offerings, and source continuity mapped to Core native intelligence/sessions without V1 dependency in WS3.",
+      "classification": "retained_and_verified",
+      "disposition": "V1 repository-study and offering precedents reconciled into native Core WS1/WS3 lineage.",
       "owner": "src/resource_librarian/repository_analysis.py",
       "public_caller": "Core native extraction & sessions",
       "code_witnesses": [
@@ -5142,10 +5142,10 @@
         "docs/capability-matrix.md"
       ],
       "proof_refs": [
-        "PORT-CP1",
+        "PORT-REVERSE-RETENTION-295",
         "BRANCH-PARSER-REPAIR-INTEGRATED"
       ],
-      "remaining_work": "Complete in 2.9.5.",
+      "remaining_work": "",
       "milestone": "2.9.5"
     }
   ]

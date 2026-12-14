@@ -7,9 +7,9 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | Dimension | Bucket | Count |
 |---|---|---:|
 | Classification | accepted_disposition_or_retired | 4 |
-| Classification | implemented_pending_qualification | 119 |
+| Classification | implemented_pending_qualification | 117 |
 | Classification | open_implementation_or_gate | 20 |
-| Classification | retained_and_verified | 45 |
+| Classification | retained_and_verified | 47 |
 | Milestone | 2.9.1 | 52 |
 | Milestone | 2.9.5 | 101 |
 | Milestone | 2.9.9 | 30 |
@@ -63,7 +63,7 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | C | Historical archive and held live actions | historical | Changed library or worktree state |
 | OWNER-CP1 | Owner decisions and controlling denominators | recorded (STALE; NON-AUTHORITATIVE) | Explicit Owner amendment |
 | POLICY-CP1 | Six-file reconciliation for Owner review | recorded (SUPERSEDED BY POLICY-CLAUSE-REVIEW-291) | Rule, conflicting source or Owner clarification |
-| PORT-CP1 | Retained ref and capability comparison | recorded | New ref, dirty bytes, caller or evidence |
+| PORT-CP1 | Retained ref and capability comparison | recorded (SUPERSEDED BY PORT-REVERSE-RETENTION-295) | New ref, dirty bytes, caller or evidence |
 | BRANCH-WORK-PAGING | Work contract paging, role readiness, advancing read_project cursor | Offline: 85 passed | Work schema, Work client or registry read-allocation changes |
 | BRANCH-F-B4-10 | Code-graph candidates and application evidence | Offline: 36 passed | Geo handles, repository locators, session scoping or application provenance changes |
 | BRANCH-F-B4-45 | Clerk excerpts, overlength handling and single draft review | Offline: 53 passed | Clerk schema, review policy, staging behavior or batch retries |
@@ -95,3 +95,4 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | DECISION-CP1-20261213 | Superseding Owner decisions: $6.00 r3 ceiling with $1.50 reserve preserved, isolated Geo 0.3.2 compatibility build, controlling 6 sustained V3 bars | recorded | Explicit Owner amendment |
 | CI-49024479814 | Hosted GitHub Actions Core CI run 49024479814 passed 8/8 jobs at codex/checkpoint-1-v291@e1568a45 | Passed 8/8 hosted CI jobs (3 Python core suites, 3 wheel smokes, adapters, slow-scale) | Subsequent commit, packaging or workflow changes |
 | POLICY-CLAUSE-REVIEW-291 | Clause-level reconciliation of all 6 policy/terminology files, 14-clause DEV-01..DEV-14 harness crosswalk, STT/ticket prose, and 5 preserved archive links | Reconciled 2.9.1 documentation and clause inventory; 5 archive links preserved | Policy file, terminology, harness profile or release doc changes |
+| PORT-REVERSE-RETENTION-295 | WS1 complete capability-level reverse retention map across 610b4496, Studio/media/video branches, 12 e2 refs, 0381e251, Dec 5-11 history refresh (28/28 transcripts), V1 precedent, and 3 dirty worktrees | recorded | New branch/ref, modified worktree, or changed V3 disposition |
