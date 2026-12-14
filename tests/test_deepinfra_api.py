@@ -380,3 +380,73 @@ def test_budget_and_reconcile_http_routes(vault, tmp_path, monkeypatch) -> None:
     finally:
         server.shutdown()
         app.close_runtime()
+
+
+def test_http_400_lower_than_card_replays_into_next_loop_allocation(vault, monkeypatch) -> None:
+    """D1 #2: lower-than-card HTTP 400 cap recorded on OpenAICompatible replays through wrappers into Loop._fit_context()."""
+    import io
+    import json as json_mod
+    import urllib.request
+    from resource_librarian.agent_runtime import SMALL_WINDOW_CAP
+    from resource_librarian.hosts import Host, HostLimiter, LimitedProvider
+
+    model = "deepseek/d1-replay-test"
+    url = "https://api.deepinfra.com/v1/openai/chat/completions"
+
+    class _Resp:
+        def __init__(self, payload: dict):
+            self._data = json_mod.dumps(payload).encode("utf-8")
+            self.headers = {"x-request-id": "req-d1-2"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self._data
+
+    calls = {"n": 0}
+
+    def fake_urlopen(req, timeout=120):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            body = b'{"error": {"message": "This model\'s maximum context length is 16384 tokens."}}'
+            raise urllib.error.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(body))
+        return _Resp({
+            "id": "chatcmpl-d1",
+            "model": model,
+            "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 2},
+        })
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    with providers._OBSERVED_LIMITS_LOCK:
+        providers._OBSERVED_CONTEXT_LIMITS.pop(("deepinfra", model.casefold()), None)
+        providers._OBSERVED_CONTEXT_LIMITS.pop(("preset-deepinfra", model.casefold()), None)
+
+    inner = OpenAICompatible("https://api.deepinfra.com/v1/openai", model=model, name="custom-gateway")
+    host = Host("preset-deepinfra", "DeepInfra", "openai", "https://api.deepinfra.com/v1/openai").normalise()
+    wrapped = LimitedProvider(inner, host, HostLimiter())
+
+    # First call hits HTTP 400 (lower than 131072 card); OpenAICompatible._send_rendered records 16384.
+    with pytest.raises(providers.ProviderError, match="16384"):
+        wrapped.chat("sys", [{"role": "user", "content": "hi"}], [], max_tokens=256)
+    assert calls["n"] == 1
+    assert providers.observed_context_limit("deepinfra", model) == 16384
+
+    # Next Loop wraps the same LimitedProvider/OpenAICompatible chain and must clamp to 16384.
+    loop = Loop(vault, wrapped, tier="contribute", extras={"use_tool_bundles": True})
+    loop.context_limit = 131072
+    loop.profile_output_budget = 2048
+    _, _, fit = loop._fit_context("System prompt.", [{"role": "user", "content": "What notes exist?"}],
+                                 loop.tools())
+    assert fit["bound"] == 16384
+    assert fit["bound_source"] == "observed_limit"
+    assert len(loop.tools()) <= SMALL_WINDOW_CAP
+
+    # Subsequent call on wrapped succeeds without hitting the old 131072 overshoot.
+    reply = wrapped.chat("sys", [{"role": "user", "content": "ok"}], [], max_tokens=256)
+    assert reply.text == "ok"
+    assert calls["n"] == 2

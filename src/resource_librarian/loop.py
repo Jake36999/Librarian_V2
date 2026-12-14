@@ -813,14 +813,34 @@ class Loop:
         return True, ""
 
     def _effective_context_limit(self) -> tuple[int, str]:
-        from .providers import observed_context_limit
+        from .providers import is_deepinfra, observed_context_limit
         base = int(self.context_limit or 0) or DEFAULT_CONTEXT_TOKENS
         base_source = "route" if self.context_limit else "default"
-        model = str(getattr(self.provider, "model", "") or "")
-        host = str(getattr(getattr(self.provider, "host", None), "id", "") or getattr(self.provider, "name", "") or "")
-        observed = observed_context_limit(host, model)
-        if observed > 0 and observed < base:
-            return observed, "observed_limit"
+        models: list[str] = []
+        hosts: list[str] = []
+        seen: set[int] = set()
+        carrier: Any = self.provider
+        while carrier is not None and id(carrier) not in seen:
+            seen.add(id(carrier))
+            m = str(getattr(carrier, "model", "") or "")
+            if m and m not in models:
+                models.append(m)
+            for h in (
+                getattr(getattr(carrier, "host", None), "id", ""),
+                getattr(carrier, "name", ""),
+                "deepinfra" if is_deepinfra(str(getattr(carrier, "base_url", "") or "")) else "",
+            ):
+                hs = str(h or "")
+                if hs and hs not in hosts:
+                    hosts.append(hs)
+            carrier = getattr(carrier, "provider", None)
+        limits = [
+            obs for h in hosts for m in models
+            for obs in (observed_context_limit(h, m),)
+            if obs > 0 and obs < base
+        ]
+        if limits:
+            return min(limits), "observed_limit"
         return base, base_source
 
     def _tokenize_payload(self, system: str, view: list[dict[str, Any]], tools: list[ToolDef],
