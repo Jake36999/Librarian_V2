@@ -121,6 +121,26 @@ class Artifacts:
         return json.loads(data)
 
 
+def load_verified_artifact(ctx: Any, handle: str) -> tuple[Any, list[dict[str, Any]]]:
+    """Load a `work:` artifact and re-check every embedded `_access_sources` read."""
+    value = Artifacts(ctx.vault).get(handle)
+    provenance: list[dict[str, Any]] = []
+    for source in value.get("_access_sources", []) if isinstance(value, dict) else []:
+        name = source["tool"]
+        spec = REGISTRY.get(name)
+        if spec.effect != "read" or name == "read_result":
+            raise Refusal("WORK_ARTIFACT_ACCESS", "artifact contains an invalid source read")
+        child = replace(ctx, session=None, extras={**ctx.extras, "reference_rehydration": name})
+        checked = REGISTRY.call(name, source["arguments"], child)
+        if checked.get("error") or checked.get("structured_result_withheld"):
+            raise Refusal("WORK_ARTIFACT_ACCESS", "current source access does not permit this artifact")
+        from .access import result_access
+        provenance.extend(result_access(spec, source["arguments"], checked, child)["sources"])
+    if not provenance:
+        provenance = [{"handle": handle, "authorship": "generated"}]
+    return value, provenance
+
+
 def parse_status(suffix: str, raw: bytes) -> str:
     """What was actually parsed. A status never claims a parse that did not run."""
     suffix = suffix.lower()

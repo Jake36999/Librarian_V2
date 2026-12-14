@@ -1135,12 +1135,12 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1233,
+        "line": 1397,
         "symbol": "compare_project_components"
       },
       "fingerprint": {
-        "source_sha256": "79281f0545154a6233647c14a10a2ce346566f349511bfd502ffe4ba5be9fe14",
-        "schema_sha256": "9045f9e75519ea4ee4699b6900549f50e8d4e1a01c85bb4190a2c6a92916ea67",
+        "source_sha256": "fd51869be457a558463f0518dbff4b91f5cf08b820ec2242c999efbd34679fbe",
+        "schema_sha256": "38ddf9774f77fd06db8d1d9f046f9e077d4258804c7960bb3bd9a87befc182f4",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -1163,12 +1163,12 @@
       "fixes": [],
       "evidence": {
         "path": "src/resource_librarian/tools/sessions.py",
-        "line": 1283,
+        "line": 1446,
         "symbol": "compare_repository_to_project"
       },
       "fingerprint": {
-        "source_sha256": "8f201368f70e45c2eb2acfb1b4f0c416d819951ef55dafcfbbca6bcf1f7f2b0a",
-        "schema_sha256": "b547e421eea6716fcc4f508494678e3b67fc655634ba6c0a6f84bbc93aca75e6",
+        "source_sha256": "f302dfbeafed4826a347fcac7a7e0203c2518d8b763d3b3bfcbe4a457cb4ee3a",
+        "schema_sha256": "5efe1b991c5c5d6994076ae657183420e5f048bf08917b29bf7e784427710fd1",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -4196,7 +4196,7 @@
         "symbol": "read_result"
       },
       "fingerprint": {
-        "source_sha256": "44afb19d75014a816fd2a28e8bc0d636c37feda0e21e7fcaa83a3353489facf8",
+        "source_sha256": "c657454b4a785f1d5604d09c58e6ef6bb94eb85d060dc1c04279508535e47b36",
         "schema_sha256": "d0b0e1b764449a6e155c99adb5691e84c3869e98fa6d98df948cebbdae7ffb34",
         "effect": "read",
         "open_world": false,
@@ -4367,6 +4367,34 @@
         "sessionless": false
       },
       "reason": "Control/receipt/configuration or counts; not counted as a content-access pass."
+    },
+    {
+      "tool": "record_project_rung",
+      "minimum_tier": "contribute",
+      "actors": [
+        "person",
+        "lead (bundle/profile-gated)",
+        "external agent (MCP tier-capped)"
+      ],
+      "returns_content": false,
+      "authorship_may_return": [],
+      "authorship_explicit": null,
+      "status": "n/a",
+      "fixes": [],
+      "evidence": {
+        "path": "src/resource_librarian/tools/sessions.py",
+        "line": 1299,
+        "symbol": "record_project_rung"
+      },
+      "fingerprint": {
+        "source_sha256": "c82e56d0de4b86878961fce6b3efe476c46b28b62246ac2d5908b153299eda4e",
+        "schema_sha256": "e12f4a6d7417f9e12b87594d8d2e3c9bbeb09b0c1046823367a29564dbc34957",
+        "effect": "write",
+        "open_world": false,
+        "external": false,
+        "sessionless": false
+      },
+      "reason": "Returns durable artifact reference and epistemic/revision metadata only; source reads revalidate via REGISTRY."
     },
     {
       "tool": "record_synthesis",

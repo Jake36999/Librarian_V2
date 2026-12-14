@@ -11,6 +11,7 @@ import json
 import re
 import threading
 from contextvars import ContextVar
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -1235,13 +1236,174 @@ def project_map(ctx: Context, project: str = "", kind: str = "", limit: int = 60
             "next_relation_offset": relation_end if relation_end < len(relations) else None}
 
 
+_PROJECT_RUNGS = ("component_purpose", "impact_and_counterfactual", "application_synthesis_patterns")
+_CLAIM_KINDS = ("observation", "interpretation", "counterfactual")
+
+
+def _validate_upstream_rungs(ctx: Context, upstream_rungs: list[str] | None, *,
+                             required_rungs: tuple[str, ...] = ()) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    from ..work_context import load_verified_artifact
+    refs = list(dict.fromkeys(str(r).strip() for r in (upstream_rungs or []) if str(r).strip()))
+    if len(refs) > 20:
+        raise TypeError("at most 20 upstream rung artifacts may be linked")
+    loaded: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+    seen_rungs: set[str] = set()
+    for ref in refs:
+        payload, _ = load_verified_artifact(ctx, ref)
+        if not isinstance(payload, dict) or payload.get("kind") != "project_rung" or payload.get("rung") not in _PROJECT_RUNGS:
+            raise TypeError(f"{ref!r} is not a valid project_rung artifact")
+        seen_rungs.add(payload["rung"])
+        loaded.append({"artifact": ref, "rung": payload["rung"], "project": payload.get("project"),
+                       "component_id": payload.get("component_id"), "revision": payload.get("source_revision")})
+        for src in payload.get("_access_sources", []):
+            if src not in sources:
+                sources.append(src)
+    missing = [r for r in required_rungs if r not in seen_rungs]
+    if missing:
+        raise TypeError(f"missing required verified upstream rung(s): {', '.join(missing)}")
+    return loaded, sources
+
+
+def _verified_project_read_source(ctx: Context, project: str, locator: str) -> tuple[str, dict[str, Any]] | None:
+    if not locator.startswith("project:"):
+        return None
+    rel = locator[len("project:"):]
+    from .browse import STRUCTURAL_DOT_DIRS
+    from ..credentials import credential_path
+    root = _project_root(ctx, project)
+    target = (root / rel).resolve()
+    if credential_path(rel) or credential_path(target) or root not in target.parents or not target.is_file():
+        raise Refusal("EVIDENCE_QUOTE_VERIFIED", f"project evidence locator {locator!r} is outside the project or missing")
+    if any(part in STRUCTURAL_DOT_DIRS or part == "librarian-app" for part in target.relative_to(root).parts):
+        raise Refusal("EVIDENCE_QUOTE_VERIFIED", f"project evidence locator {locator!r} points to restricted state")
+    import os
+    norm_rel = target.relative_to(root).as_posix()
+    root_sha256 = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf8")).hexdigest()
+    offset = 0
+    if ctx.session:
+        events = _store(ctx).events(ctx.session)
+        pages = [e for e in events if e.get("type") == "project_page_returned"
+                 and e.get("project") == project and e.get("path") == norm_rel
+                 and e.get("root_sha256") == root_sha256]
+        if not pages:
+            raise Refusal("EVIDENCE_QUOTE_VERIFIED", f"read {locator!r} with read_project in this session before citing it")
+        offset = int(pages[-1].get("offset") or 0)
+    args = {"project": project, "path": norm_rel, "offset": offset}
+    verify_ctx = replace(ctx, session=None)
+    read = REGISTRY.call("read_project", args, verify_ctx)
+    if "error" in read or read.get("structured_result_withheld"):
+        raise Refusal("WORK_ARTIFACT_ACCESS", f"cannot verify {locator!r} under current project access")
+    return str(read.get("sha256") or ""), {"tool": "read_project", "arguments": args}
+
+
+@tool("record_project_rung", tier="contribute", effect="write", scope="library", needs_projects=True,
+      card=Card("Record a durable, provenance-bound GA-08 native ladder rung (purpose, impact/counterfactual, or synthesis)",
+                "after reading project_map and read_project pages for a selected component",
+                "Keeps observations, interpretations and counterfactuals distinct, pins revision/map/page evidence, and revalidates access on reopening."))
+def record_project_rung(ctx: Context,
+                        rung: Literal["component_purpose", "impact_and_counterfactual", "application_synthesis_patterns"],
+                        project: str, component_id: str, claims: list[dict],
+                        coverage: dict, omissions: list[str], uncertainty: str,
+                        derivation_links: list[str] | None = None, component_offset: int = 0) -> dict:
+    """Persist Rung 3, 4, or 5 of the native repository-to-offering ladder with fail-closed lineage."""
+    from .. import __version__
+    from ..work_context import Artifacts
+    if rung not in _PROJECT_RUNGS:
+        raise TypeError(f"rung must be one of {_PROJECT_RUNGS}")
+    if not str(project).strip() or not str(component_id).strip():
+        raise TypeError("project and exact component_id are required")
+    if type(component_offset) is not int or component_offset < 0:
+        raise TypeError("component_offset must be a non-negative integer")
+    if not isinstance(claims, list) or not claims:
+        raise TypeError("claims must be a non-empty list keeping observation, interpretation and counterfactual distinct")
+    if not isinstance(coverage, dict) or not coverage:
+        raise TypeError("coverage must be a non-empty dictionary describing examined scope")
+    if not isinstance(omissions, list) or not all(isinstance(o, str) for o in omissions):
+        raise TypeError("omissions must be a list of strings (may be empty)")
+    if not isinstance(uncertainty, str) or not uncertainty.strip():
+        raise TypeError("uncertainty must be a non-empty string")
+    args = {"project": project, "component_offset": component_offset, "limit": 60}
+    mapped = REGISTRY.call("project_map", args, replace(ctx, session=None))
+    if "error" in mapped or mapped.get("structured_result_withheld"):
+        return mapped
+    freshness = mapped.get("source_freshness")
+    if not isinstance(freshness, dict) or freshness.get("state") not in ("current", "partial"):
+        raise TypeError(f"{project!r} has unknown source freshness; scan again before recording rung")
+    selected = [row for row in mapped.get("components", []) if row.get("id") == component_id]
+    if len(selected) != 1:
+        raise TypeError(f"component {component_id!r} is not on this project_map page")
+    required_rungs = ("component_purpose", "impact_and_counterfactual") if rung == "application_synthesis_patterns" else ()
+    upstream_meta, access_sources = _validate_upstream_rungs(ctx, derivation_links, required_rungs=required_rungs)
+    pinned_map = {"tool": "project_map", "arguments": {**args, "snapshot": mapped["snapshot"], "root_sha256": mapped["root_sha256"]}}
+    if pinned_map not in access_sources:
+        access_sources.append(pinned_map)
+    allowed_upstream = {item["artifact"] for item in upstream_meta}
+    relation_tokens = {f"{r.get('kind')}:{r.get('source')}->{r.get('target')}" for r in mapped.get("relations", [])}
+    normalized_claims: list[dict[str, Any]] = []
+    seen_kinds: set[str] = set()
+    read_digests: dict[str, str] = {}
+    for idx, item in enumerate(claims, 1):
+        if not isinstance(item, dict):
+            raise TypeError(f"claim {idx} must be an object")
+        kind = str(item.get("kind") or "").strip()
+        statement = str(item.get("statement") or "").strip()
+        locators = item.get("evidence_locators")
+        if kind not in _CLAIM_KINDS or not statement:
+            raise TypeError(f"claim {idx}: requires kind in {_CLAIM_KINDS} and non-empty statement")
+        if not isinstance(locators, list) or not locators or not all(isinstance(loc, str) and loc.strip() for loc in locators):
+            raise TypeError(f"claim {idx}: requires non-empty evidence_locators")
+        seen_kinds.add(kind)
+        for loc in locators:
+            loc = loc.strip()
+            if loc in (component_id, mapped["snapshot"]) or loc in relation_tokens or loc in allowed_upstream:
+                continue
+            verified = _verified_project_read_source(ctx, mapped["project"], loc)
+            if verified is not None:
+                sha_hex, read_src = verified
+                read_digests[loc] = sha_hex
+                if read_src not in access_sources:
+                    access_sources.append(read_src)
+                continue
+            raise TypeError(f"claim {idx}: unverified locator {loc!r}")
+        normalized_claims.append({"kind": kind, "statement": statement, "evidence_locators": [str(l).strip() for l in locators]})
+    if rung == "component_purpose" and not ({"observation", "interpretation"} & seen_kinds):
+        raise TypeError("component_purpose requires at least one observation or interpretation claim")
+    if rung == "impact_and_counterfactual" and not ({"counterfactual", "interpretation"} & seen_kinds):
+        raise TypeError("impact_and_counterfactual requires at least one counterfactual or interpretation claim")
+    actor = str(ctx.extras.get("caller_kind") or ctx.extras.get("agent_profile") or ctx.tier)
+    payload = {
+        "schema_version": 1, "kind": "project_rung", "rung": rung,
+        "project": mapped["project"], "component_id": component_id, "component": selected[0],
+        "source_revision": mapped["revision"], "root_sha256": mapped["root_sha256"],
+        "map_snapshot": mapped["snapshot"], "scanned_at": mapped.get("scanned_at"),
+        "producer": {"tool": "record_project_rung", "actor": actor, "core_version": __version__},
+        "coverage": coverage, "omissions": omissions, "uncertainty": uncertainty.strip(),
+        "derivation_links": [item["artifact"] for item in upstream_meta],
+        "upstream_rungs": upstream_meta,
+        "source_digests": read_digests,
+        "epistemic_counts": {k: sum(1 for c in normalized_claims if c["kind"] == k) for k in _CLAIM_KINDS},
+        "claims": normalized_claims,
+    }
+    ref = Artifacts(ctx.vault).put(payload, access_sources=access_sources)
+    if ctx.session:
+        _event(ctx, {"type": "project_rung", "rung": rung, "project": mapped["project"],
+                     "component_id": component_id, "artifact": ref, "revision": mapped["revision"],
+                     "map_snapshot": mapped["snapshot"]})
+    return {"artifact": ref, "rung": rung, "project": mapped["project"], "component_id": component_id,
+            "revision": mapped["revision"], "map_snapshot": mapped["snapshot"],
+            "root_sha256": mapped["root_sha256"], "derivation_links": payload["derivation_links"],
+            "epistemic_counts": payload["epistemic_counts"]}
+
+
 @tool("compare_project_components", tier="contribute", effect="write", scope="library", needs_projects=True,
       card=Card("Compare two explicitly selected project-map components",
                 "assessing a specific source component against a selected target project",
                 "Reads one bounded map page per project. Results are structural observations, not proof of functional equivalence."))
 def compare_project_components(ctx: Context, source_project: str, source_component: str,
                                target_project: str, target_component: str,
-                               source_offset: int = 0, target_offset: int = 0) -> dict:
+                               source_offset: int = 0, target_offset: int = 0,
+                               upstream_rungs: list[str] | None = None) -> dict:
     from ..work_context import Artifacts
     if not all(str(value).strip() for value in (source_project, source_component, target_project, target_component)):
         raise TypeError("name both projects and both exact component IDs")
@@ -1249,7 +1411,8 @@ def compare_project_components(ctx: Context, source_project: str, source_compone
         raise TypeError("select two distinct projects")
     if min(source_offset, target_offset) < 0:
         raise TypeError("component offsets must be nonnegative")
-    observations, access_sources = [], []
+    upstream_meta, upstream_sources = _validate_upstream_rungs(ctx, upstream_rungs) if upstream_rungs else ([], [])
+    observations, access_sources = [], list(upstream_sources)
     for project, component, offset in ((source_project, source_component, source_offset),
                                        (target_project, target_component, target_offset)):
         args = {"project": project, "component_offset": offset, "limit": 60}
@@ -1274,6 +1437,8 @@ def compare_project_components(ctx: Context, source_project: str, source_compone
     payload = {"schema_version": 1, "kind": "selected_project_components", "observations": observations,
                "comparison": {"same_kind": first.get("kind") == second.get("kind"),
                               "same_name": first.get("name") == second.get("name")},
+               **({"derivation_links": [item["artifact"] for item in upstream_meta],
+                   "upstream_rungs": upstream_meta} if upstream_meta else {}),
                "limitations": ["Static observations only; matching names or kinds do not establish functional equivalence.",
                                "Relations are bounded to the returned page; unreturned relations are not absent."]}
     reference = Artifacts(ctx.vault).put(payload, access_sources=access_sources)
@@ -1285,10 +1450,12 @@ def compare_project_components(ctx: Context, source_project: str, source_compone
                 "assessing a catalogued repository capability against an explicit target project",
                 "The result is bounded static evidence, not a functional-equivalence or suitability verdict."))
 def compare_repository_to_project(ctx: Context, source: str, seed: str, target_project: str,
-                                  target_component: str, target_offset: int = 0) -> dict:
+                                  target_component: str, target_offset: int = 0,
+                                  upstream_rungs: list[str] | None = None) -> dict:
     from ..work_context import Artifacts
     if not all(str(value).strip() for value in (source, seed, target_project, target_component)) or target_offset < 0:
         raise TypeError("name a repository, seed, target project and exact component; offset must be nonnegative")
+    upstream_meta, upstream_sources = _validate_upstream_rungs(ctx, upstream_rungs) if upstream_rungs else ([], [])
     plan_args = {"source": source, "seed": seed, "max_files": 20, "max_chars": 80000}
     plan = REGISTRY.call("extract_plan", plan_args, ctx)
     if "error" in plan or plan.get("structured_result_withheld"):
@@ -1304,7 +1471,8 @@ def compare_repository_to_project(ctx: Context, source: str, seed: str, target_p
     selected = [row for row in target.get("components", []) if row.get("id") == target_component]
     if len(selected) != 1:
         raise TypeError("target component is not on this page; page through project_map first")
-    sources = [{"tool": "extract_plan", "arguments": {**plan_args, "expected_plan_token": plan["plan_token"]}},
+    sources = [*upstream_sources,
+               {"tool": "extract_plan", "arguments": {**plan_args, "expected_plan_token": plan["plan_token"]}},
                {"tool": "project_map", "arguments": {**map_args, "snapshot": target["snapshot"],
                                                         "root_sha256": target["root_sha256"]}}]
     artifact = {"kind": "repository_target_comparison", "schema_version": 1,
@@ -1312,6 +1480,8 @@ def compare_repository_to_project(ctx: Context, source: str, seed: str, target_p
                 "target": {"project": target["project"], "component": selected[0], "revision": target["revision"],
                            "root_sha256": target["root_sha256"], "snapshot": target["snapshot"],
                            "coverage": target.get("coverage"), "source_freshness": target.get("source_freshness")},
+                **({"derivation_links": [item["artifact"] for item in upstream_meta],
+                    "upstream_rungs": upstream_meta} if upstream_meta else {}),
                 "limitations": ["Static observations only; no functional equivalence, purpose or impact verdict is inferred.",
                                 "Repository extraction and target map coverage are bounded; omissions are not absence."]}
     reference = Artifacts(ctx.vault).put(artifact, access_sources=sources)

@@ -87,7 +87,7 @@ phases:
               record_assumptions, update_plan, advance, ask_user, dispatch_plan]
     # suggest has no Need phase, so its brief is opened in Map, and its Map phase reads the
     # project's own files when project access is on (the registry still refuses either if not allowed).
-    extras: {suggest: [open_brief, read_project, verify_project_evidence, project_map, compare_project_components, extract_plan, compare_repository_to_project]}
+    extras: {suggest: [open_brief, read_project, verify_project_evidence, project_map, record_project_rung, compare_project_components, extract_plan, compare_repository_to_project]}
     gate:
       - check: map
         remedies: [search, update_plan, {tool: read_project, purposes: [suggest], alternative_in: [suggest]}]
@@ -130,6 +130,7 @@ phases:
       purpose: Record a grounded synthesis or identify the gap
       tools: [get_note, search, check_quote, record_synthesis, record_trace, draft_offering, promote_offering,
               write_note, edit_note, task_add, advance, ask_user, "@graph_check", "@graph_code"]
+    extras: {suggest: [record_project_rung]}
     gate:
       - check: synthesise
         remedies: [record_synthesis, draft_offering, promote_offering]
