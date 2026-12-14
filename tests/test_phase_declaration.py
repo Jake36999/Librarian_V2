@@ -27,7 +27,12 @@ def test_every_purposes_phase_is_declared_with_a_gate_whose_checks_exist():
 def test_a_bundle_is_the_phases_declared_tools():
     for name, ph in phases.DECLARATION.phases.items():
         assert BUNDLES[ph.bundle_id].names == ph.tools
-    assert required_bundle_actions("map", purpose="suggest") == ("open_brief", "read_project")
+    assert required_bundle_actions("map", purpose="suggest") == (
+        "open_brief", "read_project", "verify_project_evidence", "project_map",
+        "record_project_rung", "compare_project_components", "extract_plan",
+        "compare_repository_to_project",
+    )
+    assert required_bundle_actions("synthesise", purpose="suggest") == ("record_project_rung",)
     assert required_bundle_actions("frame", purpose="add_project") == ("create_project",)
     assert required_bundle_actions("frame", purpose="add_project", project="P",
                                    project_exists=True) == ()

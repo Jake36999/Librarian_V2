@@ -64,7 +64,11 @@ function Assert-ManifestSignature {
         throw "Manifest signature is missing: $signaturePath"
     }
     try {
-        Add-Type -AssemblyName System.Security.Cryptography.Pkcs -ErrorAction Stop
+        if ($PSVersionTable.PSVersion.Major -ge 6) {
+            Add-Type -AssemblyName System.Security.Cryptography.Pkcs -ErrorAction Stop
+        } else {
+            Add-Type -AssemblyName System.Security -ErrorAction Stop
+        }
         $content = [System.Security.Cryptography.Pkcs.ContentInfo]::new([IO.File]::ReadAllBytes($manifestPath))
         $cms = [System.Security.Cryptography.Pkcs.SignedCms]::new($content, $true)
         $cms.Decode([IO.File]::ReadAllBytes($signaturePath))

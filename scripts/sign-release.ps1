@@ -41,7 +41,7 @@ if (-not $certificate -or -not $certificate.HasPrivateKey) {
 }
 
 $codeSigningOid = "1.3.6.1.5.5.7.3.3"
-$hasCodeSigningUsage = @($certificate.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq $codeSigningOid }).Count -gt 0
+$hasCodeSigningUsage = @($certificate.EnhancedKeyUsageList | Where-Object { $_.ObjectId -eq $codeSigningOid -or $_.ObjectId.Value -eq $codeSigningOid }).Count -gt 0
 if (-not $hasCodeSigningUsage) {
     throw "The selected certificate lacks the Code Signing enhanced-key-usage OID ($codeSigningOid)."
 }
@@ -60,12 +60,16 @@ $manifest.signing.verification = [pscustomobject]@{
     scheme = "cms_detached"
     signature_path = $signatureRelativePath
     signer_thumbprint = $normalizedThumbprint
-    signed_at = (Get-Date -AsUTC -Format "yyyy-MM-ddTHH:mm:ssZ")
+    signed_at = ([DateTimeOffset]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"))
 }
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 12) + [Environment]::NewLine,
     [Text.UTF8Encoding]::new($false))
 
-Add-Type -AssemblyName System.Security.Cryptography.Pkcs -ErrorAction Stop
+if ($PSVersionTable.PSVersion.Major -ge 6) {
+    Add-Type -AssemblyName System.Security.Cryptography.Pkcs -ErrorAction Stop
+} else {
+    Add-Type -AssemblyName System.Security -ErrorAction Stop
+}
 $content = [System.Security.Cryptography.Pkcs.ContentInfo]::new([IO.File]::ReadAllBytes($manifestPath))
 $cms = [System.Security.Cryptography.Pkcs.SignedCms]::new($content, $true)
 $signer = [System.Security.Cryptography.Pkcs.CmsSigner]::new($certificate)

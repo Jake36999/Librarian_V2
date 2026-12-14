@@ -51,10 +51,17 @@ def test_counts_parse_only_changed_cards_and_follow_edits_and_deletions(attached
     held = review.store.load(cards["held_repo"]["id"])
     held["sensitivity"] = dict(sensitivity="review_required", reason="dual-use")
     review.store.save(held)
-    parsed.clear()                                                     # load() above parsed it too
+    parsed.clear()                                                     # save() updated the derived summary cache incrementally
     after = store.counts()["folder"]
-    assert len(parsed) == 1 and after.get("sensitive_waiting") == 1   # only the edited card was read
-    (store.folder("folder") / f"{held['id']}.json").unlink()
+    assert len(parsed) == 0 and after.get("sensitive_waiting") == 1   # incremental save() needs zero re-parses
+    card_path = store.folder("folder") / f"{held['id']}.json"
+    raw_card = real(card_path.read_text(encoding="utf-8"))
+    raw_card["notes"] = "out-of-band edit"
+    card_path.write_text(json.dumps(raw_card, indent=2), encoding="utf-8")
+    os.utime(card_path, ns=(card_path.stat().st_atime_ns, card_path.stat().st_mtime_ns + 1_000_000))
+    parsed.clear()
+    assert store.counts()["folder"].get("sensitive_waiting") == 1 and len(parsed) == 1  # only the externally edited card was parsed
+    card_path.unlink()
     assert store.counts()["folder"].get("sensitive_waiting", 0) == 0  # a deleted card leaves the counts
 
 
