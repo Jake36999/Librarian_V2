@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 3, waiting owner 2, held 4, deferred 2, done 1
+**By status:** open 6, waiting owner 3, held 4, deferred 2, done 1
 
 ## Milestones
 
@@ -13,6 +13,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | M-3.0.0 | 3.0.0 freeze, Owner signing and tag | open | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
 
 - **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.
+  Blocked by: PRE-01, PRE-02, PRE-03, PRE-04.
   Ledger requirements still to close at 2.9.9: 30 (12 open, 18 built, not yet qualified).
   GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-01, XAUDIT:AC-02, XAUDIT:AC-03, XAUDIT:AC-04, XAUDIT:AC-05, XAUDIT:AC-06, XAUDIT:AC-07, XAUDIT:AC-08, XAUDIT:AC-09, XAUDIT:AC-10, XAUDIT:AC-11, XAUDIT:AC-12, XAUDIT:AC-13, XAUDIT:AC-14, XAUDIT:AC-15, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
 - **M-3.0.0:** Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off.
@@ -24,6 +25,10 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 
 | ID | Item | Status | Milestone | Source |
 |---|---|---|---|---|
+| PRE-01 | Close the offline 2.9.9 ledger work before any paid round | open | 2.9.9 | Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json |
+| PRE-02 | Confirm Core's native code intelligence replaces the external toolchain | open | 2.9.9 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompts 18-20 |
+| PRE-03 | V3 builds without referring to V1 or V2 (retirement map) | open | 3.0.0 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 22; BCR:BCR-16 |
+| PRE-04 | Second pass on items carried forward without re-audit | waiting owner | 2.9.9 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 7 |
 | OPS-01 | Merge codex/checkpoint-1-v291 into master | waiting owner | 3.0.0 | Standing boundary: no merge or tag until Owner sign-off |
 | OPS-02 | Folder-card backlog on D: and Parallax | held | post-2.9 | Owner, Session C: 'skip for now, but flag the issue as still present' |
 | OPS-03 | Point D: and Parallax at the current Geo runtime | held | post-2.9 | Owner, Session C: 'flag it with the folder card issue' |
@@ -32,6 +37,10 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | OPS-06 | Geo main has diverged from feat/per-library-service | held | post-2.9 | Owner, Session C: 'Leave main as is' |
 | OPS-07 | Reconcile GA-24's ledger disposition with Option 1B | done | 2.9.9 | Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24 |
 
+- **PRE-01:** Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them.
+- **PRE-02:** Owner: code intelligence is central to Core (repository scanning and ingestion, workflows, context passing) and Core must not depend on an external Aletheia/ToolSet folder. Native pieces exist (repository_analysis, project_scan pinned snapshots, project_map paging, DIK records, native dispatch packets, the GA-08 ladder rungs), but no ledger row checks them as a whole against the toolchain's snapshot role. Map toolchain capabilities to native code and record gaps; ask the Owner whether a compiled snapshot export is required.
+- **PRE-03:** Owner: V3 is complete only when it no longer needs V1 (Resource Library) or V2 material for its construction, so both can be retired without losing features. BCR-16's integration and retirement map is open; its offline part (every historical capability mapped to a V3 destination, PORT-REVERSE-RETENTION-295) should be finished before paid rounds.
+- **PRE-04:** The Owner called these 'possibly worth a second pass': the 24-branch BCR dispositions carried from 43dea1ef, REX-16 resting on Codex's deterministic suite, and REX-20..22 (now accepted as post-V3 backlog under the 13 December decisions). The Owner also said ChatGPT's orchestration consolidation work should not be dropped for a version title. Decide whether these get a pass before paid rounds.
 - **OPS-01:** Branch is pushed and carries the 2.9.1 and 2.9.5 consolidation; master is at 2ff29ed (v2.9.0).
 - **OPS-02:** The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. No production caller prunes the backlog (GA-10). Card moves on real libraries need the Owner's yes.
 - **OPS-03:** Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it.

@@ -24,7 +24,13 @@
       "milestone": "2.9.9",
       "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
       "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
-      "requirements_milestone": "2.9.9"
+      "requirements_milestone": "2.9.9",
+      "blocked_by": [
+        "PRE-01",
+        "PRE-02",
+        "PRE-03",
+        "PRE-04"
+      ]
     },
     {
       "id": "M-3.0.0",
@@ -38,6 +44,42 @@
         "M-2.9.9"
       ],
       "requirements_milestone": "3.0.0"
+    },
+    {
+      "id": "PRE-01",
+      "kind": "operation",
+      "title": "Close the offline 2.9.9 ledger work before any paid round",
+      "status": "open",
+      "milestone": "2.9.9",
+      "source": "Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json",
+      "detail": "Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them."
+    },
+    {
+      "id": "PRE-02",
+      "kind": "operation",
+      "title": "Confirm Core's native code intelligence replaces the external toolchain",
+      "status": "open",
+      "milestone": "2.9.9",
+      "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompts 18-20",
+      "detail": "Owner: code intelligence is central to Core (repository scanning and ingestion, workflows, context passing) and Core must not depend on an external Aletheia/ToolSet folder. Native pieces exist (repository_analysis, project_scan pinned snapshots, project_map paging, DIK records, native dispatch packets, the GA-08 ladder rungs), but no ledger row checks them as a whole against the toolchain's snapshot role. Map toolchain capabilities to native code and record gaps; ask the Owner whether a compiled snapshot export is required."
+    },
+    {
+      "id": "PRE-03",
+      "kind": "operation",
+      "title": "V3 builds without referring to V1 or V2 (retirement map)",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 22; BCR:BCR-16",
+      "detail": "Owner: V3 is complete only when it no longer needs V1 (Resource Library) or V2 material for its construction, so both can be retired without losing features. BCR-16's integration and retirement map is open; its offline part (every historical capability mapped to a V3 destination, PORT-REVERSE-RETENTION-295) should be finished before paid rounds."
+    },
+    {
+      "id": "PRE-04",
+      "kind": "operation",
+      "title": "Second pass on items carried forward without re-audit",
+      "status": "waiting_owner",
+      "milestone": "2.9.9",
+      "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 7",
+      "detail": "The Owner called these 'possibly worth a second pass': the 24-branch BCR dispositions carried from 43dea1ef, REX-16 resting on Codex's deterministic suite, and REX-20..22 (now accepted as post-V3 backlog under the 13 December decisions). The Owner also said ChatGPT's orchestration consolidation work should not be dropped for a version title. Decide whether these get a pass before paid rounds."
     },
     {
       "id": "OPS-01",
