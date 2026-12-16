@@ -80,6 +80,7 @@ def observe_code_sources(ctx: Any, tool_name: str, result: Any) -> None:
     nodes = data.get("nodes")
     if not isinstance(nodes, list):
         return
+    revisions = _revisions(payload)
     for row in nodes:
         if not isinstance(row, dict) or not isinstance(row.get("cite_as"), str):
             continue
@@ -87,6 +88,7 @@ def observe_code_sources(ctx: Any, tool_name: str, result: Any) -> None:
         source = row.get("source")
         if not citation or row.get("entity_id") != citation["entity"] or not isinstance(source, dict):
             continue
+        source = _with_revision(source, revisions)
         identity = tuple(source.get(k) for k in ("repo_id", "revision", "rel_path"))
         if all(isinstance(value, str) and value for value in identity):
             observed = ctx.extras.setdefault("_observed_code_sources", {})
@@ -107,6 +109,28 @@ def verify_observed_code_source(ctx: Any, handle: str, quote: str) -> dict[str, 
         raise Refusal("CODE_ENTITY_STALE", "The graph source changed since it was read; read it again")
     return {"source_kind": "repository_code", "quote": quote,
             **{key: value for key, value in placement.items() if key != "text"}}
+
+
+def _revisions(payload: dict[str, Any]) -> dict[str, str]:
+    """The response's own repository revisions. Geo 0.3.x content reads give them once in
+    `result.revisions`, not on each chunk (Gate 2 r3 F-R3-6)."""
+    inner = payload.get("result") if isinstance(payload.get("result"), dict) else payload
+    rows = inner.get("revisions") if isinstance(inner, dict) else None
+    found: dict[str, set[str]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if isinstance(row, dict) and isinstance(row.get("repo_id"), str) and isinstance(row.get("revision"), str):
+            found.setdefault(row["repo_id"], set()).add(row["revision"])
+    # A repository named with two revisions is ambiguous: nothing is filled for it.
+    return {repo: next(iter(revs)) for repo, revs in found.items() if len(revs) == 1 and next(iter(revs))}
+
+
+def _with_revision(source: dict[str, Any], revisions: dict[str, str]) -> dict[str, Any]:
+    """A chunk locator with its revision taken from the same response when the chunk omits it.
+    A revision the chunk states is never replaced."""
+    if source.get("revision") or not isinstance(source.get("repo_id"), str):
+        return source
+    revision = revisions.get(source["repo_id"])
+    return {**source, "revision": revision} if revision else source
 
 
 def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
@@ -152,6 +176,7 @@ def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
 
     collect(payload)
     collect(out)
+    revisions = _revisions(payload)
     entity = next((e for e in entities if str(e.get("entity_id") or e.get("id") or "")
                    in (entity_id, value)), {})
     # Some v1.0 responses put the canonical entity only in the content envelope.
@@ -164,7 +189,8 @@ def resolve_code_entity(ctx: Any, handle: str, quote: str) -> dict[str, Any]:
         raise Refusal("CODE_ENTITY_UNVERIFIED", f"Geo-Grapher did not confirm the exact entity {value}")
     if not chunks:
         raise Refusal("CODE_ENTITY_UNVERIFIED", f"{value} returned no original source chunks")
-    source_chunks = [c for c in chunks if isinstance(c.get("text"), str)
+    source_chunks = [{**c, "source": _with_revision(c["source"], revisions)}
+                     for c in chunks if isinstance(c.get("text"), str)
                      and isinstance(c.get("source"), dict)
                      and c["source"].get("rel_path")]
     if not source_chunks:

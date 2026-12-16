@@ -622,3 +622,45 @@ def test_graph_candidate_and_application_require_current_same_session_evidence(l
         assert saved.frontmatter["graph_source_refs"][0]["revision"] == "def456"
     finally:
         REGISTRY.unregister(tool_name)
+
+
+def _geo032_content(entity, citation, *, revisions):
+    """Geo 0.3.2's get_entity_content as the r3 Core returned it (2026-12-16): the revision
+    is given once in result.revisions; the node and chunk locators carry none."""
+    source = {"repo_id": "repo-1", "rel_path": "src/metrics/__init__.py", "start_line": 1, "end_line": 2}
+    return {"content": json.dumps({"format": "agent-canonical-v1", "graph_label": "dev-repo", "result": {
+        "snapshot_id": "snapshot:x", "revisions": revisions, "data": {
+            "nodes": [{"entity_id": entity, "cite_as": citation, "kind": "file", "source": dict(source),
+                       "qualified_name": "src/metrics/__init__.py"}],
+            "chunks": [{"source": dict(source), "trust": "untrusted_repository_content",
+                        "text": "from .stats import trimmed_mean, variance\r\nfrom .formatters import format_summary\r\n"}],
+        }}})}
+
+
+def test_a_content_read_that_gives_its_revision_once_still_places_the_quote(library, monkeypatch):
+    """Gate 2 r3 Development (F-R3-6): record_application refused a module read through Geo 0.3.2
+    as 'lacks a revisioned repository line locator', because the revision is in
+    result.revisions and not on each chunk. It is taken from the same response; an
+    ambiguous response still refuses."""
+    entity = "entity:" + "f" * 64
+    citation = f"dev-repo/entity:{entity}"
+    quote = "from .stats import trimmed_mean, variance\nfrom .formatters import format_summary"
+    current = {"revisions": [{"repo_id": "repo-1", "revision": "working-tree:4ce07c"}]}
+    REGISTRY.register(ToolSpec(name=graph_evidence.GET_ENTITY_CONTENT,
+        fn=lambda ctx, graph_id, entity_id: _geo032_content(entity, citation, **current),
+        tier="consult", effect="read", card=Card("Read code entity", "test"),
+        needs_vault=False, external=True, schema={"type": "object", "properties": {}}))
+    monkeypatch.setattr(graph_evidence, "graph_labels", lambda vault: ["dev-repo"])
+    try:
+        ctx = SimpleNamespace(vault=library, session="s-1", extras={})
+        graph_evidence.observe_code_sources(ctx, graph_evidence.GET_ENTITY_CONTENT,
+                                            _geo032_content(entity, citation, **current))
+        placed = graph_evidence.verify_observed_code_source(ctx, citation, quote)
+        assert placed["revision"] == "working-tree:4ce07c"
+        assert placed["source_locator"] == "repo-1/src/metrics/__init__.py@working-tree:4ce07c:1-2"
+        current["revisions"] = [{"repo_id": "repo-1", "revision": "a"}, {"repo_id": "repo-1", "revision": "b"}]
+        with pytest.raises(Refusal) as held:
+            graph_evidence.resolve_code_entity(ctx, citation, quote)
+        assert held.value.code == "CODE_ENTITY_UNVERIFIED"
+    finally:
+        REGISTRY.unregister(graph_evidence.GET_ENTITY_CONTENT)
