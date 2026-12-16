@@ -111,28 +111,28 @@
       "id": "OPS-02",
       "kind": "operation",
       "title": "Folder-card backlog on D: and Parallax",
-      "status": "open",
+      "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner, Session C: 'skip for now, but flag the issue as still present'",
-      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
+      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: preview 12,633 movable / 10 need review / 0 malformed (matches 11 Dec). The move stays disabled until the waiting folder-purpose cards (., external, baseline, needs-ocr-stopgap, exact-duplicates, retracted-third-party, ...) are decided by a person in Staging -> Folders. No card moved."
     },
     {
       "id": "OPS-03",
       "kind": "operation",
       "title": "Point D: and Parallax at the current Geo runtime",
-      "status": "open",
+      "status": "in_progress",
       "milestone": "2.9.9",
       "source": "Owner, Session C: 'flag it with the folder card issue'",
-      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
+      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: repointed to G:\\Libraries\\_geo-runtime-v032 through Settings (0.3.2, healthy, 22 tools). Parallax: Geo stopped, chooser dialog open on the folder; it opens frontmost and refuses background clicks."
     },
     {
       "id": "OPS-04",
       "kind": "operation",
       "title": "Remove D:'s stale F: content root",
-      "status": "open",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Owner, Session C: 'Leave it, fix post-v2.9'",
-      "detail": "There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
+      "detail": "There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. Done 16 Dec: detached through Settings (preview named only the F: root; 75 roots remain, three E: roots kept). Record: docs/verification/session-c-closeout-20261216.md."
     },
     {
       "id": "OPS-05",
@@ -223,6 +223,15 @@
       "milestone": "post-3.0",
       "source": "Lead, 16 Dec 2026 (Session C, F: root detach)",
       "detail": "apply_content_detach calls index_service.refresh() synchronously, so on a large library the Settings button waits on a full index rebuild with no progress shown. Works, but should run as tracked background work."
+    },
+    {
+      "id": "FLAG-06",
+      "kind": "flag",
+      "title": "Two timing tests failed once in hosted CI on 6cb0c55",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Lead, 16 Dec 2026 (CI run on 6cb0c55)",
+      "detail": "core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound."
     }
   ]
 }

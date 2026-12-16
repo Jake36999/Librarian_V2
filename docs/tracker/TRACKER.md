@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 9, waiting owner 2, held 2, deferred 1, done 8
+**By status:** open 7, in progress 1, waiting owner 3, held 2, deferred 1, done 9
 
 ## Milestones
 
@@ -32,9 +32,9 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | PRE-05 | REX-20 and REX-21 deliverables | done | 2.9.9 | Second pass, docs/verification/second-pass-20261216.md section 3 |
 | PRE-06 | Finish the orchestration map's contract fields | done | 2.9.9 | Second pass section 4; ChatGPT architecture-map.md sections 4-5 |
 | OPS-01 | Merge codex/checkpoint-1-v291 into master | waiting owner | 3.0.0 | Standing boundary: no merge or tag until Owner sign-off |
-| OPS-02 | Folder-card backlog on D: and Parallax | open | 2.9.9 | Owner, Session C: 'skip for now, but flag the issue as still present' |
-| OPS-03 | Point D: and Parallax at the current Geo runtime | open | 2.9.9 | Owner, Session C: 'flag it with the folder card issue' |
-| OPS-04 | Remove D:'s stale F: content root | open | 2.9.9 | Owner, Session C: 'Leave it, fix post-v2.9' |
+| OPS-02 | Folder-card backlog on D: and Parallax | waiting owner | 2.9.9 | Owner, Session C: 'skip for now, but flag the issue as still present' |
+| OPS-03 | Point D: and Parallax at the current Geo runtime | in progress | 2.9.9 | Owner, Session C: 'flag it with the folder card issue' |
+| OPS-04 | Remove D:'s stale F: content root | done | 2.9.9 | Owner, Session C: 'Leave it, fix post-v2.9' |
 | OPS-05 | Three dirty worktrees kept after archiving | held | post-2.9 | Session C record (G:/Librarian-work/v3-closeout-2026-12-09/progress.md) |
 | OPS-06 | Geo main has diverged from feat/per-library-service | held | post-2.9 | Owner, Session C: 'Leave main as is' |
 | OPS-07 | Reconcile GA-24's ledger disposition with Option 1B | done | 2.9.9 | Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24 |
@@ -47,9 +47,9 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **PRE-05:** Done 16 Dec 2026: docs/release/rex-20-21-dispositions.md. REX-20: D5, verdict rechecks and native comparison implemented; 'retention' traced to S5's open 'retention/pruning decisions'; topic bootstrap/regrouping, a library-wide retention policy and Obsidian rollout coverage deferred with objective, prerequisite and smallest scenario. REX-21: metered measures recorded or derivable (failed retrievals via PRE-06 call states); discovery/preparation/reused-context roll-up computed when the study runs; Tier-0 effort is self-reported by construction.
 - **PRE-06:** Done 16 Dec 2026 (event PRE06-CONTRACT-FIELDS-20261216): offer trace call states and receipt parent/cancel/error envelope/review outcome; full suite green. Core side of a Studio handshake already exists (library_mode manifest, test_plugin_contract_and_grants.py); a Studio probe waits for the Studio repository's own manifest.
 - **OPS-01:** Branch is pushed and carries the 2.9.1 and 2.9.5 consolidation; master is at 2ff29ed (v2.9.0).
-- **OPS-02:** The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups.
-- **OPS-03:** Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups.
-- **OPS-04:** There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups.
+- **OPS-02:** The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: preview 12,633 movable / 10 need review / 0 malformed (matches 11 Dec). The move stays disabled until the waiting folder-purpose cards (., external, baseline, needs-ocr-stopgap, exact-duplicates, retracted-third-party, ...) are decided by a person in Staging -> Folders. No card moved.
+- **OPS-03:** Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: repointed to G:\Libraries\_geo-runtime-v032 through Settings (0.3.2, healthy, 22 tools). Parallax: Geo stopped, chooser dialog open on the folder; it opens frontmost and refuses background clicks.
+- **OPS-04:** There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. Done 16 Dec: detached through Settings (preview named only the F: root; 75 roots remain, three E: roots kept). Record: docs/verification/session-c-closeout-20261216.md.
 - **OPS-05:** park-worktree, evi95-geo-status-fix and work-tickets-20261203 were archived to E: and kept in place; removal needs the Owner's word.
 - **OPS-06:** Geo main carries 2d46b0b, which feat/per-library-service (1b7e922, tagged v0.3.1) lacks. No force-push.
 - **OPS-07:** Done 16 Dec 2026: GA-24's disposition no longer lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9 and now cites the Option 1B ruling (OWNER-CORRECTION-20261216) and the 2.9.5 signing rehearsal (MILESTONE-295-OFFLINE-GATE). No other disposition carried the stale wording.
@@ -64,12 +64,14 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | FLAG-03 | A recycled PID could lock a library out after a reboot | done | 2.9.9 | Lead, 16 Dec 2026 (D: Core start) |
 | FLAG-04 | First Settings load on D: hung on /api/library | open | 3.0.0 | Lead, 16 Dec 2026 (Session C, browser UI) |
 | FLAG-05 | Content-root detach rebuilds the whole index inside the request | open | post-3.0 | Lead, 16 Dec 2026 (Session C, F: root detach) |
+| FLAG-06 | Two timing tests failed once in hosted CI on 6cb0c55 | open | 3.0.0 | Lead, 16 Dec 2026 (CI run on 6cb0c55) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
 - **FLAG-03:** D:'s lease named pid 2844 from 11 Dec; after a reboot that PID belonged to svchost, whose identity Windows will not expose, so access-denied counted as alive and both reopen and --takeover refused. Fixed in 6cb0c55: an unqueryable PID whose recorded start predates the current boot is gone. Regression tests in tests/test_process_identity.py.
 - **FLAG-04:** The first Review & promotion load after D:'s Core started stayed on 'Loading…' for over six minutes with the Core nearly idle; a reload loaded it within 40 s. The same doctor checks run standalone (no live MCP) finish in 11 s, so the wait is probably in a live-app call such as MCP status under a lock. Not reproduced yet; a repeat is the trigger to investigate.
 - **FLAG-05:** apply_content_detach calls index_service.refresh() synchronously, so on a large library the Settings button waits on a full index rebuild with no progress shown. Works, but should run as tracked background work.
+- **FLAG-06:** core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound.
 
 ## Research tickets
 
