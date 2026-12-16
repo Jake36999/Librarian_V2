@@ -282,3 +282,31 @@ def test_persisted_summary_cache_rebuilds_cleanly_on_corruption_and_external_edi
     staging_mod._SUMMARIES.clear()
     with pytest.raises(ValueError, match="FOLDER_PAGE_INVALID"):
         review.page(limit=10, status="waiting")
+
+
+def test_corrupt_or_truncated_delta_log_rebuilds_cleanly_from_cards(reviewed_folders):
+    from resource_librarian import staging as staging_mod
+
+    review, cards, _ = reviewed_folders
+    store = review.store
+    review.page(limit=2, status="waiting")
+
+    # Apply one save so folder.delta.jsonl is actively populated.
+    updated = store.load_kind("folder", cards[0]["id"])
+    updated["status"] = "accepted"
+    updated["decision"] = {"purpose": "own-current", "graph": "g"}
+    store.save(updated)
+    delta_path = store._derived_delta_path("folder")
+    assert delta_path.is_file()
+
+    # Corrupt and truncate the delta log, clear in-memory cache, and verify
+    # cold load fails closed into a full card rebuild without losing the decision.
+    delta_path.write_text('["put","bad.json"]\n{truncated-json\n', encoding="utf-8")
+    staging_mod._SUMMARIES.clear()
+    out = review.page(limit=10, status="all")
+    assert out["counts"] == {"total": 4, "waiting": 3, "accepted": 1}
+
+    # Non-list / structurally invalid delta entry must also rebuild cleanly.
+    delta_path.write_text('{"bad": "entry"}\n', encoding="utf-8")
+    staging_mod._SUMMARIES.clear()
+    assert review.page(limit=10, status="accepted")["counts"] == {"total": 4, "waiting": 3, "accepted": 1}
