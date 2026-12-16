@@ -29,7 +29,8 @@
         "PRE-01",
         "PRE-02",
         "PRE-03",
-        "PRE-04"
+        "PRE-05",
+        "PRE-06"
       ]
     },
     {
@@ -52,7 +53,7 @@
       "status": "open",
       "milestone": "2.9.9",
       "source": "Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json",
-      "detail": "Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them."
+      "detail": "Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them. Add PRE-05 and PRE-06 from the second pass."
     },
     {
       "id": "PRE-02",
@@ -76,10 +77,28 @@
       "id": "PRE-04",
       "kind": "operation",
       "title": "Second pass on items carried forward without re-audit",
-      "status": "waiting_owner",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 7",
-      "detail": "The Owner called these 'possibly worth a second pass': the 24-branch BCR dispositions carried from 43dea1ef, REX-16 resting on Codex's deterministic suite, and REX-20..22 (now accepted as post-V3 backlog under the 13 December decisions). The Owner also said ChatGPT's orchestration consolidation work should not be dropped for a version title. Decide whether these get a pass before paid rounds."
+      "detail": "Done 16 Dec 2026, recorded in docs/verification/second-pass-20261216.md (event PRE04-SECOND-PASS-20261216). The Owner rated ChatGPT's campaign solid; the pass confirms it: all 45 audited refs are archived and represented except the Studio Track UI (OPS-08); REX-16 re-run 199/199; ChatGPT's orchestration map steps 1-5 are the five implemented contracts. Outstanding work moved to PRE-05 and PRE-06."
+    },
+    {
+      "id": "PRE-05",
+      "kind": "operation",
+      "title": "REX-20 and REX-21 deliverables",
+      "status": "open",
+      "milestone": "2.9.9",
+      "source": "Second pass, docs/verification/second-pass-20261216.md section 3",
+      "detail": "REX-20: write objective, prerequisite and smallest acceptance scenario for topic bootstrap/regrouping and Obsidian rollout coverage; trace what 'retention' meant in sources S2/S4/S5/S9. REX-21: record discovery, failed retrievals, preparation, reused context and unmetered Tier-0 effort per accepted task so the deferred 72-run study has its instrumentation."
+    },
+    {
+      "id": "PRE-06",
+      "kind": "operation",
+      "title": "Finish the orchestration map's contract fields",
+      "status": "open",
+      "milestone": "2.9.9",
+      "source": "Second pass section 4; ChatGPT architecture-map.md sections 4-5",
+      "detail": "Add callable and result states to the offer trace, and error envelope and review outcome to invocation receipts. The Core side of a Studio handshake is the remaining map step 5 item; Studio's own manifest needs work in the Studio repository, which this campaign does not edit."
     },
     {
       "id": "OPS-01",
@@ -143,6 +162,15 @@
       "milestone": "2.9.9",
       "source": "Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24",
       "detail": "Done 16 Dec 2026: GA-24's disposition no longer lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9 and now cites the Option 1B ruling (OWNER-CORRECTION-20261216) and the 2.9.5 signing rehearsal (MILESTONE-295-OFFLINE-GATE). No other disposition carried the stale wording."
+    },
+    {
+      "id": "OPS-08",
+      "kind": "operation",
+      "title": "Studio Track UI has no home",
+      "status": "waiting_owner",
+      "milestone": "post-2.9",
+      "source": "Second pass section 1; Owner ruling 10 Dec 2026 (Studio UI is plugin scope)",
+      "detail": "studio_view.py, Tracks and Videos UI and their tests (feat/studio-track-ui, aeefb5efc) exist only in the archived branch and bundle: not in Core (by ruling) and not yet in the Digital Studio repository. Porting them to Studio needs work in that repository."
     },
     {
       "id": "FLAG-01",

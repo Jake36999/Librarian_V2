@@ -4407,7 +4407,8 @@
         "BRANCH-EXACT-APPROVAL",
         "BRANCH-UI-JOURNEYS-450",
         "WS7-RUNTIME-D1-2-295",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
@@ -4508,7 +4509,8 @@
       ],
       "proof_refs": [
         "DECISION-CP1-20261213",
-        "OWNER-DECISIONS-CURRENT-20261216"
+        "OWNER-DECISIONS-CURRENT-20261216",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4534,7 +4536,8 @@
       ],
       "proof_refs": [
         "DECISION-CP1-20261213",
-        "OWNER-DECISIONS-CURRENT-20261216"
+        "OWNER-DECISIONS-CURRENT-20261216",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4560,7 +4563,8 @@
       ],
       "proof_refs": [
         "DECISION-CP1-20261213",
-        "OWNER-DECISIONS-CURRENT-20261216"
+        "OWNER-DECISIONS-CURRENT-20261216",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4686,7 +4690,8 @@
       ],
       "proof_refs": [
         "PORT-REVERSE-RETENTION-295",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
@@ -4972,7 +4977,8 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "PORT-REVERSE-RETENTION-295"
+        "PORT-REVERSE-RETENTION-295",
+        "PRE04-SECOND-PASS-20261216"
       ],
       "remaining_work": "Complete in 3.0.0.",
       "milestone": "3.0.0"
