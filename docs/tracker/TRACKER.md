@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, waiting owner 2, held 2, deferred 1, done 7
+**By status:** open 9, waiting owner 2, held 2, deferred 1, done 8
 
 ## Milestones
 
@@ -61,9 +61,15 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 |---|---|---|---|---|
 | FLAG-01 | Session desync after an app update lost agent memory notes | open | process | Owner, 16 Dec 2026 |
 | FLAG-02 | Agent-written text surfacing as design or policy | open | process | Owner, 16 Dec 2026 review of the bundle-and-review and policy-extraction transcripts |
+| FLAG-03 | A recycled PID could lock a library out after a reboot | done | 2.9.9 | Lead, 16 Dec 2026 (D: Core start) |
+| FLAG-04 | First Settings load on D: hung on /api/library | open | 3.0.0 | Lead, 16 Dec 2026 (Session C, browser UI) |
+| FLAG-05 | Content-root detach rebuilds the whole index inside the request | open | post-3.0 | Lead, 16 Dec 2026 (Session C, F: root detach) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
+- **FLAG-03:** D:'s lease named pid 2844 from 11 Dec; after a reboot that PID belonged to svchost, whose identity Windows will not expose, so access-denied counted as alive and both reopen and --takeover refused. Fixed in 6cb0c55: an unqueryable PID whose recorded start predates the current boot is gone. Regression tests in tests/test_process_identity.py.
+- **FLAG-04:** The first Review & promotion load after D:'s Core started stayed on 'Loading…' for over six minutes with the Core nearly idle; a reload loaded it within 40 s. The same doctor checks run standalone (no live MCP) finish in 11 s, so the wait is probably in a live-app call such as MCP status under a lock. Not reproduced yet; a repeat is the trigger to investigate.
+- **FLAG-05:** apply_content_detach calls index_service.refresh() synchronously, so on a large library the Settings button waits on a full index rebuild with no progress shown. Works, but should run as tracked background work.
 
 ## Research tickets
 

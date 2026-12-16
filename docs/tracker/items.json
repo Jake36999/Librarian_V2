@@ -196,6 +196,33 @@
       "milestone": "post-3.0",
       "source": "Owner, 16 Dec 2026",
       "detail": "Research memory-compression methods and the recent Google paper on giving agents a sleep phase (cited by the Owner; not yet located or read, so unverified) as a fix for FLAG-01. Delegate to a separate session, or raise it as a ticket for a Librarian agent once the system is stable."
+    },
+    {
+      "id": "FLAG-03",
+      "kind": "flag",
+      "title": "A recycled PID could lock a library out after a reboot",
+      "status": "done",
+      "milestone": "2.9.9",
+      "source": "Lead, 16 Dec 2026 (D: Core start)",
+      "detail": "D:'s lease named pid 2844 from 11 Dec; after a reboot that PID belonged to svchost, whose identity Windows will not expose, so access-denied counted as alive and both reopen and --takeover refused. Fixed in 6cb0c55: an unqueryable PID whose recorded start predates the current boot is gone. Regression tests in tests/test_process_identity.py."
+    },
+    {
+      "id": "FLAG-04",
+      "kind": "flag",
+      "title": "First Settings load on D: hung on /api/library",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Lead, 16 Dec 2026 (Session C, browser UI)",
+      "detail": "The first Review & promotion load after D:'s Core started stayed on 'Loading…' for over six minutes with the Core nearly idle; a reload loaded it within 40 s. The same doctor checks run standalone (no live MCP) finish in 11 s, so the wait is probably in a live-app call such as MCP status under a lock. Not reproduced yet; a repeat is the trigger to investigate."
+    },
+    {
+      "id": "FLAG-05",
+      "kind": "flag",
+      "title": "Content-root detach rebuilds the whole index inside the request",
+      "status": "open",
+      "milestone": "post-3.0",
+      "source": "Lead, 16 Dec 2026 (Session C, F: root detach)",
+      "detail": "apply_content_detach calls index_service.refresh() synchronously, so on a large library the Settings button waits on a full index rebuild with no progress shown. Works, but should run as tracked background work."
     }
   ]
 }
