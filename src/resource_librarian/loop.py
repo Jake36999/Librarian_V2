@@ -129,7 +129,8 @@ given, and only through them.
 - A source a person accepts into the library joins this session as an undecided candidate
   under its catalogued name. Accepting it is not deciding it answers the need: judge it with
   `decide`. If `record_synthesis` says nothing was kept, go back to Judge and decide the
-  accepted notes; never record outcome `nothing` over them.
+  accepted notes; never record outcome `nothing` over them. A candidate belongs to the brief
+  whose round found it first: to keep it for another brief, pass `brief` to `decide`.
 - Approving a source for ingestion is not accepting it: a person begins the approved batch
   from Staging, and each source comes back to be accepted.
 - For `draft_offering`, every `claims` item must have exactly these useful fields: `text`,

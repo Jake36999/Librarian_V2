@@ -1257,8 +1257,8 @@
         "symbol": "decide"
       },
       "fingerprint": {
-        "source_sha256": "ca8a6e405704d9ce7cf92aa01ef3c29f181460b3bd1fd4b336bf1802b4535321",
-        "schema_sha256": "4887c0e220b48af807db79db6776f3957263b0026ee39fbb14a40d60c9378119",
+        "source_sha256": "ce226d196a4919d603cee44f5dba60ac1f1f5f194fd44b59205a4142e4243eae",
+        "schema_sha256": "0c5e1943692014cd82302a44dbd6f56782c3b73ffaa35ebfc4768db69ab7b8f6",
         "effect": "write",
         "open_world": false,
         "external": false,
@@ -4415,7 +4415,7 @@
         "symbol": "record_synthesis"
       },
       "fingerprint": {
-        "source_sha256": "6e632a3b14d0fd40fdd9bc77fc4192aed7e92093924138fd7a6e6a93ecd139e0",
+        "source_sha256": "163f61db41224053a561bd2c9dbba88ad65db65e53dc9f7c62af629e60c596cc",
         "schema_sha256": "4e3a250c2dc58c49907add74cdf6809e1d459bcec5e02c479befadb1175b6a22",
         "effect": "write",
         "open_world": false,

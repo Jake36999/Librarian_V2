@@ -2221,10 +2221,12 @@ def log_use(ctx: Context, source: str, used_for: str) -> dict:
       card=Card("Decide a candidate: keep (with the role it would play), context (kept as "
                 "background only: it does not answer the need), reject or defer, and why. "
                 "`source` may be a list: one call decides several with the same disposition "
-                "and reason, e.g. rejecting a run of off-topic hits", "the Judge phase"))
+                "and reason, e.g. rejecting a run of off-topic hits. A candidate belongs to "
+                "the brief whose round found it first; name `brief` to keep it for another "
+                "brief", "the Judge phase"))
 def decide(ctx: Context, source: list[str],
            disposition: Literal["keep", "context", "reject", "defer"],
-           reason: str, role: str = "") -> dict:
+           reason: str, role: str = "", brief: str = "") -> dict:
     # 2026-11-20 research run: the gate wanted all 82 candidates decided, one charged call
     # each, against a Judge budget of 27. A run of off-topic hits shares one reason, so one
     # call may decide them together; a kept candidate still states its own role. `source`
@@ -2252,11 +2254,35 @@ def decide(ctx: Context, source: list[str],
             candidate = session.candidates[name]
             if candidate.acceptance_state == "project_file":
                 _require_project_candidate_current(ctx, candidate)
+    # Gate 2 r3 REX-07 (F-R3-7): a candidate belongs to the brief whose round found it
+    # first, so three briefs over one folder all landed on B1 and B2/B3 could keep nothing:
+    # their synthesis was refused "nothing was kept" with no way out. Naming the brief moves
+    # the candidate there (within that brief's corpus); project evidence stays bound.
+    brief = (brief or "").strip()
+    moving: list[str] = []
+    if brief:
+        target = session.briefs.get(brief)
+        if target is None:
+            raise TypeError(f"unknown brief {brief!r}; briefs: {sorted(session.briefs)}")
+        moving = [n for n in names if session.candidates[n].brief != brief]
+        for name in moving:
+            candidate = session.candidates[name]
+            if candidate.acceptance_state == "project_file":
+                raise Refusal("CANDIDATE_OTHER_BRIEF",
+                              f"{name!r} is project evidence for brief {candidate.brief}; "
+                              "add it to this brief with add_candidate")
+            if target.corpus and candidate.acceptance_state == "accepted":
+                row = IndexGateway(ctx).run(lambda engine, n=name: engine.index.note_row(n))
+                if row is not None and not _in_corpus(ctx.vault, None, dict(target.corpus),
+                                                       name=name, row=row):
+                    raise Refusal("CORPUS_SCOPE", f"{name!r} is outside brief {brief}'s corpus")
     for name in names:
         _event(ctx, {"type": "decision", "source": name, "disposition": disposition,
-                     "reason": reason, "role": role})
+                     "reason": reason, "role": role, **({"brief": brief} if brief else {})})
     left = [c.source for c in _session(ctx).candidates.values() if c.disposition == "undecided"]
     return {"decided": names[0] if len(names) == 1 else names, "undecided_left": len(left),
+            **({"brief": brief} if brief else {}),
+            **({"moved_to_brief": moving} if moving else {}),
             **({"undecided": left[:40]} if left else {})}
 
 
@@ -2280,6 +2306,15 @@ def record_synthesis(ctx: Context, outcome: Literal["offering", "nothing"], toge
     kept = [c.source for c in session.candidates.values() if c.disposition == "keep"
             and (not brief or c.brief == brief)]
     if outcome == "offering" and not kept:
+        elsewhere = [f"{c.source} (brief {c.brief})" for c in session.candidates.values()
+                     if c.disposition == "keep" and brief and c.brief != brief]
+        if elsewhere:
+            raise TypeError(
+                f"nothing was kept for brief {brief}; kept under other briefs: "
+                f"{', '.join(elsewhere[:8])}. A candidate belongs to the brief whose round "
+                f"found it first: if one answers {brief}, go back to Judge and keep it there "
+                f"with decide(source=..., disposition='keep', role=..., reason=..., "
+                f"brief='{brief}'); otherwise record outcome 'nothing' with the reason")
         raise TypeError("nothing was kept; record outcome 'nothing' with the reason")
     if outcome == "offering":
         for name in kept:

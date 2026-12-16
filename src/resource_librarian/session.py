@@ -856,6 +856,9 @@ class Session:
             c = self.candidates[event["source"]]
             c.disposition, c.reason, c.role = event["disposition"], event.get("reason", ""), \
                 event.get("role", "")
+            moved_to = str(event.get("brief") or "")
+            if moved_to and moved_to in self.briefs:   # F-R3-7: decide(brief=) moves it
+                c.brief = moved_to
         elif kind == "use":
             self.uses.append({k: v for k, v in event.items() if k != "type"})
         elif kind == "synthesis":

@@ -637,3 +637,31 @@ def test_project_quote_requires_the_returned_page(vault, tmp_path, monkeypatch):
     assert "brief-1" not in refreshed.syntheses and refreshed.synthesis is None
     with pytest.raises(TypeError, match="nothing was kept"):
         sessions.record_synthesis(ctx, "offering", "Project evidence is relevant", "No additional claims")
+
+
+def test_a_candidate_found_by_one_brief_can_be_kept_for_another(vault):
+    # Gate 2 r3 REX-07 (F-R3-7): three briefs over one folder; B1's round found every note,
+    # so B2 could keep nothing and its synthesis was refused with no way out.
+    from resource_librarian.tools import sessions
+    sid = SessionStore(vault).new("explore").id
+    ctx = Context(tier="contribute", vault=vault, session=sid)
+    store = SessionStore(vault)
+    for bid in ("B1", "B2"):
+        store.append(sid, {"type": "brief", "id": bid, "need": f"need {bid}", "disqualifiers": []})
+    store.append(sid, {"type": "round", "n": 1, "queries": ["q"], "new": [
+        {"source": "S1", "brief": "B1"}, {"source": "S3", "brief": "B1"}]})
+    sessions.decide(ctx, ["S1"], "keep", reason="answers B1", role="evidence for B1")
+    sessions.decide(ctx, ["S3"], "keep", reason="answers B2", role="evidence for B2")
+    with pytest.raises(TypeError, match=r"kept under other briefs: .*S3 \(brief B1\).*brief='B2'"):
+        sessions.record_synthesis(ctx, "offering", "together", "unknowns", brief="B2")
+    with pytest.raises(TypeError, match="unknown brief"):
+        sessions.decide(ctx, ["S3"], "keep", reason="r", role="r", brief="B9")
+    moved = sessions.decide(ctx, ["S3"], "keep", reason="answers B2", role="evidence for B2",
+                            brief="B2")
+    assert moved["moved_to_brief"] == ["S3"] and moved["brief"] == "B2"
+    loaded = SessionStore(vault).load(sid)
+    assert loaded.candidates["S3"].brief == "B2" and loaded.candidates["S1"].brief == "B1"
+    assert sessions.record_synthesis(ctx, "offering", "together", "unknowns",
+                                     brief="B2")["kept"] == ["S3"]
+    assert sessions.record_synthesis(ctx, "offering", "together", "unknowns",
+                                     brief="B1")["kept"] == ["S1"]
