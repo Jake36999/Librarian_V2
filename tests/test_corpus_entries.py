@@ -49,3 +49,12 @@ def test_the_review_task_leaves_room_for_a_reasoning_oracle():
     tokens; at 1500 (+1024 reserve) six of ~45 returned nothing and held their claims."""
     from resource_librarian.clerk import KINDS
     assert KINDS["review"].max_tokens >= 3000
+
+
+def test_the_research_verdict_review_leaves_room_for_a_reasoning_oracle():
+    """Gate 2 r3 REX-07 (F-R3-9): the summary-verdict review ran at 1600 (+1024 reserve);
+    the reasoning Oracle spent all 2624 on thinking and the verdict came back
+    'insufficient', so no offering could stage with the setting on."""
+    from resource_librarian.clerk import KINDS
+    from resource_librarian.research_verdict import KIND
+    assert KIND.max_tokens >= KINDS["review"].max_tokens >= 3000
