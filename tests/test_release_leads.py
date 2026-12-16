@@ -122,3 +122,15 @@ def test_damaged_installed_release_lead_override_fails_closed(tmp_path, monkeypa
     assert loaded["leads"] == []
     assert not loaded["integrity_valid"]
     assert "hash" in loaded["manifest_reason"]
+
+
+def test_verify_release_script_is_provider_neutral_and_fail_closed():
+    from pathlib import Path
+    script = (Path(__file__).resolve().parents[1] / "scripts" / "verify-release.ps1").read_text(encoding="utf-8")
+    assert 'foreach ($provider in @("openai", "anthropic"))' not in script
+    assert "verified_release deepinfra" not in script.lower()
+    assert "optional_not_bundled" in script
+    assert "$cms.CheckSignature($false)" in script
+    assert "Assert-ReleaseLead $lead ([string]$lead.provider)" in script
+    assert "Release-lead manifest SHA-256 mismatch." in script
+    assert "Release-lead manifest byte count mismatch." in script

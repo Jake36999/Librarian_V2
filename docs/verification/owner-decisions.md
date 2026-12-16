@@ -22,3 +22,15 @@ The Owner approved a total $6.00 ceiling for the fresh r3 campaign, including qu
 Build Geo 0.3.2 in an isolated G:/Librarian-work environment to qualify the 2.9.x compatibility range. Preserve Geo main, the existing shared Geo runtime and live library configurations. Continue the implementation branch without merging; production signing, final master update, tagging and live-library operations remain separate Owner actions.
 
 Hosted Core CI run 49024479814 passed all eight jobs for e1568a4588a6614a02a95f636d5a750600b7cf75. This result does not include subsequent uncommitted edits or prove live acceptance. The older OWNER-CP1 digest refers to earlier bytes and must not be used as a current authority digest.
+
+## 15 December 2026: audit remediation & architecture ruling
+
+Owner review, 16 December 2026: confirmed as written except the DeepInfra reserve, corrected below to `$3.00`.
+
+- **Three-layer architecture (strictly preserved):**
+  - **Tier 0 (External Agents / Overseers):** Any external agent not deployed by Librarian Core connecting via MCP across any provider/application (3–4+ external clients); requires zero API keys inside Core and acts as contextual Task Lead without pinned models.
+  - **Tiers 1–3 (In-App Harness Models):** Selectable, unpinned in-app roles (`lead`, `scribe`, `clerk`, `research_helper`, `oracle`, `repair` [display: Doctor, `R6` off]). Owners and commissioned Tier 0 agents may select, swap, or fail over models dynamically without vendor/model lock-in.
+  - **Service-Type Models (`AM-01`):** Non-chat `ocr`, `tts`, `stt`, `embeddings`, and media/review services metered and configured independently of chat roles.
+- **Provider-neutral release verification (Option 1B):** Neither `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, nor any hardcoded `openai`/`anthropic`/`deepinfra` 5×L3 bundled `release-leads.json` record is a V3.0 release gate. `scripts/verify-release.ps1` retains fail-closed CMS signature (`$cms.CheckSignature($false)`), artifact SHA-256, lock/wheelhouse, and hashed `release-leads.json` envelope/schema verification (`optional_not_bundled` / `development_template` / `stable` allowed; any `verified_release` entry is still validated strictly).
+- **Campaign budget authority (`v3-gate2-r3`):** **`$6.00` is the expected working target** for the full `r3` acceptance campaign and **`$15.00` is the hard total safety ceiling** (never exceed without re-approval), with a **`$3.00` DeepInfra balance reserve kept outside campaign spend** (Owner correction, 16 December 2026: raised from `$1.50`). No `$1.40` OpenAI/Anthropic allocation is reserved or locked; per-family estimates are monitoring benchmarks rather than rigid auto-abort sub-caps. Local atomic pre-dispatch reservations, unpriced-model refusal, and runaway-defect stop rails remain enforced.
+- **Host trust store boundary:** Mutating live Windows `Cert:\CurrentUser\Root` or `Cert:\CurrentUser\My` during signing rehearsals is strictly prohibited; positive OS chain-trust remains an Owner-credential step at final release signing.

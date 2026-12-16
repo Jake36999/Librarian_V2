@@ -4505,7 +4505,8 @@
         "docs/verification/selective-port.md"
       ],
       "proof_refs": [
-        "DECISION-CP1-20261213"
+        "DECISION-CP1-20261213",
+        "OWNER-DECISIONS-CURRENT-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4530,7 +4531,8 @@
         "docs/verification/owner-decisions.md"
       ],
       "proof_refs": [
-        "DECISION-CP1-20261213"
+        "DECISION-CP1-20261213",
+        "OWNER-DECISIONS-CURRENT-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4555,7 +4557,8 @@
         "docs/verification/owner-decisions.md"
       ],
       "proof_refs": [
-        "DECISION-CP1-20261213"
+        "DECISION-CP1-20261213",
+        "OWNER-DECISIONS-CURRENT-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4979,7 +4982,7 @@
         "F-B4-6"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 85 (double Allow on promotion)"
       },
@@ -5007,7 +5010,7 @@
         "F-B4-10"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 84 (code-graph candidates)"
       },
@@ -5032,7 +5035,7 @@
         "F-B4-41"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 30 (REX-07 condition transfer)"
       },
@@ -5058,7 +5061,7 @@
         "F-B4-45"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 84 (Clerk excerpts)"
       },
@@ -5084,7 +5087,7 @@
         "F-B4-46/edit-grant"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "owner-decisions.md"
       },
@@ -5112,7 +5115,7 @@
         "F-B4-46/Geo-Sources"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 3 (Geo browses attached project folders only)"
       },
@@ -5137,7 +5140,7 @@
         "F-B4-52"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 32 (no UI reconciliation)"
       },
@@ -5162,7 +5165,7 @@
         "F-B4-53"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 30 (summary verdict review)"
       },
@@ -5188,7 +5191,7 @@
         "F-B4-57"
       ],
       "authority": {
-        "source": "docs/release/v3.0-acceptance.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/release/v3.0-acceptance.md",
         "sha256": "a15f8987a07a343eeca81fec96185b942f9e145ed68a11fd7cc176150c3c05c1",
         "locator": "line 42 & line 90 (KVQuant abstract claim)"
       },
@@ -5214,7 +5217,7 @@
         "D16"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 13 (D16)"
       },
@@ -5240,7 +5243,7 @@
         "D21"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 14 (D21)"
       },
@@ -5265,7 +5268,7 @@
         "D30"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 15 (D30)"
       },
@@ -5291,7 +5294,7 @@
         "D1-2"
       ],
       "authority": {
-        "source": "docs/verification/owner-decisions.md",
+        "source": "git:05bcc98a6daafe4b4e7b7276d3318183cc41d8f9:docs/verification/owner-decisions.md",
         "sha256": "79d7f6dd505c5c74b2ac9f9d3ce03db2aebaed6af68c6974e532a7c57dca270c",
         "locator": "line 16 (D1 #2)"
       },

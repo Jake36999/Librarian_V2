@@ -177,38 +177,56 @@ if ($lockHash -ne $manifest.installer.requirements_lock_sha256.ToLowerInvariant(
 $wheelhouse = Resolve-BundlePath $manifest.installer.wheelhouse "Dependency wheelhouse"
 if (-not (Test-Path -LiteralPath $wheelhouse -PathType Container)) { throw "Dependency wheelhouse is missing." }
 
-if ($manifest.release_leads.status -ne "verified_release" -or -not $manifest.release_leads.path -or -not $manifest.release_leads.sha256) {
-    throw "Stable release needs a hashed verified_release lead manifest."
-}
-$leadsPath = Resolve-BundlePath $manifest.release_leads.path "Release-lead manifest"
-if (-not (Test-Path -LiteralPath $leadsPath -PathType Leaf)) { throw "Release-lead manifest is missing." }
-$leadsHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $leadsPath).Hash.ToLowerInvariant()
-if ($leadsHash -ne $manifest.release_leads.sha256.ToLowerInvariant()) {
-    throw "Release-lead manifest SHA-256 mismatch."
-}
-if ($null -eq $manifest.release_leads.bytes -or [int64]$manifest.release_leads.bytes -ne
-    (Get-Item -LiteralPath $leadsPath).Length) {
-    throw "Release-lead manifest byte count mismatch."
-}
-$leads = Get-Content -LiteralPath $leadsPath -Raw | ConvertFrom-Json
-if ($leads.schema_version -ne 2 -or $leads.release_status -ne "stable" -or
-    [string]::IsNullOrWhiteSpace([string]$leads.integrity) -or
-    [string]::IsNullOrWhiteSpace([string]$leads.release_version) -or
-    $leads.release_version -ne $manifest.version -or -not $leads.contract) {
-    throw "Stable release-lead manifest has an incomplete envelope."
-}
-foreach ($contractField in @("protocol_version", "tool_contract_version", "prompt_contract_version")) {
-    if ([string]::IsNullOrWhiteSpace([string]$leads.contract.$contractField)) {
-        throw "Stable release-lead manifest is missing contract $contractField."
+if ($manifest.release_leads -and -not [string]::IsNullOrWhiteSpace([string]$manifest.release_leads.path)) {
+    $allowedManifestLeadStatuses = @("verified_release", "development_template", "optional_not_bundled")
+    if ($allowedManifestLeadStatuses -notcontains [string]$manifest.release_leads.status) {
+        throw "Stable release-lead manifest status '$($manifest.release_leads.status)' is unsupported."
     }
-}
-if ([string]$leads.contract.protocol_version -ne [string]$manifest.core_protocol_version) {
-    throw "Stable release-lead protocol is incompatible with the Core manifest."
-}
-foreach ($provider in @("openai", "anthropic")) {
-    $lead = @($leads.leads | Where-Object { $_.provider -eq $provider -and $_.qualification -eq "verified_release" })
-    if ($lead.Count -ne 1) { throw "Stable release needs exactly one verified_release $provider lead." }
-    Assert-ReleaseLead $lead[0] $provider
+    if (-not $manifest.release_leads.sha256) {
+        throw "Stable release-lead manifest is missing its SHA-256."
+    }
+    $leadsPath = Resolve-BundlePath $manifest.release_leads.path "Release-lead manifest"
+    if (-not (Test-Path -LiteralPath $leadsPath -PathType Leaf)) { throw "Release-lead manifest is missing." }
+    $leadsHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $leadsPath).Hash.ToLowerInvariant()
+    if ($leadsHash -ne $manifest.release_leads.sha256.ToLowerInvariant()) {
+        throw "Release-lead manifest SHA-256 mismatch."
+    }
+    if ($null -eq $manifest.release_leads.bytes -or [int64]$manifest.release_leads.bytes -ne
+        (Get-Item -LiteralPath $leadsPath).Length) {
+        throw "Release-lead manifest byte count mismatch."
+    }
+    $leads = Get-Content -LiteralPath $leadsPath -Raw | ConvertFrom-Json
+    $allowedLeadFileStatuses = @("stable", "development_template", "optional_not_bundled")
+    if ($leads.schema_version -ne 2 -or $allowedLeadFileStatuses -notcontains [string]$leads.release_status -or
+        [string]::IsNullOrWhiteSpace([string]$leads.integrity) -or
+        [string]::IsNullOrWhiteSpace([string]$leads.release_version) -or
+        $leads.release_version -ne $manifest.version -or -not $leads.contract) {
+        throw "Stable release-lead manifest has an incomplete envelope."
+    }
+    if ($manifest.release_leads.status -eq "verified_release" -and $leads.release_status -ne "stable") {
+        throw "Stable verified_release lead manifest cannot point to a non-stable lead file."
+    }
+    foreach ($contractField in @("protocol_version", "tool_contract_version", "prompt_contract_version")) {
+        if ([string]::IsNullOrWhiteSpace([string]$leads.contract.$contractField)) {
+            throw "Stable release-lead manifest is missing contract $contractField."
+        }
+    }
+    if ([string]$leads.contract.protocol_version -ne [string]$manifest.core_protocol_version) {
+        throw "Stable release-lead protocol is incompatible with the Core manifest."
+    }
+    # Provider-neutral verification (Option 1B): never require hardcoded OpenAI,
+    # Anthropic, or DeepInfra bundled leads on self-hosted Owner builds; validate
+    # every entry that explicitly claims verified_release strictly.
+    foreach ($lead in @($leads.leads)) {
+        if ($lead -and $lead.qualification -eq "verified_release") {
+            if ([string]::IsNullOrWhiteSpace([string]$lead.provider)) {
+                throw "Verified release lead is missing provider."
+            }
+            Assert-ReleaseLead $lead ([string]$lead.provider)
+        }
+    }
+} elseif ($manifest.release_leads -and [string]$manifest.release_leads.status -ne "optional_not_bundled") {
+    throw "Stable release needs a hashed release-lead manifest or optional_not_bundled disposition."
 }
 
 Write-Host "Release verification passed for Librarian $($manifest.version)." -ForegroundColor Green
