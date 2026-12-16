@@ -359,7 +359,9 @@ KINDS: dict[str, Kind] = {k.name: k for k in (
          # Gate 2 B5 2026-12-10 (F-B4-38): a reasoning Oracle spent its whole 1500 (+1024
          # reserve) on thinking in 6 of ~45 live reviews and returned nothing, which held the
          # claims; completed reviews ran up to 2524 out. 3000 leaves room for that tail.
-         max_tokens=3000, chunk_chars=5000, quote_fields=("counter_quote",)),
+         # Gate 2 r3 2026-12-16: at 3000 (+1024) 3 of 28 still ran out, and 5 of the 25 that
+         # answered used over 3,500 (31-43 s each). 6000 (+1024) covers that tail in ~70 s.
+         max_tokens=6000, chunk_chars=5000, quote_fields=("counter_quote",)),
     # Roadmap §4 C4: the document-level pass over a fully read source. Which
     # claims each stance rests on is checked by code (they must exist and
     # come from two or more parts); its verbatim quotes come from `lens_support`.

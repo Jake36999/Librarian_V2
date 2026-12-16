@@ -57,4 +57,7 @@ def test_the_research_verdict_review_leaves_room_for_a_reasoning_oracle():
     'insufficient', so no offering could stage with the setting on."""
     from resource_librarian.clerk import KINDS
     from resource_librarian.research_verdict import KIND
-    assert KIND.max_tokens >= KINDS["review"].max_tokens >= 3000
+    assert KINDS["review"].max_tokens >= 6000     # r3: 3 of 28 ran out at 3000 (+1024)
+    assert KIND.max_tokens >= 8000                 # r3: ran out at 1600 and at 3000 (+1024)
+    # ... and a full answer still fits the 120 s endpoint timeout at ~100 tokens/s.
+    assert KIND.max_tokens + 1024 <= 100 * 120

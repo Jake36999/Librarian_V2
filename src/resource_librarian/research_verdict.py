@@ -17,10 +17,13 @@ KIND = clerk.Kind(
         "verdict": {"type": "string", "enum": ["holds", "revise", "insufficient"]},
         "reason": {"type": "string", "minLength": 1, "maxLength": 420},
     }},
-    # Gate 2 r3 REX-07 (F-R3-9): the reasoning Oracle (GLM-5.3) spent its whole 1600 (+1024
-    # reserve) on thinking and returned nothing, so every summary verdict came back
-    # "insufficient" and no offering could stage. Same budget as claim review (F-B4-38).
-    max_tokens=clerk.KINDS["review"].max_tokens, chunk_chars=MAX_TEXT + MAX_EVIDENCE + 1000,
+    # Gate 2 r3 REX-07 (F-R3-9): the reasoning Oracle (GLM-5.3) spent its whole budget on
+    # thinking and returned nothing - at 1600 (+1024 reserve) and again at 3000 (+1024) - so
+    # every summary verdict came back "insufficient" and no offering could stage. This review
+    # reads a whole summary and every excerpt (~1,100 input tokens against claim review's
+    # ~700) and reasons longer. 8000 (+1024) at the ~100 tokens/s measured keeps a full
+    # answer inside the endpoint's 120 s timeout.
+    max_tokens=8000, chunk_chars=MAX_TEXT + MAX_EVIDENCE + 1000,
 )
 
 
