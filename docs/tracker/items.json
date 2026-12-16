@@ -20,13 +20,15 @@
       "id": "M-2.9.9",
       "kind": "milestone",
       "title": "Paid r3 live acceptance campaign",
-      "status": "waiting_owner",
+      "status": "open",
       "milestone": "2.9.9",
       "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
       "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
-        "PRE-02"
+        "OPS-02",
+        "OPS-03",
+        "OPS-04"
       ]
     },
     {
@@ -55,10 +57,10 @@
       "id": "PRE-02",
       "kind": "operation",
       "title": "Confirm Core's native code intelligence replaces the external toolchain",
-      "status": "waiting_owner",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompts 18-20",
-      "detail": "Mapping done 16 Dec 2026: docs/verification/code-intelligence-map.md. Core covers the toolchain's role for its own agents. Open Owner choice: build a compiled snapshot export (self-contained, hashed, optionally redacted project file for outside models; all inputs exist natively)? Native architecture-rule evaluation exists only in Geo and is not raised as a V3 requirement."
+      "detail": "Mapping done 16 Dec 2026: docs/verification/code-intelligence-map.md. Core covers the toolchain's role for its own agents. Open Owner choice: build a compiled snapshot export (self-contained, hashed, optionally redacted project file for outside models; all inputs exist natively)? Native architecture-rule evaluation exists only in Geo and is not raised as a V3 requirement. Owner 16 Dec: snapshot capability yes (exists, tested), system snapshot no; B9 system slices dropped from the 3.0.0 gate (OWNER-CLOSEOUT-RULINGS-20261216)."
     },
     {
       "id": "PRE-03",
@@ -109,28 +111,28 @@
       "id": "OPS-02",
       "kind": "operation",
       "title": "Folder-card backlog on D: and Parallax",
-      "status": "held",
-      "milestone": "post-2.9",
+      "status": "open",
+      "milestone": "2.9.9",
       "source": "Owner, Session C: 'skip for now, but flag the issue as still present'",
-      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library."
+      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
     },
     {
       "id": "OPS-03",
       "kind": "operation",
       "title": "Point D: and Parallax at the current Geo runtime",
-      "status": "held",
-      "milestone": "post-2.9",
+      "status": "open",
+      "milestone": "2.9.9",
       "source": "Owner, Session C: 'flag it with the folder card issue'",
-      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it."
+      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
     },
     {
       "id": "OPS-04",
       "kind": "operation",
       "title": "Remove D:'s stale F: content root",
-      "status": "deferred",
-      "milestone": "post-2.9",
+      "status": "open",
+      "milestone": "2.9.9",
       "source": "Owner, Session C: 'Leave it, fix post-v2.9'",
-      "detail": "There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it."
+      "detail": "There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups."
     },
     {
       "id": "OPS-05",

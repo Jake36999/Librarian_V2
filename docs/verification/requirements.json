@@ -624,7 +624,8 @@
         "scripts/check_release_versions.py"
       ],
       "proof_refs": [
-        "GA-20"
+        "GA-20",
+        "OWNER-CLOSEOUT-RULINGS-20261216"
       ],
       "remaining_work": "Milestone 3.0.0 closure per consolidated plan.",
       "milestone": "3.0.0"
@@ -736,7 +737,8 @@
       "proof_refs": [
         "GA-24",
         "OWNER-CORRECTION-20261216",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "OWNER-CLOSEOUT-RULINGS-20261216"
       ],
       "remaining_work": "Milestone 3.0.0 closure per consolidated plan.",
       "milestone": "3.0.0"
@@ -5008,7 +5010,8 @@
         "PORT-REVERSE-RETENTION-295",
         "PRE04-SECOND-PASS-20261216",
         "PRE03-V1V2-INDEPENDENCE-20261216",
-        "PRE02-CODE-INTEL-MAP-20261216"
+        "PRE02-CODE-INTEL-MAP-20261216",
+        "OWNER-CLOSEOUT-RULINGS-20261216"
       ],
       "remaining_work": "Complete in 3.0.0.",
       "milestone": "3.0.0"
