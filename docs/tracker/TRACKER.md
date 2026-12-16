@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 4, waiting owner 2, held 4, deferred 2
+**By status:** open 3, waiting owner 2, held 4, deferred 2, done 1
 
 ## Milestones
 
@@ -30,7 +30,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | OPS-04 | Remove D:'s stale F: content root | deferred | post-2.9 | Owner, Session C: 'Leave it, fix post-v2.9' |
 | OPS-05 | Three dirty worktrees kept after archiving | held | post-2.9 | Session C record (G:/Librarian-work/v3-closeout-2026-12-09/progress.md) |
 | OPS-06 | Geo main has diverged from feat/per-library-service | held | post-2.9 | Owner, Session C: 'Leave main as is' |
-| OPS-07 | Reconcile GA-24's ledger disposition with Option 1B | open | 2.9.9 | Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24 |
+| OPS-07 | Reconcile GA-24's ledger disposition with Option 1B | done | 2.9.9 | Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24 |
 
 - **OPS-01:** Branch is pushed and carries the 2.9.1 and 2.9.5 consolidation; master is at 2ff29ed (v2.9.0).
 - **OPS-02:** The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. No production caller prunes the backlog (GA-10). Card moves on real libraries need the Owner's yes.
@@ -38,7 +38,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **OPS-04:** There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it.
 - **OPS-05:** park-worktree, evi95-geo-status-fix and work-tickets-20261203 were archived to E: and kept in place; removal needs the Owner's word.
 - **OPS-06:** Geo main carries 2d46b0b, which feat/per-library-service (1b7e922, tagged v0.3.1) lacks. No force-push.
-- **OPS-07:** GA-24's disposition still lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9, which the 15 December ruling removed as a release gate. Update the disposition through a ledger event; check other dispositions for the same stale wording.
+- **OPS-07:** Done 16 Dec 2026: GA-24's disposition no longer lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9 and now cites the Option 1B ruling (OWNER-CORRECTION-20261216) and the 2.9.5 signing rehearsal (MILESTONE-295-OFFLINE-GATE). No other disposition carried the stale wording.
 
 ## Flags
 

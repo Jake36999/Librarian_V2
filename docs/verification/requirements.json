@@ -720,7 +720,7 @@
         "locator": "GA-24"
       },
       "classification": "open_implementation_or_gate",
-      "disposition": "Fail-closed verify-release.ps1 & sign-release.ps1 active; WS8 scratch signing rehearsal (2.9.5), OpenAI+Anthropic L3 release-lead qualification (2.9.9), and Owner CMS signing (3.0.0) pending.",
+      "disposition": "Fail-closed verify-release.ps1 & sign-release.ps1 active; release-lead verification is provider-neutral (Option 1B, Owner 15-16 Dec 2026): no OpenAI/Anthropic L3 release-lead qualification gate, and any verified_release entry is still validated strictly. WS8 scratch signing rehearsal passed at 2.9.5; Owner CMS signing and OS chain trust at the final 3.0.0 release pending.",
       "owner": "scripts/verify-release.ps1",
       "public_caller": "scripts/sign-release.ps1 & verify-release.ps1",
       "code_witnesses": [
@@ -730,7 +730,9 @@
         "tests/test_release_leads.py"
       ],
       "proof_refs": [
-        "GA-24"
+        "GA-24",
+        "OWNER-CORRECTION-20261216",
+        "MILESTONE-295-OFFLINE-GATE"
       ],
       "remaining_work": "Milestone 3.0.0 closure per consolidated plan.",
       "milestone": "3.0.0"

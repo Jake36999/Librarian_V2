@@ -97,10 +97,10 @@
       "id": "OPS-07",
       "kind": "operation",
       "title": "Reconcile GA-24's ledger disposition with Option 1B",
-      "status": "open",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24",
-      "detail": "GA-24's disposition still lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9, which the 15 December ruling removed as a release gate. Update the disposition through a ledger event; check other dispositions for the same stale wording."
+      "detail": "Done 16 Dec 2026: GA-24's disposition no longer lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9 and now cites the Option 1B ruling (OWNER-CORRECTION-20261216) and the 2.9.5 signing rehearsal (MILESTONE-295-OFFLINE-GATE). No other disposition carried the stale wording."
     },
     {
       "id": "FLAG-01",
