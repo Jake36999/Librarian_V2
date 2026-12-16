@@ -731,3 +731,23 @@ def test_project_page_at_model_boundary_retains_valid_json_and_continuation(vaul
     page = observed[0]
     assert page["text"] == content[:len(page["text"])]
     assert page["next_offset"] == 7 + len(page["text"]) and page["truncated"]
+
+
+def test_offered_calls_record_their_callable_and_result_states(vault):
+    """Contract 2: each tool call made from a compact offer leaves its state for the trace."""
+    from resource_librarian import usage_log
+    provider = scripted(
+        Reply(tool_calls=[ToolCall("1", "open_session", {"purpose": "add_project"})]),
+        Reply(tool_calls=[ToolCall("2", "create_project", {
+            "name": "State Watch", "stage": "planning", "summary": "Watch states."}),
+            ToolCall("3", "promote_offering", {"name": "nothing"})]),
+        Reply(text="Done."))
+    loop = Loop(vault, provider, extras={"use_tool_bundles": True})
+    loop.send("Start a State Watch project")
+    files = list(usage_log.UsageLog(vault).folder().glob("offer-results-*.jsonl"))
+    rows = [json.loads(l) for f in files for l in f.read_text(encoding="utf-8").splitlines()]
+    calls = [c for r in rows for c in r["calls"]]
+    assert {r["session"] for r in rows} == {loop.ctx.session}   # the no-session open is not tied to one
+    assert calls[0] == {"tool": "create_project", "callable": True, "result": "ok"}
+    assert calls[1]["tool"] == "promote_offering" and calls[1]["result"] == "refused"
+    assert calls[1]["callable"] is False and calls[1]["refused"]

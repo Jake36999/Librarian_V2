@@ -320,7 +320,12 @@ def _receipt(rid: str, reserved: dict[str, Any], entry: dict[str, Any]) -> dict[
         delivery=("delivered" if outcome == "charged" else "unknown") if charged else "not_sent",
         session=str(reserved.get("session") or ""), reservation_id=rid,
         cost_unit=service, estimated_usd=reserved.get("amount"),
-        actual_usd=entry.get("cost_usd") if charged else 0.0)
+        actual_usd=entry.get("cost_usd") if charged else 0.0,
+        error=(None if outcome in ("charged", "released") else
+               {"category": "delivery_unknown" if charged else "released",
+                "detail": str(entry.get("why") or outcome)}),
+        review_outcome=(("returned" if outcome == "charged" else "no_verdict")
+                        if service in _REVIEW_SERVICES else ""))
 
 
 def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:

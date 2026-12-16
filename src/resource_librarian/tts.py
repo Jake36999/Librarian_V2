@@ -294,7 +294,9 @@ def _receipt(rid: str, reserved: dict[str, Any], entry: dict[str, Any]) -> dict[
         session=str(reserved.get("session") or ""), reservation_id=rid,
         cost_unit="characters", cost_quantity=reserved.get("chars"),
         estimated_usd=reserved.get("amount"),
-        actual_usd=entry.get("cost_usd") if charged else 0.0)
+        actual_usd=entry.get("cost_usd") if charged else 0.0,
+        error=(None if outcome in ("charged", "released") else
+               {"category": "delivery_unknown", "detail": outcome}))
 
 
 def settle(rid: str, cost: float, outcome: str = "charged", *, vault: Vault | None = None) -> bool:

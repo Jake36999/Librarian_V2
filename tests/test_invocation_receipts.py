@@ -181,3 +181,56 @@ def test_diagnostics_offer_route(vault):
     finally:
         server.shutdown()
         app.close_runtime()
+
+
+def test_receipt_carries_parent_cancel_error_envelope_and_review_outcome():
+    receipt = usage_log.invocation_receipt(
+        owner="invocation_runtime", outcome="provider_error", delivery="unknown",
+        parent="work_abc", cancelled=True, review_outcome="no_verdict",
+        error={"category": "provider_timeout", "retryable": True, "detail": "x " * 300})
+    assert receipt["parent"] == "work_abc" and receipt["cancelled"] is True
+    assert receipt["error"]["category"] == "provider_timeout" and receipt["error"]["retryable"] is True
+    assert len(receipt["error"]["detail"]) <= 200
+    assert receipt["review_outcome"] == "no_verdict"
+    plain = usage_log.invocation_receipt(owner="direct", outcome="ok", delivery="delivered")
+    assert not {"parent", "cancelled", "error", "review_outcome"} & set(plain)
+    with pytest.raises(ValueError):
+        usage_log.invocation_receipt(owner="direct", outcome="ok", delivery="delivered",
+                                     review_outcome="approved")
+
+
+def test_runtime_receipt_maps_failure_and_review_task(vault):
+    log = usage_log.UsageLog(vault)
+    log.record({"plan": {"scope": {"role": "oracle", "task_kind": "review", "session_id": "t-9",
+                                   "task_id": "work_123"}},
+                "result": {"outcome": "failed", "telemetry": {"usage": "unavailable"},
+                           "failure": {"category": "provider_timeout", "retryable": True,
+                                       "message": "the provider did not answer in time"}}})
+    log.record({"plan": {"scope": {"role": "oracle", "task_kind": "review", "session_id": "t-9"}},
+                "result": {"outcome": "completed", "telemetry": {"usage": "unavailable"}}})
+    lines = [json.loads(l) for l in log.today_path().read_text(encoding="utf-8").splitlines()]
+    failed, ok = lines[-2]["receipt"], lines[-1]["receipt"]
+    assert failed["error"] == {"category": "provider_timeout", "retryable": True,
+                               "detail": "the provider did not answer in time"}
+    assert failed["parent"] == "work_123" and failed["review_outcome"] == "no_verdict"
+    assert ok["review_outcome"] == "returned" and "error" not in ok
+
+
+def test_offer_history_attaches_callable_and_result_states(vault):
+    log = usage_log.UsageLog(vault)
+    log.record({"plan": {"scope": {"role": "lead", "session_id": "thread-r"}},
+                "result": {"outcome": "tool_calls", "telemetry": {"usage": "unavailable"},
+                           "tool_calls": [{"name": "search"}, {"name": "write_note"}]},
+                "capability_offer_trace": {"bundle_id": "map", "offered": ["search", "write_note"],
+                                           "offered_count": 2}})
+    usage_log.record_call_results(vault, "thread-r", [{"tool": "search", "result": "ok"}])
+    usage_log.record_call_results(vault, "thread-r", [{"tool": "write_note", "result": "refused",
+                                                       "refused": "phase_closed"}])
+    usage_log.record_call_results(vault, "thread-r", [{"tool": "x", "result": "bogus"}])
+    offer = usage_log.offer_history(vault, "thread-r")["offers"][0]["offer"]
+    assert offer["results"] == [
+        {"tool": "search", "callable": True, "result": "ok"},
+        {"tool": "write_note", "callable": False, "result": "refused", "refused": "phase_closed"}]
+    assert usage_log.spent_usd(vault) == 0.0
+    summary = usage_log.UsageLog(vault).summary()
+    assert sum(v["calls"] for v in summary.values()) == 1   # result rows are not calls

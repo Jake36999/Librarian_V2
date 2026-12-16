@@ -506,6 +506,13 @@ def _runtime_receipt(row: dict[str, Any], line: dict[str, Any]) -> dict[str, Any
         delivery = "unknown"
     reservation = row.get("reservation") or {}
     tokens = sum(v for v in (line.get("in"), line.get("out")) if isinstance(v, int))
+    failure = result.get("failure") if isinstance(result.get("failure"), dict) else {}
+    error = ({"category": category, "retryable": failure.get("retryable"),
+              "detail": failure.get("message", "")} if category else None)
+    if outcome == "cancelled" and not error:
+        error = {"category": "cancelled", "retryable": False}
+    task = str((plan.get("scope") or {}).get("task_kind") or "")
+    review = ("returned" if delivery == "delivered" else "no_verdict") if task == "review" else ""
     return invocation_receipt(
         owner="work_service" if line.get("work_ticket_id") else "invocation_runtime",
         outcome=outcome, delivery=delivery, session=line.get("session", ""),
@@ -514,7 +521,8 @@ def _runtime_receipt(row: dict[str, Any], line: dict[str, Any]) -> dict[str, Any
         reservation_id=reservation.get("id", ""), cost_unit="tokens",
         cost_quantity=tokens if line.get("in") is not None else None,
         estimated_usd=reservation.get("estimate_usd"), actual_usd=line.get("usd"),
-        request_id=line.get("request_id", ""))
+        request_id=line.get("request_id", ""), parent=line.get("work_ticket_id", ""),
+        cancelled=outcome == "cancelled", error=error, review_outcome=review)
 
 
 MAX_OFFER_NAMES = 80
@@ -553,6 +561,75 @@ def _bounded_offer(trace: Any, result: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+CALL_STATES = frozenset({"ok", "error", "refused"})
+
+
+def record_call_results(vault: Any, session: str, calls: list[dict[str, Any]]) -> None:
+    """The callable/result states of the tool calls one offered reply made (contract 2).
+
+    Written after the loop ran the calls, to ``offer-results-*.jsonl`` beside the usage log
+    (never a ``usage-*`` file, so no spend or call count reads it). ``callable`` is whether the
+    Core admitted the call; ``result`` is ``ok``, ``error`` or ``refused`` with the rule code.
+    Bounded: tool names and codes only, never arguments or results."""
+    wanted = str(session or "").strip()
+    rows = []
+    for call in calls[:32]:
+        state = str(call.get("result") or "")
+        if state not in CALL_STATES:
+            continue
+        row = {"tool": str(call.get("tool") or "")[:120], "callable": state != "refused",
+               "result": state}
+        if call.get("refused"):
+            row["refused"] = str(call["refused"])[:80]
+        rows.append(row)
+    if not wanted or not rows:
+        return
+    try:
+        folder = UsageLog(vault).folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        now = datetime.now(timezone.utc)
+        line = {"ts": now.isoformat(timespec="seconds"), "session": wanted[:160], "calls": rows}
+        with open(folder / f"offer-results-{now.strftime('%Y%m%d')}.jsonl", "a",
+                  encoding="utf-8") as handle:
+            handle.write(json.dumps(line, separators=(",", ":")) + chr(10))
+    except Exception:                    # noqa: BLE001 - diagnostics never break a turn
+        pass
+
+
+def _call_results(folder: Path, wanted: str, oldest: str) -> list[list[dict[str, Any]]]:
+    batches: list[list[dict[str, Any]]] = []
+    for path in sorted(folder.glob("offer-results-*.jsonl")):
+        if path.stem.removeprefix("offer-results-") < oldest:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            try:
+                line = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(line, dict) and line.get("session") == wanted:
+                batches.append([c for c in line.get("calls") or [] if isinstance(c, dict)])
+    return batches
+
+
+def _attach_results(rows: list[dict[str, Any]], batches: list[list[dict[str, Any]]]) -> None:
+    """Pair each offered reply's called tools with the recorded call states, in order. A reply
+    whose run stopped early (cancel, stall) gets the states it has; a state whose tool name
+    does not match the next called name is left out rather than guessed."""
+    queue = [call for batch in batches for call in batch]
+    for row in rows:
+        results = []
+        for name in row["offer"].get("called") or []:
+            if not queue or queue[0].get("tool") != name:
+                break
+            results.append(queue.pop(0))
+        if results:
+            row["offer"] = {**row["offer"], "results": results}
+
+
 def offer_history(vault: Any, session: str, *, limit: int = 20, days: int = 31) -> dict[str, Any]:
     """The most recent capability offers made to one chat thread, newest last (contract 2)."""
     wanted = str(session or "").strip()
@@ -578,6 +655,7 @@ def offer_history(vault: Any, session: str, *, limit: int = 20, days: int = 31) 
                 rows.append({"ts": line.get("ts"), "role": line.get("role"),
                              "model": line.get("model"), "outcome": line.get("outcome"),
                              "offer": line["offer"]})
+    _attach_results(rows, _call_results(folder, wanted, oldest))
     out["offers"] = rows[-max(1, min(int(limit), 200)):]
     return out
 
@@ -718,6 +796,7 @@ class UsageLog:
 RECEIPT_OWNERS = frozenset({"invocation_runtime", "work_service", "direct",
                             "media_router", "review_router", "tts"})
 DELIVERY = frozenset({"delivered", "not_sent", "unknown"})
+REVIEW_OUTCOMES = frozenset({"returned", "no_verdict"})
 
 
 def _usd_or_none(value: Any) -> float | None:
@@ -730,13 +809,20 @@ def invocation_receipt(*, owner: str, outcome: str, delivery: str, session: str 
                        attempt: str = "", route_fingerprint: str = "", reservation_id: str = "",
                        cost_unit: str = "", cost_quantity: float | None = None,
                        estimated_usd: float | None = None, actual_usd: float | None = None,
-                       request_id: str = "", receipt_id: str = "") -> dict[str, Any]:
+                       request_id: str = "", receipt_id: str = "", parent: str = "",
+                       cancelled: bool = False, error: dict[str, Any] | None = None,
+                       review_outcome: str = "") -> dict[str, Any]:
     """One paid call's receipt, the same shape in every ledger (architecture-map contract 3).
 
     Each dispatch owner writes it into its own ledger row (usage log, media, TTS); nothing is
     written twice, so `budget_details` and `session_totals` can read all three ledgers and
     count each call once. ``delivery``: ``delivered`` (a reply came back), ``not_sent`` (the
-    request certainly never left), ``unknown`` (it may have been charged)."""
+    request certainly never left), ``unknown`` (it may have been charged).
+
+    ``parent`` names the task the call served (a work ticket). ``error`` is the bounded error
+    envelope of a failed call: ``category``, ``retryable`` and a safe ``detail``, never a
+    provider body or a key. ``review_outcome`` says whether a review call returned a reply
+    (``returned``) or none (``no_verdict``); claim verdicts stay with the offering receipt."""
     if owner not in RECEIPT_OWNERS:
         raise ValueError(f"unknown receipt owner {owner!r}")
     if delivery not in DELIVERY:
@@ -758,6 +844,22 @@ def invocation_receipt(*, owner: str, outcome: str, delivery: str, session: str 
         amount = _usd_or_none(value)
         if amount is not None:
             receipt[key] = amount
+    if str(parent or "").strip():
+        receipt["parent"] = str(parent).strip()[:120]
+    if cancelled:
+        receipt["cancelled"] = True
+    if isinstance(error, dict) and (error.get("category") or error.get("detail")):
+        envelope: dict[str, Any] = {"category": str(error.get("category") or "unknown")[:60]}
+        if isinstance(error.get("retryable"), bool):
+            envelope["retryable"] = error["retryable"]
+        detail = " ".join(str(error.get("detail") or "").split())
+        if detail:
+            envelope["detail"] = detail[:200]
+        receipt["error"] = envelope
+    if review_outcome:
+        if review_outcome not in REVIEW_OUTCOMES:
+            raise ValueError(f"unknown review outcome {review_outcome!r}")
+        receipt["review_outcome"] = review_outcome
     return receipt
 
 

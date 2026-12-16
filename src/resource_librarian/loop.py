@@ -1884,6 +1884,7 @@ class Loop:
             self.refused_last_step = False
             # The trace names the model behind each call (Requirements Addendum R3).
             self.ctx.extras["model"] = reply.model or getattr(walk_provider, "name", "")
+            offer_session = self.ctx.session or ""  # the session the offer row was logged under
             for call in reply.tool_calls:
                 if cancel is not None and cancel.is_set():
                     turn.stopped = "cancelled"
@@ -1923,6 +1924,13 @@ class Loop:
                                    "ok": "error" not in result and not result.get("is_error"),
                                    **({"refused": result["refused"]}
                                       if "refused" in result else {})})
+                if self.ctx.extras.get("bundle_offer_trace"):
+                    from .usage_log import record_call_results
+                    record_call_results(self.ctx.vault, offer_session, [{
+                        "tool": call.name,
+                        "result": ("refused" if "refused" in result else
+                                   "ok" if turn.calls[-1]["ok"] else "error"),
+                        "refused": result.get("refused", "")}])
                 self.on_event({"type": "tool_result", "tool": call.name, "result": result})
                 content = json.dumps(result, ensure_ascii=False, default=str)
                 if len(content) > RESULT_CHARS:
