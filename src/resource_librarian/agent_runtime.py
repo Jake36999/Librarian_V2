@@ -438,8 +438,11 @@ DEFAULT_PROFILES = {
                                     concurrency_limit=4),
     # Review kept apart from the work (policy; M4): the oracle judges and never writes; the repair
     # role (the to-be Doctor, M6) starts read-only too.
+    # output_budget (Gate 2 r3, F-R3-9): the profile clamps every Oracle call, so it must
+    # cover the review kinds' own budgets (claim review 6000, research verdict 8000); at the
+    # 4096 default a reasoning Oracle ran out at 5120 whatever the kind asked for.
     "oracle": AgentProfile("oracle", "oracle", allowed_bundles=["read"], permission_ceiling="consult",
-                           concurrency_limit=4, validation_rules=["grounded"]),
+                           concurrency_limit=4, validation_rules=["grounded"], output_budget=8192),
     "repair": AgentProfile("repair", "repair", allowed_bundles=["read"], permission_ceiling="consult",
                            concurrency_limit=1),
 }

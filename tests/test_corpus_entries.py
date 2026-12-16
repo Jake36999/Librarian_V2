@@ -61,3 +61,14 @@ def test_the_research_verdict_review_leaves_room_for_a_reasoning_oracle():
     assert KIND.max_tokens >= 8000                 # r3: ran out at 1600 and at 3000 (+1024)
     # ... and a full answer still fits the 120 s endpoint timeout at ~100 tokens/s.
     assert KIND.max_tokens + 1024 <= 100 * 120
+
+
+def test_the_oracle_profile_does_not_clamp_its_review_budgets():
+    """Gate 2 r3 (F-R3-9): the Oracle profile's output_budget (4096 default) clamped every
+    review to 5120 on the wire, so the kinds' larger budgets never took effect."""
+    from resource_librarian.agent_runtime import DEFAULT_PROFILES
+    from resource_librarian.clerk import KINDS
+    from resource_librarian.research_verdict import KIND
+    budget = DEFAULT_PROFILES["oracle"].validate().output_budget
+    assert budget >= KINDS["review"].max_tokens
+    assert budget >= KIND.max_tokens
