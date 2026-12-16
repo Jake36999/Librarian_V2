@@ -2387,7 +2387,8 @@
         "BRANCH-DOC-GRAPH",
         "BRANCH-OPERATIONAL-MATRIX-450",
         "WS5-ARCH-AUDIT-GA16-295",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
@@ -2418,7 +2419,8 @@
         "BRANCH-DOC-GRAPH",
         "BRANCH-OPERATIONAL-MATRIX-450",
         "WS5-ARCH-AUDIT-GA16-295",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
@@ -3253,7 +3255,8 @@
       "proof_refs": [
         "A2",
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-A04"
+        "BRANCH-A04",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -3309,7 +3312,8 @@
       "proof_refs": [
         "A2",
         "POLICY-CLAUSE-REVIEW-291",
-        "BRANCH-A04"
+        "BRANCH-A04",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -3381,7 +3385,7 @@
         "locator": "line 61 (finding IC-03)"
       },
       "classification": "retained_and_verified",
-      "disposition": "Capability-offer trace implemented in BundleSelection.offer_trace(), bounded usage_log offer rows, and GET /api/diagnostics/offer.",
+      "disposition": "Capability-offer trace implemented in BundleSelection.offer_trace(), bounded usage_log offer rows, and GET /api/diagnostics/offer. Call states (callable/result per offered call) added by PRE-06.",
       "owner": "src/resource_librarian/agent_runtime.py",
       "public_caller": "GET /api/diagnostics/offer & usage ledger",
       "code_witnesses": [
@@ -3391,7 +3395,8 @@
       ],
       "proof_refs": [
         "A2",
-        "BRANCH-BUNDLE-CAP"
+        "BRANCH-BUNDLE-CAP",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -3408,7 +3413,7 @@
         "locator": "line 62 (finding IC-04)"
       },
       "classification": "retained_and_verified",
-      "disposition": "Unified invocation receipt written across runtime, WorkService, media, review, TTS/STT, and embed callers; full 18-area caller check in WS5.",
+      "disposition": "Unified invocation receipt written across runtime, WorkService, media, review, TTS/STT, and embed callers; full 18-area caller check in WS5. Parent, cancellation, error envelope and review outcome added by PRE-06.",
       "owner": "src/resource_librarian/usage_log.py",
       "public_caller": "usage_log.invocation_receipt & /api/budget",
       "code_witnesses": [
@@ -3420,7 +3425,8 @@
         "A2",
         "BRANCH-A04",
         "WS5-ARCH-AUDIT-GA16-295",
-        "MILESTONE-295-OFFLINE-GATE"
+        "MILESTONE-295-OFFLINE-GATE",
+        "PRE06-CONTRACT-FIELDS-20261216"
       ],
       "remaining_work": "Closed at 2.9.5 offline milestone (live r3 & Owner 3.0.0 signing tracked on 2.9.9/3.0.0 items).",
       "milestone": "2.9.5"
@@ -4530,7 +4536,8 @@
       "proof_refs": [
         "DECISION-CP1-20261213",
         "OWNER-DECISIONS-CURRENT-20261216",
-        "PRE04-SECOND-PASS-20261216"
+        "PRE04-SECOND-PASS-20261216",
+        "PRE05-REX20-21-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4557,7 +4564,8 @@
       "proof_refs": [
         "DECISION-CP1-20261213",
         "OWNER-DECISIONS-CURRENT-20261216",
-        "PRE04-SECOND-PASS-20261216"
+        "PRE04-SECOND-PASS-20261216",
+        "PRE05-REX20-21-20261216"
       ],
       "remaining_work": "none",
       "milestone": "2.9.1"
@@ -4998,7 +5006,9 @@
       ],
       "proof_refs": [
         "PORT-REVERSE-RETENTION-295",
-        "PRE04-SECOND-PASS-20261216"
+        "PRE04-SECOND-PASS-20261216",
+        "PRE03-V1V2-INDEPENDENCE-20261216",
+        "PRE02-CODE-INTEL-MAP-20261216"
       ],
       "remaining_work": "Complete in 3.0.0.",
       "milestone": "3.0.0"

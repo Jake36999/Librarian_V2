@@ -26,10 +26,7 @@
       "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
-        "PRE-02",
-        "PRE-03",
-        "PRE-05",
-        "PRE-06"
+        "PRE-02"
       ]
     },
     {
@@ -58,19 +55,19 @@
       "id": "PRE-02",
       "kind": "operation",
       "title": "Confirm Core's native code intelligence replaces the external toolchain",
-      "status": "open",
+      "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompts 18-20",
-      "detail": "Owner: code intelligence is central to Core (repository scanning and ingestion, workflows, context passing) and Core must not depend on an external Aletheia/ToolSet folder. Native pieces exist (repository_analysis, project_scan pinned snapshots, project_map paging, DIK records, native dispatch packets, the GA-08 ladder rungs), but no ledger row checks them as a whole against the toolchain's snapshot role. Map toolchain capabilities to native code and record gaps; ask the Owner whether a compiled snapshot export is required."
+      "detail": "Mapping done 16 Dec 2026: docs/verification/code-intelligence-map.md. Core covers the toolchain's role for its own agents. Open Owner choice: build a compiled snapshot export (self-contained, hashed, optionally redacted project file for outside models; all inputs exist natively)? Native architecture-rule evaluation exists only in Geo and is not raised as a V3 requirement."
     },
     {
       "id": "PRE-03",
       "kind": "operation",
       "title": "V3 builds without referring to V1 or V2 (retirement map)",
-      "status": "open",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 22; BCR:BCR-16",
-      "detail": "Owner: V3 is complete only when it no longer needs V1 (Resource Library) or V2 material for its construction, so both can be retired without losing features. BCR-16's integration and retirement map is open; its offline part (every historical capability mapped to a V3 destination, PORT-REVERSE-RETENTION-295) should be finished before paid rounds."
+      "detail": "Done 16 Dec 2026 (offline part): docs/verification/v1-v2-independence.md. Product code, release build, dependencies and tests need no V1 or V2 material; the V2 editable install is gone; branches covered by the second pass. Left for BCR-16 at 3.0.0: v1_import_status on D: (read through the app; not run, no D: Core attached), moving the DeepInfra key file out of the V1 folder (Owner; five dev scripts default to it), and OPS-08."
     },
     {
       "id": "PRE-04",
@@ -85,19 +82,19 @@
       "id": "PRE-05",
       "kind": "operation",
       "title": "REX-20 and REX-21 deliverables",
-      "status": "open",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Second pass, docs/verification/second-pass-20261216.md section 3",
-      "detail": "REX-20: write objective, prerequisite and smallest acceptance scenario for topic bootstrap/regrouping and Obsidian rollout coverage; trace what 'retention' meant in sources S2/S4/S5/S9. REX-21: record discovery, failed retrievals, preparation, reused context and unmetered Tier-0 effort per accepted task so the deferred 72-run study has its instrumentation."
+      "detail": "Done 16 Dec 2026: docs/release/rex-20-21-dispositions.md. REX-20: D5, verdict rechecks and native comparison implemented; 'retention' traced to S5's open 'retention/pruning decisions'; topic bootstrap/regrouping, a library-wide retention policy and Obsidian rollout coverage deferred with objective, prerequisite and smallest scenario. REX-21: metered measures recorded or derivable (failed retrievals via PRE-06 call states); discovery/preparation/reused-context roll-up computed when the study runs; Tier-0 effort is self-reported by construction."
     },
     {
       "id": "PRE-06",
       "kind": "operation",
       "title": "Finish the orchestration map's contract fields",
-      "status": "open",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Second pass section 4; ChatGPT architecture-map.md sections 4-5",
-      "detail": "Add callable and result states to the offer trace, and error envelope and review outcome to invocation receipts. The Core side of a Studio handshake is the remaining map step 5 item; Studio's own manifest needs work in the Studio repository, which this campaign does not edit."
+      "detail": "Done 16 Dec 2026 (event PRE06-CONTRACT-FIELDS-20261216): offer trace call states and receipt parent/cancel/error envelope/review outcome; full suite green. Core side of a Studio handshake already exists (library_mode manifest, test_plugin_contract_and_grants.py); a Studio probe waits for the Studio repository's own manifest."
     },
     {
       "id": "OPS-01",
@@ -115,7 +112,7 @@
       "status": "held",
       "milestone": "post-2.9",
       "source": "Owner, Session C: 'skip for now, but flag the issue as still present'",
-      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. No production caller prunes the backlog (GA-10). Card moves on real libraries need the Owner's yes."
+      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library."
     },
     {
       "id": "OPS-03",
