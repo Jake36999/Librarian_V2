@@ -184,6 +184,8 @@ def test_a_denied_promotion_is_the_persons_no_and_closes_the_gate_item(library):
                 "detail": "promote_offering: denied by a person"}, m.ctx)
     session = store.load(m.ctx.session)
     assert not any(offering in item for item in _gate_synthesise(session, None))
+    # F-R3-8: nor does the gate ask for the declined brief's offering to be drafted again
+    assert _gate_synthesise(session, None) == []
     assert m("promote_offering", offering=offering)["error"]
     out = decide_offering(person(library), offering, "promote")
     assert out["promoted"] == "Offerings/Host Watch/Host Watch Starter.md"
@@ -197,3 +199,16 @@ def test_a_denial_by_the_mode_is_not_the_persons_no(library):
                 "detail": "Plan mode proposes and does not write"}, m.ctx)
     session = SessionStore(library).load(m.ctx.session)
     assert any(offering in item for item in _gate_synthesise(session, None))
+
+
+def test_a_persons_no_to_the_promotion_question_settles_the_brief(library):
+    """Gate 2 r3 REX-07 (F-R3-8): the person answered "no" to promoting an offering; the
+    lead re-called promote_offering to act on it and the synthesise gate then asked it to
+    draft that brief's offering again, re-staging what the person had declined, so the
+    thread could only be parked. The person's answer settles the brief."""
+    from resource_librarian.session import _gate_synthesise
+    m, offering = drafted(library)
+    SessionStore(library).append(m.ctx.session, {"type": "offering", "id": offering,
+                                                 "status": "declined"})
+    session = SessionStore(library).load(m.ctx.session)
+    assert _gate_synthesise(session, None) == []

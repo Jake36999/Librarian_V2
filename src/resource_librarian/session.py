@@ -1314,8 +1314,12 @@ def _gate_synthesise(s: Session, vault: Vault) -> list[str]:
         if synthesis is None:
             out.append(f"record the synthesis{label}: record_synthesis(brief='{bid}')")
             continue
+        # Gate 2 r3 REX-07 (F-R3-8): a person's "no" declines the offering; the gate then
+        # asked the lead to draft that brief's offering again, re-staging what the person
+        # turned down, so the thread could only be parked. The person's answer settles the
+        # brief; the lead may still redraft if the person asks for one.
         if synthesis.get("outcome") == "offering" and not any(
-                o.get("brief") == bid and o.get("status") in ("staged", "promoted")
+                o.get("brief") == bid and o.get("status") in ("staged", "promoted", "declined")
                 for o in s.offerings):
             out.append(f"draft the offering{label}: draft_offering(brief='{bid}')")
             continue
