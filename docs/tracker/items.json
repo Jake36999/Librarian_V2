@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "note": "Central work tracker. Edit this file, then run `python docs/tracker/render.py` to regenerate TRACKER.md. Every item names its source: the Owner's words, an Owner decision, the verification ledger or a session record. Items record work and flags, never policy: policy lives in docs/verification/owner-decisions.md.",
+  "statuses": [
+    "open",
+    "in_progress",
+    "waiting_owner",
+    "held",
+    "deferred",
+    "done"
+  ],
+  "kinds": [
+    "milestone",
+    "operation",
+    "flag",
+    "research"
+  ],
+  "items": [
+    {
+      "id": "M-2.9.9",
+      "kind": "milestone",
+      "title": "Paid r3 live acceptance campaign",
+      "status": "waiting_owner",
+      "milestone": "2.9.9",
+      "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
+      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
+      "requirements_milestone": "2.9.9"
+    },
+    {
+      "id": "M-3.0.0",
+      "kind": "milestone",
+      "title": "3.0.0 freeze, Owner signing and tag",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed",
+      "detail": "Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off.",
+      "blocked_by": [
+        "M-2.9.9"
+      ],
+      "requirements_milestone": "3.0.0"
+    },
+    {
+      "id": "OPS-01",
+      "kind": "operation",
+      "title": "Merge codex/checkpoint-1-v291 into master",
+      "status": "waiting_owner",
+      "milestone": "3.0.0",
+      "source": "Standing boundary: no merge or tag until Owner sign-off",
+      "detail": "Branch is pushed and carries the 2.9.1 and 2.9.5 consolidation; master is at 2ff29ed (v2.9.0)."
+    },
+    {
+      "id": "OPS-02",
+      "kind": "operation",
+      "title": "Folder-card backlog on D: and Parallax",
+      "status": "held",
+      "milestone": "post-2.9",
+      "source": "Owner, Session C: 'skip for now, but flag the issue as still present'",
+      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. No production caller prunes the backlog (GA-10). Card moves on real libraries need the Owner's yes."
+    },
+    {
+      "id": "OPS-03",
+      "kind": "operation",
+      "title": "Point D: and Parallax at the current Geo runtime",
+      "status": "held",
+      "milestone": "post-2.9",
+      "source": "Owner, Session C: 'flag it with the folder card issue'",
+      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it."
+    },
+    {
+      "id": "OPS-04",
+      "kind": "operation",
+      "title": "Remove D:'s stale F: content root",
+      "status": "deferred",
+      "milestone": "post-2.9",
+      "source": "Owner, Session C: 'Leave it, fix post-v2.9'",
+      "detail": "There was no content-root detach in the app. Check whether the WS2 detach work on the branch now covers it."
+    },
+    {
+      "id": "OPS-05",
+      "kind": "operation",
+      "title": "Three dirty worktrees kept after archiving",
+      "status": "held",
+      "milestone": "post-2.9",
+      "source": "Session C record (G:/Librarian-work/v3-closeout-2026-12-09/progress.md)",
+      "detail": "park-worktree, evi95-geo-status-fix and work-tickets-20261203 were archived to E: and kept in place; removal needs the Owner's word."
+    },
+    {
+      "id": "OPS-06",
+      "kind": "operation",
+      "title": "Geo main has diverged from feat/per-library-service",
+      "status": "held",
+      "milestone": "post-2.9",
+      "source": "Owner, Session C: 'Leave main as is'",
+      "detail": "Geo main carries 2d46b0b, which feat/per-library-service (1b7e922, tagged v0.3.1) lacks. No force-push."
+    },
+    {
+      "id": "OPS-07",
+      "kind": "operation",
+      "title": "Reconcile GA-24's ledger disposition with Option 1B",
+      "status": "open",
+      "milestone": "2.9.9",
+      "source": "Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24",
+      "detail": "GA-24's disposition still lists an OpenAI+Anthropic L3 release-lead qualification at 2.9.9, which the 15 December ruling removed as a release gate. Update the disposition through a ledger event; check other dispositions for the same stale wording."
+    },
+    {
+      "id": "FLAG-01",
+      "kind": "flag",
+      "title": "Session desync after an app update lost agent memory notes",
+      "status": "open",
+      "milestone": "process",
+      "source": "Owner, 16 Dec 2026",
+      "detail": "Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt."
+    },
+    {
+      "id": "FLAG-02",
+      "kind": "flag",
+      "title": "Agent-written text surfacing as design or policy",
+      "status": "open",
+      "milestone": "process",
+      "source": "Owner, 16 Dec 2026 review of the bundle-and-review and policy-extraction transcripts",
+      "detail": "Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy."
+    },
+    {
+      "id": "RES-01",
+      "kind": "research",
+      "title": "Memory compression and an agent 'sleep phase' for consolidation",
+      "status": "deferred",
+      "milestone": "post-3.0",
+      "source": "Owner, 16 Dec 2026",
+      "detail": "Research memory-compression methods and the recent Google paper on giving agents a sleep phase (cited by the Owner; not yet located or read, so unverified) as a fix for FLAG-01. Delegate to a separate session, or raise it as a ticket for a Librarian agent once the system is stable."
+    }
+  ]
+}
