@@ -117,6 +117,38 @@ def _windows_alive(pid: int) -> bool:
         library.CloseHandle(handle)
 
 
+# A start identity older than the last boot cannot belong to a running process. This
+# settles a recycled PID that Windows will not let us query (a protected system process
+# reusing a dead Core's PID answers ERROR_ACCESS_DENIED, which otherwise counts as alive and
+# blocks every reopen and takeover: 16 Dec 2026, svchost reused a Core's PID after a reboot).
+_BOOT_MARGIN_100NS = 60 * 10_000_000   # one minute of clock slack
+
+
+def _windows_boot_filetime() -> int | None:
+    try:
+        library = _windows_library()
+        library.GetTickCount64.restype = ctypes.c_uint64
+        library.GetSystemTimeAsFileTime.argtypes = [ctypes.POINTER(_FILETIME)]
+        now = _FILETIME()
+        library.GetSystemTimeAsFileTime(ctypes.byref(now))
+        uptime_ms = int(library.GetTickCount64())
+        return ((now.high << 32) | now.low) - uptime_ms * 10_000
+    except Exception:
+        return None
+
+
+def started_before_boot(start: str | None) -> bool:
+    """Whether a Windows start identity predates the current boot (so its process is gone)."""
+    if not (isinstance(start, str) and start.startswith("win:")) or os.name != "nt":
+        return False
+    try:
+        created = int(start[4:])
+    except ValueError:
+        return False
+    boot = _windows_boot_filetime()
+    return boot is not None and created < boot - _BOOT_MARGIN_100NS
+
+
 def _posix_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)  # signal 0 is a real existence test on POSIX
@@ -153,6 +185,8 @@ def is_alive(pid: int, start: str | None = None) -> bool:
         actual = process_start(pid)
         if actual is not None and actual != start:
             return False
+        if actual is None and started_before_boot(start):
+            return False   # unqueryable now, but the recorded process predates this boot
     return True
 
 

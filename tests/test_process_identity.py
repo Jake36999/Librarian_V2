@@ -137,3 +137,30 @@ def test_an_old_lease_without_an_identity_still_loads():
     old = {"instance_id": "a", "pid": 1, "started_at": "x", "protocol_version": "1",
            "core_version": "2", "vault": "v"}
     assert LeaseInfo(**old).process_start is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows start identities")
+def test_an_inaccessible_pid_recorded_before_the_last_boot_is_not_alive(monkeypatch):
+    """A dead Core's PID reused by a protected process after a reboot cannot be queried
+    (access denied counts as alive), but a record started before the boot is gone."""
+    boot = 134_420_000_000_000_000
+    monkeypatch.setattr(process_identity, "_windows_boot_filetime", lambda: boot)
+    monkeypatch.setattr(process_identity, "_windows_alive", lambda pid: True)
+    monkeypatch.setattr(process_identity, "process_start", lambda pid: None)   # access denied
+    before = f"win:{boot - 3_600 * 10_000_000}"
+    after = f"win:{boot + 3_600 * 10_000_000}"
+    within_margin = f"win:{boot - 10 * 10_000_000}"
+    assert process_identity.is_alive(4321, before) is False
+    assert process_identity.is_alive(4321, after) is True
+    assert process_identity.is_alive(4321, within_margin) is True   # clock slack keeps it alive
+    assert process_identity.is_alive(4321, None) is True            # no identity: never assumed gone
+    monkeypatch.setattr(process_identity, "_windows_boot_filetime", lambda: None)
+    assert process_identity.is_alive(4321, before) is True          # unknown boot: unchanged
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows boot time")
+def test_the_boot_time_is_before_this_process_started():
+    boot = process_identity._windows_boot_filetime()
+    mine = process_identity.process_start(os.getpid())
+    assert boot is not None and mine is not None and boot < int(mine[4:])
+    assert process_identity.started_before_boot(mine) is False
