@@ -6,10 +6,10 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 
 | Dimension | Bucket | Count |
 |---|---|---:|
-| Classification | accepted_disposition_or_retired | 4 |
-| Classification | implemented_pending_qualification | 18 |
+| Classification | accepted_disposition_or_retired | 6 |
+| Classification | implemented_pending_qualification | 5 |
 | Classification | open_implementation_or_gate | 17 |
-| Classification | retained_and_verified | 149 |
+| Classification | retained_and_verified | 160 |
 | Milestone | 2.9.1 | 52 |
 | Milestone | 2.9.5 | 101 |
 | Milestone | 2.9.9 | 30 |
@@ -111,3 +111,4 @@ GA-01 through GA-25 describe the frozen baseline investigation; later branch rec
 | OWNER-CORRECTION-20261216 | Owner review of the 15 December ruling: confirmed as written except the DeepInfra balance reserve, raised from 1.50 to 3.00 (kept outside campaign spend); 6 working target and 15 hard ceiling unchanged | recorded; Owner answer 2026-12-16 | Explicit Owner amendment |
 | OWNER-DECISIONS-CURRENT-20261216 | Current owner-decisions record: the 13 December decisions remain in force (isolated Geo 0.3.2 build, six sustained V3 bars, branch publication without merge) except budget figures, which the 15 December ruling and the 16 December reserve correction replace | recorded; whole-file witness after the 16 December Owner correction | Explicit Owner amendment |
 | PRE04-SECOND-PASS-20261216 | Second pass: 45 audited refs re-checked against 64b7240 (all archived; only Studio Track UI lacks a destination), REX-16 re-run 199/199, REX-20 disposition table, REX-21 instrumentation gap, orchestration map steps 1-5 delivered with three fields/handshakes outstanding | recorded; REX-16 199 passed at 64b7240; no paid calls | Candidate commit or archived-ref changes; source-trust code changes for the REX-16 portion |
+| ACCEPTANCE-CONTRACT-20261216 | V3.0 acceptance contract recorded: two product gates, separated denominators with the 13 Dec controlling bar, six operational targets with latest measurements and unqualified portions, degraded-plugin evidence layers, B6 scope correction and identity trace, historical corrections (F-B4-38, interim v2.9, dated snapshots, final-build CI, ae61281 vs 916ec08) | recorded; AC-06 B6 identity resolved by install order (report carries no build stamp) | Owner amendment of the gates or targets; new operational receipts |

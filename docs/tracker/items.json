@@ -26,7 +26,6 @@
       "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
-        "PRE-01",
         "PRE-02",
         "PRE-03",
         "PRE-05",
@@ -50,10 +49,10 @@
       "id": "PRE-01",
       "kind": "operation",
       "title": "Close the offline 2.9.9 ledger work before any paid round",
-      "status": "open",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json",
-      "detail": "Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them. Add PRE-05 and PRE-06 from the second pass."
+      "detail": "Done 16 Dec 2026. AC-10 and AC-11 closed on Owner rulings; AC-01..06, AC-08 and AC-12..15 closed by docs/release/v3.0-acceptance-contract.md (event ACCEPTANCE-CONTRACT-20261216; AC-06 B6 identity resolved by install order); GA-08, GA-12 and GA-16 dispositions refreshed to their WS3/WS5/WS7 receipts; ARCHMAP-03 and REX-18 offline checks recorded. Every remaining 2.9.9 requirement now waits only on live r3 runs: GA-05, GA-08, GA-12, GA-13, GA-14, GA-16, GA-23, AC-07, AC-09, ARCHMAP-03, REX-07, REX-10, REX-11, REX-18, F-B4-41, F-B4-53, F-B4-57."
     },
     {
       "id": "PRE-02",

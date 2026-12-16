@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 8, waiting owner 3, held 4, deferred 2, done 2
+**By status:** open 7, waiting owner 3, held 4, deferred 2, done 3
 
 ## Milestones
 
@@ -13,9 +13,9 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | M-3.0.0 | 3.0.0 freeze, Owner signing and tag | open | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
 
 - **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.
-  Blocked by: PRE-01, PRE-02, PRE-03, PRE-05, PRE-06.
-  Ledger requirements still to close at 2.9.9: 30 (12 open, 18 built, not yet qualified).
-  GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-01, XAUDIT:AC-02, XAUDIT:AC-03, XAUDIT:AC-04, XAUDIT:AC-05, XAUDIT:AC-06, XAUDIT:AC-07, XAUDIT:AC-08, XAUDIT:AC-09, XAUDIT:AC-10, XAUDIT:AC-11, XAUDIT:AC-12, XAUDIT:AC-13, XAUDIT:AC-14, XAUDIT:AC-15, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
+  Blocked by: PRE-02, PRE-03, PRE-05, PRE-06.
+  Ledger requirements still to close at 2.9.9: 17 (12 open, 5 built, not yet qualified).
+  GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-07, XAUDIT:AC-09, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
 - **M-3.0.0:** Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off.
   Blocked by: M-2.9.9.
   Ledger requirements still to close at 3.0.0: 5 (5 open, 0 built, not yet qualified).
@@ -25,7 +25,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 
 | ID | Item | Status | Milestone | Source |
 |---|---|---|---|---|
-| PRE-01 | Close the offline 2.9.9 ledger work before any paid round | open | 2.9.9 | Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json |
+| PRE-01 | Close the offline 2.9.9 ledger work before any paid round | done | 2.9.9 | Owner, 16 Dec 2026: all work completed before paid test rounds; ledger requirements.json |
 | PRE-02 | Confirm Core's native code intelligence replaces the external toolchain | open | 2.9.9 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompts 18-20 |
 | PRE-03 | V3 builds without referring to V1 or V2 (retirement map) | open | 3.0.0 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 22; BCR:BCR-16 |
 | PRE-04 | Second pass on items carried forward without re-audit | done | 2.9.9 | Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 7 |
@@ -40,7 +40,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | OPS-07 | Reconcile GA-24's ledger disposition with Option 1B | done | 2.9.9 | Owner ruling 15-16 Dec 2026 vs docs/verification/requirements.json GA:GA-24 |
 | OPS-08 | Studio Track UI has no home | waiting owner | post-2.9 | Second pass section 1; Owner ruling 10 Dec 2026 (Studio UI is plugin scope) |
 
-- **PRE-01:** Offline items still open at 2.9.9: XAUDIT AC-01..15 scope and evidence reconciliation (AC-10 read_evidence and AC-11 Source Log are already settled by Owner rulings: audited-only, and Source Log retired, so they need closing, not work); AC-06 B6 artifact-identity trace; GA-16 offline end-to-end brief; REX-18 semantic integration check; ARCHMAP-03 caller check. GA-08 and GA-12 dispositions still say their offline ladder/WS7 checks are pending although WS3/WS7 receipts exist; refresh them. Add PRE-05 and PRE-06 from the second pass.
+- **PRE-01:** Done 16 Dec 2026. AC-10 and AC-11 closed on Owner rulings; AC-01..06, AC-08 and AC-12..15 closed by docs/release/v3.0-acceptance-contract.md (event ACCEPTANCE-CONTRACT-20261216; AC-06 B6 identity resolved by install order); GA-08, GA-12 and GA-16 dispositions refreshed to their WS3/WS5/WS7 receipts; ARCHMAP-03 and REX-18 offline checks recorded. Every remaining 2.9.9 requirement now waits only on live r3 runs: GA-05, GA-08, GA-12, GA-13, GA-14, GA-16, GA-23, AC-07, AC-09, ARCHMAP-03, REX-07, REX-10, REX-11, REX-18, F-B4-41, F-B4-53, F-B4-57.
 - **PRE-02:** Owner: code intelligence is central to Core (repository scanning and ingestion, workflows, context passing) and Core must not depend on an external Aletheia/ToolSet folder. Native pieces exist (repository_analysis, project_scan pinned snapshots, project_map paging, DIK records, native dispatch packets, the GA-08 ladder rungs), but no ledger row checks them as a whole against the toolchain's snapshot role. Map toolchain capabilities to native code and record gaps; ask the Owner whether a compiled snapshot export is required.
 - **PRE-03:** Owner: V3 is complete only when it no longer needs V1 (Resource Library) or V2 material for its construction, so both can be retired without losing features. BCR-16's integration and retirement map is open; its offline part (every historical capability mapped to a V3 destination, PORT-REVERSE-RETENTION-295) should be finished before paid rounds.
 - **PRE-04:** Done 16 Dec 2026, recorded in docs/verification/second-pass-20261216.md (event PRE04-SECOND-PASS-20261216). The Owner rated ChatGPT's campaign solid; the pass confirms it: all 45 audited refs are archived and represented except the Studio Track UI (OPS-08); REX-16 re-run 199/199; ChatGPT's orchestration map steps 1-5 are the five implemented contracts. Outstanding work moved to PRE-05 and PRE-06.

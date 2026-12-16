@@ -268,7 +268,7 @@
         "locator": "GA-08"
       },
       "classification": "open_implementation_or_gate",
-      "disposition": "Native project: candidates, verify_project_evidence, and bounded target comparison implemented; end-to-end 9-rung offline + live r3 GA-08 journey pending.",
+      "disposition": "Native project candidates, verify_project_evidence, bounded target comparison and persisted 9-rung ladder (record_project_rung, restart and second-agent re-entry) qualified offline (WS3-NATIVE-LADDER-GEO032-295, tests/test_ws3_native_ladder_and_intelligence.py); live r3 GA-08 journey pending.",
       "owner": "src/resource_librarian/tools/sessions.py",
       "public_caller": "sessions MCP / offering & compare tools",
       "code_witnesses": [
@@ -278,7 +278,8 @@
         "tests/test_projects.py"
       ],
       "proof_refs": [
-        "GA-08"
+        "GA-08",
+        "WS3-NATIVE-LADDER-GEO032-295"
       ],
       "remaining_work": "Milestone 2.9.9 closure per consolidated plan.",
       "milestone": "2.9.9"
@@ -384,7 +385,7 @@
         "locator": "GA-12"
       },
       "classification": "open_implementation_or_gate",
-      "disposition": "Offline bounded Development code-fact check & verdict-review remedies landed; WS7 offline check & r3 5/5 consecutive Development live acceptance pending.",
+      "disposition": "Bounded Development code-fact check, verdict-review remedies and the WS7 offline check landed and passed (WS7-RUNTIME-D1-2-295, 55/55; WS6-TWO-FILE-M6-295); r3 5/5 consecutive Development live acceptance pending.",
       "owner": "src/resource_librarian/reply_review.py",
       "public_caller": "Development Chat Lead / Work",
       "code_witnesses": [
@@ -395,7 +396,9 @@
       "proof_refs": [
         "GA-12",
         "DEV",
-        "BRANCH-VERDICT-DEVELOPMENT"
+        "BRANCH-VERDICT-DEVELOPMENT",
+        "WS7-RUNTIME-D1-2-295",
+        "WS6-TWO-FILE-M6-295"
       ],
       "remaining_work": "Milestone 2.9.9 closure per consolidated plan.",
       "milestone": "2.9.9"
@@ -494,7 +497,7 @@
         "locator": "GA-16"
       },
       "classification": "open_implementation_or_gate",
-      "disposition": "External read-only MCP discovery & scratch doc-graph read verified; offline end-to-end brief and live r3 non-Geo outside-tool leg pending.",
+      "disposition": "External read-only MCP discovery, scratch doc-graph read and the offline end-to-end non-Geo outside-tool research brief passed (WS5-GA16-OUTSIDE-BRIEF-295: 38 sandboxed + 22 MCP, doc_graph.db unchanged); live r3 non-Geo outside-tool leg pending.",
       "owner": "src/resource_librarian/mcp_client.py",
       "public_caller": "Research Loop external MCP / doc-graph",
       "code_witnesses": [
@@ -504,7 +507,8 @@
       ],
       "proof_refs": [
         "GA-16",
-        "BRANCH-DOC-GRAPH"
+        "BRANCH-DOC-GRAPH",
+        "WS5-GA16-OUTSIDE-BRIEF-295"
       ],
       "remaining_work": "Milestone 2.9.9 closure per consolidated plan.",
       "milestone": "2.9.9"
@@ -778,7 +782,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 7"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Two V3 product gates are explicit Owner instructions, not a new expansion: partially_extracted. Add the two explicit gates and their scenario/build coverage without lowering them to a new future feature wave.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -792,9 +796,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §1, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -808,7 +813,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 8"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Screening, qualification and release acceptance have different denominators: partially_extracted. Record each gate with its applicable family/scenario/build and denominator. Preserve the broad earlier long-task definition and the later named-run plan as distinct scopes.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -822,9 +827,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §2, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -838,7 +844,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 9"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Six operational target categories are missing as a complete contract: partially_extracted. Use reports/OPERATIONAL_TARGETS.json for per-target scope, measurements, fixture identity and unqualified portions.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -852,9 +858,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §3, 16 Dec 2026. Live residue (final-candidate re-run, active paid cancellation) tracked on GA:GA-23.",
       "milestone": "2.9.9"
     },
     {
@@ -868,7 +875,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 10"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The degraded-plugin matrix is an acceptance obligation, not just a state enum: partially_extracted. Keep deterministic handshake tests, historical degraded-state journeys and current installed matrix qualification separate; reuse JRN-74/EVI references.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -882,9 +889,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §4, 16 Dec 2026. Digital Studio matrix open (tracker PRE-06).",
       "milestone": "2.9.9"
     },
     {
@@ -898,7 +906,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 11"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "B6 results do not establish complete operational-target coverage: corrects_overclaim. Preserve the observed numbers. Separate fresh-vault message-box readiness from connected-library readiness; API status from visible degraded-state recovery; idle HTTP cancellation from active-work acknowledgement/acceptance.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -912,9 +920,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §3 B6 scope correction, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -928,7 +937,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 12"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "B6 artifact identity has a remaining reconciliation question: artifact_identity_unresolved. Trace the original benchmark command, imported resource_librarian path/build stamp and install history. Retain the measurements with identity uncertainty until resolved; do not infer a rerun or mutate old evidence.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -942,9 +951,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §5 (resolved by install order), 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -972,7 +982,8 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
       "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
       "milestone": "2.9.9"
@@ -988,7 +999,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 14"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "F-B4-38 was fixed; its earlier Owner-call wording is superseded by fix 22: superseded_early_observation. Mark the specific output-cap defect corrected at the baseline. Retain historical first failure and do not infer that this fixes summary-verdict accuracy or all future reasoning-route budgets.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -1002,9 +1013,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §7, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -1032,7 +1044,8 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
       "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
       "milestone": "2.9.9"
@@ -1048,8 +1061,8 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 16"
       },
-      "classification": "implemented_pending_qualification",
-      "disposition": "read_evidence availability is an unresolved product-surface choice with existing captured evidence: unextracted_open_product_call. Revisit the existing F-B4-30 options and current tool offers. Retain source identity, untrusted-data labeling and existing read budgets; do not assume a broader trust grant.",
+      "classification": "accepted_disposition_or_retired",
+      "disposition": "read_evidence availability settled by Owner ruling (owner-decisions.md, 13 Dec 2026, reaffirmed 16 Dec): evidence reading stays audited-only. Source identity, untrusted-data labelling and existing read budgets retained; no broader trust grant.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
       "code_witnesses": [
@@ -1062,9 +1075,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "OWNER-DECISIONS-CURRENT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "none",
       "milestone": "2.9.9"
     },
     {
@@ -1078,8 +1092,8 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 17"
       },
-      "classification": "implemented_pending_qualification",
-      "disposition": "Source Log identity was investigated but not established: unextracted_open_identity_question. Check the recorded search scope and original intended object. Do not register, rename or scan a guessed project as a substitute.",
+      "classification": "accepted_disposition_or_retired",
+      "disposition": "Source Log settled by Owner ruling (owner-decisions.md): Source Log is retired and non-blocking; ignore it until something asks for it. No guessed project is registered, renamed or scanned as a substitute.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
       "code_witnesses": [
@@ -1092,9 +1106,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "OWNER-DECISIONS-CURRENT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "none",
       "milestone": "2.9.9"
     },
     {
@@ -1108,7 +1123,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 18"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Interim v2.9 sign-off does not retire the V3 completeness or stable-signing gates: qualifies_milestone_scope. Keep V3 obligations as consolidation requirements, not automatic expansions or deferred scope. Align later package/tag/manifest evidence through the existing release procedure; do not call refusal a verifier bug.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -1122,9 +1137,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §7, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -1138,7 +1154,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 19"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "Closeout headers and current checkout identity are dated snapshots: dated_environment_or_document_state. Use the frozen full commits and artifact identity chain. Keep exact timestamps/versions when reporting contradictions; do not checkout/reset dirty files to make a narrative consistent.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -1152,9 +1168,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §7, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -1168,7 +1185,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 20"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "An old optional-CI clause does not waive the later explicit final-build CI gate: qualifies_historical_scope. Retain optional integration method only within its original scope and link the later mandatory release identity/CI checks.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -1182,9 +1199,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §7, 16 Dec 2026. Final hosted CI 8/8 on the frozen SHA remains a 3.0.0 gate.",
       "milestone": "2.9.9"
     },
     {
@@ -1198,7 +1216,7 @@
         "sha256": "e3be6daf4ad76f9522430bb442ed538ae4c6a93e8b7cddd8439437e7880cc4e7",
         "locator": "line 21"
       },
-      "classification": "implemented_pending_qualification",
+      "classification": "retained_and_verified",
       "disposition": "The ae61281 observation does not establish a defect in the 916ec08 native-ticket candidate: supersedes_overbroad_early_observation. Use the named source/UI/backend identities and existing reachability fix; do not redesign session progression from the older observation.",
       "owner": "docs/release/v3.0-acceptance.md",
       "public_caller": "Release & Acceptance Gates",
@@ -1212,9 +1230,10 @@
         "CHAT",
         "RESEARCH",
         "INGEST",
-        "BRANCH-OPERATIONAL-MATRIX-450"
+        "BRANCH-OPERATIONAL-MATRIX-450",
+        "ACCEPTANCE-CONTRACT-20261216"
       ],
-      "remaining_work": "Close associated AC scope & qualification in 2.9.9.",
+      "remaining_work": "Recorded in docs/release/v3.0-acceptance-contract.md §7, 16 Dec 2026.",
       "milestone": "2.9.9"
     },
     {
@@ -3542,9 +3561,10 @@
       ],
       "proof_refs": [
         "A2",
-        "BRANCH-A04"
+        "BRANCH-A04",
+        "WS5-ARCH-AUDIT-GA16-295"
       ],
-      "remaining_work": "Caller/qualification verification in 2.9.9.",
+      "remaining_work": "Offline caller and route-dispatch checks passed (BRANCH-A04, 182 tests; WS5-ARCH-AUDIT-GA16-295 caller audit). Remaining: live role qualification on the assigned routes in r3.",
       "milestone": "2.9.9"
     },
     {
@@ -4460,7 +4480,7 @@
       "proof_refs": [
         "BRANCH-DIK-CLERK-2FCA"
       ],
-      "remaining_work": "Qualification in 2.9.9.",
+      "remaining_work": "Offline: pinned repository data integration and routed Clerk fan-out, 119 focused tests (BRANCH-DIK-CLERK-2FCA). Remaining: full live journey in r3 (active-cancel timing on GA:GA-23).",
       "milestone": "2.9.9"
     },
     {
