@@ -340,6 +340,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 results\\b4-runs.md (b299l, 2026-12-17)",
       "detail": "After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15."
+    },
+    {
+      "id": "F-R3-15",
+      "kind": "flag",
+      "title": "Settings called the Oracle qualified while work preparation refused it, with no control to re-run its work-role probes",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 LH-3 setup on b299l (results\\b4-runs.md)",
+      "detail": "The F-R3-9 Oracle profile change re-marked the Oracle's behaviour fingerprint; the work gate needs an exact match, the Settings qualification tolerates a soft change, and only role_requalify (R6, swaps models) could re-probe. Fix 44: the Oracle/Doctor slot says when work tickets will not start with it and runs the work-role probes after the person approves the spend."
     }
   ]
 }

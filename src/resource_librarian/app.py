@@ -74,6 +74,8 @@ from .registry import REGISTRY, TIERS, Context
 from .role_routes import CHAT_ROLES, RoleRouteBinding, RoleRouteStore
 
 EXTRA_ROLES = ("oracle", "repair")
+# The roles whose work-ticket use needs three work-role runs (work_qualification.require).
+WORK_PROBED_ROLES = ("oracle", "repair")
 from .rules import Refusal
 from .staging import StagingStore
 from .session import SessionStore, attach_core_writer, detach_core_writer
@@ -4353,9 +4355,47 @@ class App:
             slots.append({"role": role, "assigned": assigned,
                           "route": {"host_id": binding.host_id, "model": binding.model_id} if assigned else None,
                           "qualification": {"status": q.get("status"), "fresh": bool(q.get("fresh"))} if assigned else None,
+                          "work_evidence": (self._work_evidence(binding.host_id, binding.model_id, role)
+                                            if assigned and role in WORK_PROBED_ROLES else None),
                           "independence": independence(self.vault, "lead", role)})
         return {"slots": slots,
                 "note": "With no oracle assigned, offering claims are held for a person."}
+
+    def _work_evidence(self, host_id: str, model: str, role: str) -> dict[str, Any]:
+        """Whether work tickets will accept this Oracle or Doctor route: its three work-role runs at
+        the route's current fingerprints and effort (work_qualification.require, the gate prepare uses).
+
+        Gate 2 r3 LH-3 (F-R3-15): an Oracle profile change re-marked the behaviour fingerprint, so
+        prepare refused the Oracle while Settings still showed it qualified (a soft change keeps the
+        chat qualification fresh), and the person had no control to run the probes again. Reads."""
+        from .providers import reasoning_effort_for
+        from .work_qualification import require
+        try:
+            require(self.qualifications, host_id=host_id, model=model, role=role,
+                    fingerprints=self._qualification_fingerprints(host_id, model, role),
+                    effort=reasoning_effort_for(self.vault.config(), role, model))
+            return {"current": True, "detail": ""}
+        except Exception as exc:                          # noqa: BLE001 - a status read never fails the page
+            from .work_context import redact
+            return {"current": False, "detail": redact(str(exc))[:300]}
+
+    def probe_role_slot(self, role: str, *, checkpoint_id: str = "", confirm_spend: bool = False,
+                        probe: Any = None) -> dict[str, Any]:
+        """Run the assigned Oracle's or Doctor's three work-role probes again, after the person
+        approves the spend (F-R3-15). The same probes and records as qualification; it changes no
+        route and swaps no model (assign, not bind). ``probe`` is for tests."""
+        if role not in WORK_PROBED_ROLES:
+            raise ApiError(400, f"work-role probes are for {', '.join(WORK_PROBED_ROLES)}, not {role!r}")
+        binding = self.role_routes.raw().get(role)
+        if binding is None or not binding.model_id or binding.inherits_from:
+            raise ApiError(409, f"assign the {role} before probing it")
+        plan = self.qualification_plan(binding.host_id, binding.model_id, role, "L2")
+        self._evaluation_spend_checkpoint(plan, confirm_spend=confirm_spend, checkpoint_id=checkpoint_id)
+        from .work_qualification import run_work_probes
+        result = run_work_probes(self, role, binding.model_id, host_id=binding.host_id, probe=probe)
+        return {"role": role, "model": binding.model_id, "passed": bool(result.get("passed")),
+                "diagnosis": result.get("diagnosis", ""), "runs": result.get("runs", []),
+                "work_evidence": self._work_evidence(binding.host_id, binding.model_id, role)}
 
     def lead_status(self, tiers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         if tiers is None:
@@ -6041,6 +6081,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                              bool(body.get("confirm_spend")),
                                              str(body.get("scenario") or "default"),
                                              str(body.get("checkpoint_id") or ""))
+            if path == "/api/role-slots/probe":
+                return app.probe_role_slot(str(body.get("role") or ""),
+                                           checkpoint_id=str(body.get("checkpoint_id") or ""))
             if path == "/api/qualification/jobs/pause":
                 return app.pause_qualification_job(str(body.get("id") or ""),
                                                    str(body.get("reason") or ""))

@@ -1308,3 +1308,57 @@ def test_grouped_scope_choices_round_trip_through_actions_api(served):
     events = workflows.RunStore(app.vault).events(finished["run"])
     assert [row["key"] for row in events if row["type"] == "dispatch"] == ["first"]
     assert [row["decision"] for row in events if row["type"] == "scope_decision"] == ["allow", "decline"]
+
+
+def test_settings_says_when_the_oracle_cannot_do_work_and_runs_its_probes_after_approval(served):
+    """Gate 2 r3 LH-3 (F-R3-15): an Oracle profile change re-marked its behaviour fingerprint, so work
+    preparation refused the Oracle while Settings still called it qualified, and the person had no
+    control to run its work-role probes again. The slot now says so, and the probes run after the
+    person approves the spend; no model is swapped."""
+    import hashlib
+    from resource_librarian.app import ApiError
+    from resource_librarian.role_routes import RoleRouteBinding
+    from resource_librarian.work_context import Artifacts
+    from resource_librarian.work_qualification import CONTRACT
+    app, client, _model = served
+    host, model = "preset-deepinfra", "zai-org/GLM-5.3"
+    rows = app.role_routes.raw()
+    rows["oracle"] = RoleRouteBinding(role="oracle", host_id=host, model_id=model,
+                                      protocol="openai_chat", source="explicit")
+    app.role_routes.save(rows)
+    slot = {s["role"]: s for s in app.role_slots()["slots"]}["oracle"]
+    assert slot["work_evidence"]["current"] is False
+    assert "WORK_ROLE_QUALIFICATION" in slot["work_evidence"]["detail"]
+
+    with pytest.raises(ApiError) as asked:
+        app.probe_role_slot("oracle")
+    checkpoint = asked.value.body["checkpoint_record"]
+    assert asked.value.status == 409 and checkpoint["type"] == "evaluation_spend"
+    app.checkpoints.resolve(checkpoint["id"], "approve")
+
+    calls = []
+
+    def probe(app_, role, model_, repeat, *, host_id, effort, **_):
+        calls.append(repeat)                      # the same record run_probe writes, without a model call
+        measured = {"role": role, "configured_effort": effort, "repeat": repeat, "passed": True,
+                    "model": model_, "response": "{}"}
+        artifacts = Artifacts(app_.vault)
+        reference = artifacts.put({"qualification": measured, "response": "{}",
+                                   "prompt_sha256": hashlib.sha256(b"p").hexdigest()})
+        prints = app_._qualification_fingerprints(host_id, model_, role)
+        run = app_.qualifications.record(
+            host_id=host_id, model_id=model_, role=role, level="L2", outcome="pass", scenario=CONTRACT,
+            compatibility_fingerprint=prints["compatibility"], behavior_fingerprint=prints["behavior"],
+            observed_model=model_, probe_validation=measured,
+            artifact=str(artifacts.folder / (reference[5:] + ".json")))
+        return {**measured, "evidence_run": run.id}
+
+    out = app.probe_role_slot("oracle", checkpoint_id=checkpoint["id"], probe=probe)
+    assert calls == [1, 2, 3] and out["passed"] and out["work_evidence"]["current"] is True
+    assert app.role_routes.raw()["oracle"].model_id == model          # nothing swapped
+    slot = {s["role"]: s for s in app.role_slots()["slots"]}["oracle"]
+    assert slot["work_evidence"] == {"current": True, "detail": ""}
+    with pytest.raises(ApiError):
+        app.probe_role_slot("lead")
+    # The route answers (a refused request is a 4xx with the approval to ask for, not "no route").
+    assert client.post("/api/role-slots/probe", {"role": "repair"})[0] == 409

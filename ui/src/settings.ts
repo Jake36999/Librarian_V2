@@ -424,6 +424,41 @@ export class Settings {
             h("button", { class: "ghost", "aria-label": `Choose ${label} model`,
               onclick: () => { this.dialog.close(); this.chooseModel?.(s.role, label, s.assigned ? { provider: s.route.host_id, model: s.route.model } : undefined); } }, "Choose"),
             h("small", { class: "note role-slot-note" }, [q, independence, none].filter(Boolean).join(" · ")));
+          // Gate 2 r3 LH-3 (F-R3-15): work tickets need this route's three work-role runs at its current
+          // fingerprints; after a profile or tool change they no longer count, while the chat
+          // qualification above can stay fresh. Say so, and let the person run the probes again.
+          if (s.work_evidence && !s.work_evidence.current) {
+            const status = h("small", { class: "note inline err role-slot-work" },
+              "Work tickets will not start with it yet: its work-role probes need to run again.");
+            const confirmBox = h("div", {});
+            const run = async (checkpointId = "") => {
+              status.textContent = "Running three work-role probes…";
+              status.className = cls("note inline role-slot-work");
+              try {
+                const res = await this.api.post("/api/role-slots/probe", { role: s.role, checkpoint_id: checkpointId });
+                status.textContent = res.passed ? "Work-role probes passed; work tickets can use it."
+                  : `Work-role probes did not pass (${res.diagnosis || "see the qualification record"}).`;
+                status.className = cls(`note inline ${res.passed ? "ok" : "err"} role-slot-work`);
+                clear(confirmBox);
+                if (res.passed) await paint();
+              } catch (e) {
+                const body = ((e as ApiError).body ?? {}) as Record<string, any>;
+                const checkpoint = body.checkpoint_record;
+                if (checkpoint?.id) {
+                  status.textContent = "Approve the paid probes to run them.";
+                  clear(confirmBox, h("div", { class: "confirm" },
+                    `This makes three small paid requests to ${s.route.model} and records the results.`,
+                    h("div", { class: "row2" }, h("button", { class: "ghost", onclick: () => clear(confirmBox) }, "Cancel"),
+                      h("button", { class: "primary", onclick: async () => {
+                        await this.api.post("/api/checkpoints/resolve", { id: checkpoint.id, choice: "approve" });
+                        await run(checkpoint.id);
+                      } }, "Approve probes"))));
+                } else { status.textContent = (e as Error).message; status.className = cls("note inline err role-slot-work"); }
+              }
+            };
+            row.append(status, h("button", { class: "ghost", "aria-label": `Run ${label} work-role probes`,
+              onclick: () => void run() }, "Run work-role probes"), confirmBox);
+          }
           return row;
         }));
       } catch (e) { clear(host, h("p", { role: "alert" }, (e as Error).message)); }
