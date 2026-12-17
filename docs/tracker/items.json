@@ -23,7 +23,7 @@
       "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
-      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1. | 17 Dec, Oracle bounded to low (fix 58): REX-07 on b299ad/ae/af F, P, F, F (verdicts right 4/4; failures are Lead scope wording); fixes 59/60 from those runs (b299af, 2e6abbd). LH-2 and the short families not re-run: they would pass the $15 ceiling (Owner decision asked). Record: docs/verification/r3-oracle-bounded-20261217.md.",
+      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1. | 17 Dec, Oracle bounded to low (fix 58): REX-07 on b299ad/ae/af F, P, F, F (verdicts right 4/4; failures are Lead scope wording); fixes 59/60 from those runs (b299af, 2e6abbd). LH-2 and the short families not re-run: they would pass the $15 ceiling (Owner decision asked). Record: docs/verification/r3-oracle-bounded-20261217.md. | 17 Dec, ceiling raised to $20 (Owner): fixes 61-65 (b299ag-ai). On b299ai, strict, capped at 10 attempts: chat 5/8 (best run 3), ingestion 5/5 consecutive (7/9), REX-07 run 1 F (verdicts right), LH-2 F (product legs passed); research on b299ah 6/13 across ag+ah (best 4). Paid runs stopped at $14.54 committed: three REX-07 passes in a row are out of reach at the measured rate. Record docs/verification/r3-final-tranche-20261217.md.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
         "OPS-02",
@@ -480,19 +480,37 @@
       "id": "F-R3-29",
       "kind": "flag",
       "title": "staging_list row read a needs_review draft as no draft, and lacked the source kind",
-      "status": "in_progress",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, chat family on b299af, run 5)",
-      "detail": "r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before). | b299ag chat (17 Dec): fix 61 live (repository / needs_review right), but the row still lacked what was captured and what deciding does, so the Lead said accepting Kwon would catalogue its claims and methods (metadata_only). Fix 62: the row carries captured / captured_reason / next from intake.quality; same test extended."
+      "detail": "r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before). | b299ag chat (17 Dec): fix 61 live (repository / needs_review right), but the row still lacked what was captured and what deciding does, so the Lead said accepting Kwon would catalogue its claims and methods (metadata_only). Fix 62: the row carries captured / captured_reason / next from intake.quality; same test extended. | b299ah chat (17 Dec): the Lead said approval adds a source to the library and named ingestion_begin as the route. Fix 64: staging_list returns 'deciding' (quality.DECIDING, the capture lifecycle's own text, plus the needs_review step). b299ai chat run 1: the staging answer right (approval is not acceptance; Kwon's batch fetches the PDF, then acceptance; Softmax needs_review; Medusa a repository). Closed."
     },
     {
       "id": "F-R3-30",
       "kind": "flag",
       "title": "Lead adds unmarked prevalence claims and shifts measured ranges (V4-Pro)",
-      "status": "in_progress",
+      "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad-af and research on b299ag)",
-      "detail": "Under DeepSeek-V4-Pro every REX-07 and research failure kept verdicts and quotes right and added an unmarked prevalence claim ('which many modern agent frameworks do', 'often claimed by vendors', 'common in real agent workloads') or moved a measured range ('begins at 96K' for 'beyond 96K', '<= 32K' for 32K windows). The base prompt's added-explanation rule did not name either class. Fix 63 (loop.BASE) names both; its effect is measured on b299ah, not assumed. Test: tests/test_prompt_size.py::test_the_base_prompt_marks_prevalence_claims_and_keeps_measured_ranges."
+      "detail": "Under DeepSeek-V4-Pro every REX-07 and research failure kept verdicts and quotes right and added an unmarked prevalence claim ('which many modern agent frameworks do', 'often claimed by vendors', 'common in real agent workloads') or moved a measured range ('begins at 96K' for 'beyond 96K', '<= 32K' for 32K windows). The base prompt's added-explanation rule did not name either class. Fix 63 (loop.BASE) names both; its effect is measured on b299ah, not assumed. Test: tests/test_prompt_size.py::test_the_base_prompt_marks_prevalence_claims_and_keeps_measured_ranges. | Measured on b299ah/b299ai (17 Dec): fix 63 did not hold the classes under V4-Pro. Research b299ah stopped at 1/6 ('At 32K and below', 'steady load'); chat b299ai 5/8 strict (S5 'guarantees ... never runs out', '32K' read as 'up to 32K', 'appears at 96K'); REX-07 b299ai run 1 'a hallmark of real agents' and 'degradation begins past 96K' in drafts and the final reply, both passed by the Oracle at low; LH-2 b299ai 'three findings from a November 18-26 blizzard deployment'. Verdicts and quotes right throughout. Lead-model behaviour; release acceptance with it is the Owner's decision."
+    },
+    {
+      "id": "F-R3-31",
+      "kind": "flag",
+      "title": "An accepted document's own date is not carried into its note",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, b299ai), chat run 5",
+      "detail": "Asked which source was published most recently, the Lead showed the Meridian dossier as 'Not dated (captured 2026-12-16)': the accepted note's frontmatter has captured_at and catalogued_at but not the dossier's own 'Date: 2026-12-05' line, so by its text the dossier is the newest source. Minor; logged, not fixed in this campaign."
+    },
+    {
+      "id": "F-R3-32",
+      "kind": "flag",
+      "title": "A repository named without its scheme failed capture",
+      "status": "done",
+      "milestone": "2.9.9",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, b299ai), ingestion run 2",
+      "detail": "'Bring in github.com/flashinfer-ai/flashinfer' failed capture ('cannot tell what ... is') and left a failed record (queued-36327cea0e) in staging; the Lead retried with https://. intake.GITHUB required 'https://' before 'github.com/'. Fix 65: the scheme and 'www.' are optional. Test: tests/test_intake.py::test_a_repository_named_without_its_scheme_is_still_a_repository (fails before). Full suite 3,964 passed."
     }
   ]
 }

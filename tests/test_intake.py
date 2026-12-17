@@ -346,3 +346,14 @@ def test_capture_forms():
     assert intake.capture("https://arxiv.org/abs/2405.01234").key == "2405.01234"
     assert intake.capture("doi:10.1000/xyz").key == "10.1000/xyz"
     assert intake.capture("https://example.org/post").kind == "page"
+
+
+def test_a_repository_named_without_its_scheme_is_still_a_repository():
+    """r3 ingestion on b299ai (17 Dec, fix 65): "Bring in github.com/flashinfer-ai/flashinfer"
+    failed capture ("cannot tell what ... is") and left a failed record in staging; the Lead
+    retried with https://. The form people type is a repository."""
+    for ref in ("github.com/flashinfer-ai/flashinfer", "www.github.com/flashinfer-ai/flashinfer",
+                "http://www.github.com/flashinfer-ai/flashinfer/"):
+        got = intake.capture(ref)
+        assert (got.kind, got.key) == ("github", "flashinfer-ai/flashinfer"), ref
+    assert intake.capture("https://example.org/a/b").kind == "page"     # other hosts stay pages

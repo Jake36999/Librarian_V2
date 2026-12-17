@@ -50,7 +50,8 @@ from .search import Engine
 from .staging import StagingStore
 from .vault import Vault, jsonl_lines, now_iso
 
-GITHUB = re.compile(r"^(?:https?://github\.com/)?([A-Za-z0-9][\w.-]*)/([\w.-]+?)(?:\.git)?/?$")
+# The scheme and www. are optional: "github.com/owner/repo" is what people type (fix 65).
+GITHUB = re.compile(r"^(?:(?:https?://)?(?:www\.)?github\.com/)?([A-Za-z0-9][\w.-]*)/([\w.-]+?)(?:\.git)?/?$")
 ARXIV = re.compile(r"(?:arxiv\.org/(?:abs|pdf|html)/|arxiv:\s*)?(\d{4}\.\d{4,5})(?:v\d+)?", re.I)
 DOI = re.compile(r"\b(10\.\d{4,9}/[-._;()/:a-z0-9]+)\b", re.I)
 # A dataset's landing page, on a host that publishes data: captured as a dataset, with the
