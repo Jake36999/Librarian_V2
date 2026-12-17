@@ -150,6 +150,9 @@ def test_the_projects_page_controls(served, codebase):
     added = client.post("/api/projects/add", {"path": str(codebase), "project": "HostWatch"})[1]
     root = added["roots"][0]
     assert root["exists"] and root["scaffold"]["state"] == "created"
+    # Attaching under a name writes the Project note the project tools need (F-R3-5).
+    note = app.vault.project_note("HostWatch")
+    assert note.exists() and str(codebase) in note.read_text(encoding="utf-8")
     assert client.post("/api/projects/add", {"path": "nowhere"})[0] == 400
     scanned = client.post("/api/projects/scan", {"id": root["id"]})[1]
     assert scanned["scanned"]["components"] > 0 and scanned["roots"][0]["last_scan"]

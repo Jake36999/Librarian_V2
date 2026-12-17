@@ -5136,10 +5136,21 @@ class App:
     def add_project_root(self, path: str, project: str) -> dict[str, Any]:
         from . import projects
         try:
-            return self._serialized("project-settings", lambda: (
-                projects.add_root(self.vault, path, project), self.projects())[1])
+            entry = self._serialized("project-settings", lambda: projects.add_root(
+                self.vault, path, project))
         except TypeError as exc:
             raise ApiError(400, str(exc)) from exc
+        # F-R3-5 / Gate 2 r3 GA-08: a folder attached under a project name showed in Settings
+        # with no Project note, so every project tool refused "create_project first", and a
+        # suggest thread cannot create one (its Frame does not offer create_project). The
+        # person named the project here: write its note, as the person, when it is missing.
+        name = str((entry or {}).get("project") or project or "").strip()
+        if name and not self.vault.project_note(name).exists():
+            folder = Path(str((entry or {}).get("path") or path))
+            self.person_call("create_project", {
+                "name": name, "stage": "active", "repository": str(folder),
+                "summary": f"Project folder {folder.name}, attached in Settings."})
+        return self.projects()
 
     @mutation_entry("the project write setting")
     def set_project_writes(self, root_id: str, allowed: bool) -> dict[str, Any]:

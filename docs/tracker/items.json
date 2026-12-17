@@ -300,10 +300,10 @@
       "id": "F-R3-5",
       "kind": "flag",
       "title": "An attached project shows in Settings but has no Project note; the Lead said nothing was attached",
-      "status": "open",
+      "status": "done",
       "milestone": "3.0.0",
-      "source": "Lead, r3 Development setup turn 16 Dec 2026 (results\\b4-runs.md)",
-      "detail": "Seen on the unscored Development setup turn; the five Development runs then passed. Not yet investigated."
+      "source": "Lead, r3 Development setup turn 16 Dec 2026 (results\\b4-runs.md); GA-08 on b299x",
+      "detail": "Seen on the unscored Development setup turn, then again on GA-08 (session 20261217-0941-e4bb9e): two folders attached in Settings under names had no Project notes; project_map/read_project refused 'create_project first', and a suggest thread cannot create one (its Frame bundle does not offer create_project, though the refusal's remedy said it was offered in Frame). Fix 55: attaching a folder under a project name writes its Project note as the person when it is missing (summary names the folder; stage active). Test: tests/test_projects.py (the projects page test)."
     },
     {
       "id": "F-R3-12",
