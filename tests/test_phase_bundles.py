@@ -142,6 +142,12 @@ def test_a_thread_can_draft_a_workflow_from_its_own_trace_at_check_out(vault):
                         {"name": "dossier-quote-check", "purpose": "recheck a source",
                          "call_numbers": [1]}, ctx)
     assert out.get("accepted") is False and out.get("source_trace"), out
+    # The numbers are trace positions no other tool shows: an empty selection lists them,
+    # and a wrong one is refused with them (F-R3-22).
+    listed = REGISTRY.call("draft_workflow_from_trace", {"name": "x", "purpose": "x", "call_numbers": []}, ctx)
+    assert "eligible reads in this trace: " in listed["eligible"] and " search(" in listed["eligible"]
+    wrong = REGISTRY.call("draft_workflow_from_trace", {"name": "x", "purpose": "x", "call_numbers": [99]}, ctx)
+    assert "eligible reads in this trace: " in str(wrong)
     shown = REGISTRY.call("show_workflow", {"name": "dossier-quote-check"}, ctx)
     assert shown["accepted"] is False and yaml.safe_load(shown["yaml"])["steps"][0]["action"] == "search"
     # Only a person accepts it: an agent is refused, and the Settings page carries the control.

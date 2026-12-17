@@ -111,8 +111,9 @@ def save_workflow(ctx: Context, yaml_text: str) -> dict:
 @tool("draft_workflow_from_trace", tier="contribute", effect="write", scope="library",
       card=Card("Draft a reusable workflow from successful reads in this session",
                 "reusing a source-review or co-work procedure",
-                "Select chronological call numbers from the session trace. Values become named workflow inputs. "
-                "The resulting definition still needs the person's acceptance."))
+                "Select chronological call numbers from the session trace; call it with call_numbers=[] "
+                "to list this session's eligible reads and their numbers. Values become named workflow "
+                "inputs. The resulting definition still needs the person's acceptance."))
 def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_numbers: list[int]) -> dict:
     from ..session import SessionStore, verify_chain
     from ..vault import jsonl_lines
@@ -122,9 +123,6 @@ def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_number
 
     if not ctx.session:
         raise Refusal("SESSION_REQUIRED", "open a session with the source trace first")
-    if (not 1 <= len(call_numbers) <= 8 or call_numbers != sorted(set(call_numbers))
-            or call_numbers[0] < 1):
-        raise TypeError("choose one to eight distinct chronological call numbers")
     path = SessionStore(ctx.vault).path(ctx.session)
     raw = path.read_text(encoding="utf-8")
     lines = jsonl_lines(raw)
@@ -133,9 +131,24 @@ def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_number
         raise TypeError(f"cannot propose from a broken session trace: {problem}")
     calls = [event for line in lines if line.strip() for event in (json.loads(line),)
              if event.get("type") == "call"]
-    if call_numbers[-1] > len(calls):
-        raise TypeError("a selected call is outside this session trace")
     allowed = {"get_note", "read_file", "read_project", "read_source_file", "search", "check_quote"}
+
+    # Gate 2 r3 LH-2 (F-R3-22): the numbers are positions in the session trace, and no
+    # tool showed them, so the Lead guessed and was refused. An empty or wrong selection
+    # now comes back with the eligible reads and their numbers.
+    def eligible() -> str:
+        rows = [f"{number} {event['tool']}({json.dumps(event.get('args', {}), ensure_ascii=False)[:90]})"
+                for number, event in enumerate(calls, 1)
+                if event.get("ok") and event.get("tool") in allowed]
+        return ("eligible reads in this trace: " + "; ".join(rows[-24:])) if rows else (
+            "this trace has no successful source reads yet")
+
+    if not call_numbers:
+        return {"eligible": eligible(), "next": "call again with the call_numbers to keep"}
+    if (len(call_numbers) > 8 or call_numbers != sorted(set(call_numbers)) or call_numbers[0] < 1):
+        raise TypeError("choose one to eight distinct chronological call numbers; " + eligible())
+    if call_numbers[-1] > len(calls):
+        raise TypeError("a selected call is outside this session trace; " + eligible())
     input_types = {"string": "string", "integer": "integer", "boolean": "boolean",
                    "number": "number", "array": "list", "object": "object"}
     inputs, steps, receipts = {}, [], []
@@ -143,7 +156,7 @@ def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_number
         event = calls[number - 1]
         action = event.get("tool")
         if not event.get("ok") or action not in allowed or action not in REGISTRY:
-            raise TypeError(f"call {number} is not a supported successful source read")
+            raise TypeError(f"call {number} is not a supported successful source read; {eligible()}")
         spec = REGISTRY.get(action)
         if spec.effect != "read":
             raise TypeError(f"call {number} can no longer run as a read")
