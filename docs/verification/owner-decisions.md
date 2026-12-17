@@ -48,3 +48,16 @@ The question put to the Owner: accept 3.0.0 on the final candidate b302 with the
 - research: 6/13.
 
 The Owner answered "Accept, I'll sign". **3.0.0 is accepted.** The Lead shortfalls stay recorded as measured, under F-R3-30; they are not counted as passed. The Owner signs build-302 with their own certificate. Tagging, the trunk, the bundles and the library installs follow the signature check.
+
+## 17 December 2026: 3.0.0 released unsigned for now
+
+The Owner attempted to sign build-302. The certificates in the Owner's personal store are device and account certificates; none carries the Code Signing usage. So there is no code-signing certificate yet.
+
+Asked whether to sign with a self-signed certificate, buy one, or tag now, the Owner chose to skip signing for now. 3.0.0 is finished without it:
+- master is fast-forwarded;
+- `v3.0.0` is tagged on the built commit;
+- copies are archived to E:;
+- the build is installed on the libraries;
+- the release is recorded as "unsigned: no certificate yet".
+
+The release manifest's per-file SHA-256 records still detect tampering. **GA-24, stable signature verification, stays open** until a code-signing certificate exists. Signing build-302 later needs no rebuild.
