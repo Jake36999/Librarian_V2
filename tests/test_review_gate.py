@@ -274,3 +274,43 @@ def test_the_verdict_review_judges_a_not_established_verdict_not_the_library(lib
     instruction = seen[-1]
     assert "does not establish something holds when the excerpts indeed do not measure it" in instruction
     assert "only if the supplied excerpts cannot show whether the verdict as written is right" in instruction
+
+
+def test_the_final_reply_is_still_reviewed_after_the_person_declines_every_offering(library):
+    """Gate 2 r3 REX-07 on b299ae (F-R3-28): the final reply's verdict review took its evidence only
+    from staged or promoted offerings. When the person declined every draft - exactly when the
+    drafts were wrong - the review had "no independently reviewed offering evidence" and the
+    reply reached the person unchecked ("a defining pattern of real agent workloads"). A declined
+    offering's checked source excerpts still serve as evidence; nothing is promoted by it."""
+    from resource_librarian import research_verdict
+    from resource_librarian.tools.sessions import decide_offering
+
+    reviewing(library, mode="person")
+    library.set_setting("clerk", "review_final_verdicts", True)
+    model = Model(library)
+    seen = []
+
+    def checker(payload):
+        if payload["task"] == "review":
+            return {"verdict": "holds", "reason": "The original passage supports this claim."}
+        if payload["task"] == "research_verdict":
+            seen.append(payload["user"])
+            if "applies to every possible workload" in payload["user"]:
+                return {"verdict": "revise", "reason": "The source does not establish this for all workloads."}
+            return {"verdict": "holds", "reason": "The conclusion preserves the source conditions."}
+        return {}
+
+    with_oracle(model, clerk.Scripted(checker))
+    to_synthesise(model)
+    staged = model.ok("draft_offering", title="Supported scope", summary=SUMMARY, claims=[CLAIM])
+    offering = staged["staged"].rsplit("/", 1)[-1][:-3]
+    from resource_librarian.registry import Context
+    as_person = Context(tier="curate", vault=library, extras={"caller_kind": "person"})
+    assert decide_offering(as_person, offering, "decline")["declined"] == offering
+
+    bad = research_verdict.final_reply(model.ctx, "The result applies to every possible workload.")
+    assert bad["verdict"] == "revise", bad
+    assert OSQUERY_LINE in seen[-1]                 # the declined draft's checked source excerpt
+    fine = research_verdict.final_reply(model.ctx, "SQL can query operating system state.")
+    assert fine["verdict"] == "holds"
+    assert not (library.root / "Offerings").exists() or not any((library.root / "Offerings").rglob("*.md"))

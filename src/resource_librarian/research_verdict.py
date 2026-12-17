@@ -108,7 +108,14 @@ def final_reply(ctx: Any, text: str, *, requires_evidence: bool = False) -> dict
     session = SessionStore(ctx.vault).load(ctx.session)
     if session.purpose not in {"explore", "suggest", "add_project"}:
         return None
-    relevant = [row for row in session.offerings if row.get("status") in {"staged", "promoted"}]
+    # Gate 2 r3 REX-07 on b299ae (F-R3-28): a brief whose draft the person declined still has
+    # checked source excerpts. Without them the review had nothing to check and the reply went
+    # out unreviewed exactly when the drafts were wrong. A staged or promoted draft for the same
+    # brief comes first; a declined one only stands in, and nothing is promoted by it.
+    declined = [row for row in session.offerings if row.get("status") == "declined"]
+    current = [row for row in session.offerings if row.get("status") in {"staged", "promoted"}]
+    briefs = {str(row.get("brief") or row["id"]) for row in current}
+    relevant = [row for row in declined if str(row.get("brief") or row["id"]) not in briefs] + current
     if not relevant:
         if not requires_evidence:
             return None
