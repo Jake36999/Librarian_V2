@@ -52,3 +52,13 @@ The removals came from the 2.9.1 policy and clause reconciliation (c35be00, 0080
 ## Other checks
 
 The adapters diff against `43dea1ef` (`src/resource_librarian/adapters/`) is empty.
+
+## After the freeze: fix 66 (ca28954)
+
+Fix 66 is one code commit after the freeze. It rewrites the `staging_decide` card text, which now says what the batch reads, and aligns the starter guide with it.
+
+The audit is otherwise unchanged:
+- no constant, tool, route or rule changed;
+- no test was removed (one was added);
+- the `staging_decide` fingerprint was refreshed (source hash only);
+- the full suite ran: 3,965 passed.
