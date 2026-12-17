@@ -1362,3 +1362,69 @@ def test_settings_says_when_the_oracle_cannot_do_work_and_runs_its_probes_after_
         app.probe_role_slot("lead")
     # The route answers (a refused request is a 4xx with the approval to ask for, not "no route").
     assert client.post("/api/role-slots/probe", {"role": "repair"})[0] == 409
+
+
+def test_settings_bounds_the_oracle_reasoning_effort_and_asks_for_its_probes_again(served):
+    """Gate 2 r3 (OWN-R3-1, Owner 17 Dec: "Bound the Oracle and re-run"): the reasoning Oracle's
+    verdict review ran out on thinking in ~40% of runs and the errors it would have caught reached
+    the person; its effort was only hand-edited config. The slot now sets `[reasoning] oracle`, the
+    Oracle's calls carry it, and the work-role evidence (keyed on effort) must be run again."""
+    import hashlib
+    from resource_librarian.adapters.openai_chat import effort_on_wire
+    from resource_librarian.app import ApiError
+    from resource_librarian.providers import reasoning_effort_for
+    from resource_librarian.role_routes import RoleRouteBinding
+    from resource_librarian.work_context import Artifacts
+    from resource_librarian.work_qualification import CONTRACT
+    app, client, _model = served
+    host, model = "preset-deepinfra", "zai-org/GLM-5.3"
+    rows = app.role_routes.raw()
+    rows["oracle"] = RoleRouteBinding(role="oracle", host_id=host, model_id=model,
+                                      protocol="openai_chat", source="explicit")
+    app.role_routes.save(rows)
+    efforts = []
+
+    def probe(app_, role, model_, repeat, *, host_id, effort, **_):
+        efforts.append(effort)
+        measured = {"role": role, "configured_effort": effort, "repeat": repeat, "passed": True,
+                    "model": model_, "response": "{}"}
+        artifacts = Artifacts(app_.vault)
+        reference = artifacts.put({"qualification": measured, "response": "{}",
+                                   "prompt_sha256": hashlib.sha256(b"p").hexdigest()})
+        prints = app_._qualification_fingerprints(host_id, model_, role)
+        run = app_.qualifications.record(
+            host_id=host_id, model_id=model_, role=role, level="L2", outcome="pass", scenario=CONTRACT,
+            compatibility_fingerprint=prints["compatibility"], behavior_fingerprint=prints["behavior"],
+            observed_model=model_, probe_validation=measured,
+            artifact=str(artifacts.folder / (reference[5:] + ".json")))
+        return {**measured, "evidence_run": run.id}
+
+    def probes():
+        with pytest.raises(ApiError) as asked:
+            app.probe_role_slot("oracle")
+        checkpoint = asked.value.body["checkpoint_record"]
+        app.checkpoints.resolve(checkpoint["id"], "approve")
+        return app.probe_role_slot("oracle", checkpoint_id=checkpoint["id"], probe=probe)
+
+    assert probes()["work_evidence"]["current"] is True
+    slot = {s["role"]: s for s in app.role_slots()["slots"]}["oracle"]
+    assert slot["reasoning_effort"] == "" and "low" in slot["reasoning_efforts"]
+    assert slot["reasoning_effort_from_model"] is False
+
+    status, out = client.post("/api/role-slots/effort", {"role": "oracle", "effort": "low"})
+    assert status == 200, out
+    slot = {s["role"]: s for s in out["slots"]}["oracle"]
+    assert slot["reasoning_effort"] == "low"
+    assert reasoning_effort_for(app.vault.config(), "oracle", model) == "low"
+    assert effort_on_wire(model, "low") == ("low", {})        # what GLM-5.3 is sent
+    assert slot["work_evidence"]["current"] is False           # evidence was at the old effort
+    assert app.role_routes.raw()["oracle"].model_id == model   # nothing swapped
+
+    efforts.clear()
+    assert probes()["work_evidence"]["current"] is True
+    assert efforts == ["low", "low", "low"]
+
+    assert client.post("/api/role-slots/effort", {"role": "oracle", "effort": "huge"})[0] == 400
+    assert client.post("/api/role-slots/effort", {"role": "lead", "effort": "low"})[0] == 400
+    status, out = client.post("/api/role-slots/effort", {"role": "oracle", "effort": ""})
+    assert status == 200 and {s["role"]: s for s in out["slots"]}["oracle"]["reasoning_effort"] == ""

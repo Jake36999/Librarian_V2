@@ -4196,6 +4196,36 @@ Result: ${info.result}` : info.does : "";
               }, "Choose"),
               h("small", { class: "note role-slot-note" }, [q, independence, none].filter(Boolean).join(" \xB7 "))
             );
+            if (s.assigned) {
+              // OWN-R3-1: how long the model may think before it answers. A reasoning Oracle that
+              // thinks without bound can run out before its verdict; a change asks for the probes again.
+              const effortId = this.fieldId(`effort-${s.role}`);
+              const select = h(
+                "select",
+                {
+                  id: effortId,
+                  "aria-label": `${label} reasoning effort`,
+                  disabled: Boolean(s.reasoning_effort_from_model),
+                  onchange: async (e) => {
+                    try {
+                      await this.api.post("/api/role-slots/effort", { role: s.role, effort: e.currentTarget.value });
+                      await paint();
+                    } catch (err) {
+                      effortNote.textContent = err.message;
+                      effortNote.className = cls("note inline err");
+                    }
+                  }
+                },
+                h("option", { value: "" }, "model default"),
+                (s.reasoning_efforts ?? []).map((v) => h("option", { value: v, selected: v === s.reasoning_effort }, v))
+              );
+              const effortNote = h(
+                "small",
+                { class: "note inline" },
+                s.reasoning_effort_from_model ? "Set for this model under [reasoning.models] in the vault's config." : "How long it may think before answering; a change asks for its work-role probes again."
+              );
+              row.append(h("label", { class: "f", for: effortId }, "Reasoning effort"), select, effortNote);
+            }
             if (s.work_evidence && !s.work_evidence.current) {
               const status = h(
                 "small",

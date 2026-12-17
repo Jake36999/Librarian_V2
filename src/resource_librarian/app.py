@@ -4352,7 +4352,17 @@ class App:
                 except Exception as exc:                  # noqa: BLE001 - a status read never fails the page
                     qualification = {"qualification": None, "error": str(exc)[:200]}
             q = (qualification or {}).get("qualification") or {}
+            from .providers import REASONING_EFFORTS, reasoning_effort_for
+            try:
+                effort = (reasoning_effort_for(self.vault.config(), role, binding.model_id)
+                          if assigned else "")
+            except ValueError:
+                effort = ""
+            model_override = bool(assigned and str(((self.vault.config().get("reasoning") or {})
+                                                    .get("models") or {}).get(binding.model_id) or "").strip())
             slots.append({"role": role, "assigned": assigned,
+                          "reasoning_effort": effort, "reasoning_efforts": list(REASONING_EFFORTS),
+                          "reasoning_effort_from_model": model_override,
                           "route": {"host_id": binding.host_id, "model": binding.model_id} if assigned else None,
                           "qualification": {"status": q.get("status"), "fresh": bool(q.get("fresh"))} if assigned else None,
                           "work_evidence": (self._work_evidence(binding.host_id, binding.model_id, role)
@@ -4378,6 +4388,28 @@ class App:
         except Exception as exc:                          # noqa: BLE001 - a status read never fails the page
             from .work_context import redact
             return {"current": False, "detail": redact(str(exc))[:300]}
+
+    @mutation_entry("a role's reasoning effort")
+    def set_role_effort(self, role: str, effort: str) -> dict[str, Any]:
+        """Settings -> the Oracle or Doctor slot: `[reasoning] <role>`, '' for the model's default.
+
+        Gate 2 r3 (OWN-R3-1, Owner 17 Dec: "Bound the Oracle and re-run"): the reasoning Oracle's
+        verdict review ran out of output on thinking in about 40% of runs ("could not complete
+        the bounded review"), and the Lead errors it would have caught reached the person. The
+        setting existed only as hand-edited config. Changing it stales the work-role evidence
+        (keyed on effort), so the slot asks for its probes again; it swaps no model."""
+        from .providers import checked_reasoning_effort
+        if role not in EXTRA_ROLES:
+            raise ApiError(400, f"the reasoning effort here is for {', '.join(EXTRA_ROLES)}, not {role!r}")
+        try:
+            value = checked_reasoning_effort(effort, f"[reasoning] {role}")
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from exc
+
+        def apply() -> dict[str, Any]:
+            self.vault.set_setting("reasoning", role, value)
+            return self.role_slots()
+        return self._serialized("role-effort", apply)
 
     def probe_role_slot(self, role: str, *, checkpoint_id: str = "", confirm_spend: bool = False,
                         probe: Any = None) -> dict[str, Any]:
@@ -6092,6 +6124,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                                              bool(body.get("confirm_spend")),
                                              str(body.get("scenario") or "default"),
                                              str(body.get("checkpoint_id") or ""))
+            if path == "/api/role-slots/effort":
+                return app.set_role_effort(str(body.get("role") or ""), str(body.get("effort") or ""))
             if path == "/api/role-slots/probe":
                 return app.probe_role_slot(str(body.get("role") or ""),
                                            checkpoint_id=str(body.get("checkpoint_id") or ""))
