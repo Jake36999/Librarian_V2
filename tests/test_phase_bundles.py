@@ -121,6 +121,44 @@ def test_a_terminal_phase_can_go_back(vault):
     assert "advance" in BUNDLES["check-out"].names and "advance" in BUNDLES["next"].names
 
 
+def test_a_thread_can_draft_a_workflow_from_its_own_trace_at_check_out(vault):
+    """Gate 2 r3 LH-2 (F-R3-21): draft_workflow_from_trace needs the open session's trace, yet
+    no phase bundle offered it, so the trace-to-template step (GA-05) could not be reached.
+    Check-out offers it, the registry still allows it there, and it saves a workflow that
+    waits for a person's acceptance."""
+    import yaml
+    from resource_librarian.registry import REGISTRY, Context
+    for purpose in ("explore", "add_project", "suggest"):
+        offered = {s.name for s in bundle_selection("contribute", "check-out", purpose=purpose).offered}
+        assert "draft_workflow_from_trace" in offered, purpose
+    (vault.root / "Notes").mkdir(exist_ok=True)
+    (vault.root / "Notes" / "Dossier.md").write_text("# Dossier\n\nPower-fail capacitors held.\n",
+                                                     encoding="utf-8")
+    ctx = Context(tier="contribute", vault=vault)
+    opened = REGISTRY.call("open_session", {"purpose": "explore"}, ctx)
+    ctx = Context(tier="contribute", vault=vault, session=opened["opened"])
+    REGISTRY.call("search", {"query": "capacitors"}, ctx)
+    out = REGISTRY.call("draft_workflow_from_trace",
+                        {"name": "dossier-quote-check", "purpose": "recheck a source",
+                         "call_numbers": [1]}, ctx)
+    assert out.get("accepted") is False and out.get("source_trace"), out
+    shown = REGISTRY.call("show_workflow", {"name": "dossier-quote-check"}, ctx)
+    assert shown["accepted"] is False and yaml.safe_load(shown["yaml"])["steps"][0]["action"] == "search"
+    # Only a person accepts it: an agent is refused, and the Settings page carries the control.
+    agent = Context(tier="curate", vault=vault, extras={"caller_kind": "agent"})
+    assert REGISTRY.call("accept_workflow", {"name": "dossier-quote-check"}, agent).get("refused") == "PERSON_CONFIRMS"
+    accepted = REGISTRY.call("accept_workflow", {"name": "dossier-quote-check"}, Context(tier="curate", vault=vault))
+    assert accepted.get("accepted") is True, accepted
+    built = (Path(__file__).resolve().parents[1] / "src" / "resource_librarian" / "ui" / "app.js").read_text(encoding="utf-8")
+    assert '"accept_workflow"' in built and "Saved workflows" in built
+    # Reused on another input.
+    inputs = next(d for d in REGISTRY.call("list_workflows", {}, ctx)["definitions"]
+                  if d["name"] == "dossier-quote-check")["inputs"]
+    ran = REGISTRY.call("run_workflow", {"name": "dossier-quote-check",
+                                         "inputs": {k: "held" for k in inputs if k.endswith("query")}}, ctx)
+    assert ran.get("status") == "finished" and "result" in ran.get("outputs", {}), ran
+
+
 def test_research_phases_offer_the_librarys_graphs_read_only():
     """2026-11-20: agents researching a 96-paper corpus never reached its knowledge graphs; no
     phase bundle offered Geo-Grapher. The paper graph is the access route for third-party papers."""

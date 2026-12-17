@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 25
+**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 26
 
 ## Milestones
 
@@ -83,6 +83,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-18 | An interrupted work call's Core budget reservation stayed open after the person reconciled it | done | 3.0.0 | r3 LH-3 mid-flight kill on b299p, work_c9195b1d00bf847a03daa38b (results\b4-runs.md) |
 | F-R3-19 | work_get cut a ticket's spec at 16,000 characters with no handle to read the rest | done | 3.0.0 | r3 LH-3 rerun on b299q, fresh conversation, Lead report (results\b4-runs.md) |
 | F-R3-20 | A call killed mid-flight used up one of the work run's repair rounds | done | 3.0.0 | r3 LH-3 rerun on b299s, work_aec777448c6ebb399d728a89 (results\b4-runs.md) |
+| F-R3-21 | A thread could not draft a workflow from its trace, and a person could not accept one | done | 3.0.0 | r3 LH-2 on b299t, session 20261217-0759-bdb664 (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -108,6 +109,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-18:** Reservation 2a7348ae19d6824a ($0.0051) counted against the ceiling with no way to close it. Fix 47: reservations carry ref work:<ticket>:<attempt>; reconciliation releases (never sent) or settles at the confirmed cost (kept as liability).
 - **F-R3-19:** Only read_source_file/get_note/search got oversized-result handles; every other tool was cut silently in the Loop. The Lead rebuilt the hidden spec tail from memory and sent malformed copies (schema_version in admission, type in work_package) for hours. Fix 48: any result over 16,000 characters keeps a ~15,000-character preview and a conversation handle readable with read_result. Fix 48's 16,000 threshold was measured in compact JSON while the Loop cuts its spaced JSON, so the live 16,359-character ticket still fell between them (seen live on b299r); fix 49 lowers the threshold and preview to 12,000 and the test now uses a result inside that gap.
 - **F-R3-20:** The repair-budget count included the reconciled, unanswered Clerk call, so the resumed run failed WORK_REPAIR_BUDGET after only two replies of its three. Fix 50: only answered calls count; answered calls stay in the ledger, so a restart still cannot reset the count.
+- **F-R3-21:** draft_workflow_from_trace needs the open session's trace, yet no phase bundle offered it (the Lead said so and made nothing up); accept_workflow is person-only, yet no app control called it. Fix 51: check-out offers draft_workflow_from_trace; Settings -> Methods & lenses lists saved workflows with their text and an Accept button. GA-05's trace-to-template-to-reuse path is reachable end to end.
 
 ## Research tickets
 

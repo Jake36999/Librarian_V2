@@ -140,8 +140,11 @@ phases:
     bundle:
       purpose: Make a person-reviewed outcome concrete
       # advance: back to an earlier phase when the outcome needs redoing (ST-F12)
+      # draft_workflow_from_trace: turn this thread's checked reads into a template a person accepts.
+      # It needs the open session's trace, and no bundle offered it (Gate 2 r3 LH-2, F-R3-21).
       tools: [get_note, draft_offering, record_application, write_note, edit_note, task_add,
-              close_brief, close_session, update_plan, ask_user, staging_list, advance]
+              close_brief, close_session, update_plan, ask_user, staging_list, advance,
+              draft_workflow_from_trace]
     gate:
       - check: check_out
         remedies:

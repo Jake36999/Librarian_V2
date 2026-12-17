@@ -327,8 +327,9 @@ export class Settings {
       topics: () => { const host = h("div", { class: "topics" }); void this.paintTopics(host); return host; },
       methods: () => {
         const profile = h("div"), packs = h("div", { class: "lens-packs" });
-        void this.paintProfile(profile); void this.paintPacks(packs);
-        return h("div", {}, profile, h("h3", {}, "Lens packs"), packs);
+        const saved = h("div", { class: "saved-workflows" });
+        void this.paintProfile(profile); void this.paintPacks(packs); void this.paintWorkflows(saved);
+        return h("div", {}, profile, h("h3", {}, "Lens packs"), packs, h("h3", {}, "Saved workflows"), saved);
       },
     };
     clear(this.body, h("h2", {}, this.links.get(this.page)?.textContent ?? "Settings"), pages[this.page]());
@@ -1833,6 +1834,56 @@ export class Settings {
               } }, p.state === "changed" ? "Accept the new version" : "Accept")
             : null))
           : h("p", { class: "dim" }, "No lens packs. A plugin or domain pack adds one to .librarian/lens_packs/."),
+        status);
+    } catch (e) {
+      clear(host, h("p", { class: "error" }, (e as Error).message));
+    }
+  }
+
+  /** Workflows this library saved (save_workflow, draft_workflow_from_trace). One an agent
+   *  saved runs unattended only after a person reads its exact text and accepts it
+   *  (accept_workflow is person-only); an edit revokes that. Gate 2 r3 LH-2 (F-R3-21): no
+   *  control offered the accept, so a drafted template could never be reused. */
+  private async paintWorkflows(host: HTMLElement, message = ""): Promise<void> {
+    try {
+      const out = await this.api.tool("list_workflows", {});
+      if (out.error) throw new Error(String(out.detail ?? out.error));
+      const own = ((out.definitions ?? []) as { name: string; kind: string; origin: string; purpose: string;
+        valid: boolean; accepted: boolean; inputs: Record<string, any> }[]).filter((d) => d.origin !== "standard");
+      const status = h("span", { class: "note inline", role: "status" }, message);
+      const text = (d: { name: string }) => {
+        const pre = h("pre", { class: "yaml" }, "Loading…");
+        void this.api.tool("show_workflow", { name: d.name }).then((r: any) => {
+          pre.textContent = r.error ? String(r.detail ?? r.error) : String(r.yaml ?? "");
+        }).catch((e: Error) => { pre.textContent = e.message; });
+        return pre;
+      };
+      clear(host,
+        h("p", { class: "note" }, "A workflow an agent saved runs without anyone watching each step once accepted. Read its text before accepting; the acceptance is tied to that exact text."),
+        own.length ? own.map((d) => h("div", { class: "srv" },
+          h("span", { class: `dot ${d.accepted ? "" : d.valid ? "nokey" : "off"}` }),
+          h("span", {}, h("strong", {}, d.name),
+            ` · ${d.kind} · ${d.accepted ? "accepted" : d.valid ? "waiting for your acceptance" : "invalid"}`,
+            d.purpose ? h("small", { class: "dim" }, ` — ${d.purpose}`) : null,
+            Object.keys(d.inputs ?? {}).length
+              ? h("small", { class: "dim" }, ` · inputs: ${Object.keys(d.inputs).join(", ")}`) : null,
+            (() => {
+              const details = h("details", {}, h("summary", {}, "Text")) as HTMLDetailsElement;
+              details.addEventListener("toggle", () => {
+                if (details.open && details.childElementCount === 1) details.append(text(d));
+              });
+              return details;
+            })()),
+          !d.accepted && d.valid
+            ? h("button", { class: "ghost", onclick: async () => {
+                try {
+                  const r = await this.api.tool("accept_workflow", { name: d.name });
+                  if (r.error) throw new Error(String(r.detail ?? r.error));
+                  void this.paintWorkflows(host, `${d.name}: accepted.`);
+                } catch (e) { status.textContent = (e as Error).message; }
+              } }, "Accept")
+            : null))
+          : h("p", { class: "dim" }, "No saved workflows. A thread's check-out can draft one from its own reads."),
         status);
     } catch (e) {
       clear(host, h("p", { class: "error" }, (e as Error).message));

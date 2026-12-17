@@ -394,6 +394,15 @@
       "milestone": "3.0.0",
       "source": "r3 LH-3 rerun on b299s, work_aec777448c6ebb399d728a89 (results\\b4-runs.md)",
       "detail": "The repair-budget count included the reconciled, unanswered Clerk call, so the resumed run failed WORK_REPAIR_BUDGET after only two replies of its three. Fix 50: only answered calls count; answered calls stay in the ledger, so a restart still cannot reset the count."
+    },
+    {
+      "id": "F-R3-21",
+      "kind": "flag",
+      "title": "A thread could not draft a workflow from its trace, and a person could not accept one",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-2 on b299t, session 20261217-0759-bdb664 (results\\b4-runs.md)",
+      "detail": "draft_workflow_from_trace needs the open session's trace, yet no phase bundle offered it (the Lead said so and made nothing up); accept_workflow is person-only, yet no app control called it. Fix 51: check-out offers draft_workflow_from_trace; Settings -> Methods & lenses lists saved workflows with their text and an Accept button. GA-05's trace-to-template-to-reuse path is reachable end to end."
     }
   ]
 }
