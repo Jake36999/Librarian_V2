@@ -317,6 +317,28 @@ def test_target_moved_before_landing_blocks_and_keeps_the_candidate(toy, tmp_pat
     assert git(toy, "cat-file", "-t", ticket["candidate"]).strip() == "commit"
 
 
+def test_an_unanswered_reconciled_call_does_not_use_a_repair_round(toy, tmp_path):
+    """Gate 2 r3 LH-3 (F-R3-20): a Clerk call killed mid-flight and reconciled by the person
+    had no reply, but it counted as a round, so the resumed run hit WORK_REPAIR_BUDGET one
+    round early. Only answered calls count: three replies (wrong, wrong, good) still land."""
+    service, ctx, workers, ticket = implementation_ticket(
+        toy, tmp_path, ["wrong"], ["wrong", "good"], target="candidate")
+
+    from test_work_service import wait
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "awaiting_approval", ticket
+    lost = {"id": "attempt_lost", "call_id": "call_lost", "role": "clerk", "status": "settled",
+            "generation": 1, "reservation_usd": 0.01, "cost_usd": 0.01,
+            "reconciliation": {"disposition": "settled"}}
+    service._record(ticket["id"], attempts=[*ticket["attempts"], lost])
+    ticket = service.get(ticket["id"])
+    service.approve(ctx, ticket["id"], ticket["version"], ticket["proposal"]["sha256"], "approve")
+    done = wait(service, ticket["id"])
+    assert done["status"] == "completed" and done["outcome"] == "candidate", done
+    assert workers["clerk"].calls == 1 and workers["repair"].calls == 2
+
+
 def test_checks_failing_after_the_last_repair_round_end_failed(toy, tmp_path):
     service, ctx, workers, ticket = implementation_ticket(
         toy, tmp_path, ["wrong"], ["wrong", "wrong"], target="candidate")

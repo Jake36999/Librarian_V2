@@ -425,8 +425,12 @@ def implement(service, ticket_id: str, ctx, context: dict) -> dict:
                         service._change(ticket_id, "refused:" + refused["id"], {"operation": "reply_refused"},
                                         lambda t, i=refused["id"], k=kind: next(
                                             x for x in t["attempts"] if x["id"] == i).update(reply_refused=k))
+                # A round is a reply the worker gave. Gate 2 r3 LH-3 (F-R3-20): a call killed
+                # mid-flight and reconciled by the person has no reply, yet it was counted, so
+                # the interruption cost the run one of its declared rounds. Answered calls stay
+                # in the ledger, so a restart still cannot reset the count.
                 logical_calls ={a.get("call_id", a["id"]) for a in current["attempts"]
-                                 if a["role"] in {role, repair_role}
+                                 if a["role"] in {role, repair_role} and a.get("response_ref")
                                  and a.get("generation", 1) == current.get("generation", 1)}
                 if len(logical_calls) >= package["admission"]["budget"]["max_repair_rounds"] + 1:
                     raise WorkError("WORK_REPAIR_BUDGET: restart cannot reset the declared repair rounds")

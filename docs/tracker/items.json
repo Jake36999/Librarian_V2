@@ -385,6 +385,15 @@
       "milestone": "3.0.0",
       "source": "r3 LH-3 rerun on b299q, fresh conversation, Lead report (results\\b4-runs.md)",
       "detail": "Only read_source_file/get_note/search got oversized-result handles; every other tool was cut silently in the Loop. The Lead rebuilt the hidden spec tail from memory and sent malformed copies (schema_version in admission, type in work_package) for hours. Fix 48: any result over 16,000 characters keeps a ~15,000-character preview and a conversation handle readable with read_result. Fix 48's 16,000 threshold was measured in compact JSON while the Loop cuts its spaced JSON, so the live 16,359-character ticket still fell between them (seen live on b299r); fix 49 lowers the threshold and preview to 12,000 and the test now uses a result inside that gap."
+    },
+    {
+      "id": "F-R3-20",
+      "kind": "flag",
+      "title": "A call killed mid-flight used up one of the work run's repair rounds",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-3 rerun on b299s, work_aec777448c6ebb399d728a89 (results\\b4-runs.md)",
+      "detail": "The repair-budget count included the reconciled, unanswered Clerk call, so the resumed run failed WORK_REPAIR_BUDGET after only two replies of its three. Fix 50: only answered calls count; answered calls stay in the ledger, so a restart still cannot reset the count."
     }
   ]
 }
