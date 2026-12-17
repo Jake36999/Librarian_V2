@@ -221,7 +221,11 @@ def staging_list(ctx: Context, kind: Literal["", "source", "lens", "concept", "t
             continue
         page.append({**staging.summary(item),
                      "staged_revision": revisions.issue(ctx, state, observed)})
-    return {"counts": store.counts(), "total": len(matching), "items": page}
+    out = {"counts": store.counts(), "total": len(matching), "items": page}
+    if any(row.get("kind") == "source" for row in page):
+        from .. import quality
+        out["deciding"] = f"{quality.DECIDING}; {quality.NEEDS_REVIEW}"
+    return out
 
 
 def _digest(value: Any) -> str:

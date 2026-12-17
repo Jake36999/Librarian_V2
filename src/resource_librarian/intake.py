@@ -715,10 +715,7 @@ def lifecycle(result: "IntakeResult") -> dict[str, str]:
         q = result.quality.get("verdict", "usable")
         # B7 2026-12-11: "(read in full)" was repeated to people as "reads the whole repository"
         # and "joins the library"; say what the batch reads and that acceptance is separate.
-        return {"state": "staged", "next": "a person reviews it in Staging: approve it for "
-                "ingestion (the batch reads all of what was captured - for a metadata-only "
-                "paper it first fetches the open-access PDF - and it then comes back to be "
-                "accepted), or accept it as captured; only an accepted item joins the library" +
+        return {"state": "staged", "next": quality.DECIDING +
                 ("" if q == "usable" else f". Capture found: {result.quality.get('reason')}")}
     if result.status == "already_held":
         where = str(result.detail)

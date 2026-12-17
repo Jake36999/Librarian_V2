@@ -29,6 +29,16 @@ USABLE_NEXT = ("nothing more to fetch: approving queues the batch, which reads w
                "here; accepting afterwards adds it to the library")
 
 
+# What a person's decision on a staged source does, said once: the capture's `next` and the
+# staging list both say it (F-R3-29, 2026-12-17: a list without it let the Lead tell the person
+# approval adds a source to the library).
+DECIDING = ("a person reviews it in Staging: approve it for ingestion (the batch reads all of "
+            "what was captured - for a metadata-only paper it first fetches the open-access PDF - "
+            "and it then comes back to be accepted), or accept it as captured; only an accepted "
+            "item joins the library")
+NEEDS_REVIEW = "a draft marked needs_review: check the draft and its source excerpts in Staging"
+
+
 def verdict(name: str, reason: str, next_action: str, **detail: Any) -> dict[str, Any]:
     return {"verdict": name, "reason": reason, "next": next_action, **detail}
 

@@ -5938,7 +5938,7 @@
         "symbol": "staging_list"
       },
       "fingerprint": {
-        "source_sha256": "6c503095a64828abb51172b8decc6b7406ee44f882b877e58cfe71a550853f1e",
+        "source_sha256": "d4013cbd3efc0baec03ad912a06d1678c293b16903a1e8553a91bd6195617527",
         "schema_sha256": "2303ec037f328e4e9f0094d0edeeab514bc3f7ee2b7fd0a0c983bda05ba4b782",
         "effect": "read",
         "open_world": false,
