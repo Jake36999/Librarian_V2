@@ -226,3 +226,20 @@ def test_a_conclusion_the_oracle_could_not_check_goes_to_the_person(library):
     answers["verdict"] = {"verdict": "revise", "reason": "The source does not establish this."}
     denied = model("draft_offering", title="Judged conclusion", summary=SUMMARY + " v2", claims=[CLAIM])
     assert denied.get("refused") == "RESEARCH_VERDICT_HELD", denied
+
+
+def test_an_unconfirmed_final_answer_is_flagged_not_replaced():
+    """Gate 2 r3 REX-07 (F-R3-11): with 'Check research conclusions' on, a final answer the
+    review could not take (past its scope) was replaced by the review's one-line reason,
+    so the person never saw the answer. It is kept, under a flag that says why."""
+    from resource_librarian import research_verdict
+    answer = "Component 3: not established for steady traffic. " * 200
+    shown = research_verdict.flag_reply(answer, {
+        "verdict": "insufficient", "reason": "The exact verdict and its source excerpts could not fit the review scope."})
+    assert shown.startswith("⚑ The independent review could not confirm")
+    assert "could not fit the review scope" in shown and shown.endswith(answer)
+    disputed = research_verdict.flag_reply("C3 is contradicted.", {"verdict": "revise", "reason": "S6 is burst only."})
+    assert disputed.startswith("⚑ The independent review disputes") and "S6 is burst only." in disputed
+    import inspect
+    from resource_librarian import loop
+    assert "research_verdict.flag_reply(reply.text, verdict)" in inspect.getsource(loop)

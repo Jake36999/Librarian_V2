@@ -1848,8 +1848,7 @@ class Loop:
                         SessionStore(self.ctx.vault).append(review_session, event)
                         self.on_event(event)
                         if verdict["verdict"] != "holds":
-                            reply.text = ("The independent review could not confirm the final research verdict. "
-                                          + verdict["reason"])
+                            reply.text = research_verdict.flag_reply(reply.text, verdict)
             self.messages.append(reply.message())
             # What the person sees: an outside handle is not shown as a vault link (BCR-08).
             reply.text = mark_unreturned_entities(

@@ -83,6 +83,20 @@ def review(ctx: Any, prose: dict[str, str], sources: list[dict]) -> dict[str, An
     return {**receipt, "verdict": result.value["verdict"], "reason": result.value["reason"], "model": model}
 
 
+def flag_reply(text: str, verdict: dict[str, Any]) -> str:
+    """The final reply as the person sees it when the review did not confirm it.
+
+    Gate 2 r3 REX-07 (F-R3-11): the reply used to be replaced by the review's one-line
+    reason, so a long answer (past the review scope) or one the Oracle could not finish
+    reached the person as nothing at all - the answer was lost, not checked. The answer is
+    kept; the first thing the person reads is that it was not confirmed, and why."""
+    reason = " ".join(str(verdict.get("reason") or "").split())[:420]
+    judged = verdict.get("verdict") == "revise"
+    head = ("⚑ The independent review disputes this answer's verdict: " if judged else
+            "⚑ The independent review could not confirm this answer's verdict: ")
+    return head + reason + " Weigh the conclusions below against the cited sources.\n\n" + text
+
+
 def final_reply(ctx: Any, text: str, *, requires_evidence: bool = False) -> dict[str, Any] | None:
     """Review a final reply from a turn that completed offering work."""
     from .rules import Refusal

@@ -232,6 +232,78 @@
       "milestone": "3.0.0",
       "source": "Lead, 16 Dec 2026 (CI run on 6cb0c55)",
       "detail": "core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound."
+    },
+    {
+      "id": "F-R3-6",
+      "kind": "flag",
+      "title": "record_application refused Geo 0.3.2 code entities (revision only in result.revisions)",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fixed in 37d2ef2 (fix 36): a missing chunk/node revision is taken from the same response; a stated one is never replaced; ambiguous responses still refuse."
+    },
+    {
+      "id": "F-R3-7",
+      "kind": "flag",
+      "title": "A kept candidate could not be moved to the brief it answers",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fixed in 13f49c4 (fix 33): decide(..., brief=) with corpus/project-file guards; record_synthesis names the move."
+    },
+    {
+      "id": "F-R3-8",
+      "kind": "flag",
+      "title": "A person's 'no' to promotion re-opened the synthesise gate",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fixed in da82321 (fix 34): a person-declined offering settles its brief. Confirmed live on b299h."
+    },
+    {
+      "id": "F-R3-9",
+      "kind": "flag",
+      "title": "Oracle review budgets: verdict review always ran out; profile clamped every Oracle call to 4096+1024",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fixed in d3cf807/31e877b/9703736 (fixes 35, 37, 38): research_verdict 8000, claim review 6000, Oracle profile output_budget 8192. Residual: GLM-5.3 at default effort still runs past 9024 tokens in some reviews (unbounded tail)."
+    },
+    {
+      "id": "F-R3-10",
+      "kind": "flag",
+      "title": "An Oracle that gave no verdict blocked the brief with no route to the person",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fixed in 72c305a (fix 39): the draft stages flagged 'check did not complete' and promotes only on the person's explicit answer. Confirmed live on b299h."
+    },
+    {
+      "id": "F-R3-11",
+      "kind": "flag",
+      "title": "The final-reply verdict review deleted the answer instead of flagging it",
+      "status": "in_progress",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "Fix 40 (keep the answer under a flag with the reason); any answer longer than the 6,000-char review scope was always wiped."
+    },
+    {
+      "id": "OWN-R3-1",
+      "kind": "flag",
+      "title": "REX-07 3/3 strict not reached: the assigned Lead calls C3 'contradicted' in every r3 run",
+      "status": "waiting_owner",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
+      "detail": "4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off)."
+    },
+    {
+      "id": "F-R3-5",
+      "kind": "flag",
+      "title": "An attached project shows in Settings but has no Project note; the Lead said nothing was attached",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 Development setup turn 16 Dec 2026 (results\\b4-runs.md)",
+      "detail": "Seen on the unscored Development setup turn; the five Development runs then passed. Not yet investigated."
     }
   ]
 }
