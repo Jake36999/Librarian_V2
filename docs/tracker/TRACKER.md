@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 8, in progress 2, waiting owner 4, held 2, deferred 1, done 15
+**By status:** open 8, in progress 2, waiting owner 4, held 2, deferred 1, done 16
 
 ## Milestones
 
@@ -73,7 +73,8 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-11 | The final-reply verdict review deleted the answer instead of flagging it | done | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | OWN-R3-1 | REX-07 3/3 strict not reached: the assigned Lead calls C3 'contradicted' in every r3 run | waiting owner | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | F-R3-5 | An attached project shows in Settings but has no Project note; the Lead said nothing was attached | open | 3.0.0 | Lead, r3 Development setup turn 16 Dec 2026 (results\b4-runs.md) |
-| F-R3-12 | One batch of parallel calls with the same mistake stopped the turn as 'no progress' | in progress | 3.0.0 | Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\b4-runs.md) |
+| F-R3-12 | One batch of parallel calls with the same mistake stopped the turn as 'no progress' | done | 3.0.0 | Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\b4-runs.md) |
+| F-R3-13 | The verdict Oracle held a correct 'not established' conclusion as 'insufficient' | in progress | 3.0.0 | Lead, r3 attempt 20261217-0320-2efd44 (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -87,9 +88,10 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-9:** Fixed in d3cf807/31e877b/9703736 (fixes 35, 37, 38): research_verdict 8000, claim review 6000, Oracle profile output_budget 8192. Residual: GLM-5.3 at default effort still runs past 9024 tokens in some reviews (unbounded tail).
 - **F-R3-10:** Fixed in 72c305a (fix 39): the draft stages flagged 'check did not complete' and promotes only on the person's explicit answer. Confirmed live on b299h.
 - **F-R3-11:** Fixed in 3ad09a3 (fix 40): the answer is kept under '⚑ The independent review could not confirm / disputes this answer's verdict: <reason>'. Confirmed live on b299i. Residual noise: the review also fires on interim time-limit replies, and its evidence set can omit sources (S3/S4 on 20261217-0233).
-- **OWN-R3-1:** 4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off). Update 17 Dec: on b299i (fixes 34-40) the verdict Oracle held a 'contradicted' C3 three times and the Lead redrafted to 'not established' (Oracle holds); final answer passed strict - so the product's own check can carry REX-07 when the Oracle completes.
+- **OWN-R3-1:** 4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off). Update 17 Dec: on b299i (fixes 34-40) the verdict Oracle held a 'contradicted' C3 three times and the Lead redrafted to 'not established' (Oracle holds); final answer passed strict - so the product's own check can carry REX-07 when the Oracle completes. Measured 17 Dec (b299h-j): verdict review incomplete 6/15 (40%), claim review 6/79 (8%); GLM-5.3's card lists a reasoning_effort parameter.
 - **F-R3-5:** Seen on the unscored Development setup turn; the five Development runs then passed. Not yet investigated.
-- **F-R3-12:** Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step.
+- **F-R3-12:** Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step. Fixed in 6449f18; suite 3,945 passed.
+- **F-R3-13:** The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction.
 
 ## Research tickets
 

@@ -2,6 +2,8 @@
 reviewer sees one claim, its quote and the passage around it - never the draft -
 and a `fails` counts only with a counter-quote from that passage. A challenge
 goes back to the lead model; a claim it keeps anyway waits for a person."""
+import json
+
 import pytest
 
 from resource_librarian import clerk, notes
@@ -243,3 +245,32 @@ def test_an_unconfirmed_final_answer_is_flagged_not_replaced():
     import inspect
     from resource_librarian import loop
     assert "research_verdict.flag_reply(reply.text, verdict)" in inspect.getsource(loop)
+
+
+def test_the_verdict_review_judges_a_not_established_verdict_not_the_library(library):
+    """Gate 2 r3 REX-07 (F-R3-13): the Oracle agreed that "the library does not establish
+    this for steady traffic" was right, yet answered 'insufficient', because the instruction
+    said 'insufficient' means the excerpts do not establish the verdict - and a verdict about
+    absence is never 'established' by an excerpt. The correct verdict was held. The
+    instruction now says such a verdict holds when the excerpts indeed do not measure it."""
+    reviewing(library)
+    library.set_setting("clerk", "review_final_verdicts", True)
+    model = Model(library)
+    seen = []
+
+    def checker(payload):
+        if payload["task"] == "review":
+            return {"verdict": "holds", "reason": "The original passage supports this claim."}
+        if payload["task"] == "research_verdict":
+            seen.append(json.dumps(payload, ensure_ascii=False))
+            return {"verdict": "holds", "reason": "No excerpt measures it, so not established is right."}
+        return {}
+
+    with_oracle(model, clerk.Scripted(checker))
+    to_synthesise(model)
+    model.ok("draft_offering", title="Not established", claims=[CLAIM],
+             summary="The library does not establish this for steady traffic: no source measures it.")
+    assert seen
+    instruction = seen[-1]
+    assert "does not establish something holds when the excerpts indeed do not measure it" in instruction
+    assert "only if the supplied excerpts cannot show whether the verdict as written is right" in instruction
