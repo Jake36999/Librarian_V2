@@ -105,7 +105,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-16:** read_project takes no 'revision'; the gap said only 'source read refused or unavailable'. Fix 45: the gap keeps the tool's own refusal (redacted, bounded).
 - **F-R3-17:** A check's covers named a file path, not a predicate id; refused only after approval. Fix 46: readiness checks the same admission package execution admits.
 - **F-R3-18:** Reservation 2a7348ae19d6824a ($0.0051) counted against the ceiling with no way to close it. Fix 47: reservations carry ref work:<ticket>:<attempt>; reconciliation releases (never sent) or settles at the confirmed cost (kept as liability).
-- **F-R3-19:** Only read_source_file/get_note/search got oversized-result handles; every other tool was cut silently in the Loop. The Lead rebuilt the hidden spec tail from memory and sent malformed copies (schema_version in admission, type in work_package) for hours. Fix 48: any result over 16,000 characters keeps a ~15,000-character preview and a conversation handle readable with read_result.
+- **F-R3-19:** Only read_source_file/get_note/search got oversized-result handles; every other tool was cut silently in the Loop. The Lead rebuilt the hidden spec tail from memory and sent malformed copies (schema_version in admission, type in work_package) for hours. Fix 48: any result over 16,000 characters keeps a ~15,000-character preview and a conversation handle readable with read_result. Fix 48's 16,000 threshold was measured in compact JSON while the Loop cuts its spaced JSON, so the live 16,359-character ticket still fell between them (seen live on b299r); fix 49 lowers the threshold and preview to 12,000 and the test now uses a result inside that gap.
 
 ## Research tickets
 

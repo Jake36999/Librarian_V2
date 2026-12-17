@@ -110,15 +110,19 @@ def test_any_result_too_big_for_the_loop_gets_a_handle_and_reads_back_whole(vaul
     """Gate 2 r3 LH-3 (F-R3-19): work_get's ticket spec was cut at the Loop's 16,000 characters
     with no handle, so the Lead rebuilt the hidden part from memory and kept sending malformed
     copies. Any result that large now keeps a ~15,000 character preview and a handle."""
+    from resource_librarian.loop import RESULT_CHARS
+    from resource_librarian.result_handles import serialise_result
     loop = Loop(vault, Provider())
-    spec = {"objective": "o", "work_package": {"schema_version": 1, "admission": {
-        "checks": [{"id": f"c{i}", "command": "x" * 200} for i in range(100)]}}}
-    result = {"ticket": {"id": "work_x", "spec": spec}}
-    whole = json.dumps(result, ensure_ascii=False)
-    assert len(whole) > 16_000
+    # Many short keys: the Loop's spaced JSON is over its cut while the compact form is under
+    # 16,000 - the exact gap the live ticket fell through (16,359 vs under 16,000).
+    checks = [{"id": f"c{i}", "kind": "suite", "covers": ["p"], "command": "x" * 42}
+              for i in range(160)]
+    result = {"ticket": {"id": "work_x", "spec": {"work_package": {"admission": {"checks": checks}}}}}
+    assert len(serialise_result(result)) < 16_000 < len(json.dumps(result, ensure_ascii=False))
+    assert len(json.dumps(result, ensure_ascii=False)) > RESULT_CHARS
     projected = loop._result_handles.project("work_get", result)  # noqa: SLF001
-    assert projected["oversized_result"] is True and projected["characters"] > 16_000
-    assert len(projected["preview"]) > 12_000
+    assert projected["oversized_result"] is True
+    assert len(projected["preview"]) > 9_000
     assert len(json.dumps(projected)) < 16_000  # never cut again by the Loop
     pieces, offset = [], 0
     for _ in range(50):

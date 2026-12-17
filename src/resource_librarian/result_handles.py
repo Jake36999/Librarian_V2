@@ -35,10 +35,11 @@ RESULT_HANDLE_THRESHOLD = 6_000
 RESULT_PROJECTION_CHARS = 4_800
 # Any other tool's result is cut by the Loop above loop.RESULT_CHARS (16,000). Gate 2 r3 LH-3
 # (F-R3-19): work_get lost the tail of a ticket's spec that way, with no handle to read it, so
-# the Lead rebuilt it from memory. Above this size every tool now gets a handle, and its
-# preview stays close to what the Loop showed before.
-GENERIC_HANDLE_THRESHOLD = 16_000
-GENERIC_PROJECTION_CHARS = 15_000
+# the Lead rebuilt it from memory. Above this size every tool now gets a handle. The Loop
+# measures its own (spaced) JSON, which runs longer than this compact form - a 16,359-character
+# ticket measured under 16,000 here - so the threshold keeps a wide margin below the cut.
+GENERIC_HANDLE_THRESHOLD = 12_000
+GENERIC_PROJECTION_CHARS = 12_000
 RESULT_CHUNK_CHARS = 3_000
 HANDLED_TOOLS = frozenset({"read_source_file", "get_note", "search"})
 
@@ -442,6 +443,8 @@ class ResultHandleStore:
         if "error" in result:
             return result
         generic = tool not in HANDLED_TOOLS
+        if generic and "next_offset" in result:
+            return result   # it pages itself (read_project): its own offsets reach the rest
         content = serialise_result(result)
         if len(content) <= (GENERIC_HANDLE_THRESHOLD if generic else RESULT_HANDLE_THRESHOLD):
             return result
