@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 6, in progress 3, waiting owner 4, held 2, deferred 1, done 34
+**By status:** open 6, in progress 1, waiting owner 4, held 2, deferred 1, done 36
 
 ## Milestones
 
@@ -12,7 +12,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | M-2.9.9 | Paid r3 live acceptance campaign | waiting owner | 2.9.9 | Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md) |
 | M-3.0.0 | 3.0.0 freeze, Owner signing and tag | open | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
 
-- **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1.
+- **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1. | 17 Dec, Oracle bounded to low (fix 58): REX-07 on b299ad/ae/af F, P, F, F (verdicts right 4/4; failures are Lead scope wording); fixes 59/60 from those runs (b299af, 2e6abbd). LH-2 and the short families not re-run: they would pass the $15 ceiling (Owner decision asked). Record: docs/verification/r3-oracle-bounded-20261217.md.
   Blocked by: OPS-02, OPS-03, OPS-04.
   Ledger requirements still to close at 2.9.9: 17 (12 open, 5 built, not yet qualified).
   GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-07, XAUDIT:AC-09, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
@@ -89,8 +89,8 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-24 | A workflow draft told the agent to report its typed inputs but did not return them | done | 3.0.0 | r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\b4-runs.md) |
 | F-R3-25 | A project's folder name was refused with 'create_project first' beside the attached project | done | 3.0.0 | r3 Development re-run under Lead DeepSeek-V4-Pro on b299y, 2026-12-17 (results\b4-runs.md) |
 | F-R3-26 | A card-only check_quote gave no way to the source's own passages | done | 2.9.9 | r3 LH-2 under V4-Pro, session 20261217-1324-4186cb (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
-| F-R3-27 | A write that re-sends trimmed history text stores it cut off | in progress | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1) |
-| F-R3-28 | The final reply goes unreviewed when the person declines every draft | in progress | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ae run 2) |
+| F-R3-27 | A write that re-sends trimmed history text stores it cut off | done | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1) |
+| F-R3-28 | The final reply goes unreviewed when the person declines every draft | done | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ae run 2) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.

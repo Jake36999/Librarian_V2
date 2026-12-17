@@ -23,7 +23,7 @@
       "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
-      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1.",
+      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1. | 17 Dec, Oracle bounded to low (fix 58): REX-07 on b299ad/ae/af F, P, F, F (verdicts right 4/4; failures are Lead scope wording); fixes 59/60 from those runs (b299af, 2e6abbd). LH-2 and the short families not re-run: they would pass the $15 ceiling (Owner decision asked). Record: docs/verification/r3-oracle-bounded-20261217.md.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
         "OPS-02",
@@ -462,7 +462,7 @@
       "id": "F-R3-27",
       "kind": "flag",
       "title": "A write that re-sends trimmed history text stores it cut off",
-      "status": "in_progress",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1)",
       "detail": "REX-07 b299ad run 1 (session 20261217-1512-f6ad8b): older tool calls reach the model with long arguments cut to '... [N chars]' (loop._compact_call). The Lead re-sent its trimmed record_synthesis text; the synthesis and the staged B2 offering stored 'a condition S... [447 chars]' as the Together section. Declined at promotion. Fix 59: Loop.call refuses a non-read call whose arguments carry the marker (TRIMMED_TEXT_REWRITTEN), naming the argument; reads still run. Test: tests/test_loop.py::test_a_write_that_carries_the_trim_marker_is_refused_and_a_read_is_not. Restarts the REX-07 count on the fix build."
@@ -471,7 +471,7 @@
       "id": "F-R3-28",
       "kind": "flag",
       "title": "The final reply goes unreviewed when the person declines every draft",
-      "status": "in_progress",
+      "status": "done",
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ae run 2)",
       "detail": "REX-07 b299ae run 2 (session 20261217-1602-b30598): the final-reply verdict review took evidence only from staged or promoted offerings. All three drafts were declined (each carried a scope error), so the review said 'No independently reviewed offering evidence' and the reply - with 'a defining pattern of real agent workloads' and 'degrades at 96K' - reached the person unchecked. Fix 60: a brief's declined offering stands in as evidence (its checked source excerpts) when the brief has no staged or promoted one; nothing is promoted by it. Test: tests/test_review_gate.py::test_the_final_reply_is_still_reviewed_after_the_person_declines_every_offering."
