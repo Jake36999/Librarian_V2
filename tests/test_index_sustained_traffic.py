@@ -238,7 +238,10 @@ def test_sustained_loopback_and_external_edits_converge(vault, monkeypatch):
     try:
         for worker in workers:
             worker.start()
-        deadline = time.monotonic() + 120
+        # A hang guard, not a timing gate (the docstring: timings are recorded, correctness is
+        # enforced). Hosted runners took 85-106 s on passing runs and 128 s on two correct,
+        # error-free ones (6cb0c55, 6449f18: 28/30 rounds at 120 s), so the guard sits at 240 s.
+        deadline = time.monotonic() + 240
         for worker in workers:
             worker.join(max(0, deadline - time.monotonic()))
         alive = [worker.name for worker in workers if worker.is_alive()]

@@ -228,10 +228,10 @@
       "id": "FLAG-06",
       "kind": "flag",
       "title": "Two timing tests failed once in hosted CI on 6cb0c55",
-      "status": "open",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Lead, 16 Dec 2026 (CI run on 6cb0c55)",
-      "detail": "core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound."
+      "detail": "core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound. 17 Dec: slow-scale repeated on 6449f18 (28/30 rounds at 120 s, errors=[]); the trigger fired. The fixture enforces correctness only, so its hang guard went from 120 s to 240 s (passing hosted runs take 85-106 s). The budget-lock race has not repeated."
     },
     {
       "id": "F-R3-6",
@@ -318,10 +318,10 @@
       "id": "F-R3-13",
       "kind": "flag",
       "title": "The verdict Oracle held a correct 'not established' conclusion as 'insufficient'",
-      "status": "in_progress",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Lead, r3 attempt 20261217-0320-2efd44 (results\\b4-runs.md)",
-      "detail": "The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction."
+      "detail": "The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction. Fixed in eea9b1b; suite 3,946 passed."
     }
   ]
 }

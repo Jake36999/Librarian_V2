@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 8, in progress 2, waiting owner 4, held 2, deferred 1, done 16
+**By status:** open 7, in progress 1, waiting owner 4, held 2, deferred 1, done 18
 
 ## Milestones
 
@@ -64,7 +64,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | FLAG-03 | A recycled PID could lock a library out after a reboot | done | 2.9.9 | Lead, 16 Dec 2026 (D: Core start) |
 | FLAG-04 | First Settings load on D: hung on /api/library | open | 3.0.0 | Lead, 16 Dec 2026 (Session C, browser UI) |
 | FLAG-05 | Content-root detach rebuilds the whole index inside the request | open | post-3.0 | Lead, 16 Dec 2026 (Session C, F: root detach) |
-| FLAG-06 | Two timing tests failed once in hosted CI on 6cb0c55 | open | 3.0.0 | Lead, 16 Dec 2026 (CI run on 6cb0c55) |
+| FLAG-06 | Two timing tests failed once in hosted CI on 6cb0c55 | done | 3.0.0 | Lead, 16 Dec 2026 (CI run on 6cb0c55) |
 | F-R3-6 | record_application refused Geo 0.3.2 code entities (revision only in result.revisions) | done | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | F-R3-7 | A kept candidate could not be moved to the brief it answers | done | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | F-R3-8 | A person's 'no' to promotion re-opened the synthesise gate | done | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
@@ -74,14 +74,14 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | OWN-R3-1 | REX-07 3/3 strict not reached: the assigned Lead calls C3 'contradicted' in every r3 run | waiting owner | 3.0.0 | Lead, r3 campaign 16-17 Dec 2026 (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | F-R3-5 | An attached project shows in Settings but has no Project note; the Lead said nothing was attached | open | 3.0.0 | Lead, r3 Development setup turn 16 Dec 2026 (results\b4-runs.md) |
 | F-R3-12 | One batch of parallel calls with the same mistake stopped the turn as 'no progress' | done | 3.0.0 | Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\b4-runs.md) |
-| F-R3-13 | The verdict Oracle held a correct 'not established' conclusion as 'insufficient' | in progress | 3.0.0 | Lead, r3 attempt 20261217-0320-2efd44 (results\b4-runs.md) |
+| F-R3-13 | The verdict Oracle held a correct 'not established' conclusion as 'insufficient' | done | 3.0.0 | Lead, r3 attempt 20261217-0320-2efd44 (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
 - **FLAG-03:** D:'s lease named pid 2844 from 11 Dec; after a reboot that PID belonged to svchost, whose identity Windows will not expose, so access-denied counted as alive and both reopen and --takeover refused. Fixed in 6cb0c55: an unqueryable PID whose recorded start predates the current boot is gone. Regression tests in tests/test_process_identity.py.
 - **FLAG-04:** The first Review & promotion load after D:'s Core started stayed on 'Loading…' for over six minutes with the Core nearly idle; a reload loaded it within 40 s. The same doctor checks run standalone (no live MCP) finish in 11 s, so the wait is probably in a live-app call such as MCP status under a lock. Not reproduced yet; a repeat is the trigger to investigate.
 - **FLAG-05:** apply_content_detach calls index_service.refresh() synchronously, so on a large library the Settings button waits on a full index rebuild with no progress shown. Works, but should run as tracked background work.
-- **FLAG-06:** core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound.
+- **FLAG-06:** core (3.11): test_budget_locks::test_multiprocess_race_never_exceeds_ceiling hit the spend-lock timeout in a child process; slow-scale: test_index_sustained_traffic exceeded its characterization bound. The next commit (64fe57b, tracker only) passed 8/8 and both pass locally, so both look load-dependent. Watch the freeze CI; a repeat is the trigger to widen the lock timeout or the bound. 17 Dec: slow-scale repeated on 6449f18 (28/30 rounds at 120 s, errors=[]); the trigger fired. The fixture enforces correctness only, so its hang guard went from 120 s to 240 s (passing hosted runs take 85-106 s). The budget-lock race has not repeated.
 - **F-R3-6:** Fixed in 37d2ef2 (fix 36): a missing chunk/node revision is taken from the same response; a stated one is never replaced; ambiguous responses still refuse.
 - **F-R3-7:** Fixed in 13f49c4 (fix 33): decide(..., brief=) with corpus/project-file guards; record_synthesis names the move.
 - **F-R3-8:** Fixed in da82321 (fix 34): a person-declined offering settles its brief. Confirmed live on b299h.
@@ -91,7 +91,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **OWN-R3-1:** 4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off). Update 17 Dec: on b299i (fixes 34-40) the verdict Oracle held a 'contradicted' C3 three times and the Lead redrafted to 'not established' (Oracle holds); final answer passed strict - so the product's own check can carry REX-07 when the Oracle completes. Measured 17 Dec (b299h-j): verdict review incomplete 6/15 (40%), claim review 6/79 (8%); GLM-5.3's card lists a reasoning_effort parameter.
 - **F-R3-5:** Seen on the unscored Development setup turn; the five Development runs then passed. Not yet investigated.
 - **F-R3-12:** Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step. Fixed in 6449f18; suite 3,945 passed.
-- **F-R3-13:** The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction.
+- **F-R3-13:** The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction. Fixed in eea9b1b; suite 3,946 passed.
 
 ## Research tickets
 
