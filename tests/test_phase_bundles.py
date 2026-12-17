@@ -142,6 +142,9 @@ def test_a_thread_can_draft_a_workflow_from_its_own_trace_at_check_out(vault):
                         {"name": "dossier-quote-check", "purpose": "recheck a source",
                          "call_numbers": [1]}, ctx)
     assert out.get("accepted") is False and out.get("source_trace"), out
+    # The result carries what it asks the agent to report (F-R3-24).
+    assert out["inputs"].get("step1_query") == "string", out
+    assert out["steps"] == [{"step": "step1", "action": "search", "from_call": 1}], out
     # The numbers are trace positions no other tool shows: an empty selection lists them,
     # and a wrong one is refused with them (F-R3-22).
     listed = REGISTRY.call("draft_workflow_from_trace", {"name": "x", "purpose": "x", "call_numbers": []}, ctx)

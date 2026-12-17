@@ -189,8 +189,15 @@ def draft_workflow_from_trace(ctx: Context, name: str, purpose: str, call_number
         "source_session": ctx.session, "trace_sha256": sha(raw.encode("utf-8")),
         "selected_calls": receipts, "proposal_digest": workflows.parse(text).digest,
         "process": saved.get("reused", name)})
-    next_step = "Use the accepted workflow." if saved.get("reused") else "Review the typed inputs and accept the saved workflow."
-    return {**saved, "source_trace": reference, "next": next_step}
+    next_step = ("Use the accepted workflow." if saved.get("reused") else
+                 "Report these typed inputs and steps as given; a person accepts the saved workflow.")
+    # Gate 2 r3 LH-2 (F-R3-24): the result told the Lead to review the typed inputs but
+    # carried none, and it reported invented input names. It now carries them.
+    return {**saved, "source_trace": reference,
+            "inputs": {key: value["type"] for key, value in inputs.items()},
+            "steps": [{"step": step["id"], "action": step["action"], "from_call": receipt["call"]}
+                      for step, receipt in zip(steps, receipts)],
+            "next": next_step}
 
 
 @tool("accept_workflow", tier="curate", effect="write", scope="library",

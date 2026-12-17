@@ -421,6 +421,15 @@
       "milestone": "3.0.0",
       "source": "hosted CI core (3.12.10) on dd3b776: tests/test_ws2_detach_and_cleanup_qualification.py::test_concurrent_reads_and_search_during_content_root_detach",
       "detail": "content_roots.load read the manifest with a bare read_text while detach replaced it under file_access(path); on Windows a reader opening the file mid-replace gets PermissionError 13. Fix 53: load reads through file_access.read_text, the same per-path lock the writer holds. The qualification test is the regression test (failed 1 of 3 CI interpreters before)."
+    },
+    {
+      "id": "F-R3-24",
+      "kind": "flag",
+      "title": "A workflow draft told the agent to report its typed inputs but did not return them",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\\b4-runs.md)",
+      "detail": "The saved definition was right (six steps from calls 14/39/40/41/42/43, 16 inputs step1_query..step6_source, mandate contribute), but the result carried only the save receipt and 'Review the typed inputs'. The Lead reported invented names (quote.radio, search.query), said call 42 was folded into another step and gave the tier as consult. Fix 54: the result returns the typed inputs and each step with its trace call. The Lead's prose is still graded on its own (OWN-R3-2)."
     }
   ]
 }

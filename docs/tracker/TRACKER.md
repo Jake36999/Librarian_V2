@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 28
+**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 29
 
 ## Milestones
 
@@ -86,6 +86,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-21 | A thread could not draft a workflow from its trace, and a person could not accept one | done | 3.0.0 | r3 LH-2 on b299t, session 20261217-0759-bdb664 (results\b4-runs.md) |
 | F-R3-22 | A workflow draft asked for trace call numbers that no tool showed | done | 3.0.0 | r3 LH-2 on b299v, session 20261217-0759-bdb664 (results\b4-runs.md) |
 | F-R3-23 | A search during a content-root detach could fail with a Windows permission error | done | 3.0.0 | hosted CI core (3.12.10) on dd3b776: tests/test_ws2_detach_and_cleanup_qualification.py::test_concurrent_reads_and_search_during_content_root_detach |
+| F-R3-24 | A workflow draft told the agent to report its typed inputs but did not return them | done | 3.0.0 | r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -114,6 +115,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-21:** draft_workflow_from_trace needs the open session's trace, yet no phase bundle offered it (the Lead said so and made nothing up); accept_workflow is person-only, yet no app control called it. Fix 51: check-out offers draft_workflow_from_trace; Settings -> Methods & lenses lists saved workflows with their text and an Accept button. GA-05's trace-to-template-to-reuse path is reachable end to end.
 - **F-R3-22:** With fix 51 the Lead reached draft_workflow_from_trace at check-out, guessed call_numbers [7, 21, 22, 23] and was refused 'not a supported successful source read'; nothing listed the trace positions, so it asked the person (honest). Fix 52: call_numbers=[] lists the eligible reads with their numbers, and every wrong selection is refused with the same list.
 - **F-R3-23:** content_roots.load read the manifest with a bare read_text while detach replaced it under file_access(path); on Windows a reader opening the file mid-replace gets PermissionError 13. Fix 53: load reads through file_access.read_text, the same per-path lock the writer holds. The qualification test is the regression test (failed 1 of 3 CI interpreters before).
+- **F-R3-24:** The saved definition was right (six steps from calls 14/39/40/41/42/43, 16 inputs step1_query..step6_source, mandate contribute), but the result carried only the save receipt and 'Review the typed inputs'. The Lead reported invented names (quote.radio, search.query), said call 42 was folded into another step and gave the tier as consult. Fix 54: the result returns the typed inputs and each step with its trace call. The Lead's prose is still graded on its own (OWN-R3-2).
 
 ## Research tickets
 

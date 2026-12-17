@@ -1672,7 +1672,7 @@
         "symbol": "draft_workflow_from_trace"
       },
       "fingerprint": {
-        "source_sha256": "eaf30aee9ea08646df23673f7fa7e3c77ab4369db6392c30e41ad5de6528ec64",
+        "source_sha256": "a92e19f253804d1a945432569b75307d397c1f04a96626635f7ad4d7b74d5791",
         "schema_sha256": "8fe0bba3a92f0da26a88d70c3fedf59178e1376c8e6ec5542fb07b6984183d28",
         "effect": "write",
         "open_world": false,
