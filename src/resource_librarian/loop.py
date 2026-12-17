@@ -1885,6 +1885,9 @@ class Loop:
             # The trace names the model behind each call (Requirements Addendum R3).
             self.ctx.extras["model"] = reply.model or getattr(walk_provider, "name", "")
             offer_session = self.ctx.session or ""  # the session the offer row was logged under
+            # F-R3-12: calls sent together in one step were written before the model saw any
+            # result, so the same failure among them counts once towards the repeat guard.
+            step_failures: set[str] = set()
             for call in reply.tool_calls:
                 if cancel is not None and cancel.is_set():
                     turn.stopped = "cancelled"
@@ -1948,6 +1951,9 @@ class Loop:
                 # costs no phase budget, so only the step cap would end it (2026-11-18: a model
                 # asked to leave Map 15 times). Stop with what was refused.
                 signature = _no_progress_signature(call.name, result)
+                if signature and signature in step_failures:
+                    continue
+                step_failures.add(signature)
                 failures = failures + [signature] if signature else []
                 why = _no_progress(failures)
                 if why:

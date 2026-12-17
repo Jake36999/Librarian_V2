@@ -751,3 +751,28 @@ def test_offered_calls_record_their_callable_and_result_states(vault):
     assert calls[0] == {"tool": "create_project", "callable": True, "result": "ok"}
     assert calls[1]["tool"] == "promote_offering" and calls[1]["result"] == "refused"
     assert calls[1]["callable"] is False and calls[1]["refused"]
+
+
+def test_one_batch_of_calls_with_the_same_mistake_counts_once(tmp_path):
+    """Gate 2 r3 REX-07 (F-R3-12): the Lead sent four `decide` calls in one step, each
+    missing `reason`; the guard counted four identical refusals and stopped the turn before
+    the model had seen a single one. A repeat counts once per model step: the next step,
+    with the arguments fixed, runs."""
+    vault = library(tmp_path / "v")
+
+    class Model:
+        name = "scripted"
+        calls = 0
+
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            self.calls += 1
+            if self.calls == 1:
+                return Reply(tool_calls=[ToolCall("c1", "open_session", {"purpose": "explore", "question": "q"})])
+            if self.calls == 2:
+                return Reply(tool_calls=[ToolCall(f"t{i}", "task_add", {}) for i in range(4)])
+            if self.calls == 3:
+                return Reply(text="Fixed: I will name the note next time.")
+            return Reply(text="done")
+    turn = Loop(vault, Model(), max_steps=20, extras={"use_tool_bundles": False}).send("Explore.")
+    assert turn.stopped != "no_progress", (turn.stopped, turn.error)
+    assert turn.reply.startswith("Fixed"), turn.reply

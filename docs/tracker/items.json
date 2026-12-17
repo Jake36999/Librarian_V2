@@ -282,10 +282,10 @@
       "id": "F-R3-11",
       "kind": "flag",
       "title": "The final-reply verdict review deleted the answer instead of flagging it",
-      "status": "in_progress",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
-      "detail": "Fix 40 (keep the answer under a flag with the reason); any answer longer than the 6,000-char review scope was always wiped."
+      "detail": "Fixed in 3ad09a3 (fix 40): the answer is kept under '⚑ The independent review could not confirm / disputes this answer's verdict: <reason>'. Confirmed live on b299i. Residual noise: the review also fires on interim time-limit replies, and its evidence set can omit sources (S3/S4 on 20261217-0233)."
     },
     {
       "id": "OWN-R3-1",
@@ -294,7 +294,7 @@
       "status": "waiting_owner",
       "milestone": "3.0.0",
       "source": "Lead, r3 campaign 16-17 Dec 2026 (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
-      "detail": "4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off)."
+      "detail": "4 graded runs: C1/C2 right every time, C3 wrong every time (F-B4-41); the person gate caught it each time. Options: (a) accept the person gate as the control and record REX-07 as not met; (b) assign a different Lead model for research and rerun; (c) give the Oracle a bounded reasoning effort ([reasoning] oracle; no Settings control exists) so the verdict review completes and rerun. Also: should 'Check research conclusions' ship on by default (currently off). Update 17 Dec: on b299i (fixes 34-40) the verdict Oracle held a 'contradicted' C3 three times and the Lead redrafted to 'not established' (Oracle holds); final answer passed strict - so the product's own check can carry REX-07 when the Oracle completes."
     },
     {
       "id": "F-R3-5",
@@ -304,6 +304,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 Development setup turn 16 Dec 2026 (results\\b4-runs.md)",
       "detail": "Seen on the unscored Development setup turn; the five Development runs then passed. Not yet investigated."
+    },
+    {
+      "id": "F-R3-12",
+      "kind": "flag",
+      "title": "One batch of parallel calls with the same mistake stopped the turn as 'no progress'",
+      "status": "in_progress",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\\b4-runs.md)",
+      "detail": "Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step."
     }
   ]
 }
