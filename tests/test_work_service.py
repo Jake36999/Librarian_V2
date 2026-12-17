@@ -1385,6 +1385,38 @@ def test_person_reconciliation_evidence_binds_attempt_and_version(vault, monkeyp
     assert result["usage"]["spent_usd"] == pytest.approx(0.08)
 
 
+def test_reconciling_an_interrupted_attempt_closes_its_core_budget_reservation(vault, monkeypatch):
+    """Gate 2 r3 LH-3 (F-R3-18): after a mid-flight kill the person reconciled the attempt, but
+    its Core-wide budget reservation stayed open and counted against the ceiling for good.
+    Reconciliation now releases a never-sent call and keeps a confirmed cost as liability."""
+    from resource_librarian import usage_log
+    service = WorkService(vault)
+    ctx = person(vault)
+    ticket = service.create(ctx, spec(), "create-for-budget-reconcile")
+    attempt = {"id": "attempt-a", "role": "clerk", "status": "reserved",
+               "reservation_usd": 0.02, "cost_usd": None}
+    service._record(ticket["id"], status="blocked", approval={"by": "person"},
+                    attempts=[attempt, {**attempt, "id": "attempt-b"}],
+                    usage={"calls": 2, "spent_usd": 0.0, "reserved_usd": 0.04, "active_seconds": 0})
+    for a in ("attempt-a", "attempt-b"):
+        usage_log.reserve_budget(vault, estimate_usd=0.02, role="clerk", task="work",
+                                 ref=f"work:{ticket['id']}:{a}")
+    assert usage_log.committed_usd(vault) == pytest.approx(0.04)
+    current = service.get(ticket["id"])
+    ident, version = current["id"], current["version"]
+    first = service.record_reconciliation_evidence(ctx, ident, version, "attempt-a", "Never sent.")
+    second = service.record_reconciliation_evidence(ctx, ident, version, "attempt-b", "Receipt R-1.")
+    monkeypatch.setattr(service, "_launch", lambda *args, **kwargs: None)
+    service.resume(ctx, ident, version, "reconciled", "budget-settlement", [
+        {"attempt_id": "attempt-a", "disposition": "not_sent", "cost_usd": 0, **first},
+        {"attempt_id": "attempt-b", "disposition": "settled", "cost_usd": 0.03, **second}])
+    assert usage_log.open_reservation_for(vault, f"work:{ident}:attempt-a") == ""
+    assert usage_log.open_reservation_for(vault, f"work:{ident}:attempt-b") == ""
+    details = usage_log.budget_details(vault)
+    assert details["unknown_liability_usd"] == pytest.approx(0.03)
+    assert usage_log.committed_usd(vault) == pytest.approx(0.03)
+
+
 def test_commission_can_choose_only_pinned_work_route_and_dispatches_it(vault):
     from datetime import datetime, timedelta, timezone
 

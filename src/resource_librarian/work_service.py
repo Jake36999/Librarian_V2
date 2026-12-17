@@ -1278,6 +1278,19 @@ class WorkService:
                      intent_key="resume:" + key, recover_response=True)
         result = self._change(ticket_id, key, {"operation": "resume", "version": version,
                                              "resolution": resolution, "reconciliation": reconciliation}, update, version)
+        # Gate 2 r3 LH-3 (F-R3-18): the interrupted call's Core-wide budget reservation stayed
+        # open after the person reconciled the attempt, counting against the ceiling forever.
+        from . import usage_log
+        for row in reconciliation or []:
+            rid = usage_log.open_reservation_for(self.vault, f"work:{ticket_id}:{row.get('attempt_id')}")
+            if not rid:
+                continue
+            if row.get("disposition") == "not_sent":
+                usage_log.release_budget(self.vault, rid, why="person reconciled: never sent")
+            else:
+                cost = float(row.get("cost_usd") or 0.0)
+                usage_log.settle_budget(self.vault, rid, outcome="reconciled", actual_usd=cost,
+                                        liability_usd=cost)
         self._save_context(ctx, ticket_id)
         self._launch(ticket_id, ctx, intent_key="resume:" + key)
         return self.summary(result)

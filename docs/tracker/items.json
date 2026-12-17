@@ -367,6 +367,15 @@
       "milestone": "3.0.0",
       "source": "r3 LH-3 on b299o, work_794c2934a2c367be5ed67fbd (results\\b4-runs.md)",
       "detail": "A check's covers named a file path, not a predicate id; refused only after approval. Fix 46: readiness checks the same admission package execution admits."
+    },
+    {
+      "id": "F-R3-18",
+      "kind": "flag",
+      "title": "An interrupted work call's Core budget reservation stayed open after the person reconciled it",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-3 mid-flight kill on b299p, work_c9195b1d00bf847a03daa38b (results\\b4-runs.md)",
+      "detail": "Reservation 2a7348ae19d6824a ($0.0051) counted against the ceiling with no way to close it. Fix 47: reservations carry ref work:<ticket>:<attempt>; reconciliation releases (never sent) or settles at the confirmed cost (kept as liability)."
     }
   ]
 }

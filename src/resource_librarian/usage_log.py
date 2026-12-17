@@ -378,8 +378,12 @@ def reserve_budget(
     model: str = "",
     host: str = "",
     ceiling_usd: float | None = None,
+    ref: str = "",
 ) -> dict[str, Any]:
-    """Atomically reserve ``estimate_usd`` against ``[budget] ceiling_usd`` under cross-process lock."""
+    """Atomically reserve ``estimate_usd`` against ``[budget] ceiling_usd`` under cross-process lock.
+
+    ``ref`` names the caller's own record of the call (``work:<ticket>:<attempt>``), so a person's
+    reconciliation of an interrupted call can close this reservation (Gate 2 r3, F-R3-18)."""
     estimate = _finite_nonneg(estimate_usd, "estimate_usd")
     with _spend_lock(vault):
         ceiling = _ceiling_value(vault, ceiling_usd)
@@ -405,6 +409,7 @@ def reserve_budget(
                 "task": task,
                 "model": model,
                 "host": host,
+                **({"ref": str(ref)[:200]} if ref else {}),
             },
         )
         return {
@@ -422,6 +427,7 @@ def settle_budget(
     actual_usd: float | None = None,
     outcome: str = "charged",
     request_id: str = "",
+    liability_usd: float | None = None,
 ) -> bool:
     """Close a spend reservation once. ``charged`` with ``actual_usd`` clears liability (that cost
     is in the usage log, recorded by the caller with the same value). ``charged`` with no actual
@@ -442,6 +448,9 @@ def settle_budget(
             elif kind in ("settle", "release"):
                 return False
         liability = 0.0 if outcome == "charged" and actual is not None else reserved_amt
+        if liability_usd is not None:
+            # A person confirmed a cost the usage log does not hold: it stays committed.
+            liability = _finite_nonneg(liability_usd, "liability_usd")
         entry: dict[str, Any] = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "type": "settle",
@@ -455,6 +464,21 @@ def settle_budget(
             entry["request_id"] = request_id
         _append_reservation_unlocked(vault, entry)
         return True
+
+
+def open_reservation_for(vault: Any, ref: str) -> str:
+    """The id of the still-open reservation tagged ``ref`` (case ignored), or ``""``."""
+    if not ref:
+        return ""
+    want = str(ref).casefold()
+    with _spend_lock(vault):
+        found, closed = "", set()
+        for row in _read_reservation_entries(vault):
+            if row.get("type") in ("settle", "release"):
+                closed.add(row.get("id"))
+            elif row.get("type") == "reserve" and str(row.get("ref") or "").casefold() == want:
+                found = str(row.get("id") or "")
+        return "" if found in closed else found
 
 
 def release_budget(vault: Any, rid: str, *, why: str = "") -> bool:

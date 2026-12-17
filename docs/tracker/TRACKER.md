@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 22
+**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 23
 
 ## Milestones
 
@@ -80,6 +80,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-15 | Settings called the Oracle qualified while work preparation refused it, with no control to re-run its work-role probes | done | 3.0.0 | Lead, r3 LH-3 setup on b299l (results\b4-runs.md) |
 | F-R3-16 | A work source that could not be read was reported without the tool's reason | done | 3.0.0 | Lead, r3 LH-3 on b299n (results\b4-runs.md) |
 | F-R3-17 | Preparation passed a work package that execution refuses, so the person approved a plan that could not run | done | 3.0.0 | r3 LH-3 on b299o, work_794c2934a2c367be5ed67fbd (results\b4-runs.md) |
+| F-R3-18 | An interrupted work call's Core budget reservation stayed open after the person reconciled it | done | 3.0.0 | r3 LH-3 mid-flight kill on b299p, work_c9195b1d00bf847a03daa38b (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -102,6 +103,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-15:** The F-R3-9 Oracle profile change re-marked the Oracle's behaviour fingerprint; the work gate needs an exact match, the Settings qualification tolerates a soft change, and only role_requalify (R6, swaps models) could re-probe. Fix 44: the Oracle/Doctor slot says when work tickets will not start with it and runs the work-role probes after the person approves the spend.
 - **F-R3-16:** read_project takes no 'revision'; the gap said only 'source read refused or unavailable'. Fix 45: the gap keeps the tool's own refusal (redacted, bounded).
 - **F-R3-17:** A check's covers named a file path, not a predicate id; refused only after approval. Fix 46: readiness checks the same admission package execution admits.
+- **F-R3-18:** Reservation 2a7348ae19d6824a ($0.0051) counted against the ceiling with no way to close it. Fix 47: reservations carry ref work:<ticket>:<attempt>; reconciliation releases (never sent) or settles at the confirmed cost (kept as liability).
 
 ## Research tickets
 

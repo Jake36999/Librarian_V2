@@ -315,3 +315,23 @@ def test_app_estimate_invocation_cost_resolves_role_route_binding_model_id(vault
         assert est == pytest.approx(expected, abs=1e-12)
     finally:
         app.close_runtime()
+
+
+def test_a_work_call_tags_its_reservation_with_ticket_and_attempt(vault) -> None:
+    """Gate 2 r3 LH-3 (F-R3-18): a work call's reservation names its ticket and attempt, so the
+    person's reconciliation of an interrupted call can close it."""
+    vault.set_setting("budget", "ceiling_usd", 1.0)
+    runtime = InvocationRuntime(budget_vault=vault, cost_estimator=lambda _plan, _payload: 0.01)
+    payload = InvocationPayload.from_legacy("sys", [{"role": "user", "content": "hi"}], [])
+    scope = InvocationScope(role="clerk", task=TaskContract(id="work_abc", kind="work"),
+                            session_id="work_abc", phase="attempt_123")
+
+    class Hangs(providers.Scripted):
+        def chat(self, system, messages, tools, max_tokens=4096, temperature=None):
+            assert usage_log.open_reservation_for(vault, "work:work_abc:attempt_123")
+            return Reply(text="ok", model="scripted", usage={"estimated_cost_usd": 0.002})
+
+    runtime.invoke(Hangs(lambda s, m, t: Reply(text="ok")), payload, scope=scope)
+    rows = [json.loads(x) for x in usage_log.reservation_ledger_path(vault).read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["ref"] == "work:work_abc:attempt_123"
+    assert usage_log.open_reservation_for(vault, "work:work_abc:attempt_123") == ""

@@ -1532,6 +1532,8 @@ class InvocationRuntime:
                     task=plan.task_kind,
                     model=plan.model_id,
                     host=plan.host_id,
+                    ref=(f"work:{plan.task_id}:{plan.phase}"
+                         if plan.task_kind == "work" and plan.task_id and plan.phase else ""),
                 )
         try:
             reply, result = adapter.invoke(plan, payload, provider, cancel=cancel)
