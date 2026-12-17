@@ -48,7 +48,11 @@ def load(root: Path) -> dict[str, Any] | None:
     path = manifest_path(root)
     if not path.is_file():
         return None
-    data = json.loads(path.read_text(encoding="utf-8"))
+    # CI 3.12 on dd3b776: a search thread read this while a detach replaced it and got
+    # PermissionError on Windows. The writer holds file_access(path) across the replace;
+    # reading under the same lock waits for it (fix 53).
+    from .file_access import read_text
+    data = json.loads(read_text(path))
     if data.get("version") != MANIFEST_VERSION:
         raise Refusal("VAULT_REQUIRED", f"{path} is content-roots version "
                                         f"{data.get('version')!r}; this build reads "
