@@ -776,3 +776,34 @@ def test_one_batch_of_calls_with_the_same_mistake_counts_once(tmp_path):
     turn = Loop(vault, Model(), max_steps=20, extras={"use_tool_bundles": False}).send("Explore.")
     assert turn.stopped != "no_progress", (turn.stopped, turn.error)
     assert turn.reply.startswith("Fixed"), turn.reply
+
+
+def test_a_write_that_carries_the_trim_marker_is_refused_and_a_read_is_not(vault):
+    """Gate 2 r3 REX-07 (F-R3-27): older calls reach the model with long arguments cut to
+    "... [N chars]". The Lead re-sent its trimmed record_synthesis text and the staged offering's
+    Together section ended "a condition S... [447 chars]". A write carrying the marker is now
+    refused before it runs, naming the argument; a read with the same text still runs."""
+    from resource_librarian.loop import _compact_call
+    long_text = "S6 measures burst traffic only; the vendor claim specifies steady traffic. " * 8
+    trimmed = _compact_call({"id": "1", "name": "record_synthesis",
+                             "arguments": {"together": long_text}})["arguments"]["together"]
+    assert trimmed.endswith(f"... [{len(long_text)} chars]")
+    provider = scripted(
+        Reply(tool_calls=[ToolCall("1", "open_session", {"purpose": "explore"})]),
+        Reply(tool_calls=[ToolCall("2", "update_plan", {"question": trimmed}),
+                          ToolCall("3", "search", {"query": trimmed}),
+                          ToolCall("4", "update_plan", {"notes": ["fine", {"deep": trimmed}]})]),
+        Reply(text="Done."))
+    loop = Loop(vault, provider, extras={"use_tool_bundles": False}, on_event=lambda e: None)
+    turn = loop.send("check a claim")
+    assert [c["tool"] for c in turn.calls] == ["open_session", "update_plan", "search", "update_plan"]
+    assert turn.calls[1]["refused"] == "TRIMMED_TEXT_REWRITTEN"
+    assert turn.calls[2].get("refused") != "TRIMMED_TEXT_REWRITTEN"   # a read runs
+    assert turn.calls[3]["refused"] == "TRIMMED_TEXT_REWRITTEN"        # nested values too
+    tool_messages = [m for m in provider.calls[2]["messages"] if m["role"] == "tool"]
+    refusal = json.loads(tool_messages[1]["content"])
+    assert refusal["argument"] == "question" and "in full" in refusal["detail"]
+    # The older-result marker is caught as well.
+    from resource_librarian.loop import _trimmed_argument
+    assert _trimmed_argument("record_synthesis", {"together": "x... [older result, 900 chars, trimmed"})
+    assert not _trimmed_argument("record_synthesis", {"together": "a note about [447 chars] budgets"})

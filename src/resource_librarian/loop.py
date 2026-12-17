@@ -411,6 +411,31 @@ def _compact_result(content: str, clip: bool = True) -> str:
     return content
 
 
+_TRIM_MARKER = re.compile(r"\.\.\. \[(?:\d+ chars|older result, \d+ chars)")
+
+
+def _trimmed_argument(name: str, arguments: Any) -> str:
+    """The first argument of a writing call that carries `_compact_call`'s trim marker.
+
+    Gate 2 r3 REX-07 (F-R3-27): older calls are shown to the model with long arguments cut
+    to "...[N chars]". The Lead re-sent its trimmed record_synthesis text, and the synthesis
+    and the staged offering stored "a condition S... [447 chars]" as the Together section.
+    Reads pass (a query may quote anything); writes would store the cut text."""
+    spec = REGISTRY.get(name) if name in REGISTRY else None
+    if spec is None or spec.effect == "read" or not isinstance(arguments, dict):
+        return ""
+
+    def carries(value: Any) -> bool:
+        if isinstance(value, str):
+            return bool(_TRIM_MARKER.search(value))
+        if isinstance(value, dict):
+            return any(carries(v) for v in value.values())
+        if isinstance(value, list):
+            return any(carries(v) for v in value)
+        return False
+    return next((str(key) for key, value in arguments.items() if carries(value)), "")
+
+
 def _compact_call(call: dict[str, Any]) -> dict[str, Any]:
     """An older tool call: long string arguments clipped, the call itself intact."""
     def clip(value: Any) -> Any:
@@ -2001,6 +2026,13 @@ class Loop:
                                                   f"written inside the research conversation "
                                                   f"would carry its framing")
             return {"error": "refused", **refusal.to_dict()}
+        trimmed = _trimmed_argument(name, arguments)
+        if trimmed:
+            refusal = Refusal("TRIMMED_TEXT_REWRITTEN", (
+                f"{trimmed!r} carries the marker the conversation puts on a trimmed earlier "
+                f"argument ('... [N chars]'), so the stored text would be cut off there. "
+                f"Write {trimmed!r} out in full and call {name} again."))
+            return {"error": "refused", **refusal.to_dict(), "argument": trimmed}
         if name == "read_project":
             from .tools.sessions import DEFER_PROJECT_PAGE, record_project_page
             token = DEFER_PROJECT_PAGE.set(True)

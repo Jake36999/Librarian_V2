@@ -457,6 +457,15 @@
       "milestone": "2.9.9",
       "source": "r3 LH-2 under V4-Pro, session 20261217-1324-4186cb (G:\\Librarian-work\\v3-gate2-r3\\results\\b4-runs.md)",
       "detail": "check_quote on card wording said only 'quote the source's words instead'; the THIRD_PARTY refusal named a graph route the source lacks. The Lead spent a turn on raw reads and macros. Fix 57: the card-only result names the closest source passage and, for indexed document text, next = search(intent='in_text', source=...); the refusal names the in-text search. Test: tests/test_track_e_m7.py::test_a_card_only_check_points_at_the_source_words."
+    },
+    {
+      "id": "F-R3-27",
+      "kind": "flag",
+      "title": "A write that re-sends trimmed history text stores it cut off",
+      "status": "in_progress",
+      "milestone": "2.9.9",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1)",
+      "detail": "REX-07 b299ad run 1 (session 20261217-1512-f6ad8b): older tool calls reach the model with long arguments cut to '... [N chars]' (loop._compact_call). The Lead re-sent its trimmed record_synthesis text; the synthesis and the staged B2 offering stored 'a condition S... [447 chars]' as the Together section. Declined at promotion. Fix 59: Loop.call refuses a non-read call whose arguments carry the marker (TRIMMED_TEXT_REWRITTEN), naming the argument; reads still run. Test: tests/test_loop.py::test_a_write_that_carries_the_trim_marker_is_refused_and_a_read_is_not. Restarts the REX-07 count on the fix build."
     }
   ]
 }

@@ -58,6 +58,9 @@ _RULES = [
          "passage's own words to show it - goes back to the lead model: revise it, or keep "
          "it with a rebuttal. A kept, challenged claim is shown with the challenge, and only "
          "a person promotes the offering that holds it."),
+    Rule("TRIMMED_TEXT_REWRITTEN", "truth",
+         "Text the conversation shows trimmed (it ends '... [N chars]') is a marker, not "
+         "content: a write that carries it is refused and must be sent again in full."),
     Rule("RUN_BEFORE_CLAIM", "truth",
          "A capability is not reported as available until it has produced a "
          "result, an answer or a recorded refusal on this install."),

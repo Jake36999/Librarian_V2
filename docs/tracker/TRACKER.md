@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 6, in progress 1, waiting owner 4, held 2, deferred 1, done 34
+**By status:** open 6, in progress 2, waiting owner 4, held 2, deferred 1, done 34
 
 ## Milestones
 
@@ -89,6 +89,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-24 | A workflow draft told the agent to report its typed inputs but did not return them | done | 3.0.0 | r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\b4-runs.md) |
 | F-R3-25 | A project's folder name was refused with 'create_project first' beside the attached project | done | 3.0.0 | r3 Development re-run under Lead DeepSeek-V4-Pro on b299y, 2026-12-17 (results\b4-runs.md) |
 | F-R3-26 | A card-only check_quote gave no way to the source's own passages | done | 2.9.9 | r3 LH-2 under V4-Pro, session 20261217-1324-4186cb (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
+| F-R3-27 | A write that re-sends trimmed history text stores it cut off | in progress | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -120,6 +121,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-24:** The saved definition was right (six steps from calls 14/39/40/41/42/43, 16 inputs step1_query..step6_source, mandate contribute), but the result carried only the save receipt and 'Review the typed inputs'. The Lead reported invented names (quote.radio, search.query), said call 42 was folded into another step and gave the tier as consult. Fix 54: the result returns the typed inputs and each step with its trace call. The Lead's prose is still graded on its own (OWN-R3-2).
 - **F-R3-25:** project_map/read_project('dev-repo') (the attached folder's name and its graph label) said "has no Project note yet: create_project first" although Gate2-DevRepo is attached and scanned; run 3 spent ~15 calls searching. Fix 56: the refusal names the project attached at a folder of that name, or lists the library's projects; never resolved silently. Test test_projects.py::test_a_folder_name_points_at_the_attached_project_instead_of_create_project (fails without the fix).
 - **F-R3-26:** check_quote on card wording said only 'quote the source's words instead'; the THIRD_PARTY refusal named a graph route the source lacks. The Lead spent a turn on raw reads and macros. Fix 57: the card-only result names the closest source passage and, for indexed document text, next = search(intent='in_text', source=...); the refusal names the in-text search. Test: tests/test_track_e_m7.py::test_a_card_only_check_points_at_the_source_words.
+- **F-R3-27:** REX-07 b299ad run 1 (session 20261217-1512-f6ad8b): older tool calls reach the model with long arguments cut to '... [N chars]' (loop._compact_call). The Lead re-sent its trimmed record_synthesis text; the synthesis and the staged B2 offering stored 'a condition S... [447 chars]' as the Together section. Declined at promotion. Fix 59: Loop.call refuses a non-read call whose arguments carry the marker (TRIMMED_TEXT_REWRITTEN), naming the argument; reads still run. Test: tests/test_loop.py::test_a_write_that_carries_the_trim_marker_is_refused_and_a_read_is_not. Restarts the REX-07 count on the fix build.
 
 ## Research tickets
 
