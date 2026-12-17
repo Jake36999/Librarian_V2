@@ -272,7 +272,10 @@ def assemble(ctx: Any, sources: list[dict]) -> dict:
             result = REGISTRY.call(tool, args, child)
             if (not isinstance(result, dict) or result.get("error") or result.get("is_error")
                     or result.get("structured_result_withheld")):
-                raise WorkError("source read refused or unavailable")
+                # Gate 2 r3 LH-3 (F-R3-16): the gap said only this, so neither the person nor the
+                # Lead could see that read_project takes no 'revision'. Keep the tool's own refusal.
+                said = (result.get("detail") or result.get("error") or "") if isinstance(result, dict) else ""
+                raise WorkError("source read refused or unavailable" + (": " + redact(str(said))[:220] if said else ""))
             if tool in {"read_file", "read_project", "read_source_file"} and isinstance(result.get("text"), str):
                 first_offset = int(result.get("offset") or 0)
                 content, result = _paged_source(child, tool, args, result)

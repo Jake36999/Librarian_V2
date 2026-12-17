@@ -166,3 +166,23 @@ def test_a_long_project_file_is_assembled_whole_not_cut(vault, tmp_path):
     assert entry["status"] == "supplied", entry.get("gap")
     assert entry["text"] == body
     assert entry["original_sha256"] == hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def test_a_refused_source_read_keeps_the_tools_own_reason(vault, tmp_path):
+    """Gate 2 r3 LH-3 (F-R3-16): a work source {project, revision} for read_project (which takes no
+    revision) was reported only as "source read refused or unavailable", so neither the person nor
+    the Lead could see what to change. The gap now carries the tool's own refusal."""
+    ctx = person(vault)
+    project_root = tmp_path / "gap-project"
+    project_root.mkdir()
+    (project_root / "a.txt").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "init", "--quiet", str(project_root)], check=True)
+    set_enabled(vault, True)
+    add_root(vault, str(project_root), project="Gap Project")
+    package = assemble(ctx, [
+        {"id": "repo", "reason": "the repository", "tool": "read_project",
+         "arguments": {"project": "Gap Project", "revision": "abc123"}}])
+    (entry,) = package["sources"]
+    assert entry["status"] == "missing" and package["required_gaps"] == ["repo"]
+    assert entry["gap"].startswith("source read refused or unavailable: "), entry["gap"]
+    assert "revision" in entry["gap"], entry["gap"]

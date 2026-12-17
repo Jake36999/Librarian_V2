@@ -349,6 +349,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 LH-3 setup on b299l (results\\b4-runs.md)",
       "detail": "The F-R3-9 Oracle profile change re-marked the Oracle's behaviour fingerprint; the work gate needs an exact match, the Settings qualification tolerates a soft change, and only role_requalify (R6, swaps models) could re-probe. Fix 44: the Oracle/Doctor slot says when work tickets will not start with it and runs the work-role probes after the person approves the spend."
+    },
+    {
+      "id": "F-R3-16",
+      "kind": "flag",
+      "title": "A work source that could not be read was reported without the tool's reason",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 LH-3 on b299n (results\\b4-runs.md)",
+      "detail": "read_project takes no 'revision'; the gap said only 'source read refused or unavailable'. Fix 45: the gap keeps the tool's own refusal (redacted, bounded)."
     }
   ]
 }
