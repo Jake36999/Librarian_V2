@@ -286,6 +286,23 @@ def test_a_doctor_matching_the_worker_is_refused_before_any_call(toy, tmp_path):
     assert workers["clerk"].calls == 0
 
 
+def test_a_package_execution_would_refuse_is_blocked_at_preparation(toy, tmp_path):
+    """Gate 2 r3 LH-3 (F-R3-17): a check covering a file path instead of a predicate id passed
+    preparation, the person approved the plan, and execution then refused the package. The
+    same package check now runs at preparation, before any planning call or approval."""
+    from test_work_service import wait
+    service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"])
+    spec = json.loads(json.dumps(ticket["spec"]))
+    spec["work_package"]["admission"]["checks"][2]["covers"] = ["tests/test_calc.py"]
+    ticket = service.create(ctx, {k: v for k, v in spec.items()}, "bad-covers")
+    service.prepare(ctx, ticket["id"], ticket["version"], "prepare")
+    ticket = wait(service, ticket["id"])
+    assert ticket["status"] == "blocked", ticket
+    assert "covers unknown predicate tests/test_calc.py" in ticket["reason"], ticket["reason"]
+    assert not ticket.get("proposal") and not ticket["attempts"]
+    assert workers["clerk"].calls == 0
+
+
 def test_target_moved_before_landing_blocks_and_keeps_the_candidate(toy, tmp_path):
     service, ctx, workers, ticket = implementation_ticket(toy, tmp_path, ["good"])
     def move():

@@ -523,6 +523,11 @@ class WorkService:
             for key, role in (("drafter_model", "clerk"), ("reviewer_model", "oracle")):
                 if role in models and declared.get(key) != models[role]:
                     problems.append("work package " + key + " differs from its configured assignment")
+            # Gate 2 r3 LH-3 (F-R3-17): a package that execution refuses (a check covering an
+            # unknown predicate) passed preparation and was refused only after the person
+            # approved it. Preparation now checks the package execution will admit.
+            from .work_execution import admission_errors
+            problems.extend("work package: " + e for e in admission_errors(ticket["spec"]))
         result = {"models": models, "problems": problems, "ready": not problems}
         self._record(ticket["id"], readiness=result)
         if problems:

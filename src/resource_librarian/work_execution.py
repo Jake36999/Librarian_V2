@@ -284,17 +284,29 @@ def _sources_for_worker(context: dict, selected: dict) -> list[dict]:
     return sources
 
 
+def admission_package(spec: dict, context_ref: str | None = None) -> dict:
+    """The work package exactly as execution admits it. Readiness checks the same package
+    before the context exists, with a well-formed stand-in reference."""
+    package = copy.deepcopy(spec["work_package"])
+    package.update(schema_version=2, output_mode="patch_v1",
+                   context_artifact=context_ref or "work:" + "0" * 64)
+    package["admission"]["budget"]["max_repair_rounds"] = min(
+        package["admission"]["budget"]["max_repair_rounds"], spec.get("repair_rounds", 2))
+    package["admission"]["budget"]["wall_clock_s"] = min(
+        package["admission"]["budget"]["wall_clock_s"], spec["budget"]["seconds"])
+    return package
+
+
+def admission_errors(spec: dict) -> list[str]:
+    return controller.check_work_package.check(admission_package(spec))
+
+
 def implement(service, ticket_id: str, ctx, context: dict) -> dict:
     ticket = service.get(ticket_id)
     spec = ticket["spec"]
     repository = Path(spec["repository"]).resolve()
     # The package is an explicitly approved implementation scope, not a source read grant.
-    package = copy.deepcopy(spec["work_package"])
-    package.update(schema_version=2, context_artifact=ticket["context"], output_mode="patch_v1")
-    package["admission"]["budget"]["max_repair_rounds"] = min(
-        package["admission"]["budget"]["max_repair_rounds"], spec.get("repair_rounds", 2))
-    package["admission"]["budget"]["wall_clock_s"] = min(
-        package["admission"]["budget"]["wall_clock_s"], spec["budget"]["seconds"])
+    package = admission_package(spec, ticket["context"])
     package_errors = controller.check_work_package.check(package)
     if package_errors:
         raise WorkError("WORK_PACKAGE_REFUSED: " + "; ".join(package_errors))

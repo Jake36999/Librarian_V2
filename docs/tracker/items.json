@@ -358,6 +358,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 LH-3 on b299n (results\\b4-runs.md)",
       "detail": "read_project takes no 'revision'; the gap said only 'source read refused or unavailable'. Fix 45: the gap keeps the tool's own refusal (redacted, bounded)."
+    },
+    {
+      "id": "F-R3-17",
+      "kind": "flag",
+      "title": "Preparation passed a work package that execution refuses, so the person approved a plan that could not run",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-3 on b299o, work_794c2934a2c367be5ed67fbd (results\\b4-runs.md)",
+      "detail": "A check's covers named a file path, not a predicate id; refused only after approval. Fix 46: readiness checks the same admission package execution admits."
     }
   ]
 }

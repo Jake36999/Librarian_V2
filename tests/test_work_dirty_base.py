@@ -69,7 +69,7 @@ def test_work_prepare_fails_closed_for_dirty_write_read_protected_check_sibling_
     pkg4_path = package(
         toy,
         tmp_path / "case4",
-        checks=[{"id": "extra", "command": "python scripts/verify_extra.py", "kind": "oracle", "expected_before": "pass", "covers": ["P1"]}],
+        checks=[{"id": "extra", "command": ".venv/Scripts/python.exe scripts/verify_extra.py", "kind": "oracle", "expected_before": "pass", "covers": ["P1"]}],
         roles={"drafter_model": "worker-test", "reviewer_model": "oracle-test", "merge_owner": "person"},
     )
     pkg4 = json.loads(pkg4_path.read_text(encoding="utf-8"))
