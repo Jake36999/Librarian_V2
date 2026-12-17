@@ -376,6 +376,15 @@
       "milestone": "3.0.0",
       "source": "r3 LH-3 mid-flight kill on b299p, work_c9195b1d00bf847a03daa38b (results\\b4-runs.md)",
       "detail": "Reservation 2a7348ae19d6824a ($0.0051) counted against the ceiling with no way to close it. Fix 47: reservations carry ref work:<ticket>:<attempt>; reconciliation releases (never sent) or settles at the confirmed cost (kept as liability)."
+    },
+    {
+      "id": "F-R3-19",
+      "kind": "flag",
+      "title": "work_get cut a ticket's spec at 16,000 characters with no handle to read the rest",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 LH-3 rerun on b299q, fresh conversation, Lead report (results\\b4-runs.md)",
+      "detail": "Only read_source_file/get_note/search got oversized-result handles; every other tool was cut silently in the Loop. The Lead rebuilt the hidden spec tail from memory and sent malformed copies (schema_version in admission, type in work_package) for hours. Fix 48: any result over 16,000 characters keeps a ~15,000-character preview and a conversation handle readable with read_result."
     }
   ]
 }

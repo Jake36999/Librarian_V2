@@ -33,6 +33,12 @@ from typing import Any, Callable
 
 RESULT_HANDLE_THRESHOLD = 6_000
 RESULT_PROJECTION_CHARS = 4_800
+# Any other tool's result is cut by the Loop above loop.RESULT_CHARS (16,000). Gate 2 r3 LH-3
+# (F-R3-19): work_get lost the tail of a ticket's spec that way, with no handle to read it, so
+# the Lead rebuilt it from memory. Above this size every tool now gets a handle, and its
+# preview stays close to what the Loop showed before.
+GENERIC_HANDLE_THRESHOLD = 16_000
+GENERIC_PROJECTION_CHARS = 15_000
 RESULT_CHUNK_CHARS = 3_000
 HANDLED_TOOLS = frozenset({"read_source_file", "get_note", "search"})
 
@@ -407,8 +413,9 @@ class ResultHandleStore:
     def _mint(self, tool: str, arguments: dict[str, Any] | None,
               result: dict[str, Any]) -> dict[str, Any]:
         if tool not in REFERENCE_TOOLS:
-            return {"durable": False, "lifetime": "this conversation loop only; search "
-                                                  "results are not durably referenced"}
+            return {"durable": False, "lifetime": "this conversation loop only; " +
+                    ("search results are" if tool == "search" else "this result is") +
+                    " not durably referenced"}
         if self.references is None or arguments is None:
             return {"durable": False, "lifetime": "this conversation loop only"}
         content = durable_text(result)
@@ -432,11 +439,13 @@ class ResultHandleStore:
     def project(self, tool: str, result: dict[str, Any],
                 arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return a bounded preview for a supported oversized read result."""
-        if tool not in HANDLED_TOOLS or "error" in result:
+        if "error" in result:
             return result
+        generic = tool not in HANDLED_TOOLS
         content = serialise_result(result)
-        if len(content) <= RESULT_HANDLE_THRESHOLD:
+        if len(content) <= (GENERIC_HANDLE_THRESHOLD if generic else RESULT_HANDLE_THRESHOLD):
             return result
+        bound = GENERIC_PROJECTION_CHARS if generic else RESULT_PROJECTION_CHARS
         digest = _digest(content)
         handle = f"sha256:{digest}"
         self._items[handle] = content
@@ -480,7 +489,7 @@ class ResultHandleStore:
                 while low <= high:
                     mid = (low + high) // 2
                     projected["preview"] = _search_preview_text(result, search_items, mid)
-                    if len(serialise_result(projected)) <= RESULT_PROJECTION_CHARS:
+                    if len(serialise_result(projected)) <= bound:
                         best = mid
                         low = mid + 1
                     else:
@@ -495,7 +504,7 @@ class ResultHandleStore:
             while low < high:
                 middle = (low + high + 1) // 2
                 projected["preview"] = content[:middle]
-                if len(serialise_result(projected)) <= RESULT_PROJECTION_CHARS:
+                if len(serialise_result(projected)) <= bound:
                     low = middle
                 else:
                     high = middle - 1
@@ -505,13 +514,13 @@ class ResultHandleStore:
         # A pathological session envelope could consume the entire bound.
         # Preserve the fields needed to follow the workflow, then repeat the
         # sizing pass rather than returning an unbounded projection.
-        if len(serialise_result(projected)) > RESULT_PROJECTION_CHARS:
+        if len(serialise_result(projected)) > bound:
             projected["session"] = {
                 key: session[key] for key in ("session", "status", "phase", "budget_left", "next")
                 if session is not None and key in session
             }
             fit_preview()
-        if len(serialise_result(projected)) > RESULT_PROJECTION_CHARS:
+        if len(serialise_result(projected)) > bound:
             # An adversarially large Core envelope cannot defeat the bound.
             # The exact envelope remains in the content-addressed result.
             projected.pop("session", None)

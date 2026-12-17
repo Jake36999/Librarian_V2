@@ -10,9 +10,8 @@ from ..result_handles import (REFERENCE_PREFIX, RESULT_CHUNK_CHARS, ReferenceSto
       returns=("offset", "text", "next_offset", "complete", "characters"),
       card=Card("Read one bounded chunk of an oversized result by its handle or durable "
                 "reference",
-                "read_source_file, get_note or search returned an oversized_result and its "
-                "preview was not enough, or a helper or an earlier conversation cited a "
-                "reference",
+                "a tool returned an oversized_result and its preview was not enough, or a "
+                "helper or an earlier conversation cited a reference",
                 "A sha256: handle lasts only for this conversation loop. A ref: reference "
                 "outlives it (a helper finishing, the app restarting): it reads the source "
                 "again under your access now and returns the cited bytes only if they are "
