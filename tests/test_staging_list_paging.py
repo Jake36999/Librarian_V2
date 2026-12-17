@@ -44,3 +44,15 @@ def test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is(tmp_pat
     assert (rows["page"]["captured"], rows["page"]["captured_reason"], rows["page"]["next"]) == \
         ("metadata_only", "the abstract was read", "the approved batch fetches the PDF")
     assert "captured" not in rows["bare"]
+
+
+def test_the_decide_card_says_the_batch_reads_what_was_captured():
+    """r3 ingestion on b299ai/b300 (17 Dec, fix 66): three times the Lead said approving a
+    repository's capture makes the batch read "all source files" / "deeper into the codebase",
+    while the record says the batch reads what was captured (README and file tree). The
+    staging_decide card still said "(read in full, ...)", the phrase B7 removed from capture."""
+    card = REGISTRY.get("staging_decide").card
+    text = f"{card.purpose} {card.use_when} {card.note}"
+    assert "read in full" not in text
+    assert "what was captured" in text and "README and file tree" in text
+    assert "back for acceptance" in text

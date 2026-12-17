@@ -5875,7 +5875,7 @@
         "symbol": "staging_decide"
       },
       "fingerprint": {
-        "source_sha256": "e59b1e4517cb01ec70651e49cc2e53f9557f2d12fd3bbccba608d47b5f9cfcae",
+        "source_sha256": "47652c7ced82564011dd74a935a6ad8fab6b6c8eaa40239bb5996e33c669607d",
         "schema_sha256": "f605e869aba053d11c55c6c48e8f47c8fe3374fb028a6fb461ba5cf64b7df140",
         "effect": "vault_write",
         "open_world": false,

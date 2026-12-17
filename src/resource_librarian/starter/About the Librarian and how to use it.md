@@ -31,8 +31,8 @@ graphs built from this library), and the power button (close Geo-Grapher or this
 ## How a source becomes part of the library
 
 1. **Queued**: a reference or file is waiting to be fetched.
-2. **Captured, to review**: it was fetched and a short description drafted. You can accept it as it is, or approve it for a full read.
-3. **Approved, awaiting ingestion** then **Ingested, ready to accept**: the whole text was read, with claims and limits and the pages they came from.
+2. **Captured, to review**: it was fetched and a short description drafted. You can accept it as it is, or approve it for the batch to read what was captured in full (a repository's README and file tree; a paper's open-access PDF is fetched first).
+3. **Approved, awaiting ingestion** then **Ingested, ready to accept**: the captured text was read in full, with claims and limits and the pages they came from.
 4. **Accepted**: it becomes a note under `Sources/`, filed under a topic. Only you (or an agent you trust, see Permissions below) do this step.
 
 Anything can be **deferred** (come back to it) or **rejected** (with a reason). Rejecting never

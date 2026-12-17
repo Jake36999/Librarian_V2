@@ -511,6 +511,15 @@
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, b299ai), ingestion run 2",
       "detail": "'Bring in github.com/flashinfer-ai/flashinfer' failed capture ('cannot tell what ... is') and left a failed record (queued-36327cea0e) in staging; the Lead retried with https://. intake.GITHUB required 'https://' before 'github.com/'. Fix 65: the scheme and 'www.' are optional. Test: tests/test_intake.py::test_a_repository_named_without_its_scheme_is_still_a_repository (fails before). Full suite 3,964 passed."
+    },
+    {
+      "id": "F-R3-33",
+      "kind": "flag",
+      "title": "The decide card said the batch reads a source 'in full'",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, ingestion on b299ai and b300)",
+      "detail": "Three repository ingestions (flashinfer, sglang, TensorRT-LLM) had the Lead say approval makes the batch read 'all source files' or 'deeper into the codebase'; the record says the batch reads what was captured (README and file tree), and batch._read deep-reads only the captured evidence. The staging_decide card still said '(read in full, reviewed, then back for acceptance)', the phrase B7 removed from capture text. Fix 66: the card names what the batch reads per kind; the starter guide aligned. Test: tests/test_staging_list_paging.py::test_the_decide_card_says_the_batch_reads_what_was_captured (fails before). staging_decide fingerprint refreshed (source hash only)."
     }
   ]
 }

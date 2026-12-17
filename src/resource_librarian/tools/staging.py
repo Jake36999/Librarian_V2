@@ -591,7 +591,9 @@ def _decision_intent(ctx: Context, kwargs: dict) -> WriteIntent | None:
                 "an item has been reviewed",
                 "Accepting a source runs the six-step promotion and reports whether it is "
                 "findable. Approving a source puts it in the batch a person begins from "
-                "Staging (read in full, reviewed, then back for acceptance) - it does not "
+                "Staging: the batch reads what was captured (a repository's README and file "
+                "tree, a page's captured text; a metadata-only paper's open-access PDF is "
+                "fetched first), reviews it, then it comes back for acceptance - it does not "
                 "publish it. Under promotion.mode 'person', and for anything sensitive, only "
                 "a person accepts or approves. Rejections go to quarantine with their reason"))
 def staging_decide(ctx: Context, item_ids: list[str],
