@@ -62,3 +62,12 @@ The audit is otherwise unchanged:
 - no test was removed (one was added);
 - the `staging_decide` fingerprint was refreshed (source hash only);
 - the full suite ran: 3,965 passed.
+
+## After the freeze: fix 67 (acbfa3f)
+
+Fix 67 adds the constant `quality.REPOSITORY_NEXT`, which is the repository verdict's next-step text. The other verdicts keep `USABLE_NEXT`.
+
+- No tool, route or rule changed.
+- The B7 test was narrowed to the non-repository verdicts, and the repository verdict got its own stricter assertion.
+- One test was added.
+- Full suite: 3,966 passed.
