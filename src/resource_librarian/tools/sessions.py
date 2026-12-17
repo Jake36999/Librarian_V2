@@ -1109,6 +1109,30 @@ def review_due_open(ctx: Context, limit: int = 5) -> dict:
     return {"opened": opened, "already_waiting": skipped}
 
 
+def _no_project_note(ctx: Context, project: str) -> str:
+    """Why `project` names no Project note, and what does. r3 2026-12-17: the Lead asked for
+    'dev-repo' (the attached folder's name and its graph label) and was told "create_project
+    first" beside an attached, scanned Gate2-DevRepo; it then searched for ~15 calls. A folder
+    name points at the project attached there; otherwise the known names are listed. Never
+    resolved silently: the caller repeats the call with the name it means."""
+    from .. import projects
+    wanted = str(project or "").strip().casefold()
+    roots = projects.state(ctx.vault).get("roots") or []
+    for r in roots:
+        if r.get("project") and Path(str(r.get("path") or "")).name.casefold() == wanted:
+            return (f"{project!r} is the folder of the attached project {r['project']!r}: "
+                    f"call again with project={r['project']!r}")
+    folder = ctx.vault.root / "Projects"
+    notes_named = {p.stem for p in folder.glob("*.md")} if folder.is_dir() else set()
+    known = sorted(notes_named | {str(r["project"]) for r in roots if r.get("project")})
+    if known:
+        return (f"project {project!r} has no Project note; this library's projects are "
+                f"{', '.join(repr(k) for k in known[:12])}"
+                + (" and more" if len(known) > 12 else "")
+                + ": use one of those names, or create_project for a new one")
+    return f"project {project!r} has no Project note yet: create_project first"
+
+
 def _project_root(ctx: Context, project: str) -> Path:
     """The project's folder - only one a person allowed (Settings -> Projects). The Project
     note's `repository:` is honoured when it names such a folder; the model never can."""
@@ -1117,7 +1141,7 @@ def _project_root(ctx: Context, project: str) -> Path:
         raise Refusal("SESSION_REQUIRED", "this session has no project")
     path = ctx.vault.project_note(project)
     if not path.exists():
-        raise TypeError(f"project {project!r} has no Project note yet: create_project first")
+        raise TypeError(_no_project_note(ctx, project))
     repository = str(notes.load(path).frontmatter.get("repository") or "")
     # The note's own name, not the alias or spelling it was found by (Vault.project_note).
     return projects.root_for(ctx.vault, path.stem, repository)

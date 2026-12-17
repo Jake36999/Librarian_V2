@@ -336,10 +336,10 @@
       "id": "OWN-R3-2",
       "kind": "flag",
       "title": "Lead assignment for the r3 acceptance counts: keep DeepSeek-V4.1-Flash (r2-comparable) or assign a stronger Lead",
-      "status": "waiting_owner",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Lead, r3 results\\b4-runs.md (b299l, 2026-12-17)",
-      "detail": "After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15."
+      "detail": "After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15. | Owner 2026-12-17: 'Reassign and re-run'. Lead assigned DeepSeek-V4-Pro in r3 Settings (L1 strict tool-continuation probe passed, screened; same standard as the setup Lead); counts re-run under it."
     },
     {
       "id": "F-R3-15",
@@ -439,6 +439,15 @@
       "milestone": "3.0.0",
       "source": "r3 GA-08 re-entry on b299y (results\\b4-runs.md); usage_log.record_call_results returns early when session is empty",
       "detail": "The GA-08 re-entry ran four verify_project_evidence calls in a new conversation with no thread. Only the usage log (model calls), the project access log (reads) and conversation.json (reply text) record it; the offer-trace file is written only for sessions (by design: 'if not wanted ... return'). Chat-family turns are sessionless, so REX-21 offer-trace data has none of them. Question for the owner: record sessionless offered replies under session '' (names and codes only), or keep the current boundary."
+    },
+    {
+      "id": "F-R3-25",
+      "kind": "flag",
+      "title": "A project's folder name was refused with 'create_project first' beside the attached project",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "r3 Development re-run under Lead DeepSeek-V4-Pro on b299y, 2026-12-17 (results\\b4-runs.md)",
+      "detail": "project_map/read_project('dev-repo') (the attached folder's name and its graph label) said \"has no Project note yet: create_project first\" although Gate2-DevRepo is attached and scanned; run 3 spent ~15 calls searching. Fix 56: the refusal names the project attached at a folder of that name, or lists the library's projects; never resolved silently. Test test_projects.py::test_a_folder_name_points_at_the_attached_project_instead_of_create_project (fails without the fix)."
     }
   ]
 }

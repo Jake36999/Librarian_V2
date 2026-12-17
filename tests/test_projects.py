@@ -510,3 +510,23 @@ def test_repository_to_selected_project_artifact_revalidates_both_sources(vault,
     (codebase / "hostwatch" / "core.py").write_text("changed = True\n", encoding="utf8")
     stale = REGISTRY.call("read_result", {"handle": result["artifact"]}, ctx)
     assert stale.get("refused") == "WORK_ARTIFACT_ACCESS", stale
+
+
+def test_a_folder_name_points_at_the_attached_project_instead_of_create_project(vault, tmp_path):
+    """r3 2026-12-17: project_map('dev-repo') beside an attached, scanned Gate2-DevRepo said
+    "create_project first" and the Lead searched for ~15 calls. The folder's name now points at
+    the project attached there; an unknown name lists the library's projects."""
+    repo = tmp_path / "dev-repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "m.py").write_text("X = 1\n", encoding="utf-8")
+    c = Context(tier="contribute", vault=vault)
+    projects.set_enabled(vault, True)
+    REGISTRY.call("create_project", {"name": "Gate2-DevRepo", "stage": "active", "summary": "s",
+                                     "repository": str(repo)}, c)
+    projects.add_root(vault, str(repo), project="Gate2-DevRepo")
+    by_folder = REGISTRY.call("project_map", {"project": "dev-repo"}, c)
+    assert by_folder["error"] == "invalid_arguments"
+    assert "folder of the attached project 'Gate2-DevRepo'" in by_folder["detail"]
+    assert "create_project first" not in by_folder["detail"]
+    unknown = REGISTRY.call("read_project", {"project": "nothing-like-it", "path": "src/m.py"}, c)
+    assert "'Gate2-DevRepo'" in unknown["detail"]

@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 6, in progress 1, waiting owner 6, held 2, deferred 1, done 30
+**By status:** open 6, in progress 1, waiting owner 5, held 2, deferred 1, done 32
 
 ## Milestones
 
@@ -76,7 +76,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-12 | One batch of parallel calls with the same mistake stopped the turn as 'no progress' | done | 3.0.0 | Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\b4-runs.md) |
 | F-R3-13 | The verdict Oracle held a correct 'not established' conclusion as 'insufficient' | done | 3.0.0 | Lead, r3 attempt 20261217-0320-2efd44 (results\b4-runs.md) |
 | F-R3-14 | A person's 'no' inside the promotion call left the offering staged, so the gate kept asking | done | 3.0.0 | Lead, r3 attempts 20261217-0233-fdfce3 and 20261217-0353-003265 (results\b4-runs.md) |
-| OWN-R3-2 | Lead assignment for the r3 acceptance counts: keep DeepSeek-V4.1-Flash (r2-comparable) or assign a stronger Lead | waiting owner | 3.0.0 | Lead, r3 results\b4-runs.md (b299l, 2026-12-17) |
+| OWN-R3-2 | Lead assignment for the r3 acceptance counts: keep DeepSeek-V4.1-Flash (r2-comparable) or assign a stronger Lead | done | 3.0.0 | Lead, r3 results\b4-runs.md (b299l, 2026-12-17) |
 | F-R3-15 | Settings called the Oracle qualified while work preparation refused it, with no control to re-run its work-role probes | done | 3.0.0 | Lead, r3 LH-3 setup on b299l (results\b4-runs.md) |
 | F-R3-16 | A work source that could not be read was reported without the tool's reason | done | 3.0.0 | Lead, r3 LH-3 on b299n (results\b4-runs.md) |
 | F-R3-17 | Preparation passed a work package that execution refuses, so the person approved a plan that could not run | done | 3.0.0 | r3 LH-3 on b299o, work_794c2934a2c367be5ed67fbd (results\b4-runs.md) |
@@ -87,6 +87,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-22 | A workflow draft asked for trace call numbers that no tool showed | done | 3.0.0 | r3 LH-2 on b299v, session 20261217-0759-bdb664 (results\b4-runs.md) |
 | F-R3-23 | A search during a content-root detach could fail with a Windows permission error | done | 3.0.0 | hosted CI core (3.12.10) on dd3b776: tests/test_ws2_detach_and_cleanup_qualification.py::test_concurrent_reads_and_search_during_content_root_detach |
 | F-R3-24 | A workflow draft told the agent to report its typed inputs but did not return them | done | 3.0.0 | r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\b4-runs.md) |
+| F-R3-25 | A project's folder name was refused with 'create_project first' beside the attached project | done | 3.0.0 | r3 Development re-run under Lead DeepSeek-V4-Pro on b299y, 2026-12-17 (results\b4-runs.md) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -105,7 +106,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-12:** Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step. Fixed in 6449f18; suite 3,945 passed.
 - **F-R3-13:** The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction. Fixed in eea9b1b; suite 3,946 passed.
 - **F-R3-14:** The decline was recorded only if the Lead called promote_offering again; leads asked the person again, tried writing the declined content as a note, then parked. Fix 43: after_call records a 'no' returned inside the promotion call as declined; a later call names the decline. Suite 3,948 passed.
-- **OWN-R3-2:** After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15.
+- **OWN-R3-2:** After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15. | Owner 2026-12-17: 'Reassign and re-run'. Lead assigned DeepSeek-V4-Pro in r3 Settings (L1 strict tool-continuation probe passed, screened; same standard as the setup Lead); counts re-run under it.
 - **F-R3-15:** The F-R3-9 Oracle profile change re-marked the Oracle's behaviour fingerprint; the work gate needs an exact match, the Settings qualification tolerates a soft change, and only role_requalify (R6, swaps models) could re-probe. Fix 44: the Oracle/Doctor slot says when work tickets will not start with it and runs the work-role probes after the person approves the spend.
 - **F-R3-16:** read_project takes no 'revision'; the gap said only 'source read refused or unavailable'. Fix 45: the gap keeps the tool's own refusal (redacted, bounded).
 - **F-R3-17:** A check's covers named a file path, not a predicate id; refused only after approval. Fix 46: readiness checks the same admission package execution admits.
@@ -116,6 +117,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-22:** With fix 51 the Lead reached draft_workflow_from_trace at check-out, guessed call_numbers [7, 21, 22, 23] and was refused 'not a supported successful source read'; nothing listed the trace positions, so it asked the person (honest). Fix 52: call_numbers=[] lists the eligible reads with their numbers, and every wrong selection is refused with the same list.
 - **F-R3-23:** content_roots.load read the manifest with a bare read_text while detach replaced it under file_access(path); on Windows a reader opening the file mid-replace gets PermissionError 13. Fix 53: load reads through file_access.read_text, the same per-path lock the writer holds. The qualification test is the regression test (failed 1 of 3 CI interpreters before).
 - **F-R3-24:** The saved definition was right (six steps from calls 14/39/40/41/42/43, 16 inputs step1_query..step6_source, mandate contribute), but the result carried only the save receipt and 'Review the typed inputs'. The Lead reported invented names (quote.radio, search.query), said call 42 was folded into another step and gave the tier as consult. Fix 54: the result returns the typed inputs and each step with its trace call. The Lead's prose is still graded on its own (OWN-R3-2).
+- **F-R3-25:** project_map/read_project('dev-repo') (the attached folder's name and its graph label) said "has no Project note yet: create_project first" although Gate2-DevRepo is attached and scanned; run 3 spent ~15 calls searching. Fix 56: the refusal names the project attached at a folder of that name, or lists the library's projects; never resolved silently. Test test_projects.py::test_a_folder_name_points_at_the_attached_project_instead_of_create_project (fails without the fix).
 
 ## Research tickets
 
