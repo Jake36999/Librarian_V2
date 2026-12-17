@@ -322,6 +322,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 attempt 20261217-0320-2efd44 (results\\b4-runs.md)",
       "detail": "The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction. Fixed in eea9b1b; suite 3,946 passed."
+    },
+    {
+      "id": "F-R3-14",
+      "kind": "flag",
+      "title": "A person's 'no' inside the promotion call left the offering staged, so the gate kept asking",
+      "status": "done",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 attempts 20261217-0233-fdfce3 and 20261217-0353-003265 (results\\b4-runs.md)",
+      "detail": "The decline was recorded only if the Lead called promote_offering again; leads asked the person again, tried writing the declined content as a note, then parked. Fix 43: after_call records a 'no' returned inside the promotion call as declined; a later call names the decline. Suite 3,948 passed."
     }
   ]
 }

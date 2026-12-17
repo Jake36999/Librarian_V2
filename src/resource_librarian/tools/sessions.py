@@ -3244,6 +3244,9 @@ def _promote_offering_intent(ctx: Context, kwargs: dict[str, Any]) -> WriteInten
 def promote_offering(ctx: Context, offering: str) -> dict:
     session = _session(ctx)
     record = next((o for o in session.offerings if o["id"] == offering), None)
+    if record is not None and record.get("status") == "declined":
+        raise TypeError(f"the person declined {offering!r}; it stays in Staging for them "
+                        "to promote, so there is nothing to do here")
     if record is None or record.get("status") != "staged":
         raise TypeError(f"no staged offering {offering!r} in this session")
     mode = str(ctx.vault.setting("promotion", "mode") or "person")

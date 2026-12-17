@@ -3730,7 +3730,7 @@
         "symbol": "promote_offering"
       },
       "fingerprint": {
-        "source_sha256": "580f546e390131b6d337b74b33b82a0bbc828fa24d9739474484183f5a75b132",
+        "source_sha256": "e5c80ce3ee551a55aaafbddcfd86eea9286386857b142d021c515e11025d99d0",
         "schema_sha256": "e84ba22667523b9c19dd0e785574eb8619bc9e5f83805a5337474c9281eeb23c",
         "effect": "vault_write",
         "open_world": false,

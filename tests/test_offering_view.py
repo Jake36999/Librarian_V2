@@ -71,7 +71,8 @@ def test_decline_keeps_the_draft_and_the_agent_cannot_promote_it_after(library):
     assert out["declined"] == offering
     [row] = staged_offerings(library)
     assert row["status"] == "declined"
-    assert "no staged offering" in m("promote_offering", offering=offering)["detail"]
+    # F-R3-14: the refusal names the decline rather than "no staged offering"
+    assert "person declined" in m("promote_offering", offering=offering)["detail"]
     # the person may change their mind
     assert decide_offering(person(library), offering, "promote")["promoted"]
 
@@ -212,3 +213,33 @@ def test_a_persons_no_to_the_promotion_question_settles_the_brief(library):
                                                  "status": "declined"})
     session = SessionStore(library).load(m.ctx.session)
     assert _gate_synthesise(session, None) == []
+
+
+def test_a_no_given_inside_the_promotion_call_declines_the_offering(library):
+    """Gate 2 r3 REX-07 (F-R3-14): in the app the promotion call waits for the person and
+    returns with their answer. After a "no" the decline was recorded only if the lead called
+    promote_offering again; the lead instead asked the person a second time, because the
+    gate still listed the offering as work to promote. The answer now declines it, and a
+    later call says so instead of offering to ask again."""
+    from resource_librarian.session import _gate_synthesise, after_call
+    m, offering = drafted(library)
+    store = SessionStore(library)
+    out = after_call("promote_offering", {"offering": offering},
+                     {"promoted": False, "question_id": "q1", "answer": "no",
+                      "question": "Promote?"}, m.ctx)
+    assert out["declined_by_person"] is True and "Staging" in out["next"]
+    session = store.load(m.ctx.session)
+    assert not any(offering in item for item in _gate_synthesise(session, None))
+    again = m("promote_offering", offering=offering)
+    assert "declined" in again["detail"], again
+
+
+def test_a_yes_given_inside_the_promotion_call_does_not_decline(library):
+    from resource_librarian.session import _gate_synthesise, after_call
+    m, offering = drafted(library)
+    out = after_call("promote_offering", {"offering": offering},
+                     {"promoted": False, "question_id": "q1", "answer": "yes",
+                      "question": "Promote?"}, m.ctx)
+    assert "declined_by_person" not in out
+    session = SessionStore(library).load(m.ctx.session)
+    assert any(offering in item for item in _gate_synthesise(session, None))

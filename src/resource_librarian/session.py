@@ -2105,6 +2105,19 @@ def after_call(tool_name: str, arguments: dict[str, Any], result: dict[str, Any]
                for o in before.offerings):
             store.append(ctx.session, {"type": "offering", "id": offering,
                                        "status": "declined", "by": "person"})
+    # Gate 2 r3 REX-07 (F-R3-14): the person answered "no" to the promotion question inside
+    # this call; the decline was only recorded if the lead called promote_offering again,
+    # and leads that did not asked the person a second time while the gate kept the
+    # offering as work to promote. The answer itself declines it.
+    if (tool_name == "promote_offering" and result.get("question_id") and "answer" in result
+            and str(result.get("answer") or "").strip().lower() not in ("yes", "y", "promote")):
+        offering = str(arguments.get("offering") or "")
+        if any(o.get("id") == offering and o.get("status") == "staged"
+               for o in before.offerings):
+            store.append(ctx.session, {"type": "offering", "id": offering,
+                                       "status": "declined", "by": "person"})
+            result = {**result, "declined_by_person": True,
+                      "next": "the person declined it: it stays in Staging for them; move on"}
     after_session = store.load(ctx.session)
     env_budget = after_session.research_envelope_status()
     if (charged and env_budget is not None and env_budget["enforce"] == "report"
