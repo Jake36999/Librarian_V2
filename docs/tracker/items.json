@@ -331,6 +331,15 @@
       "milestone": "3.0.0",
       "source": "Lead, r3 attempts 20261217-0233-fdfce3 and 20261217-0353-003265 (results\\b4-runs.md)",
       "detail": "The decline was recorded only if the Lead called promote_offering again; leads asked the person again, tried writing the declined content as a note, then parked. Fix 43: after_call records a 'no' returned inside the promotion call as declined; a later call names the decline. Suite 3,948 passed."
+    },
+    {
+      "id": "OWN-R3-2",
+      "kind": "flag",
+      "title": "Lead assignment for the r3 acceptance counts: keep DeepSeek-V4.1-Flash (r2-comparable) or assign a stronger Lead",
+      "status": "waiting_owner",
+      "milestone": "3.0.0",
+      "source": "Lead, r3 results\\b4-runs.md (b299l, 2026-12-17)",
+      "detail": "After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15."
     }
   ]
 }

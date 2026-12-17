@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, in progress 1, waiting owner 4, held 2, deferred 1, done 19
+**By status:** open 7, in progress 1, waiting owner 5, held 2, deferred 1, done 19
 
 ## Milestones
 
@@ -76,6 +76,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-12 | One batch of parallel calls with the same mistake stopped the turn as 'no progress' | done | 3.0.0 | Lead, r3 REX-07 attempt 20261217-0300-fc7020 (results\b4-runs.md) |
 | F-R3-13 | The verdict Oracle held a correct 'not established' conclusion as 'insufficient' | done | 3.0.0 | Lead, r3 attempt 20261217-0320-2efd44 (results\b4-runs.md) |
 | F-R3-14 | A person's 'no' inside the promotion call left the offering staged, so the gate kept asking | done | 3.0.0 | Lead, r3 attempts 20261217-0233-fdfce3 and 20261217-0353-003265 (results\b4-runs.md) |
+| OWN-R3-2 | Lead assignment for the r3 acceptance counts: keep DeepSeek-V4.1-Flash (r2-comparable) or assign a stronger Lead | waiting owner | 3.0.0 | Lead, r3 results\b4-runs.md (b299l, 2026-12-17) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -94,6 +95,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-12:** Four decide calls in one step, all missing 'reason', counted as four refusals in a row before the model saw any. Fix 41: the same failure counts once per model step. Fixed in 6449f18; suite 3,945 passed.
 - **F-R3-13:** The instruction defined 'insufficient' as excerpts that do not establish the verdict; a verdict about absence is never established by an excerpt. Fix 42 clarifies the instruction. Fixed in eea9b1b; suite 3,946 passed.
 - **F-R3-14:** The decline was recorded only if the Lead called promote_offering again; leads asked the person again, tried writing the declined content as a note, then parked. Fix 43: after_call records a 'no' returned inside the promotion call as declined; a later call names the decline. Suite 3,948 passed.
+- **OWN-R3-2:** After fixes 37-43 the remaining r3 failures are Lead-model variance with no product fault: REX-07 b299l parked in Map after spending the phase budget; Development b299l P F P F (a fabricated check claim; a misread of a complete four-test file). The verdict Oracle catches C3 when it completes (OWN-R3-1). Options: keep the Lead and accept the measured rate, or assign a stronger Lead and re-run the counts. Spend so far $1.99 of $15.
 
 ## Research tickets
 
