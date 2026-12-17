@@ -664,3 +664,50 @@ def test_a_content_read_that_gives_its_revision_once_still_places_the_quote(libr
         assert held.value.code == "CODE_ENTITY_UNVERIFIED"
     finally:
         REGISTRY.unregister(graph_evidence.GET_ENTITY_CONTENT)
+
+
+def test_a_card_only_check_points_at_the_source_words(library):
+    """F-R3-26 (r3 LH-2, 2026-12-17): told only 'quote the source's words instead', the
+    Lead spent a turn on raw reads and macros and never reached the passages. The check
+    now names the closest source passage (as draft_offering's refusal does) and, for a
+    note with a document file, the in-text search that reads it in any phase."""
+    from resource_librarian.evidence import EvidenceStore
+    ev = EvidenceStore(library).put("abstract", "https://example.org/kv",
+                                    {"text": "We propose an eviction policy that keeps heavy hitter "
+                                             "tokens and cuts KV cache memory by five times."})
+    add_source(library.root, "KV Paper",
+               "An eviction policy keeps heavy hitter tokens to cut KV cache memory.",
+               "Memory.", extra_fm=f"kind: paper\nevidence: ['{ev.id}']")
+    m = Model(library)
+    card = m("check_quote", source="KV Paper",
+             quote="An eviction policy keeps heavy hitter tokens to cut KV cache memory.")
+    assert card["card_only"] is True and card["citable"] is False
+    assert "closest source passage" in card["detail"]
+    assert "cuts KV cache memory by five times" in card["detail"]
+    assert "next" not in card                     # no document file: no in-text search
+
+    doc = library.root / "Sources" / "document" / "files" / "field.txt"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text("During the deployment, uplink frames lost 14.6 percent of packets "
+                   "across obstructed relays, while fallback channels lost 2.1 percent. " * 3,
+                   encoding="utf-8")
+    add_source(library.root, "Field Dossier",
+               "Radio loss was 14.6 percent on obstructed relays.", "Radio.",
+               kind_folder="document",
+               extra_fm="kind: document\nfile: Sources/document/files/field.txt")
+    m = Model(library)
+    from resource_librarian.text import sync_documents
+    from resource_librarian.tools.library import with_engine
+    with_engine(m.ctx, lambda engine: sync_documents(engine.index))   # the Core does this
+    card = m("check_quote", source="Field Dossier",
+             quote="Radio loss was 14.6 percent on obstructed relays.")
+    assert card.get("card_only") is True, card
+    nxt = card["next"]
+    assert nxt == {"tool": "search", "arguments": {
+        "intent": "in_text", "source": "Field Dossier",
+        "query": "<the figures or key words of the claim>"}}
+    found = m("search", intent="in_text", source="Field Dossier", query="14.6 percent obstructed relays")
+    assert "lost 14.6 percent of packets" in json.dumps(found)
+    own = m("check_quote", source="Field Dossier",
+            quote="uplink frames lost 14.6 percent of packets across obstructed relays")
+    assert own["found"] is True and "card_only" not in own

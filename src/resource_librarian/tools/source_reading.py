@@ -149,23 +149,32 @@ def _mark_card_only(ctx: Context, result: dict, quote: str, grant_id: str) -> di
     if grant_id or not rel.lower().endswith('.md'):
         return result
     from .library import with_engine
-    from .sessions import _normal, _note_source_passages
+    from .sessions import _normal, _note_source_passages, _quote_miss
     from ..library_grants import _safe_excerpt
     import json
     needle = _normal(quote)
+    name = rel.rsplit('/', 1)[-1][:-3]
 
     def layers(engine):
-        row = engine.index.note_row(rel.rsplit('/', 1)[-1][:-3])
+        row = engine.index.note_row(name)
         if row is None or row['path'] != rel:
             return None
-        return _note_source_passages(ctx, engine, row, json.loads(row['frontmatter']))
+        fm = json.loads(row['frontmatter'])
+        passages, backed = _note_source_passages(ctx, engine, row, fm)
+        # F-R3-26: the same closest-passage pointer draft_offering gives, up front
+        nearest = _quote_miss(ctx, engine, name, quote) if backed else ''
+        # in_text reads indexed document text only (third-party text stays catalogue-only)
+        indexed = engine.index.conn.execute(
+            "SELECT 1 FROM chunk WHERE path = ? AND role = 'document' LIMIT 1",
+            (rel,)).fetchone() is not None
+        return passages, backed, nearest, indexed
     try:
         found_layers = with_engine(ctx, layers) if needle else None
     except Exception:  # noqa: BLE001 - the plain file check stands
         return result
     if not found_layers:
         return result
-    passages, backed = found_layers
+    passages, backed, nearest, has_file = found_layers
     for locator, text in passages:
         norm = _normal(text)
         at = norm.find(needle)
@@ -174,10 +183,24 @@ def _mark_card_only(ctx: Context, result: dict, quote: str, grant_id: str) -> di
                     'locator': locator, 'citable': True,
                     'excerpt': _safe_excerpt(norm, at, at + len(needle), 240)}
     if result.get('found') and backed:
-        return {**result, 'card_only': True, 'citable': False,
-                'detail': ("the quote is on the note's summary card, drafted from the source, "
-                           "not in the source's own passages (its evidence or text): a draft "
-                           "refuses it - quote the source's words instead")}
+        # r3 2026-12-17 (F-R3-26): a Lead given only "quote the source's words instead"
+        # spent a turn on raw reads and macros and never found the passages. Say which
+        # passage is closest (as draft_offering's refusal does) and, when the note has a
+        # document file, the in-text search that reads it (offered in every phase).
+        detail = ("the quote is on the note's summary card, drafted from the source, "
+                  "not in the source's own passages (its evidence or text): a draft "
+                  "refuses it - quote the source's words instead")
+        if 'closest source passage is' in nearest:
+            detail += '. Its ' + nearest.split('; its ', 1)[1]
+        out = {**result, 'card_only': True, 'citable': False}
+        if has_file:
+            detail += (f". More of the document: search(intent='in_text', source={name!r}, "
+                       "query=<the figures or key words>), then check_quote the sentence")
+            out['next'] = {'tool': 'search',
+                           'arguments': {'intent': 'in_text', 'source': name,
+                                         'query': '<the figures or key words of the claim>'}}
+        out['detail'] = detail
+        return out
     return result
 
 

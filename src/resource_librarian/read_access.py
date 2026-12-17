@@ -143,7 +143,11 @@ def guard(spec, arguments, ctx, *, consume=False):
         return
     raise Refusal('THIRD_PARTY_ROUTE_REQUIRED',
         'Locate this source through catalogue → graph → section, then verify_source_pages. '
-        'A scoped person checkpoint can grant one raw read to tiers 1–2.',
+        'A scoped person checkpoint can grant one raw read to tiers 1–2. '
+        # r3 2026-12-17 (F-R3-26): the passages a quote needs are usually one in-text
+        # search away, offered in every phase; the Lead did not know to look there.
+        "When the source's document text is indexed (not third-party), search(intent="
+        "'in_text', source=<its note name>, query=<key words>) returns its passages.",
         {'source': handle, 'authorship': authorship, 'route': ROUTE,
          **({'raw_request_example': {'tool': 'request_raw_source_access',
               'arguments': {'tool_name': 'read_file', 'arguments': {'path': handle}}}}
