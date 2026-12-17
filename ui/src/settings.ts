@@ -425,6 +425,30 @@ export class Settings {
             h("button", { class: "ghost", "aria-label": `Choose ${label} model`,
               onclick: () => { this.dialog.close(); this.chooseModel?.(s.role, label, s.assigned ? { provider: s.route.host_id, model: s.route.model } : undefined); } }, "Choose"),
             h("small", { class: "note role-slot-note" }, [q, independence, none].filter(Boolean).join(" · ")));
+          // OWN-R3-1 (Owner, 17 Dec): how long the model may think before it answers. A reasoning Oracle
+          // that thinks without bound can run out before its verdict; a change asks for the probes again.
+          if (s.assigned) {
+            const effortId = this.fieldId(`effort-${s.role}`);
+            const effortNote = h("small", { class: "note inline" }, s.reasoning_effort_from_model
+              ? "Set for this model under [reasoning.models] in the vault's config."
+              : "How long it may think before answering; a change asks for its work-role probes again.");
+            const select = h("select", { id: effortId, "aria-label": `${label} reasoning effort`,
+              disabled: Boolean(s.reasoning_effort_from_model),
+              onchange: async (e: Event) => {
+                try {
+                  await this.api.post("/api/role-slots/effort",
+                    { role: s.role, effort: (e.currentTarget as HTMLSelectElement).value });
+                  await paint();
+                } catch (err: any) {
+                  effortNote.textContent = err.message;
+                  effortNote.className = cls("note inline err");
+                }
+              } },
+              h("option", { value: "" }, "model default"),
+              ((s.reasoning_efforts ?? []) as string[]).map((v) =>
+                h("option", { value: v, selected: v === s.reasoning_effort }, v)));
+            row.append(h("label", { class: "f", for: effortId }, "Reasoning effort"), select, effortNote);
+          }
           // Gate 2 r3 LH-3 (F-R3-15): work tickets need this route's three work-role runs at its current
           // fingerprints; after a profile or tool change they no longer count, while the chat
           // qualification above can stay fresh. Say so, and let the person run the probes again.
