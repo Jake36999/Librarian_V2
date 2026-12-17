@@ -3,16 +3,16 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 6, in progress 1, waiting owner 5, held 2, deferred 1, done 30
+**By status:** open 6, in progress 1, waiting owner 6, held 2, deferred 1, done 30
 
 ## Milestones
 
 | ID | Item | Status | Milestone | Source |
 |---|---|---|---|---|
-| M-2.9.9 | Paid r3 live acceptance campaign | open | 2.9.9 | Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md) |
+| M-2.9.9 | Paid r3 live acceptance campaign | waiting owner | 2.9.9 | Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md) |
 | M-3.0.0 | 3.0.0 freeze, Owner signing and tag | open | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
 
-- **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.
+- **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2.
   Blocked by: OPS-02, OPS-03, OPS-04.
   Ledger requirements still to close at 2.9.9: 17 (12 open, 5 built, not yet qualified).
   GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-07, XAUDIT:AC-09, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
@@ -122,5 +122,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | ID | Item | Status | Milestone | Source |
 |---|---|---|---|---|
 | RES-01 | Memory compression and an agent 'sleep phase' for consolidation | deferred | post-3.0 | Owner, 16 Dec 2026 |
+| RES-R3-1 | Turns with no session leave no offer-trace row and no record of tool results | open | 3.0.0 | r3 GA-08 re-entry on b299y (results\b4-runs.md); usage_log.record_call_results returns early when session is empty |
 
 - **RES-01:** Research memory-compression methods and the recent Google paper on giving agents a sleep phase (cited by the Owner; not yet located or read, so unverified) as a fix for FLAG-01. Delegate to a separate session, or raise it as a ticket for a Librarian agent once the system is stable.
+- **RES-R3-1:** The GA-08 re-entry ran four verify_project_evidence calls in a new conversation with no thread. Only the usage log (model calls), the project access log (reads) and conversation.json (reply text) record it; the offer-trace file is written only for sessions (by design: 'if not wanted ... return'). Chat-family turns are sessionless, so REX-21 offer-trace data has none of them. Question for the owner: record sessionless offered replies under session '' (names and codes only), or keep the current boundary.

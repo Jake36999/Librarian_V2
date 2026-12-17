@@ -20,10 +20,10 @@
       "id": "M-2.9.9",
       "kind": "milestone",
       "title": "Paid r3 live acceptance campaign",
-      "status": "open",
+      "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md)",
-      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go.",
+      "detail": "Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2.",
       "requirements_milestone": "2.9.9",
       "blocked_by": [
         "OPS-02",
@@ -430,6 +430,15 @@
       "milestone": "3.0.0",
       "source": "r3 LH-2 on b299w, session 20261217-0759-bdb664 (results\\b4-runs.md)",
       "detail": "The saved definition was right (six steps from calls 14/39/40/41/42/43, 16 inputs step1_query..step6_source, mandate contribute), but the result carried only the save receipt and 'Review the typed inputs'. The Lead reported invented names (quote.radio, search.query), said call 42 was folded into another step and gave the tier as consult. Fix 54: the result returns the typed inputs and each step with its trace call. The Lead's prose is still graded on its own (OWN-R3-2)."
+    },
+    {
+      "id": "RES-R3-1",
+      "kind": "research",
+      "title": "Turns with no session leave no offer-trace row and no record of tool results",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "r3 GA-08 re-entry on b299y (results\\b4-runs.md); usage_log.record_call_results returns early when session is empty",
+      "detail": "The GA-08 re-entry ran four verify_project_evidence calls in a new conversation with no thread. Only the usage log (model calls), the project access log (reads) and conversation.json (reply text) record it; the offer-trace file is written only for sessions (by design: 'if not wanted ... return'). Chat-family turns are sessionless, so REX-21 offer-trace data has none of them. Question for the owner: record sessionless offered replies under session '' (names and codes only), or keep the current boundary."
     }
   ]
 }
