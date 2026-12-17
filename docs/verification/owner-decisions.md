@@ -38,3 +38,13 @@ Owner review, 16 December 2026: confirmed as written except the DeepInfra reserv
 ## 17 December 2026: r3 ceiling raised to $20
 
 Asked whether to stay within `$15` (LH-2 and the short families only) or raise the ceiling so REX-07 could run again as well, the Owner answered: "push to $20 if you need too". **The r3 hard ceiling is now `$20.00`.** The `$6.00` target and the `$3.00` DeepInfra reserve outside campaign spend are unchanged. Spend past `$20.00` needs a new approval. Committed spend at the time of the decision: `$11.23`.
+
+## 17 December 2026: 3.0.0 accepted with the measured Lead shortfalls (F-R3-30)
+
+The question put to the Owner: accept 3.0.0 on the final candidate b302 with the measured Lead-model rates under strict grading, or hold it for a change of Lead or review. Those rates are:
+- REX-07: one strict pass in seven V4-Pro runs;
+- LH-2: not met;
+- chat: 5/8;
+- research: 6/13.
+
+The Owner answered "Accept, I'll sign". **3.0.0 is accepted.** The Lead shortfalls stay recorded as measured, under F-R3-30; they are not counted as passed. The Owner signs build-302 with their own certificate. Tagging, the trunk, the bundles and the library installs follow the signature check.
