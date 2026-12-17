@@ -17,3 +17,21 @@ def test_a_page_reads_only_its_own_items(tmp_path, monkeypatch):
                         Context(tier="consult", vault=vault))
     assert out["total"] == 30 and [i["id"] for i in out["items"]] == [f"src-{n:02d}" for n in range(10, 15)]
     assert len(set(loads)) <= 5                       # only the page's items were read in full
+
+
+def test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is(tmp_path):
+    """F-R3-29 (r3 chat, 17 Dec): `drafted` was true only for a draft whose status is "ok", so a
+    draft that needs review read as no draft at all, and the Lead told the person a draft had to be
+    generated first. The row also lacked the source's kind, so a repository was called a paper."""
+    init(tmp_path / "lib"); vault = Vault(tmp_path / "lib")
+    store = staging.StagingStore(vault)
+    store.add({"id": "repo", "kind": "source", "name": "Repo", "evidence": [], "source_kind": "repository",
+               "review": {"draft": {"status": "ok", "bottom_line": "b"}}})
+    store.add({"id": "page", "kind": "source", "name": "Page", "evidence": [], "source_kind": "page",
+               "review": {"draft": {"status": "needs_review", "bottom_line": "b"}}})
+    store.add({"id": "bare", "kind": "source", "name": "Bare", "evidence": []})
+    rows = {r["id"]: r for r in REGISTRY.call("staging_list", {"kind": "source"},
+                                               Context(tier="consult", vault=vault))["items"]}
+    assert (rows["repo"]["draft"], rows["repo"]["drafted"], rows["repo"]["source_kind"]) == ("ok", True, "repository")
+    assert (rows["page"]["draft"], rows["page"]["drafted"], rows["page"]["source_kind"]) == ("needs_review", False, "page")
+    assert rows["bare"]["draft"] == "none" and rows["bare"]["drafted"] is False

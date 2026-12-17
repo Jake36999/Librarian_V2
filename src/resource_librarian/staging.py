@@ -1506,9 +1506,14 @@ def summary(item: dict[str, Any]) -> dict[str, Any]:
            "sensitivity": item.get("sensitivity", "normal"),
            **({"from_v1": item["imported_from"]["path"]} if item.get("imported_from") else {})}
     if item["kind"] == "source":
+        # `draft` names the draft's state ("ok", "needs_review", ... or "none"): `drafted` alone read
+        # a draft that needs a person's review as no draft at all (F-R3-29, 2026-12-17).
+        draft = (item.get("review") or {}).get("draft") or {}
         row.update(name=item["name"], topic=item.get("topic", ""),
+                   source_kind=item.get("source_kind", ""),
                    reviewed=bool(item.get("review")),
-                   drafted=((item.get("review") or {}).get("draft") or {}).get("status") == "ok",
+                   drafted=draft.get("status") == "ok",
+                   draft=str(draft.get("status") or "none"),
                    fit=((item.get("review") or {}).get("fit") or {}).get("recommendation", ""))
         if item.get("deep_read"):
             from .deep_read import progress

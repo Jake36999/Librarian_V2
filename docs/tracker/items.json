@@ -475,6 +475,15 @@
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ae run 2)",
       "detail": "REX-07 b299ae run 2 (session 20261217-1602-b30598): the final-reply verdict review took evidence only from staged or promoted offerings. All three drafts were declined (each carried a scope error), so the review said 'No independently reviewed offering evidence' and the reply - with 'a defining pattern of real agent workloads' and 'degrades at 96K' - reached the person unchecked. Fix 60: a brief's declined offering stands in as evidence (its checked source excerpts) when the brief has no staged or promoted one; nothing is promoted by it. Test: tests/test_review_gate.py::test_the_final_reply_is_still_reviewed_after_the_person_declines_every_offering."
+    },
+    {
+      "id": "F-R3-29",
+      "kind": "flag",
+      "title": "staging_list row read a needs_review draft as no draft, and lacked the source kind",
+      "status": "in_progress",
+      "milestone": "2.9.9",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, chat family on b299af, run 5)",
+      "detail": "r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before)."
     }
   ]
 }

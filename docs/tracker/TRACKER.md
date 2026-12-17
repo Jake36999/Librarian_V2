@@ -3,7 +3,7 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 6, in progress 1, waiting owner 4, held 2, deferred 1, done 36
+**By status:** open 6, in progress 2, waiting owner 4, held 2, deferred 1, done 36
 
 ## Milestones
 
@@ -91,6 +91,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 | F-R3-26 | A card-only check_quote gave no way to the source's own passages | done | 2.9.9 | r3 LH-2 under V4-Pro, session 20261217-1324-4186cb (G:\Librarian-work\v3-gate2-r3\results\b4-runs.md) |
 | F-R3-27 | A write that re-sends trimmed history text stores it cut off | done | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad run 1) |
 | F-R3-28 | The final reply goes unreviewed when the person declines every draft | done | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ae run 2) |
+| F-R3-29 | staging_list row read a needs_review draft as no draft, and lacked the source kind | in progress | 2.9.9 | G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, chat family on b299af, run 5) |
 
 - **FLAG-01:** Earlier sessions desynced after a recent update, and most project memory notes listed in the index went missing from disk, so corrections the Owner had made stopped carrying over. The Owner keeps development transcripts under docs/Development transcripts on D:, and those are the recovery source. Memory notes for tiers, roles, keys, harness and spend were rewritten from the transcripts and confirmed rulings on 16 Dec 2026. Other lost notes survive only as one-line index summaries until they are rebuilt.
 - **FLAG-02:** Past or agent-proposed choices, architecture and restrictions were being treated as current rules. Repeated Owner corrections: agent tiers (Tier 0 outside agents; Lead 1, Scribe 2, Clerk 3; 'lead' means whoever acts for the Owner), roles and service assignments, models assigned not pinned, API key availability, the adaptive harness, spend limits, Geo-Grapher is not a ToolSet replacement, and the folder-card diagnosis. Authority order: Owner decisions, then specs, then code; agent reports are never policy.
@@ -124,6 +125,7 @@ Items record work and flags with their source. Policy lives in [Owner decisions]
 - **F-R3-26:** check_quote on card wording said only 'quote the source's words instead'; the THIRD_PARTY refusal named a graph route the source lacks. The Lead spent a turn on raw reads and macros. Fix 57: the card-only result names the closest source passage and, for indexed document text, next = search(intent='in_text', source=...); the refusal names the in-text search. Test: tests/test_track_e_m7.py::test_a_card_only_check_points_at_the_source_words.
 - **F-R3-27:** REX-07 b299ad run 1 (session 20261217-1512-f6ad8b): older tool calls reach the model with long arguments cut to '... [N chars]' (loop._compact_call). The Lead re-sent its trimmed record_synthesis text; the synthesis and the staged B2 offering stored 'a condition S... [447 chars]' as the Together section. Declined at promotion. Fix 59: Loop.call refuses a non-read call whose arguments carry the marker (TRIMMED_TEXT_REWRITTEN), naming the argument; reads still run. Test: tests/test_loop.py::test_a_write_that_carries_the_trim_marker_is_refused_and_a_read_is_not. Restarts the REX-07 count on the fix build.
 - **F-R3-28:** REX-07 b299ae run 2 (session 20261217-1602-b30598): the final-reply verdict review took evidence only from staged or promoted offerings. All three drafts were declined (each carried a scope error), so the review said 'No independently reviewed offering evidence' and the reply - with 'a defining pattern of real agent workloads' and 'degrades at 96K' - reached the person unchecked. Fix 60: a brief's declined offering stands in as evidence (its checked source excerpts) when the brief has no staged or promoted one; nothing is promoted by it. Test: tests/test_review_gate.py::test_the_final_reply_is_still_reviewed_after_the_person_declines_every_offering.
+- **F-R3-29:** r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before).
 
 ## Research tickets
 
