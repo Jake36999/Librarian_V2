@@ -177,7 +177,8 @@ def offering_uses_person_gate(ctx, arguments: dict) -> bool:
                    if row["id"] == offering and row.get("status") == "staged"), None)
     if not record:
         return False
-    return bool(record.get("challenged") or ctx.vault.setting("promotion", "mode") != "agent")
+    return bool(record.get("challenged") or record.get("verdict_unreviewed")
+                or ctx.vault.setting("promotion", "mode") != "agent")
 
 
 def remember_person_question(ctx, path, question_id: str, draft_digest: str) -> None:

@@ -188,3 +188,41 @@ def test_oracle_reviews_offering_summary_and_final_verdict_against_original_exce
     assert verifiable["verdict"] == "holds"
     bad = research_verdict.final_reply(model.ctx, "The result applies to every possible workload.")
     assert bad["verdict"] == "revise" and len(verdict_requests) == 4
+
+
+def test_a_conclusion_the_oracle_could_not_check_goes_to_the_person(library):
+    """Gate 2 r3 REX-07 (F-R3-10): when the verdict Oracle gave no verdict (it ran out of
+    output), the draft was refused as RESEARCH_VERDICT_HELD and the brief had no way
+    forward. It now stages, says on its face that the conclusion was not checked, and
+    promotes only on the person's explicit answer - even in agent promotion mode. A
+    verdict the Oracle did give ("revise") still holds the draft."""
+    reviewing(library, mode="agent")
+    library.set_setting("clerk", "review_final_verdicts", True)
+    model = Model(library)
+    answers = {"verdict": {}}
+
+    def checker(payload):
+        if payload["task"] == "review":
+            return {"verdict": "holds", "reason": "The original passage supports this claim."}
+        if payload["task"] == "research_verdict":
+            return answers["verdict"]        # {}: no verdict at all, as when the Oracle ran out
+        return {}
+
+    with_oracle(model, clerk.Scripted(checker))
+    to_synthesise(model)
+    staged = model.ok("draft_offering", title="Unchecked conclusion", summary=SUMMARY, claims=[CLAIM])
+    note = notes.load(library.root / staged["staged"])
+    assert note.frontmatter["summary_review"]["incomplete"] is True
+    assert "did not complete" in note.body and "A person decides" in note.body
+    record = model.ok("session_status")
+    waiting = model.ok("promote_offering", offering=staged["offering"])
+    assert waiting.get("promoted") is not True, waiting
+    from resource_librarian.session import SessionStore
+    session = SessionStore(library).load(model.ctx.session)
+    assert next(o for o in session.offerings if o["id"] == staged["offering"])["verdict_unreviewed"] is True
+    assert any(q["kind"] == "confirm" and q.get("ref") == staged["offering"] for q in session.open_questions())
+    assert record
+
+    answers["verdict"] = {"verdict": "revise", "reason": "The source does not establish this."}
+    denied = model("draft_offering", title="Judged conclusion", summary=SUMMARY + " v2", claims=[CLAIM])
+    assert denied.get("refused") == "RESEARCH_VERDICT_HELD", denied

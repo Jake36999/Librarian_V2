@@ -3011,6 +3011,7 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
             {"claim": c["text"][:200], **v} for (_, c), v in zip(rewritten, rewritten_verdicts)]})
     prose = written["sections"]
     from .. import research_verdict
+    verdict_unreviewed = False
     if research_verdict.enabled(ctx.vault):
         parts = {"summary": prose.get("summary", summary), "together": prose.get("together", ""),
                  "unknowns": prose.get("unknowns", "")}
@@ -3021,8 +3022,13 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         verdict_read = research_verdict.review(ctx, parts, excerpts)
         _event(ctx, {"type": "review", "of": "offering_summary_verdict",
                      "brief": brief, "result": verdict_read})
-        if verdict_read["verdict"] != "holds":
+        if verdict_read["verdict"] != "holds" and not verdict_read.get("incomplete"):
             raise Refusal("RESEARCH_VERDICT_HELD", verdict_read["reason"], {"review": verdict_read})
+        # Gate 2 r3 (F-R3-10): an Oracle that gave no verdict left the brief with no way
+        # forward - the refusal read as final and nothing reached the person. Such a draft
+        # now stages, says on its face that its conclusion was not checked, and needs the
+        # person's explicit decision to promote (as a challenged claim does).
+        verdict_unreviewed = verdict_read["verdict"] != "holds"
         fm["summary_review"] = verdict_read
     claims_md = "\n\n".join(
         f"{i}. {text}\n   > {c['quote']}\n   - {_format_claim_source(c)}"
@@ -3048,8 +3054,13 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
         + (f" (cite as `{u['cite_as']}`)" if u.get("cite_as") else "")
         for u in unaccepted_sources
     ]
+    summary_text = prose.get("summary", summary)
+    if verdict_unreviewed:
+        summary_text = ("⚑ The independent check of this conclusion did not complete ("
+                        + str(fm["summary_review"]["reason"])[:200]
+                        + "). A person decides whether it holds.\n\n" + summary_text)
     body = notes.compose(display_title, [
-        ("Summary", prose.get("summary", summary)), ("Claims", claims_md),
+        ("Summary", summary_text), ("Claims", claims_md),
         ("Together", prose.get("together", "")),
         ("Unknowns", prose.get("unknowns", "")),
         ("Open First", prose.get("open_first", "") or "Not stated."),
@@ -3064,7 +3075,8 @@ def draft_offering(ctx: Context, title: str, summary: str, claims: list[dict],
     rel = path.relative_to(ctx.vault.root).as_posix()
     _event(ctx, {"type": "offering", "id": offering_id, "title": display_title, "filename": slug, "status": "staged",
                  "path": rel, "brief": brief, "claims": len(checked),
-                 **({"challenged": kept} if kept else {})})
+                 **({"challenged": kept} if kept else {}),
+                 **({"verdict_unreviewed": True} if verdict_unreviewed else {})})
     return {"staged": rel, "offering": offering_id, "claims_verified": len(checked),
             "next": f"promote_offering(offering='{offering_id}'): a staged offering is not in "
                     f"the vault yet",
@@ -3236,8 +3248,9 @@ def promote_offering(ctx: Context, offering: str) -> dict:
         raise TypeError(f"no staged offering {offering!r} in this session")
     mode = str(ctx.vault.setting("promotion", "mode") or "person")
     # A claim the review challenged and the lead model kept is for a person to
-    # weigh, whatever the promotion setting (§4 G3).
-    if record.get("challenged"):
+    # weigh, whatever the promotion setting (§4 G3); so is a conclusion the
+    # Oracle could not finish checking (F-R3-10).
+    if record.get("challenged") or record.get("verdict_unreviewed"):
         mode = "person"
     if mode != "agent":
         from ..verification_receipts import current_person_answer

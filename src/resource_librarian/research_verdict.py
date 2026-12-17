@@ -68,10 +68,14 @@ def review(ctx: Any, prose: dict[str, str], sources: list[dict]) -> dict[str, An
         return {**receipt, "reason": "One or more original excerpts did not contain the verified source quote."}
     try:
         result = clerk.run_one(task, endpoint, max_repairs=0)
+    # `incomplete`: the Oracle gave no verdict at all (it ran out, timed out or answered
+    # outside the schema). That is not a judgement of the conclusion; the draft may stage
+    # flagged for the person's decision (F-R3-10). Every other "insufficient" still holds it.
     except clerk.ClerkUnavailable:
-        return {**receipt, "reason": "The Oracle could not complete the bounded review."}
+        return {**receipt, "incomplete": True,
+                "reason": "The Oracle could not complete the bounded review."}
     if not result.ok:
-        return {**receipt, "reason": clip_reason(result)}
+        return {**receipt, "incomplete": True, "reason": clip_reason(result)}
     model = str(result.model or "")
     if not model or (canonical(model) != canonical(expected)
                      and not isinstance(ctx.extras.get("oracle"), clerk.Scripted)):

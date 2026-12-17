@@ -1644,7 +1644,7 @@
         "symbol": "draft_offering"
       },
       "fingerprint": {
-        "source_sha256": "958528649e4e56249a00e77ab099f44107492789c03d0fbfe6dff9aaf3963239",
+        "source_sha256": "4683cafe91609c6275ef992e5755134d573bbd004b10ffce33f4481a566b7c10",
         "schema_sha256": "4e973c044bf5049307a3be81fd80f6d148c16d2e9ab59942c9a016f8f95f2506",
         "effect": "write",
         "open_world": false,
@@ -3730,7 +3730,7 @@
         "symbol": "promote_offering"
       },
       "fingerprint": {
-        "source_sha256": "6aa5520365b2088ef9d108fa380d04452c1abf8bed28505d84c994e9c74d68bf",
+        "source_sha256": "580f546e390131b6d337b74b33b82a0bbc828fa24d9739474484183f5a75b132",
         "schema_sha256": "e84ba22667523b9c19dd0e785574eb8619bc9e5f83805a5337474c9281eeb23c",
         "effect": "vault_write",
         "open_world": false,
