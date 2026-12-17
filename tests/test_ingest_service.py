@@ -263,11 +263,12 @@ def test_every_usable_capture_says_what_approval_and_acceptance_do(library):
     # approval would read it "in full" and add it to the library. The batch reads what was
     # captured, and only a later accept adds the Source.
     from resource_librarian import quality
-    usable = [quality.repository("# Readme\nText.", truncated=False),
-              quality.page("Some text " * 50, scripts=0),
+    usable = [quality.page("Some text " * 50, scripts=0),
               quality.dataset([{"url": "https://x.org/a.csv", "format": "csv"}])]
     for q in usable:
         assert q["verdict"] == "usable" and q["next"] == quality.USABLE_NEXT, q
+    repo = quality.repository("# Readme\nText.", truncated=False)
+    assert repo["verdict"] == "usable" and repo["next"] == quality.REPOSITORY_NEXT, repo
     assert "reads what was captured" in quality.USABLE_NEXT
     assert "accepting afterwards adds it to the library" in quality.USABLE_NEXT
     page = "<html><head><title>Short</title></head><body><p>" + "A sentence of text. " * 40 + "</p></body></html>"
@@ -285,3 +286,14 @@ def test_a_staged_capture_says_approval_reads_the_capture_and_acceptance_is_sepa
     assert "reads all of what was captured" in out["next"]
     assert "only an accepted item joins the library" in out["next"]
     assert "(read in full)" not in out["next"]
+
+
+def test_a_repository_capture_says_the_batch_does_not_fetch_its_source_files():
+    """r3 ingestion on b299ai/b300/b301 (17 Dec, fix 67): four times the Lead read "the batch
+    reads what was captured" as the whole repository ("source code, configuration, tests ... at
+    the revision pinned during ingest"). The batch reads only the captured README and file tree."""
+    from resource_librarian import quality
+    nxt = quality.repository("# Readme\nText.", truncated=False)["next"]
+    assert "README and file tree" in nxt
+    assert "does not fetch the repository's source files" in nxt
+    assert "accepting afterwards adds it to the library" in nxt

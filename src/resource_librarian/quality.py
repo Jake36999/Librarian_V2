@@ -27,6 +27,11 @@ SHELL_SCRIPTS = 3
 # the Lead told the person approval would read a repository "in full" and add it to the library).
 USABLE_NEXT = ("nothing more to fetch: approving queues the batch, which reads what was captured "
                "here; accepting afterwards adds it to the library")
+# A repository's capture is its README and file tree; the batch reads those and fetches nothing
+# more (fix 67, 2026-12-17: four times the Lead read "what was captured" as the whole repository).
+REPOSITORY_NEXT = ("nothing more to fetch: approving queues the batch, which reads the README and "
+                   "file tree captured here - it does not fetch the repository's source files; "
+                   "accepting afterwards adds it to the library")
 
 
 # What a person's decision on a staged source does, said once: the capture's `next` and the
@@ -115,7 +120,7 @@ def repository(readme: str, truncated: bool) -> dict[str, Any]:
     if missing:
         return verdict("partial", "; ".join(missing), "read the repository's own docs or "
                        "tree in the batch; the description rests on what was fetched")
-    return verdict("usable", "README and file tree read", USABLE_NEXT)
+    return verdict("usable", "README and file tree read", REPOSITORY_NEXT)
 
 
 def paper(abstract: str, full_text_url: str) -> dict[str, Any]:
