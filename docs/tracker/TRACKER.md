@@ -3,20 +3,20 @@
 Generated from `items.json` and `../verification/requirements.json` by `render.py`; do not edit by hand.
 Items record work and flags with their source. Policy lives in [Owner decisions](../verification/owner-decisions.md).
 
-**By status:** open 7, in progress 1, waiting owner 3, held 2, deferred 1, done 41
+**By status:** open 6, in progress 1, waiting owner 3, held 2, deferred 1, done 42
 
 ## Milestones
 
 | ID | Item | Status | Milestone | Source |
 |---|---|---|---|---|
 | M-2.9.9 | Paid r3 live acceptance campaign | done | 2.9.9 | Owner decisions, 13-16 Dec 2026 (docs/verification/owner-decisions.md) |
-| M-3.0.0 | 3.0.0 freeze, Owner signing and tag | open | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
+| M-3.0.0 | 3.0.0 freeze, Owner signing and tag | done | 3.0.0 | Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed |
 
 - **M-2.9.9:** Six sustained successes (REX-07 x3, LH-2 x1, LH-3/two-file Development x1, GA-08 x1); short families 5/5 consecutive. Budget: $6.00 working target, $15.00 hard ceiling, $3.00 DeepInfra reserve outside campaign spend. Paid runs start only on the Owner's go. | 17 Dec: campaign run to b299y (ddb2067). Product-controlled items all pass (chat/research/ingestion 5/5, LH-3, GA-08, GA-23, riders); REX-07 1/3 strict, LH-2 strict fail and the Development re-run P F P F fall short on Lead behaviour only. Record docs/verification/r3-campaign-20261217.md, event R3-CAMPAIGN-20261217. Waits on OWN-R3-2. | 17 Dec, Lead V4-Pro on b299z: REX-07 0/2 strict (verdicts right, one unmarked claim each), LH-2 strict fail; Development stopped at about 50%/run. Fix 57 (F-R3-26) from LH-2. Waits on OWN-R3-1. | 17 Dec, Oracle bounded to low (fix 58): REX-07 on b299ad/ae/af F, P, F, F (verdicts right 4/4; failures are Lead scope wording); fixes 59/60 from those runs (b299af, 2e6abbd). LH-2 and the short families not re-run: they would pass the $15 ceiling (Owner decision asked). Record: docs/verification/r3-oracle-bounded-20261217.md. | 17 Dec, ceiling raised to $20 (Owner): fixes 61-65 (b299ag-ai). On b299ai, strict, capped at 10 attempts: chat 5/8 (best run 3), ingestion 5/5 consecutive (7/9), REX-07 run 1 F (verdicts right), LH-2 F (product legs passed); research on b299ah 6/13 across ag+ah (best 4). Paid runs stopped at $14.54 committed: three REX-07 passes in a row are out of reach at the measured rate. Record docs/verification/r3-final-tranche-20261217.md. | 17 Dec final candidate b302 (3.0.0, 1d3afe7, wheel 6ae51059...): fixes 66-67; ingestion 5/5 consecutive on b302; CI 8/8; committed $14.65 of $20. Awaiting the Owner's F-R3-30 decision and signing. | 17 Dec: closed; 3.0.0 accepted by the Owner.
   Blocked by: OPS-02, OPS-03, OPS-04.
   Ledger requirements still to close at 2.9.9: 17 (12 open, 5 built, not yet qualified).
   GA:GA-05, GA:GA-08, GA:GA-12, GA:GA-13, GA:GA-14, GA:GA-16, GA:GA-23, XAUDIT:AC-07, XAUDIT:AC-09, ARCH:ARCHMAP-03, REX:REX-07, REX:REX-10, REX:REX-11, REX:REX-18, CLOSEOUT:F-B4-41, CLOSEOUT:F-B4-53, CLOSEOUT:F-B4-57.
-- **M-3.0.0:** Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off. | 17 Dec: Owner chose to release unsigned for now (no code-signing certificate); GA-24 stays open; tag v3.0.0 on 1d3afe7.
+- **M-3.0.0:** Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off. | 17 Dec: Owner chose to release unsigned for now (no code-signing certificate); GA-24 stays open; tag v3.0.0 on 1d3afe7. | 17 Dec: released unsigned - tag v3.0.0 on 1d3afe7, master d28cb8d, E: archive, D: and Parallax on 3.0.0; GA-24 open until a code-signing certificate; BCR-16 waits on the key-file move. Report: reports/v3.0-closeout-report.md.
   Blocked by: M-2.9.9.
   Ledger requirements still to close at 3.0.0: 5 (5 open, 0 built, not yet qualified).
   GA:GA-20, GA:GA-24, ARCH:ARCHMAP-18, BCR:BCR-13, BCR:BCR-16.

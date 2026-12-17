@@ -35,10 +35,10 @@
       "id": "M-3.0.0",
       "kind": "milestone",
       "title": "3.0.0 freeze, Owner signing and tag",
-      "status": "open",
+      "status": "done",
       "milestone": "3.0.0",
       "source": "Consolidation plan milestones; Owner: v3 tag waits until regressions are addressed",
-      "detail": "Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off. | 17 Dec: Owner chose to release unsigned for now (no code-signing certificate); GA-24 stays open; tag v3.0.0 on 1d3afe7.",
+      "detail": "Follows M-2.9.9. Freeze the commit, final build and smokes, Owner signs and tags. No merge or tag without Owner sign-off. | 17 Dec: Owner chose to release unsigned for now (no code-signing certificate); GA-24 stays open; tag v3.0.0 on 1d3afe7. | 17 Dec: released unsigned - tag v3.0.0 on 1d3afe7, master d28cb8d, E: archive, D: and Parallax on 3.0.0; GA-24 open until a code-signing certificate; BCR-16 waits on the key-file move. Report: reports/v3.0-closeout-report.md.",
       "blocked_by": [
         "M-2.9.9"
       ],
