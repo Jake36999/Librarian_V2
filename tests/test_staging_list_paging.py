@@ -28,10 +28,16 @@ def test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is(tmp_pat
     store.add({"id": "repo", "kind": "source", "name": "Repo", "evidence": [], "source_kind": "repository",
                "review": {"draft": {"status": "ok", "bottom_line": "b"}}})
     store.add({"id": "page", "kind": "source", "name": "Page", "evidence": [], "source_kind": "page",
-               "review": {"draft": {"status": "needs_review", "bottom_line": "b"}}})
+               "review": {"draft": {"status": "needs_review", "bottom_line": "b"}},
+               "intake": {"quality": {"verdict": "metadata_only", "reason": "the abstract was read",
+                                      "next": "the approved batch fetches the PDF"}}})
     store.add({"id": "bare", "kind": "source", "name": "Bare", "evidence": []})
     rows = {r["id"]: r for r in REGISTRY.call("staging_list", {"kind": "source"},
                                                Context(tier="consult", vault=vault))["items"]}
     assert (rows["repo"]["draft"], rows["repo"]["drafted"], rows["repo"]["source_kind"]) == ("ok", True, "repository")
     assert (rows["page"]["draft"], rows["page"]["drafted"], rows["page"]["source_kind"]) == ("needs_review", False, "page")
     assert rows["bare"]["draft"] == "none" and rows["bare"]["drafted"] is False
+    # What was captured and what deciding it does come from the capture's record, not a guess.
+    assert (rows["page"]["captured"], rows["page"]["captured_reason"], rows["page"]["next"]) == \
+        ("metadata_only", "the abstract was read", "the approved batch fetches the PDF")
+    assert "captured" not in rows["bare"]

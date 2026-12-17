@@ -165,3 +165,14 @@ def test_the_base_prompt_sends_project_code_questions_to_read_project_without_a_
     # project's code; no explore phase offers read_project, so the project was never read.
     from resource_librarian.loop import BASE
     assert "with `read_project` and `project_map`, with no session open" in BASE
+
+
+def test_the_base_prompt_marks_prevalence_claims_and_keeps_measured_ranges():
+    """r3 (17 Dec, fix 63): under DeepSeek-V4-Pro every REX-07 and research failure kept the
+    verdicts and quotes right and added an unmarked prevalence claim ("which many modern agent
+    frameworks do", "often claimed by vendors", "common in real agent workloads") or moved a
+    measured range ("degradation begins at 96K" for S4's "beyond 96K"; "<= 32K" for S3's 32K
+    windows). The rule for added explanation names both classes."""
+    from resource_librarian.loop import BASE
+    assert "how common or widespread something is" in BASE
+    assert '"beyond 96K" is not "from 96K" or "at 96K"' in BASE

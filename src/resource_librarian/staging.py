@@ -1515,6 +1515,12 @@ def summary(item: dict[str, Any]) -> dict[str, Any]:
                    drafted=draft.get("status") == "ok",
                    draft=str(draft.get("status") or "none"),
                    fit=((item.get("review") or {}).get("fit") or {}).get("recommendation", ""))
+        # What was read and what deciding it does, from the capture's own record: without these a
+        # list answered "what would deciding it do" by guessing (F-R3-29, 2026-12-17).
+        quality = (item.get("intake") or {}).get("quality") or {}
+        if isinstance(quality, dict) and quality.get("verdict"):
+            row.update(captured=str(quality["verdict"]), captured_reason=str(quality.get("reason") or ""),
+                       next=str(quality.get("next") or ""))
         if item.get("deep_read"):
             from .deep_read import progress
             read = progress(item)

@@ -483,7 +483,16 @@
       "status": "in_progress",
       "milestone": "2.9.9",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, chat family on b299af, run 5)",
-      "detail": "r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before)."
+      "detail": "r3 chat run 5 under V4-Pro on b299af (17 Dec): the Lead told the person the Softmax capture 'can't be decided until a draft exists' (its draft is needs_review) and called the Medusa repository a paper. staging.summary set drafted only for status 'ok' and had no source_kind. Fix 61: the row carries draft (ok / needs_review / none) and source_kind. Test: tests/test_staging_list_paging.py::test_a_row_says_whether_a_draft_exists_and_what_kind_of_source_it_is (fails before). | b299ag chat (17 Dec): fix 61 live (repository / needs_review right), but the row still lacked what was captured and what deciding does, so the Lead said accepting Kwon would catalogue its claims and methods (metadata_only). Fix 62: the row carries captured / captured_reason / next from intake.quality; same test extended."
+    },
+    {
+      "id": "F-R3-30",
+      "kind": "flag",
+      "title": "Lead adds unmarked prevalence claims and shifts measured ranges (V4-Pro)",
+      "status": "in_progress",
+      "milestone": "2.9.9",
+      "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, REX-07 b299ad-af and research on b299ag)",
+      "detail": "Under DeepSeek-V4-Pro every REX-07 and research failure kept verdicts and quotes right and added an unmarked prevalence claim ('which many modern agent frameworks do', 'often claimed by vendors', 'common in real agent workloads') or moved a measured range ('begins at 96K' for 'beyond 96K', '<= 32K' for 32K windows). The base prompt's added-explanation rule did not name either class. Fix 63 (loop.BASE) names both; its effect is measured on b299ah, not assumed. Test: tests/test_prompt_size.py::test_the_base_prompt_marks_prevalence_claims_and_keeps_measured_ranges."
     }
   ]
 }

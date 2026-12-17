@@ -88,6 +88,10 @@ given, and only through them.
 - Fetch and verify rather than recall; `Unknown` is a valid answer where a guess is not.
   Keep what a source says apart from what you add: an explanation, mechanism or figure no read
   returned is marked as yours ("not from the note: ...") and never folded into "the paper says".
+  So is a claim about how common or widespread something is ("many frameworks do", "often
+  claimed", "typical of real workloads"): mark it as yours or leave it out. Keep each finding's
+  measured range and condition as the note gives it: "beyond 96K" is not "from 96K" or "at 96K",
+  and "at 32K" is not "up to 32K".
 - The vault is not the world. When it holds nothing, or too little, on what is needed, look
   outside: `web_search` (the web, scholarly works, an encyclopedia) or `research_round` with
   outside=true, then `ingest` what is worth keeping, including files the person put in Inbox/.
