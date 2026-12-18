@@ -147,3 +147,24 @@ Each was sent through `/api/folders/accept` on 3.0.1 and accepted in 10-11 s. Ge
 - What remains:
   - the 15 new current cards, for a person to decide;
   - the cards retired by a survey, which clear with fix 69 once it is installed.
+
+## 3.0.2 installed (Owner: "Build and install 3.0.2")
+
+**Build and checks.**
+- Commit `58fab0c` (fix 69 plus version metadata).
+- CI 8/8.
+- `build-release.ps1`, whole suite included: 3,971 passed.
+- Wheel `resource_librarian-3.0.2-py3-none-any.whl`, SHA-256 `a8a510471e6fdd6c49d7978d681238daceafa912624bc2bd6f61973c73ccd80b`.
+- Installed-wheel smoke and packaged-adapter smoke both passed, 198 tools.
+
+**Backup** to `E:\Librarian-archive\v3.0.2-20261218\pre-install`: 64,729 files, hash-verified. The only two files not copied were the live `vault.lock` markers.
+
+**Install.**
+- Both libraries were closed through the UI, the wheel went into `_librarian-v3\venv`, and both Cores were restarted.
+- Settings, Health & diagnostics on both shows `Core: v3.0.2 · commit 58fab0c27953 · (installed)`, and Geo is healthy.
+
+**Cleanup preview on 3.0.2:** 12,588 can move, 229 are preserved, 14 need review and 13 are unqualified.
+- The 7 survey-retired cards now count as history ("retired by a survey: …").
+- The 14 that remain are the current cards the Owner has yet to decide:
+  - the DataManagement topic folders 01-10;
+  - the D: root, `06-Papers`, `internal docs` and `03/supplemental`.
