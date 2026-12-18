@@ -59,6 +59,19 @@ def _is_preserved_card(card: dict | None) -> bool:
     return sens not in NOT_A_HOLD
 
 
+def _retired_by_survey(card: dict | None) -> bool:
+    """A card a survey set aside: its folder is gone, left out, or carried by its twin card.
+
+    Nobody can decide it (accept reads the folder), so the legacy cleanup keeps it as history
+    instead of waiting on it forever (2026-12-18, D:: seven such cards blocked 12,588 moves).
+    Cards retired before the marker existed carry only the survey's stale_reason.
+    """
+    return bool(isinstance(card, dict) and card.get('status') == 'deferred' and (
+        card.get('retired_by_survey') or str(card.get('stale_reason') or '') in (
+            'folder no longer present',) or str(card.get('stale_reason') or '').startswith(
+            ('the survey now leaves this folder out', 'the same folder is '))))
+
+
 def _is_legacy_noise_card(card: dict | None) -> bool:
     """Identify legacy inherited or auto-excluded noise cards safe to retire when unreviewed."""
     if not isinstance(card, dict):
@@ -818,7 +831,8 @@ class FolderReview:
                     # carries this one's decision, hold and description. An undecided copy only asked
                     # the same question twice; a decided one is kept, out of the queue, for the record.
                     if _decided(old):
-                        old.update(status='deferred', stale_reason=f'the same folder is {twin}')
+                        old.update(status='deferred', stale_reason=f'the same folder is {twin}',
+                                   retired_by_survey=found.fingerprint)
                         self.store.save(old)
                     else:
                         (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
@@ -826,7 +840,15 @@ class FolderReview:
                 if not _is_preserved_card(old) and _is_legacy_noise_card(old):
                     (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
                 else:
-                    old.update(status='deferred', stale_reason='folder no longer present'); self.store.save(old)
+                    # Say what happened: the folder is gone, or it is still there and the survey now
+                    # leaves it out (2026-12-18: 13-Quarantine-... was still on disk, auto-excluded,
+                    # and its card said 'folder no longer present').
+                    rel = old['path']
+                    present = rel == '.' or any(r[0].rstrip('/') == rel for r in found.entries)
+                    reason = ('the survey now leaves this folder out' + (' as excluded' if rel in excluded_rels else '')
+                              if present else 'folder no longer present')
+                    old.update(status='deferred', stale_reason=reason, retired_by_survey=found.fingerprint)
+                    self.store.save(old)
         if self.store.folder('folder').is_dir():
             self.store.summaries('folder')
         return dict(enabled=True, cards=cards, duplicates=folder_intake.duplicates(cards),
@@ -936,7 +958,7 @@ class FolderReview:
                 candidate_rows.append({'id': path.stem, 'from': path.relative_to(self.vault.root).as_posix(),
                                        'sha256': digest})
             elif any(card.get(field) for field in ('decision', 'previous_decision', 'history', 'split_from')) or (
-                    card.get('status') in ('accepted', 'rejected')):
+                    card.get('status') in ('accepted', 'rejected')) or _retired_by_survey(card):
                 bucket = 'preserved_by_decision_or_history'
             else:
                 bucket = 'active_genuine_review'
@@ -945,7 +967,9 @@ class FolderReview:
                 reasons[path.stem] = ('inherited legacy card' if card.get('inherited') is True
                                       else 'auto-excluded legacy card')
             elif bucket == 'preserved_by_decision_or_history':
-                reasons[path.stem] = 'person decision, recorded history, split or completed status'
+                reasons[path.stem] = (f"retired by a survey: {card.get('stale_reason')}" if _retired_by_survey(card)
+                                      and not card.get('decision') else
+                                      'person decision, recorded history, split or completed status')
             elif card.get('conflict') is True or card.get('ambiguous') is True:
                 reasons[path.stem] = 'recorded structural conflict or ambiguity'
             else:

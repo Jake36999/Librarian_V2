@@ -871,3 +871,49 @@ def test_folder_overview_reads_its_own_kind_and_checks_card_identity(library):
     path.write_text(json.dumps({'id': 'other-id', 'kind': 'folder'}), encoding='utf8')
     with pytest.raises(TypeError, match='identity'):
         FolderReview(vault).list(include_provenance=False)
+
+
+def test_a_card_a_survey_retired_does_not_hold_the_legacy_cleanup(library):
+    """2026-12-18, D: on 3.0.1: seven cards retired by a survey (folders moved away, or left out
+    as excluded) counted as 'needs review'. Nobody can accept a card whose folder is gone, so the
+    12,588-card legacy cleanup could never qualify. A retired card is kept as history."""
+    from resource_librarian.folder_review import FolderReview
+    import shutil
+    vault, source = library
+    review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
+    cards = {c['path']: c for c in review.survey(source)['cards']}
+    for name in ('src', 'third_party_alpha', 'third_party_beta'):
+        c = {x['path']: x for x in review.list()}[name]
+        review.accept(c['id'], c['folder_fingerprint'], purpose='own-current' if name == 'src' else 'third-party',
+                      graph='library-code' if name == 'src' else 'library-third-party', person=True)
+    shutil.rmtree(source / 'docs')                                   # moved away, never decided
+
+    def without_docs(surveyed):
+        plan = fake_planner(surveyed)
+        plan['partitions'] = [p for p in plan['partitions'] if p['key'] != 'docs']
+        return plan
+    FolderReview(vault, planner=without_docs, applier=lambda _: {'graphs': []}).survey(source)
+    docs = next(c for c in review.list() if c['id'] == cards['docs']['id'])
+    assert docs['status'] == 'deferred' and docs['stale_reason'] == 'folder no longer present'
+    out = review.prune_legacy_noise()
+    assert docs['id'] not in out['unqualified_ids'] and out['qualification_complete']
+    assert out['reason_by_id'][docs['id']] == 'retired by a survey: folder no longer present'
+
+
+def test_a_folder_still_on_disk_but_left_out_is_not_called_gone(library):
+    """2026-12-18: 13-Quarantine-Retracted-and-Duplicates was still on disk, auto-excluded by the
+    survey, and its retired cards said 'folder no longer present'."""
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+    review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
+    cards = {c['path']: c for c in review.survey(source)['cards']}
+
+    def leaves_docs_out(surveyed):
+        plan = fake_planner(surveyed)
+        plan['partitions'] = [p for p in plan['partitions'] if p['key'] != 'docs']
+        plan['excluded'] = [dict(rel='docs', reason='looks generated')]
+        return plan
+    FolderReview(vault, planner=leaves_docs_out, applier=lambda _: {'graphs': []}).survey(source)
+    docs = next(c for c in review.list() if c['id'] == cards['docs']['id'])
+    assert docs['status'] == 'deferred'
+    assert docs['stale_reason'] == 'the survey now leaves this folder out as excluded'

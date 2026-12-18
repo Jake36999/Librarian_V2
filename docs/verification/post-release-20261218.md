@@ -82,3 +82,52 @@ The diagnosis was read-only, run on D: with the 3.0.0 code.
 | Tag v3.0.0, Release bundle | 1 failed, 3,963 passed | `test_shutdown::test_shutdown_cancel_reaches_an_active_provider_call` (1.06 s against 1 s) |
 | Master 057a32e, Core CI | 1 failed, 3,962 passed | `test_delegation_controller::test_repair_rounds_go_to_the_doctor_not_the_worker` (thread alive) |
 | Branch 057a32e | passed | — |
+
+## 3.0.1 installed (Owner: "Build and install 3.0.1")
+
+**Build and checks.**
+- Commit `9f8baaa` (fix 68 plus version metadata).
+- CI 8/8.
+- `build-release.ps1`, whole suite included: 3,969 passed.
+- Wheel `resource_librarian-3.0.1-py3-none-any.whl`, SHA-256 `012939fe1ca926d548eb73ad3d6d0d9abcb36b6b92a47df4cea38fe2bb0814ab`.
+- Installed-wheel smoke and packaged-adapter smoke both passed, 198 tools.
+
+**Backup** to `E:\Librarian-archive\v3.0.1-20261218\pre-install`: 64,745 files, 25.2 GB, hash-verified. The only two files not copied were the live `runtime\vault.lock` markers, which the running Cores held.
+
+**Install.**
+- Both libraries were closed through the UI ("Close this library").
+- The wheel went into `G:\Libraries\_librarian-v3\venv`, and both Cores were restarted.
+- Settings on both shows `Core: v3.0.1 · commit 9f8baaaa3ae5 · (installed)`, and Geo is healthy on both.
+
+**Re-survey on 3.0.1** (the three roots the Owner approved): `03-Retrieval…` 13 s, `E:\DataManagement` 11 s, `D:\Resource-Library` 20 s.
+- The junction cards were recognised:
+  - 19 accepted decisions under `E:\DataManagement` were refreshed in place;
+  - no folder path has two live cards;
+  - the three undecided duplicates were replaced by their current cards.
+- The other 7 old cards were retired:
+  - `03/external`, `14-Generated-Research-2026-11-19` (with level-1 and level-2) and `.librarian-app` are gone from disk;
+  - the two `13-Quarantine…` folders are still on disk, but the survey now leaves them out. Fix 69 corrects their reason.
+
+**Mapping the Owner's table onto current cards.**
+
+| Old card | Decision | Current card |
+|---|---|---|
+| needs-ocr-stopgap | research-docs, third_party | `6c304f08` |
+| 03/baseline | research-docs, third_party | `c4c4baf2` |
+| 03/`.` | research-docs, third_party | `74082fe6` |
+
+The other 7 decisions have no folder left to decide.
+
+**Legacy cleanup preview on 3.0.1.** 12,588 can move, 219 are preserved, 24 need review, and qualification is not complete. The 24 are:
+- the 3 above;
+- 15 new current cards: the DataManagement topic folders 01-10, the DataManagement and D: roots, `06-Papers`, `internal docs` and `03/supplemental`;
+- the 7 retired cards.
+
+### Fix 69: retired cards no longer hold the cleanup forever
+
+- A card that a survey set aside (folder gone, left out, or carried by its twin card) cannot be accepted, because accepting reads the folder. Yet it counted as "needs review", so the cleanup could never qualify.
+- It now counts as kept history, with the reason "retired by a survey: …".
+- The retire reason now says "the survey now leaves this folder out" when the folder is still on disk.
+- Tests:
+  - `test_folder_review.py::test_a_card_a_survey_retired_does_not_hold_the_legacy_cleanup`
+  - `test_folder_review.py::test_a_folder_still_on_disk_but_left_out_is_not_called_gone`
