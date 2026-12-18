@@ -41,7 +41,7 @@ from resource_librarian.adapters.openai_chat import (  # noqa: E402
 BASE_URL = "https://api.deepinfra.com/v1/openai"
 DEFAULT_LEDGER = REPOSITORY / "tmp" / "deepinfra-delegation" / "ledger.json"
 DEFAULT_OUTPUT_DIR = REPOSITORY / "tmp" / "deepinfra-delegation" / "runs"
-DEFAULT_KEY_FILE = Path(r"D:\Resource-Library\.utility\.env")
+DEFAULT_KEY_FILE = Path.home() / ".config" / "resource-librarian" / ".env"  # the Core's key file (BCR-16: moved off the V1 folder)
 
 # Current planning prices.  They are checked into each receipt, never treated
 # as invoice data, and must be deliberately updated when the provider changes.

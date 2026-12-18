@@ -265,7 +265,7 @@ def _load_key_from_file(path: Path) -> bool:
 def provision_key(key_file: str) -> str:
     if os.environ.get("DEEPINFRA_API_KEY"):
         return "environment"
-    candidates = [Path(key_file)] if key_file else [Path(r"D:\Resource-Library\.utility\.env")]
+    candidates = [Path(key_file)] if key_file else [Path.home() / ".config" / "resource-librarian" / ".env"]
     for candidate in candidates:
         if candidate.is_file() and _load_key_from_file(candidate):
             return "transient file injection"

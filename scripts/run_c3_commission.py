@@ -174,7 +174,7 @@ def main() -> None:
 
     if args.execute:
         # Load the key into this process only. Never include it in output or artifacts.
-        for line in Path(r"D:\Resource-Library\.utility\.env").read_text(encoding="utf-8").splitlines():
+        for line in (Path.home() / ".config" / "resource-librarian" / ".env").read_text(encoding="utf-8").splitlines():
             if line.strip().startswith("DEEPINFRA_API_KEY="):
                 os.environ["DEEPINFRA_API_KEY"] = line.split("=", 1)[1].strip().strip('"').strip("'")
                 break

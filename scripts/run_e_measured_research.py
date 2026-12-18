@@ -49,7 +49,7 @@ class MeasuredEndpoint(clerk.OpenAICompatible):
   data=json.loads(out['choices'][0]['message']['content']);summary.setdefault('lead_outputs',[]).append(data);save();return data
 if BASE.exists():raise RuntimeError('Use a fresh E_MEASURE_ROOT')
 BASE.mkdir(parents=True);os.environ['LIBRARIAN_CONFIG_DIR']=str(BASE/'config')
-for line in Path(r'D:\Resource-Library\.utility\.env').read_text(encoding='utf-8-sig').splitlines():
+for line in (Path.home() / ".config" / "resource-librarian" / ".env").read_text(encoding='utf-8-sig').splitlines():
  if line.strip().startswith('DEEPINFRA_API_KEY='):os.environ['DEEPINFRA_API_KEY']=line.split('=',1)[1].strip().strip('\"').strip("'")
 reserve();summary['run_id']=run_id;started=time.monotonic()
 try:

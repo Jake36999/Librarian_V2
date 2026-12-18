@@ -11,7 +11,7 @@ runner:
 
     python scripts/g5_measure.py --library D:/Resource-Library/.librarian-app \
         --tasks docs/experiments/g5-tasks.json --run-dir tmp/g5/run-1 \
-        --route deepinfra:deepseek-ai/DeepSeek-V4.1-Flash --budget-usd 1 --confirm-paid         --env-file D:/Resource-Library/.utility/.env
+        --route deepinfra:deepseek-ai/DeepSeek-V4.1-Flash --budget-usd 1 --confirm-paid         --env-file ~/.config/resource-librarian/.env
 
 A paid route needs --confirm-paid and a budget. Every HTTP attempt to the
 provider, retries included, holds a durable reservation on the shared
@@ -537,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="load DEEPINFRA_API_KEY from this file into this process only")
     args = parser.parse_args(argv)
     if args.env_file:
-        for line in Path(args.env_file).read_text(encoding="utf-8").splitlines():
+        for line in Path(args.env_file).expanduser().read_text(encoding="utf-8").splitlines():
             name, sep, value = line.strip().partition("=")
             if sep and name.strip() == "DEEPINFRA_API_KEY":
                 os.environ["DEEPINFRA_API_KEY"] = value.strip().strip('"').strip("'")

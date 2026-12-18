@@ -185,7 +185,7 @@ D:/Librarian_V2/.venv/Scripts/python.exe scripts/delegate_deepinfra.py \
   --instruction-file brief.md --file input1.md --file input2.md
 ```
 
-- **The key.** It is in `D:\Resource-Library\.utility\.env`, and the script reads
+- **The key.** It is in the Core's key file, `~/.config/resource-librarian/.env`, and the script reads
   it (`--key-file`). **Never source, cat or grep that file in a shell.** On
   2026-11-05 a malformed shell line printed part of the key into a log.
 - **Paid use needs the owner's approval.** Bulk reading inside an approved pool
