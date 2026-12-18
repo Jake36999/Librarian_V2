@@ -537,7 +537,7 @@
       "status": "open",
       "milestone": "3.0.0",
       "source": "Lead, 18 Dec 2026 (CI on tag v3.0.0 and master 057a32e)",
-      "detail": "Tag v3.0.0 (1d3afe7): Core CI failed test_delegation_controller::test_target_moved_before_landing_blocks_and_keeps_the_candidate (work thread still alive); Release bundle failed test_shutdown::test_shutdown_cancel_reaches_an_active_provider_call (1.06 s against < 1 s). Master 057a32e: Core CI failed test_delegation_controller::test_repair_rounds_go_to_the_doctor_not_the_worker (thread alive). Each passed on the other runs of the same commit (branch CI 8/8). Fix: widen the join waits and the cancel bound, or make the tests wait on an event."
+      "detail": "Tag v3.0.0 (1d3afe7): Core CI failed test_delegation_controller::test_target_moved_before_landing_blocks_and_keeps_the_candidate (work thread still alive); Release bundle failed test_shutdown::test_shutdown_cancel_reaches_an_active_provider_call (1.06 s against < 1 s). Master 057a32e: Core CI failed test_delegation_controller::test_repair_rounds_go_to_the_doctor_not_the_worker (thread alive). Each passed on the other runs of the same commit (branch CI 8/8). Fix: widen the join waits and the cancel bound, or make the tests wait on an event. | 18 Dec, local: one full-suite run (fix 69, lock-test-venv) stalled at about 109 tests (around test_adoption/test_agenda) for 32 minutes and was stopped; those two files pass alone (25 passed, 96 s), and a rerun with -o faulthandler_timeout=300 passed 3,971 with no dump. Not reproduced; keep faulthandler_timeout on full local runs so a repeat names the test."
     },
     {
       "id": "FLAG-09",
