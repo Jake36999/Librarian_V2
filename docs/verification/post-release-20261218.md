@@ -131,3 +131,19 @@ The other 7 decisions have no folder left to decide.
 - Tests:
   - `test_folder_review.py::test_a_card_a_survey_retired_does_not_hold_the_legacy_cleanup`
   - `test_folder_review.py::test_a_folder_still_on_disk_but_left_out_is_not_called_gone`
+
+### The Owner's three matching decisions accepted (Owner: "Accept the 3")
+
+Each was sent through `/api/folders/accept` on 3.0.1 and accepted in 10-11 s. Geo-Grapher 0.3.2 reported each graph application as complete.
+
+| Card | Folder | Decision | Graph |
+|---|---|---|---|
+| `6c304f08` | `needs-ocr-stopgap` | research-docs, third_party | `Resource-Library-DataManagement-third-party-papers` |
+| `c4c4baf2` | `03/baseline` | research-docs, third_party | `…-03-Retrieval-Routing-and-Graph-Query-Systems-third-party-papers` |
+| `74082fe6` | `03` root | research-docs, third_party | `…-03-Retrieval-Routing-and-Graph-Query-Systems` |
+
+- The `03` root's folder fingerprint changed since the original decision, because `external` moved out. The decision is the one the Owner made.
+- The cleanup preview afterwards: 12,588 can move, 222 are preserved, 21 need review, and 20 are unqualified.
+- What remains:
+  - the 15 new current cards, for a person to decide;
+  - the cards retired by a survey, which clear with fix 69 once it is installed.
