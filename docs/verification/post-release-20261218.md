@@ -168,3 +168,32 @@ Each was sent through `/api/folders/accept` on 3.0.1 and accepted in 10-11 s. Ge
 - The 14 that remain are the current cards the Owner has yet to decide:
   - the DataManagement topic folders 01-10;
   - the D: root, `06-Papers`, `internal docs` and `03/supplemental`.
+
+## The 14 remaining D: folder cards accepted (Owner: "Apply the table")
+
+All 14 cards were accepted on 3.0.2 through `/api/folders/accept`, each with its current fingerprint, and each Geo 0.3.2 application completed.
+
+| Folders | Purpose | Graph | Authorship |
+|---|---|---|---|
+| DataManagement topic folders 01-10 | research-docs | `Resource-Library-DataManagement-third-party-papers` | third_party |
+| `03/supplemental` | research-docs | `Resource-Library-03-Retrieval-Routing-and-Graph-Query-Systems-third-party-papers` | third_party |
+| `06-Papers` | research-docs | `Resource-Library-Resource-Library-third-party-papers` | third_party |
+| `internal docs` | own-docs (the survey suggested third-party only because it found a licence file) | `Resource-Library-Resource-Library-docs` | owner_created |
+| D: root | own-current | `Resource-Library-Resource-Library` | owner_created |
+
+The request bodies are in `G:/Librarian-work/shards/folder-decisions-14.json`.
+
+**Timings.** Most accepts took about 10 s each. Three took much longer:
+- `06-Papers` took 517 s.
+- `internal docs` took 10,317 s (2.9 h). It was a new graph, and its Geo apply read steadily the whole time.
+- The D: root took 96 s.
+
+There were no errors.
+
+**Cleanup preview after the accepts:**
+- 12,588 can move.
+- 243 are kept by a decision or history.
+- 0 need review, 0 are unqualified, and qualification is complete.
+- Fingerprint `6ccb6c8a…`.
+
+The legacy move itself has not been run.
