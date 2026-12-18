@@ -197,3 +197,22 @@ There were no errors.
 - Fingerprint `6ccb6c8a…`.
 
 The legacy move itself has not been run.
+
+## Legacy folder-card move applied on D: (Owner: "Run the move")
+
+**Before the move.**
+- A fresh hash-verified backup went to `E:\Librarian-archive\v3.0.2-20261218-premove`: 64,729 files. The only two files not copied were the live `vault.lock` markers.
+- A fresh preview was taken, and the move was set to stop if its counts changed. They had not: 12,588 candidates, 243 kept, 0 need review, qualification complete, fingerprint `6ccb6c8a…`.
+
+**The move.** `/api/folders/prune/apply` with that fingerprint returned HTTP 200 in 11 s:
+- removed 12,588;
+- 243 remain (total 12,831).
+
+**The journal** is `D:\Resource-Library\.librarian\quarantine\folder-prune-6bfcb033a2644249bab7b493e65bfc79`. It holds a manifest plus 12,588 card files.
+
+**Restorability, checked read-only.**
+- Restore covers the whole journal at once, so a test restore would have undone the move. The journal was checked the way restore checks it, without restoring:
+  - 12,588 of 12,588 files match their manifest SHA-256;
+  - none are missing;
+  - none conflict with a card in `staging/folder`, which now holds 243.
+- To undo, use Folders, then Restore, with that journal name.
