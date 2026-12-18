@@ -69,7 +69,7 @@
       "status": "done",
       "milestone": "3.0.0",
       "source": "Owner prompts in the Gemini session review (docs/Development transcripts/gemini-session-transcript review.pdf), prompt 22; BCR:BCR-16",
-      "detail": "Done 16 Dec 2026 (offline part): docs/verification/v1-v2-independence.md. Product code, release build, dependencies and tests need no V1 or V2 material; the V2 editable install is gone; branches covered by the second pass. Left for BCR-16 at 3.0.0: v1_import_status on D: (read through the app; not run, no D: Core attached), moving the DeepInfra key file out of the V1 folder (Owner; five dev scripts default to it), and OPS-08."
+      "detail": "Done 16 Dec 2026 (offline part): docs/verification/v1-v2-independence.md. Product code, release build, dependencies and tests need no V1 or V2 material; the V2 editable install is gone; branches covered by the second pass. Left for BCR-16 at 3.0.0: v1_import_status on D: (read through the app; not run, no D: Core attached), moving the DeepInfra key file out of the V1 folder (Owner; five dev scripts default to it), and OPS-08. | 18 Dec (BCR-16): the V1 key file D:/Resource-Library/.utility/.env moved, hash-verified, to ~/.config/resource-librarian/v1-utility.env (original removed); the five dev scripts and docs/agent-guide.md now default to the Core's key file ~/.config/resource-librarian/.env (same DeepInfra value, compared by hash). Outside readers of the old path left as they are: the legacy Geo pipeline stage2_extract_nodes.py (now fails 'Key file not found') and Aletheia delegate.py (falls back). v1_import_status on D: read through the Core: never imported. v1_import_plan: 829 rows - 348 already held, 287 left out, 194 would stage (130 concept/term, 52 concept/pattern, 12 source/model). Waits on the Owner: stage the 194 or decline."
     },
     {
       "id": "PRE-04",
@@ -114,7 +114,7 @@
       "status": "waiting_owner",
       "milestone": "2.9.9",
       "source": "Owner, Session C: 'skip for now, but flag the issue as still present'",
-      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: preview 12,633 movable / 10 need review / 0 malformed (matches 11 Dec). The move stays disabled until the waiting folder-purpose cards (., external, baseline, needs-ocr-stopgap, exact-duplicates, retracted-third-party, ...) are decided by a person in Staging -> Folders. No card moved."
+      "detail": "The candidates are the legacy backlog (inherited/exclude cards), not scanner over-flagging; the Session C over-flagging diagnosis was wrong. Since f456212 (12 Dec) Core has the guarded app action: preview, fingerprinted apply, crash journal and restore (GA-10). Remaining: the residual 10 D: / 19 Parallax card classification audit, and the Owner's yes before any card moves on a real library. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: preview 12,633 movable / 10 need review / 0 malformed (matches 11 Dec). The move stays disabled until the waiting folder-purpose cards (., external, baseline, needs-ocr-stopgap, exact-duplicates, retracted-third-party, ...) are decided by a person in Staging -> Folders. No card moved. | 18 Dec: the Owner agreed the 10-card table (research-docs/third_party x3, third-party x1, exclude x3, own-current/owner_created x3). Sent through /api/folders/accept on the 3.0.0 Core: all 10 refused FOLDER_STALE, nothing accepted. Re-survey (Owner yes) of the three roots did not refresh them: E:/DataManagement is a junction and 3.0.0 files cards under the target path, so it made 17 new staged cards in parallel (see FLAG-07). No card moved; the legacy move stays disabled."
     },
     {
       "id": "OPS-03",
@@ -123,7 +123,7 @@
       "status": "in_progress",
       "milestone": "2.9.9",
       "source": "Owner, Session C: 'flag it with the folder card issue'",
-      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: repointed to G:\\Libraries\\_geo-runtime-v032 through Settings (0.3.2, healthy, 22 tools). Parallax: Geo stopped, chooser dialog open on the folder; it opens frontmost and refuses background clicks."
+      "detail": "Both libraries still run Geo 0.2.0. The scripted geographer.json repoint was refused by the permission check; there was no app control for a library's Geo runtime then. Check whether GA-18 runtime selection on the branch now covers it. Owner 16 Dec: run before r3, through the app's guarded controls after E: backups. 16 Dec: D: repointed to G:\\Libraries\\_geo-runtime-v032 through Settings (0.3.2, healthy, 22 tools). Parallax: Geo stopped, chooser dialog open on the folder; it opens frontmost and refuses background clicks. | 18 Dec: Parallax still on 0.2.0. The chooser opened again; background clicks paused because it opens frontmost, and it closed without a choice. Geo restarted on 0.2.0 (healthy). Needs the person's two clicks (env/Scripts, Select Folder) on the next attempt."
     },
     {
       "id": "OPS-04",
@@ -520,6 +520,33 @@
       "milestone": "3.0.0",
       "source": "G:/Librarian-work/v3-gate2-r3/results/b4-runs.md (17 Dec, ingestion on b299ai and b300)",
       "detail": "Three repository ingestions (flashinfer, sglang, TensorRT-LLM) had the Lead say approval makes the batch read 'all source files' or 'deeper into the codebase'; the record says the batch reads what was captured (README and file tree), and batch._read deep-reads only the captured evidence. The staging_decide card still said '(read in full, reviewed, then back for acceptance)', the phrase B7 removed from capture text. Fix 66: the card names what the batch reads per kind; the starter guide aligned. Test: tests/test_staging_list_paging.py::test_the_decide_card_says_the_batch_reads_what_was_captured (fails before). staging_decide fingerprint refreshed (source hash only). | b301 (17 Dec): the Lead still read 'the batch reads what was captured' as the whole repository ('source code, configuration, tests ... at the revision pinned during ingest'). Fix 67: quality.REPOSITORY_NEXT names the README and file tree and says the batch does not fetch the repository's source files. Test: tests/test_ingest_service.py::test_a_repository_capture_says_the_batch_does_not_fetch_its_source_files (fails before)."
+    },
+    {
+      "id": "FLAG-07",
+      "kind": "flag",
+      "title": "Folder decisions were brittle: one changed or moved folder anywhere blocked every accept, and junction roots duplicated cards",
+      "status": "in_progress",
+      "milestone": "3.0.0",
+      "source": "Lead, 18 Dec 2026 (D: library, OPS-02)",
+      "detail": "Owner 18 Dec: 'its likely due to some restructuring done along the line. the system shouldnt be this brittle, but put that in the log.' Root cause (read-only diagnosis on D: with the 3.0.0 code): (1) folder_accept re-verified EVERY accepted, non-excluded folder in the library, on every root, before any decision. On D: 20 accepted folders no longer matched - the live D:/Librarian_V2 repository (always changing), the Aletheia ToolSet, the detached F:/knowledge_compiler_engine root, and `external` folders moved away during restructuring - so every decision on any root refused FOLDER_STALE. The 20 Nov fix had exempted excluded folders for the same reason; the barrier stayed library-wide for read folders. (2) Cards were filed under the junction E:/DataManagement while the survey reports the target E:/Librarian Research Assortment/DataManagement, so a survey never refreshed or retired them (vanished `external` cards stayed accepted) and a re-survey filed 17 duplicates. Brittleness, logged as the Owner asked: a library-wide consistency barrier turned any local change into a global stop, and card identity depended on how a root was spelled. Fix 68: accept checks only the members of the graphs the decision rebuilds (Geo-Grapher rebuilds only target_groups; with no targets and a prior application it still checks everything); a survey treats cards under another spelling of the same real root as its own - refreshes decided ones in place, replaces undecided copies, retires vanished folders, clears the duplicates. Tests: test_folder_review.py::test_a_changed_or_vanished_folder_in_another_graph_blocks_no_accept, ::test_a_survey_through_a_junction_refreshes_its_cards_instead_of_duplicating_them, ::test_a_survey_through_a_junction_clears_duplicates_an_earlier_survey_made; the 14 Nov and 20 Nov tests narrowed to the same-graph guarantee. Dry run on D: with the fixed code: the unrelated roots no longer block; baseline clears; needs-ocr-stopgap and 14-* still wait on four moved `*/external` cards until a survey on the fixed build retires them; 8 of the 10 old cards have folders that moved or changed, so their decisions go on the cards the fixed survey files. Live use needs a build with fix 68 on D:. Still open: a way to find a card without paging (pages 9-251 of 253, no filter)."
+    },
+    {
+      "id": "FLAG-08",
+      "kind": "flag",
+      "title": "Thread-join and cancel timing tests fail once in hosted CI",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Lead, 18 Dec 2026 (CI on tag v3.0.0 and master 057a32e)",
+      "detail": "Tag v3.0.0 (1d3afe7): Core CI failed test_delegation_controller::test_target_moved_before_landing_blocks_and_keeps_the_candidate (work thread still alive); Release bundle failed test_shutdown::test_shutdown_cancel_reaches_an_active_provider_call (1.06 s against < 1 s). Master 057a32e: Core CI failed test_delegation_controller::test_repair_rounds_go_to_the_doctor_not_the_worker (thread alive). Each passed on the other runs of the same commit (branch CI 8/8). Fix: widen the join waits and the cancel bound, or make the tests wait on an event."
+    },
+    {
+      "id": "FLAG-09",
+      "kind": "flag",
+      "title": "The CLI cuts every Core tool call at 30 seconds",
+      "status": "open",
+      "milestone": "3.0.0",
+      "source": "Lead, 18 Dec 2026 (v1_import_plan on D:)",
+      "detail": "cli.py _call_active_core uses urlopen(request, timeout=30), so long read-only tools (v1_import_plan on D: took about 6 minutes) time out through the CLI. Fix: a per-tool or configurable timeout, or a job handle."
     }
   ]
 }

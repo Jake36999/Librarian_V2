@@ -206,6 +206,18 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def _real_root(path) -> str:
+    """One spelling for a folder reached through a junction, link or different case."""
+    try:
+        return os.path.normcase(os.path.realpath(str(path)))
+    except (OSError, ValueError):
+        return os.path.normcase(str(path))
+
+
+def _decided(card) -> bool:
+    return bool(card and (card.get('status') == 'accepted' or card.get('decision')))
+
+
 def configuration(vault):
     path = vault.librarian / 'geographer.json'
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'enabled': False}
@@ -632,11 +644,28 @@ class FolderReview:
         if plan.get('shared_survey_fingerprint') != found.fingerprint:
             raise ValueError('SHARED_SURVEY_MISMATCH: both consumers must use the same survey')
         root = Path(found.canonical_root); existing = {c['id']: c for c in self.list()}; cards = []
-        decided_paths = {c['path'] for c in existing.values() if c['source_root'] == str(root)
-                         and (c.get('status') == 'accepted' or c.get('decision'))}
+        # Cards filed under another spelling of this root (a junction such as E:/DataManagement for
+        # E:/Librarian Research Assortment/DataManagement): the same folders, so a survey refreshes
+        # them instead of filing a second set beside them (2026-12-18: 17 duplicates on D:).
+        real = _real_root(root)
+        other_roots = {c['source_root'] for c in existing.values()
+                       if c.get('kind') == 'folder' and c.get('source_root') and c['source_root'] != str(root)}
+        aliases = {r for r in other_roots if _real_root(r) == real}
+        twins = {}
+        for c in existing.values():
+            if c.get('source_root') in aliases:
+                held = twins.get(c['path'])
+                if held is None or (_decided(c) and not _decided(held)):
+                    twins[c['path']] = c
+        ours = {str(root), *aliases}
+
+        def known(rel):
+            here = existing.get('folder-' + digest([str(root), rel])[:24]); twin = twins.get(rel)
+            return twin if twin is not None and (here is None or (_decided(twin) and not _decided(here))) else here
+        decided_paths = {c['path'] for c in existing.values() if c['source_root'] in ours and _decided(c)}
         # Files that moved anywhere under the root, read before the cards below refresh their
         # evidence; their staged sources and ledger entries follow them after the cards.
-        top = existing.get('folder-' + digest([str(root), '.'])[:24])
+        top = known('.')
         moved = classify_change(previous_rows(self.vault, top), found.entries)['moved'] if top else []
         auto_excluded = [dict(rel=e['rel'], reason=e['reason']) for e in plan.get('excluded', [])
                          if not credential_path(e['rel']) and not generated_path(e['rel'])]
@@ -647,7 +676,7 @@ class FolderReview:
             dict(key='exclude:' + e['rel'], subtrees=[e['rel']], file_counts={}, bytes=0,
                  suggestion=dict(purpose='exclude', reasons=[e['reason']]))
             for e in auto_excluded
-            if _is_preserved_card(existing.get('folder-' + digest([str(root), e['rel']])[:24]))]]
+            if _is_preserved_card(known(e['rel']))]]
         proposed = {(p.get('subtrees') or ['.'])[0] or '.' for p in proposals}
         subtrees = Subtrees(found.entries)
         eligible_names = {r[0] for r in folder_intake.eligible(found.entries)}
@@ -688,7 +717,7 @@ class FolderReview:
             item_id = 'folder-' + digest([str(root), rel])[:24]
             # Clean inherited=True subfolders only stay in survey metadata unless already staged/split
             # or flagged by a content signal (FND-40 / D17).
-            if signal is not None or _is_preserved_card(existing.get(item_id)):
+            if signal is not None or _is_preserved_card(known(rel)):
                 proposals.append(node)
                 idx = len(proposals) - 1
             else:
@@ -712,7 +741,7 @@ class FolderReview:
             # (2026-12-03, `F:\network_management\docs`).
             if item_id in named: continue
             named.add(item_id)
-            old = existing.get(item_id)
+            old = known(rel)
             decided = bool(old and (old.get('status') == 'accepted' or old.get('decision')))
             change = None
             if old and old['folder_fingerprint'] != fp:
@@ -779,9 +808,21 @@ class FolderReview:
         followed = follow_moves(self.vault, root, moved)
         # A vanished folder must not leave an accepted, invisible stale decision.
         live = {c['id'] for c in cards}
+        live_paths = {c['path']: c['id'] for c in cards}
         folder_dir = self.store.folder('folder')
         for old in existing.values():
-            if old['source_root'] == str(root) and old['id'] not in live:
+            if old['source_root'] in ours and old['id'] not in live:
+                twin = live_paths.get(old['path'])
+                if twin is not None:
+                    # The same folder under the other spelling of this root is the live card, and it
+                    # carries this one's decision, hold and description. An undecided copy only asked
+                    # the same question twice; a decided one is kept, out of the queue, for the record.
+                    if _decided(old):
+                        old.update(status='deferred', stale_reason=f'the same folder is {twin}')
+                        self.store.save(old)
+                    else:
+                        (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
+                    continue
                 if not _is_preserved_card(old) and _is_legacy_noise_card(old):
                     (folder_dir / f"{old['id']}.json").unlink(missing_ok=True)
                 else:
@@ -1091,11 +1132,23 @@ class FolderReview:
         all_cards = [c for c in self.list() if c['id'] != item_id] + [candidate]
         selected = [c for c in all_cards if c['status'] == 'accepted' and c.get('decision')]
         surveys = {found.canonical_root: found}
+        targets = _target_groups_for([(card, candidate)], selected)
+        rebuilt = set(targets)
+        # With no target groups Geo-Grapher rebuilds every group, so every read folder is checked.
+        everything = not targets and bool(card.get('application'))
         for member in selected:
             if (member.get('decision') or {}).get('purpose') == 'exclude' and member['id'] != item_id:
                 # An excluded folder is never read, so a change inside it cannot make a graph
                 # stale. Checking it let one churning folder block every accept in the library
                 # (2026-11-20: D:/Librarian_V2/tmp refused six unrelated decisions on E:/).
+                continue
+            if not everything and member['id'] != item_id and (member.get('decision') or {}).get('graph') not in rebuilt:
+                # Only the graphs this decision rebuilds read their members now. Checking every
+                # accepted folder in the library let one changing repository, or one folder moved
+                # away, refuse every decision on every other root (2026-12-18, D:: 20 accepted
+                # folders under D:/Librarian_V2, the Aletheia ToolSet, a detached F: root and moved
+                # `external` folders blocked all ten waiting E: cards). Those folders are checked
+                # when their own graph is rebuilt.
                 continue
             source_root = member['source_root']
             if source_root not in surveys:
@@ -1106,7 +1159,6 @@ class FolderReview:
                 raise ValueError(f'FOLDER_STALE: accepted folder {relative} changed; survey again before applying any group')
             validate_card(self.vault, member, entries)
         # Persist the read barrier before ingestion; a failed graph build cannot enable writes.
-        targets = _target_groups_for([(card, candidate)], selected)
         request = dict(library=str(self.vault.root), decisions=selected, inventory=inventory(found),
                        withheld=withheld_paths(all_cards, selected))
         if targets:

@@ -221,9 +221,14 @@ def test_accepting_another_card_cannot_silently_reingest_a_changed_accepted_fold
     second = next(c for c in cards if c['path'] == 'third_party_alpha')
     review.accept(first['id'], first['folder_fingerprint'], purpose='own-current', graph='own', person=True)
     (source / 'src/a.py').write_text('changed since acceptance')
+    # A decision that rebuilds the changed folder's graph refuses, and nothing is applied.
     with pytest.raises(ValueError, match='FOLDER_STALE'):
-        review.accept(second['id'], second['folder_fingerprint'], purpose='third-party', graph='references', person=True)
+        review.accept(second['id'], second['folder_fingerprint'], purpose='own-current', graph='own', person=True)
     assert len(applied) == 1
+    # One for another graph rebuilds only that graph, so the changed folder is not re-ingested
+    # (2026-12-18: checking every graph blocked every decision on D:).
+    review.accept(second['id'], second['folder_fingerprint'], purpose='third-party', graph='references', person=True)
+    assert applied[-1]['target_groups'] == ['references']
 
 
 # --- Large-repository review (owner, 2026-11-15): 1,583 cards / ~1,100 graphs on quantule_mapper ---
@@ -627,12 +632,116 @@ def test_a_change_inside_an_excluded_folder_blocks_no_other_accept(library):
     src = next(c for c in cards if c['path'] == 'src')
     assert review.accept(src['id'], src['folder_fingerprint'], purpose='own-current',
                          graph='library-code', person=True)['status'] == 'accepted'
-    # An accepted folder that is read still refuses when it changed.
+    # An accepted folder that is read still refuses a decision that rebuilds its graph.
     (source / 'src/a.py').write_text('changed after acceptance')
     alpha = next(c for c in cards if c['path'] == 'third_party_alpha')
-    with pytest.raises(ValueError, match='FOLDER_STALE'):
-        review.accept(alpha['id'], alpha['folder_fingerprint'], purpose='third-party',
+    with pytest.raises(ValueError, match='FOLDER_STALE: accepted folder src'):
+        review.accept(alpha['id'], alpha['folder_fingerprint'], purpose='own-current',
+                      graph='library-code', person=True)
+    # A decision for another graph does not read it, so it goes ahead (2026-12-18, D:).
+    assert review.accept(alpha['id'], alpha['folder_fingerprint'], purpose='third-party',
+                         graph='library-third-party', person=True)['status'] == 'accepted'
+
+
+def test_a_changed_or_vanished_folder_in_another_graph_blocks_no_accept(library):
+    """2026-12-18, D:\\Resource-Library on 3.0.0: every waiting E: card refused FOLDER_STALE because
+    accept re-checked all accepted folders in the library - the live D:/Librarian_V2 repository,
+    the Aletheia ToolSet, a detached F: root and `external` folders moved away. Only the graphs a
+    decision rebuilds read their members."""
+    from resource_librarian.folder_review import FolderReview
+    import shutil
+    vault, source = library
+    applied = []
+    review = FolderReview(vault, planner=fake_planner, applier=lambda request: applied.append(request) or {'graphs': []})
+    cards = {c['path']: c for c in review.survey(source)['cards']}
+    review.accept(cards['src']['id'], cards['src']['folder_fingerprint'], purpose='own-current',
+                  graph='library-code', person=True)
+    review.accept(cards['third_party_alpha']['id'], cards['third_party_alpha']['folder_fingerprint'],
+                  purpose='third-party', graph='library-third-party', person=True)
+    (source / 'src/a.py').write_text('a repository that keeps changing')
+    shutil.rmtree(source / 'third_party_alpha')                       # moved away
+    docs = cards['docs']
+    out = review.accept(docs['id'], docs['folder_fingerprint'], purpose='own-docs', graph='library-docs', person=True)
+    assert out['status'] == 'accepted' and applied[-1]['target_groups'] == ['library-docs']
+    # The changed folder's own graph still refuses until it is surveyed again.
+    beta = cards['third_party_beta']
+    with pytest.raises(ValueError, match='FOLDER_STALE: accepted folder third_party_alpha'):
+        review.accept(beta['id'], beta['folder_fingerprint'], purpose='third-party',
                       graph='library-third-party', person=True)
+
+
+def _junction_or_skip(target, link):
+    import os, subprocess, sys
+    if sys.platform == 'win32':
+        done = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)], capture_output=True)
+        if done.returncode:
+            pytest.skip('could not make a junction here')
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+def _file_under(review, root):
+    """Re-file the survey's cards as an older build did: under the junction's own name."""
+    from resource_librarian.folder_review import digest
+    folder = review.store.folder('folder')
+    for card in review.list():
+        new_id = 'folder-' + digest([str(root), card['path']])[:24]
+        (folder / f"{card['id']}.json").unlink()
+        card.update(id=new_id, source_root=str(root))
+        review.store.add(card)
+
+
+def test_a_survey_through_a_junction_refreshes_its_cards_instead_of_duplicating_them(library, tmp_path):
+    """2026-12-18: D: cards filed under the junction E:/DataManagement stayed waiting and stale, and
+    surveying again filed 17 new cards under the junction's target beside them."""
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+    link = tmp_path / 'alias'
+    _junction_or_skip(source, link)
+    review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
+    review.survey(source)
+    _file_under(review, link)
+    old = {c['path']: c for c in review.list()}
+    review.accept(old['src']['id'], old['src']['folder_fingerprint'], purpose='own-current',
+                  graph='library-code', person=True)
+    held = old['docs']['id']
+
+    review.survey(link)                       # reported under the target, as 3.0.0 does
+    after = [c for c in review.list() if c['kind'] == 'folder']
+    paths = [c['path'] for c in after if c.get('status') != 'deferred']
+    assert sorted(paths) == sorted(set(paths)) == sorted(old), 'one card per folder'
+    by_path = {c['path']: c for c in after}
+    assert by_path['src']['id'] == old['src']['id'] and by_path['src']['status'] == 'accepted'
+    assert by_path['docs']['source_root'] == str(source.resolve())
+    assert not any(c['id'] == held for c in after), 'the undecided copy under the junction is gone'
+    # The refreshed card can be decided.
+    docs = by_path['docs']
+    assert review.accept(docs['id'], docs['folder_fingerprint'], purpose='own-docs', graph='library-docs',
+                         person=True)['status'] == 'accepted'
+
+
+def test_a_survey_through_a_junction_clears_duplicates_an_earlier_survey_made(library, tmp_path):
+    """The 17 duplicate cards already on D: go when the root is surveyed again."""
+    from resource_librarian.folder_review import FolderReview
+    vault, source = library
+    link = tmp_path / 'alias'
+    _junction_or_skip(source, link)
+    review = FolderReview(vault, planner=fake_planner, applier=lambda _: {'graphs': []})
+    review.survey(source)
+    _file_under(review, link)
+    old = {c['path']: c for c in review.list()}
+    review.accept(old['src']['id'], old['src']['folder_fingerprint'], purpose='own-current',
+                  graph='library-code', person=True)
+    # What 3.0.0 did before this fix: a second, undecided set under the target.
+    from resource_librarian.folder_review import digest
+    for card in list(old.values()):
+        twin = dict(card, id='folder-' + digest([str(source), card['path']])[:24], source_root=str(source),
+                    status='staged'); twin.pop('decision', None)
+        review.store.add(twin)
+    review.survey(link)
+    live = [c for c in review.list() if c['kind'] == 'folder' and c.get('status') != 'deferred']
+    assert sorted(c['path'] for c in live) == sorted(old)
+    assert {c['path']: c for c in live}['src']['status'] == 'accepted'
 
 
 def test_accept_targets_only_touched_groups_and_preserves_siblings(library):
